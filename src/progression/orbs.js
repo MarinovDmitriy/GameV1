@@ -30,7 +30,7 @@ export function makeOrbs(scene) {
       for (const o of list) {
         if (!o.active) continue;
         o.age += dt;
-        const dx = player.x - o.x, dy = player.y + 1 - o.y, dz = player.z - o.z, d = Math.hypot(dx, dy, dz);
+        const dx = player.x - o.x, dy = player.y + 0.45 - o.y, dz = player.z - o.z, d = Math.hypot(dx, dy, dz);   // waist height: never flies into the camera
         if ((d < R && o.age > 0.35) || o.age > HOME_AFTER) o.pulled = true;
         if (o.pulled) {
           const sp = (d < R ? 9 : 14) + o.age * 6; o.x += dx / d * sp * dt; o.y += dy / d * sp * dt; o.z += dz / d * sp * dt;

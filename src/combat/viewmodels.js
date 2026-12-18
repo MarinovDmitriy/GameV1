@@ -547,6 +547,9 @@ function buildVictoria() {
 }
 
 // ================================================================= assembly
+// Global hold adjustment: keep weapons in the lower-right corner, barrels nearly parallel to the view,
+// so nothing crowds the crosshair. (Engravings still read: the left flank is visible through perspective.)
+const HOLD = { dx: 0.12, dy: -0.05, yawK: 0.35, scaleK: 0.85 };
 // hold poses (camera space)
 const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
   sayo:    { p: [0.3, -0.34, -0.6], r: [0.1, 0.28, -0.12], s: 1.75 },
@@ -562,7 +565,7 @@ const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle:
 // Orientation for a blade held in the right hand: point up-forward-left, flat of the
 // blade turned toward the eye (then twisted by `twist` so the bright edge reads).
 function bladeHold(twist) {
-  const d = new THREE.Vector3(-0.42, 0.78, -0.46).normalize();         // blade direction (model -Z)
+  const d = new THREE.Vector3(-0.2, 0.85, -0.5).normalize();         // blade direction (model -Z)
   const toEye = new THREE.Vector3(-0.3, 0.33, 0.45).normalize();
   const X = toEye.sub(d.clone().multiplyScalar(toEye.dot(d))).normalize().applyAxisAngle(d, twist);
   const Z = d.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X);
@@ -577,9 +580,9 @@ export function buildViewmodel(id) {
     for (const side of [1, -1]) { // left gun shows its +X face, right gun its -X face
       const { root, muzzle } = buildSayonaraGun(side);
       const h = new THREE.Group(); h.add(root);
-      root.scale.setScalar(1.6);
-      h.position.set(-side * 0.31, -0.33, -0.6);
-      h.rotation.set(0.1, -side * 0.26, side * 0.12);
+      root.scale.setScalar(1.6 * HOLD.scaleK);
+      h.position.set(-side * (0.31 + HOLD.dx), -0.33 + HOLD.dy, -0.6);
+      h.rotation.set(0.1, -side * 0.26 * HOLD.yawK, side * 0.12);
       group.add(h); hands.push(h); muzzles.push(muzzle);
     }
     return { group, muzzles, kind: 'gun', pivot: group, hands };
@@ -588,9 +591,9 @@ export function buildViewmodel(id) {
     const { root, tip } = id === 'katana' ? buildKatana() : buildWaveblade();
     const pivot = new THREE.Group(); pivot.add(root);
     // blade up-and-forward, leaning toward the centre, edge facing away
-    root.scale.setScalar(id === 'katana' ? 1.45 : 1.3);
+    root.scale.setScalar((id === 'katana' ? 1.45 : 1.3) * HOLD.scaleK);
     pivot.quaternion.copy(bladeHold(id === 'katana' ? 0.45 : 0.3));
-    group.position.set(0.3, -0.33, -0.45);
+    group.position.set(0.3 + HOLD.dx, -0.33 + HOLD.dy, -0.45);
     group.add(pivot);
     return { group, muzzles: [tip], kind: 'blade', pivot };
   }
@@ -599,7 +602,8 @@ export function buildViewmodel(id) {
   const { root, muzzles } = b();
   const pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
-  group.position.set(...pose.p); pivot.rotation.set(...pose.r); root.scale.setScalar(pose.s);
+  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2]);
+  pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
   group.add(pivot);
   return { group, muzzles, kind: 'gun', pivot };
 }
