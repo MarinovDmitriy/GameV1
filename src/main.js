@@ -12,7 +12,7 @@ import { makeHud } from './ui/hud.js';
 import { PLAYER } from './data/balance.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.1.2 — stage 1';
+const VERSION = '0.1.3 — stage 1';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)

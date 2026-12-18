@@ -91,6 +91,25 @@ for (const [name, x, y, z, yaw, pitch] of shots) {
 check(maxCalls <= 60, `draw calls ${maxCalls} > 60`); check(maxTris <= 250000, `tris ${maxTris} > 250k`);
 const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 
+// Real mouse clicks on menus (KB+M player): title -> Settings -> change value -> Back -> Begin
+const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
+await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForTimeout(700);
+const clickItem = async (menu, text) => { const b = await mp.locator(`#menu-${menu} .item`, { hasText: text }).first().boundingBox(); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
+await mp.mouse.click(640, 600); await mp.waitForTimeout(400);                  // "press any button"
+await clickItem('title', 'Settings');
+check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'settings', 'mouse: settings did not open');
+const fov0 = await mp.evaluate(() => window.__SAYO.camera.fov);
+await clickItem('settings', 'Field of View');
+const fovTxt = await mp.locator('#menu-settings .item', { hasText: 'Field of View' }).innerText();
+check(!fovTxt.includes('80'), 'mouse: FOV value did not change: ' + fovTxt);
+await clickItem('settings', 'Back');
+check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'title', 'mouse: back failed');
+await clickItem('title', 'Begin');
+check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'playing', 'mouse: start failed');
+check(!mErr.length, 'mouse page errors: ' + mErr.join(' | '));
+await mp.close();
+
 // Sandboxed viewer: getGamepads() throws SecurityError -> game must survive and stay playable on keyboard
 const sb = await browser.newPage({ viewport: { width: 900, height: 420 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));

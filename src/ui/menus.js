@@ -35,9 +35,12 @@ export function makeMenus(root) {
     m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}` +
       m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val">◂ ${fmt(it)} ▸</span>` : ''}</div>`).join('') +
       `<div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
-    m.el.querySelectorAll('.item').forEach((n) => {
-      n.onmouseenter = () => { m.sel = +n.dataset.i; render(id); };
-      n.onclick = () => { m.sel = +n.dataset.i; activate(m, 0); };
+    // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
+    const nodes = m.el.querySelectorAll('.item');
+    nodes.forEach((n) => {
+      n.onmouseenter = () => { if (m.items[+n.dataset.i].disabled) return; m.sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); };
+      n.onclick = (e) => { e.stopPropagation(); m.sel = +n.dataset.i; activate(m, 0); };
+      n.oncontextmenu = (e) => { e.preventDefault(); m.sel = +n.dataset.i; activate(m, -1); };   // right click = previous value
     });
   }
   const fmt = (it) => { const v = it.get(); return it.format ? it.format(v) : v; };
