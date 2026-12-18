@@ -1,2 +1,73 @@
-// Stage 6 — not implemented yet. See PLAN.md.
-export {};
+// Gamepad-navigable DOM menus. Items: {label, action} | {label, values:[...], get, set} (left/right to change).
+// Confirm hold-guard: a menu ignores confirm for INPUT.confirmHoldGuardMs after opening and until the button was released.
+import { INPUT } from '../data/balance.js';
+
+const CSS = `
+#ui .menu{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
+  background:radial-gradient(ellipse at center,rgba(10,6,12,.55),rgba(0,0,0,.92));font-family:'Trebuchet MS',system-ui,sans-serif}
+#ui .menu.on{display:flex}
+#ui .menu h1{font-weight:200;letter-spacing:.45em;font-size:84px;margin:0 0 6px;color:#efe6d6;text-shadow:0 0 30px rgba(200,40,40,.45)}
+#ui .menu h2{font-weight:300;letter-spacing:.3em;font-size:30px;margin:0 0 26px;color:#e8dccb}
+#ui .menu .sub{opacity:.55;letter-spacing:.25em;font-size:13px;margin-bottom:38px}
+#ui .menu .item{min-width:340px;padding:11px 22px;margin:4px;display:flex;justify-content:space-between;gap:30px;
+  color:#bdb3a6;letter-spacing:.18em;font-size:16px;border:1px solid transparent;cursor:pointer;text-transform:uppercase}
+#ui .menu .item.sel{color:#fff;border-color:#b3262f;background:linear-gradient(90deg,rgba(179,38,47,.35),rgba(179,38,47,0));box-shadow:inset 3px 0 0 #e23a44}
+#ui .menu .item.dis{opacity:.3}
+#ui .menu .val{color:#e8b75a}
+#ui .menu .hint{position:absolute;bottom:26px;opacity:.45;font-size:12px;letter-spacing:.2em}
+#ui .menu .ver{position:absolute;bottom:8px;right:12px;opacity:.25;font-size:11px}
+`;
+
+export function makeMenus(root) {
+  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  const menus = {};
+  let active = null, openedAt = 0, waitRelease = false;
+
+  function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver }) {
+    const el = document.createElement('div'); el.className = 'menu'; el.id = 'menu-' + id;
+    root.appendChild(el);
+    menus[id] = { el, title, sub, items, hint, onBack, ver, sel: 0 };
+    render(id);
+    return menus[id];
+  }
+  function render(id) {
+    const m = menus[id];
+    m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}` +
+      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val">◂ ${fmt(it)} ▸</span>` : ''}</div>`).join('') +
+      `<div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
+    m.el.querySelectorAll('.item').forEach((n) => {
+      n.onmouseenter = () => { m.sel = +n.dataset.i; render(id); };
+      n.onclick = () => { m.sel = +n.dataset.i; activate(m, 0); };
+    });
+  }
+  const fmt = (it) => { const v = it.get(); return it.format ? it.format(v) : v; };
+  function activate(m, dir) {
+    const it = m.items[m.sel]; if (!it || it.disabled) return;
+    if (it.values) {
+      const i = it.values.indexOf(it.get()); const n = it.values[(i + (dir || 1) + it.values.length) % it.values.length];
+      it.set(n); render(active);
+    } else if (!dir) it.action?.();
+  }
+  return {
+    define,
+    open(id) {
+      if (active) menus[active].el.classList.remove('on');
+      active = id; if (!id) return;
+      menus[id].el.classList.add('on'); render(id); openedAt = performance.now(); waitRelease = true;
+    },
+    close() { if (active) menus[active].el.classList.remove('on'); active = null; },
+    get active() { return active; },
+    rerender() { if (active) render(active); },
+    update(inp, confirmHeld) {
+      if (!active) return;
+      const m = menus[active];
+      if (waitRelease && !confirmHeld) waitRelease = false;
+      const [nx, ny] = inp.nav;
+      if (ny) { let s = m.sel; do { s = (s + ny + m.items.length) % m.items.length; } while (m.items[s].disabled && s !== m.sel); m.sel = s; render(active); }
+      if (nx && m.items[m.sel]?.values) activate(m, nx);
+      const guard = performance.now() - openedAt < INPUT.confirmHoldGuardMs || waitRelease;
+      if (inp.confirm && !guard) activate(m, 0);
+      else if (inp.back && !guard && m.onBack) m.onBack();
+    },
+  };
+}

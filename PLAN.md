@@ -14,7 +14,7 @@ Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the playe
 - [x] `npm run build` → dist/index.html opens, renders a test scene
 - [x] `npm run check` passes (11 unit tests + smoke, zero console errors)
 
-## Stage 1 — Core: arena, light, input, movement
+## Stage 1 — Core: arena, light, input, movement ✅
 - Gamepad (standard mapping, DualSense) + KB/M toggle in settings, radial deadzone 0.13 + remap, look curve power 2.0
 - Camera yaw/pitch (pitch clamp ±85°), head-bob
 - Movement, jump (✕ / Space), dash (double-tap L1 / Shift double-tap): 8 m, horizontal projection, i-frames, FOV kick, CD 5 s, charges
@@ -22,6 +22,7 @@ Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the playe
 - Procedural arena: walls, columns, mounds, platforms, vaulted fresco ceiling (canvas textures)
 - Lighting: dark ambient + fog, instanced torches with additive glow sprites, ≤ 4 dynamic lights
 - FSM: Title/PadWait → Playing → Pause → Settings
+**Done:** 19 unit tests (stick math, chord, double-tap, collision, step-up, jump apex, dash distance/charges); smoke plays the build with a virtual DualSense (title→start, walk, jump, double-tap dash, look, pause/resume, KB+M walk); 15 draw calls / 3.8k tris; screenshots reviewed (lighting re-tuned twice).
 **Self-check:** unit tests for deadzone/curve/dash-tap detector; smoke: scripted virtual gamepad walks, jumps, dashes (position changes as expected, no wall clipping); screenshot review of the arena; render budget: ≤ 60 draw calls, ≤ 250k triangles (headless uses CPU SwiftShader, so FPS there is meaningless; real FPS is measured on the user's PC via the in-game F3 overlay).
 
 ## Stage 2 — Combat base

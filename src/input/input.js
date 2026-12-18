@@ -24,6 +24,7 @@ export function makeInput(canvas) {
   addEventListener('blur', () => keys.clear());
   canvas.addEventListener('mousedown', () => { mouseDown = true; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
   addEventListener('mouseup', () => { mouseDown = false; });
+  addEventListener('mousedown', () => { st.anyPressed = true; });
   addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
   addEventListener('gamepadconnected', () => { st.padConnected = true; });
   addEventListener('gamepaddisconnected', () => { st.padConnected = !!getPad(); });

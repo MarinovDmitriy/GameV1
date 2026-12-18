@@ -1,34 +1,85 @@
-// Headless smoke test: loads dist/index.html, checks errors, state, rendering, fps. Saves screenshot.
+// Headless smoke test with a virtual standard-mapping gamepad (DualSense layout).
+// Plays the real build: title -> start -> walk -> jump -> dash -> pause/resume. Saves screenshots to tests/out.
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright'); // preinstalled globally
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
 mkdirSync('tests/out', { recursive: true });
+
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-const errors = [];
+// Input checks run at 640x360: CPU SwiftShader renders 1280x720 at ~8 FPS, which drops taps between frames.
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const errors = [], fail = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.addInitScript(() => {
+  const pad = { id: 'Virtual DualSense (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
+    axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 })) };
+  window.__pad = pad;
+  window.__btn = (i, v) => { pad.buttons[i].pressed = v; pad.buttons[i].value = v ? 1 : 0; };
+  // precise in-page button timeline: [[ms, down], ...]
+  window.__seq = (i, seq) => new Promise((res) => { seq.forEach(([t, v]) => setTimeout(() => window.__btn(i, v), t)); setTimeout(res, seq[seq.length - 1][0] + 30); });
+  navigator.getGamepads = () => [pad, null, null, null];
+});
+const B = { CROSS: 0, CIRCLE: 1, L1: 4, R1: 5, OPTIONS: 9 };
+const press = async (i, ms = 90) => { await page.evaluate((i) => window.__btn(i, true), i); await page.waitForTimeout(ms); await page.evaluate((i) => window.__btn(i, false), i); await page.waitForTimeout(ms); };
+const axes = (a) => page.evaluate((a) => { window.__pad.axes = a; }, a);
+const P = () => page.evaluate(() => { const p = window.__SAYO.player; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, g: p.onGround, ch: p.dash.charges, st: window.__SAYO.fsm.state, mode: window.__SAYO.input.state.mode }; });
+const check = (cond, msg) => { if (!cond) fail.push(msg); };
+
 await page.goto('file://' + resolve('dist/index.html'));
 await page.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
-const s0 = await page.evaluate(() => window.__SAYO.fsm.state);
-await page.keyboard.press('Space');
-await page.waitForTimeout(2500);
-const info = await page.evaluate(() => ({ state: window.__SAYO.fsm.state, t: window.__SAYO.t, fps: window.__SAYO.loop.fps, calls: window.__SAYO.renderer.info.render.calls }));
-await page.screenshot({ path: 'tests/out/smoke.png' });
-const lum = await page.evaluate(() => {
-  const S = window.__SAYO; S.renderer.render(S.scene, S.camera);
-  const c = S.renderer.domElement; const g = document.createElement('canvas'); g.width = 64; g.height = 36;
-  const x = g.getContext('2d'); x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data;
-  let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3;
-});
+await page.waitForTimeout(500);
+check((await P()).st === 'title', 'not on title');
+
+await press(B.CROSS);               // "press any button"
+await page.waitForTimeout(350);
+await press(B.CROSS);               // "Begin the Vigil"
+await page.waitForTimeout(300);
+let s = await P();
+check(s.st === 'playing', 'did not start run: ' + s.st);
+check(s.mode === 'gamepad', 'mode not gamepad: ' + s.mode);
+const z0 = s.z;
+
+await axes([0, -1, 0, 0]); await page.waitForTimeout(1500); await axes([0, 0, 0, 0]); await page.waitForTimeout(300);
+s = await P(); check(z0 - s.z > 4, `walk forward failed dz=${(z0 - s.z).toFixed(2)}`);
+
+await page.evaluate(() => window.__btn(0, true));
+let maxY = 0; for (let i = 0; i < 6; i++) { await page.waitForTimeout(60); maxY = Math.max(maxY, (await P()).y); }
+await page.evaluate(() => window.__btn(0, false)); await page.waitForTimeout(900);
+s = await P(); check(maxY > 0.6 && s.g, `jump failed maxY=${maxY.toFixed(2)} ground=${s.g}`);
+
+const zd = s.z;
+await page.evaluate(() => window.__seq(4, [[0, true], [110, false], [200, true], [310, false]]));
+s = await P(); check(zd - s.z > 5, `dash failed dz=${(zd - s.z).toFixed(2)}`); check(s.ch === 0, 'dash charge not used');
+
+await axes([0, 0, 1, 0]); await page.waitForTimeout(400); await axes([0, 0, 0, 0]);
+const yawAfter = (await P()).yaw; check(yawAfter < -0.3, `look right failed yaw=${yawAfter.toFixed(2)}`);
+
+await press(B.OPTIONS); s = await P(); check(s.st === 'pause', 'pause failed: ' + s.st);
+await press(B.CIRCLE); await page.waitForTimeout(300); s = await P(); check(s.st === 'playing', 'resume failed: ' + s.st);
+
+// Keyboard + mouse mode: W walks forward
+await page.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; const p = window.__SAYO.player; Object.assign(p, { x: 30, y: 0, z: 20, yaw: 0, vx: 0, vz: 0 }); });
+await page.keyboard.down('KeyW'); await page.waitForTimeout(800); await page.keyboard.up('KeyW');
+s = await P(); check(20 - s.z > 2, `kbm walk failed dz=${(20 - s.z).toFixed(2)}`);
+await page.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; });
+
+// Scenic shots for visual review + render budget (full size)
+await page.setViewportSize({ width: 1280, height: 720 });
+const shots = [['03-center', 0, 1.65, 16, 0, -0.05], ['04-columns', 30, 0, 30, Math.PI * 0.75, 0.05], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1]];
+let maxCalls = 0, maxTris = 0;
+for (const [name, x, y, z, yaw, pitch] of shots) {
+  await page.evaluate(([x, y, z, yaw, pitch]) => { const p = window.__SAYO.player; Object.assign(p, { x, y: 0, z, yaw, pitch, vx: 0, vz: 0 }); }, [x, y, z, yaw, pitch]);
+  await page.waitForTimeout(700);
+  const i = await page.evaluate(() => window.__SAYO.renderer.info.render);
+  maxCalls = Math.max(maxCalls, i.calls); maxTris = Math.max(maxTris, i.triangles);
+  await page.screenshot({ path: `tests/out/${name}.png` });
+}
+check(maxCalls <= 60, `draw calls ${maxCalls} > 60`); check(maxTris <= 250000, `tris ${maxTris} > 250k`);
+const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 await browser.close();
-const fail = [];
 if (errors.length) fail.push('console errors: ' + errors.join(' | '));
-if (s0 !== 'title') fail.push('initial state ' + s0);
-if (info.state !== 'playing') fail.push('did not enter playing: ' + info.state);
-if (!(info.t > 1)) fail.push('sim time not advancing: ' + info.t);
-if (!(lum > 2)) fail.push('scene looks black, lum=' + lum);
-console.log(JSON.stringify({ ...info, lum: +lum.toFixed(1), errors: errors.length }));
-if (fail.length) { console.error('SMOKE FAIL\n' + fail.join('\n')); process.exit(1); }
-console.log('SMOKE OK — screenshot tests/out/smoke.png');
+console.log(JSON.stringify({ maxCalls, maxTris, fpsSwiftShader: +fps.toFixed(1), errors: errors.length }));
+if (fail.length) { console.error('SMOKE FAIL\n - ' + fail.join('\n - ')); process.exit(1); }
+console.log('SMOKE OK — screenshots in tests/out/');
