@@ -1,0 +1,57 @@
+// Active skills: Vampiric Wave (R1 / E) and Sandevistan (L1+R1 / Q).
+// Cooldowns tick in real time (the player is never slowed by Sandevistan). Pure logic + callbacks for fx.
+import { PLAYER } from '../data/balance.js';
+import { cooldown } from '../progression/cards.js';
+import { heal, maxHp } from '../progression/run.js';
+import { playerDmgMul } from '../progression/xp.js';
+
+export const WAVE_BASE_DMG = 120;   // ×player level scaling ×Sin
+
+export function makeSkills() {
+  return { waveCd: 0, sandeCd: 0, sandeT: 0, sandeMax: 0, echoes: [] };
+}
+export const waveRadius = (run) => PLAYER.wave.radius * (1 + (run.stats.waveRadius ?? 0));
+export const waveCooldown = (run) => cooldown(PLAYER.wave.cd, run.stats);
+export const sandeCooldown = (run) => cooldown(PLAYER.sande.cd, run.stats);
+export const sandeDuration = (run) => PLAYER.sande.duration + (run.stats.sandeTime ?? 0);
+
+// ctx: { run, player, mobs, damageMob(m, dmg, opts), fx:{wave(x,y,z,r,power), sandeOn(), sandeOff()}, setWorldScale(s) }
+export function tickSkills(sk, dt, input, ctx) {
+  const { run } = ctx;
+  const free = (run.noCdT ?? 0) > 0;                         // Unholy Frenzy: elite kill → no cooldowns
+  const auto = (run.stats.cursed_heresy ?? 0) > 0;           // Heretic's Pact: skills fire themselves
+  sk.waveCd = free ? 0 : Math.max(0, sk.waveCd - dt);
+  if (sk.sandeT <= 0) sk.sandeCd = free ? 0 : Math.max(0, sk.sandeCd - dt);
+
+  if ((input.wave || auto) && sk.waveCd <= 0) {
+    castWave(ctx, 1);
+    sk.waveCd = waveCooldown(run);
+    for (let i = 1; i <= (run.stats.waveEcho ?? 0); i++) sk.echoes.push({ t: 0.5 * i, power: 0.5 });
+  }
+  for (let i = sk.echoes.length - 1; i >= 0; i--) if ((sk.echoes[i].t -= dt) <= 0) { castWave(ctx, sk.echoes[i].power); sk.echoes.splice(i, 1); }
+
+  if ((input.sande || (auto && sk.sandeT <= 0)) && sk.sandeCd <= 0 && sk.sandeT <= 0) {
+    sk.sandeT = sk.sandeMax = sandeDuration(run);
+    ctx.setWorldScale(1 - PLAYER.sande.slow); ctx.fx?.sandeOn?.();
+  }
+  if (sk.sandeT > 0) {
+    sk.sandeT -= dt;
+    if (sk.sandeT <= 0) { sk.sandeT = 0; sk.sandeCd = sandeCooldown(run); ctx.setWorldScale(1); ctx.fx?.sandeOff?.(); }
+  }
+}
+
+// Vampiric Wave: damages everything in radius and heals 2% max HP per enemy hit.
+export function castWave(ctx, power) {
+  const { run, player, mobs } = ctx;
+  const R = waveRadius(run), dmg = WAVE_BASE_DMG * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0)) * power;
+  let hits = 0;
+  for (const m of mobs.near(player.x, player.z, R + 2)) {
+    if (m.state === 'dead' || m.state === 'spawn') continue;
+    if (Math.hypot(m.x - player.x, m.z - player.z) > R + m.radius || Math.abs(m.y - player.y) > 6) continue;
+    ctx.damageMob(m, dmg, { proc: 0.5, x: m.x, y: m.y + m.height * 0.6, z: m.z, wave: true });
+    hits++;
+  }
+  if (hits) heal(run, maxHp(run) * PLAYER.wave.healPerHitPct * hits * power);
+  ctx.fx?.wave?.(player.x, player.y, player.z, R, power);
+  return hits;
+}

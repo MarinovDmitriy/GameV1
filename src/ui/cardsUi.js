@@ -27,7 +27,7 @@ const ICON = { slotDmg1: 'Ⅰ', slotDmg2: 'Ⅱ', slotDmg3: 'Ⅲ', cdr: '⧗', da
   dmgVsHealthy: '⚔', dmgClose: '⌖', bleedChance: '✟', chainChance: 'ϟ', killBlast: '✹', bombChance: '✦', barrierOnKill: '⬡', block: '⛉',
   stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', healMul: '⚲' };
 
-const fmtVal = (card, v) => card.fmt.replace('{p}', `${+(v * 100).toFixed(1)}%`).replace('{n}', `${v}`);
+export const fmtVal = (card, v) => card.fmt.replace('{p}', `${+(v * 100).toFixed(1)}%`).replace('{n}', `${v}`);
 
 export function makeCardsUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);

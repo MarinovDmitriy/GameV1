@@ -5,11 +5,11 @@ const MAX = 360, BASE_MAGNET = 4.5, PICK = 0.9, HOME_AFTER = 2.5;   // RoR-style
 
 export function makeOrbs(scene) {
   const list = Array.from({ length: MAX }, () => ({ active: false }));
-  const geo = new THREE.OctahedronGeometry(0.3, 0);
+  const geo = new THREE.OctahedronGeometry(0.26, 0);
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), MAX);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   mesh.frustumCulled = false; scene.add(mesh);
-  const halo = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MAX);
+  const halo = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MAX);
   halo.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); halo.frustumCulled = false; scene.add(halo);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   let t = 0;

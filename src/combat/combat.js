@@ -5,6 +5,7 @@ import { rayBlocked } from '../world/collision.js';
 import { rayMob } from '../enemies/mobs.js';
 import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
+import { absorb } from '../enemies/affixes.js';
 
 const DEG = Math.PI / 180;
 
@@ -77,6 +78,7 @@ function fireOnce(cb, w, ctx) {
     }
   } else if (w.kind === 'cone') {
     const cos = Math.cos((w.coneDeg / 2) * DEG);
+    ctx.fx?.flame?.(d, w.range, w.coneDeg);
     for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
       const mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, L = Math.hypot(mx, my, mz);
       if (L > w.range + m.radius || (mx * d[0] + my * d[1] + mz * d[2]) / L < cos) continue;
@@ -96,6 +98,18 @@ function fireOnce(cb, w, ctx) {
       damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true;
     }
     ctx.fx?.slash?.(hitAny);
+    if (w.wave) {   // Wave Blade: every swing also throws a hitscan crescent forward
+      const W = w.wave, half = W.width / 2;
+      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+        const mx = m.x - eye.x, mz = m.z - eye.z, along = mx * fx + mz * fz;
+        if (along < 0 || along > W.range + m.radius) continue;
+        if (Math.abs(mx * -fz + mz * fx) > half + m.radius || Math.abs(m.y + m.height * 0.5 - eye.y) > m.height * 0.5 + 1.5) continue;
+        if (rayBlocked(world, eye.x, eye.y, eye.z, fx, 0, fz, along) < along - m.radius) continue;
+        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        damageMob(ctx, m, dmg * W.dmg * targetMul(run, m, along), { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+      }
+      ctx.fx?.crescent?.(fx, fz, W.range, W.width);
+    }
   }
 }
 
@@ -111,6 +125,7 @@ function splash(ctx, x, y, z, r, dmg, except) {
 export function damageMob(ctx, m, dmg, opts = {}) {
   if (!m.active || m.state === 'dead' || dmg <= 0) return;
   const { run, rng } = ctx;
+  dmg = absorb(m, dmg);   // Stormbound shield, Hallowed ward
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t;
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
   ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
@@ -122,6 +137,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
     if (s.chainChance && rng.next() < s.chainChance * proc) chain(ctx, m, dmg * 0.8);
     if (s.bombChance && rng.next() < s.bombChance * proc) ctx.later?.(1.4, () => { if (m.active && m.state !== 'dead') splash(ctx, m.x, m.y + 1, m.z, 3, baseHit * 1.8, null); });
     if (s.hitBlast) splash(ctx, opts.x ?? m.x, opts.y ?? m.y + 1, opts.z ?? m.z, 4, dmg * s.hitBlast, m);
+    if (s.spearChance && !opts.seeker && rng.next() < s.spearChance * proc) ctx.later?.(0.12, () => seeker(ctx, m, baseHit * 3, 0x7fe8ff));
   }
   if (m.elite && s.execute && m.hp / m.maxHp < s.execute) m.hp = 0;
   if (m.hp <= 0) {
@@ -131,8 +147,24 @@ export function damageMob(ctx, m, dmg, opts = {}) {
     if (s.barrierOnKill) run.barrier = Math.min(maxHp(run), run.barrier + s.barrierOnKill);
     if (s.killMaxHp && run.chaliceHp < s.killMaxHp) { run.chaliceHp++; run.hp++; }
     if (s.killBlast) ctx.later?.(0, () => splash(ctx, m.x, m.y + 1, m.z, 4, (opts.weapon?.dmg ?? 20) * playerDmgMul(run.level) * s.killBlast, m));
+    const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
+    for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
+    if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
+    if (m.elite) { run.elites++; if (s.eliteNoCd) run.noCdT = Math.max(run.noCdT, s.eliteNoCd); }               // Unholy Frenzy
     ctx.onKill(m);
   }
+}
+
+// Homing projectile, resolved instantly as a hit on the nearest living enemy (no ballistics) + a visible streak.
+export function seeker(ctx, from, dmg, color) {
+  let best = null, bd = 30;
+  for (const o of ctx.mobs.near(from.x, from.z, 30)) {
+    if (o.state === 'dead' || o.state === 'spawn') continue;
+    const d = Math.hypot(o.x - from.x, o.z - from.z); if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return;
+  ctx.fx?.zap?.(from.x, from.y + (from.height ?? 1) * 0.7, from.z, best.x, best.y + best.height * 0.6, best.z, color);
+  damageMob(ctx, best, dmg, { proc: 0, seeker: true, x: best.x, y: best.y + 1, z: best.z });
 }
 
 function chain(ctx, from, dmg) {
@@ -150,4 +182,6 @@ export const IMPLEMENTED_CARDS = new Set([
   'slot1', 'slot2', 'slot3', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
   'lantern', 'charm', 'boneward', 'saintward', 'moss', 'whip', 'feather', 'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
+  'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
+  'halo', 'shroud', 'rot', 'heresy',   // cursed ('eclipse' needs the Bell — stage 4)
 ]);

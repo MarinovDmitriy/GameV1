@@ -44,6 +44,9 @@ await page.evaluate(({ GOD }) => {
     // strafe in circles so we don't just stand there
     window.__pad.axes = [Math.sin(t / 25), Math.cos(t / 25) * 0.6, 0, 0];
     if (t % 70 === 0) window.__btn(0, true); else if (t % 70 === 3) window.__btn(0, false);   // jump now and then
+    if (t % 90 === 20) window.__btn(5, true); else if (t % 90 === 24) window.__btn(5, false);  // R1: Vampiric Wave
+    if (t % 600 === 300) { window.__btn(4, true); window.__btn(5, true); } else if (t % 600 === 305) { window.__btn(4, false); window.__btn(5, false); }  // L1+R1: Sandevistan
+    if (t % 45 === 0) { window.__btn(3, true); } else if (t % 45 === 2) window.__btn(3, false);   // △ cycle slots now and then
   }, 33);
   G.events?.on?.('state', () => {});
 }, { GOD });
@@ -57,6 +60,21 @@ while (Date.now() - t0 < SECS * 1000) {
 }
 const bot = await page.evaluate(() => window.__bot);
 console.log('BOT', JSON.stringify(bot));
+// skills + reliquary flow
+const sk = await page.evaluate(() => ({ wave: window.__SAYO.skills.waveCd, sande: window.__SAYO.skills.sandeCd + window.__SAYO.skills.sandeT, elites: window.__SAYO.run.elites, slow: window.__SAYO.loop.worldScale }));
+console.log('SKILLS', JSON.stringify(sk));
+await page.evaluate(() => { const G = window.__SAYO; window.__bot.frozen = true; window.__btn(7, false); if (G.fsm.state === 'gameover') G.startRun(); G.run.hp = 1e5; G.spawnChest(G.player.x + 1, G.player.z); });
+await page.waitForTimeout(800);
+await page.evaluate(() => window.__btn(2, true)); await page.waitForTimeout(150); await page.evaluate(() => window.__btn(2, false));
+await page.waitForTimeout(1200);
+const sp1 = await page.evaluate(() => window.__SAYO.fsm.state);
+await page.screenshot({ path: 'tests/out/play-spin.png' });
+await page.waitForTimeout(2500);
+await page.evaluate(() => window.__btn(0, true)); await page.waitForTimeout(150); await page.evaluate(() => window.__btn(0, false));
+await page.waitForTimeout(600);
+const sp2 = await page.evaluate(() => ({ st: window.__SAYO.fsm.state, loadout: window.__SAYO.run.loadout, picks: window.__SAYO.run.picks.length, chests: window.__SAYO.run.chests }));
+console.log('SPIN', sp1, JSON.stringify(sp2));
+await page.evaluate(() => { window.__bot.frozen = false; });
 // screenshots: lineup of mobs ~12-20 m ahead (world frozen), then the level-up card screen
 await page.setViewportSize({ width: 1280, height: 720 });
 await page.evaluate(() => { const G = window.__SAYO; if (G.fsm.state === 'gameover') G.startRun(); });

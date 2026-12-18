@@ -27,7 +27,8 @@ export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 
     used.add(c.id); offer.push(c);
   }
   if (cursed && !boss && rng.next() < RARITY.cursedChance) {
-    const c = rng.pick(CURSED); offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
+    const pool = allowed ? CURSED.filter((k) => allowed.has(k.id)) : CURSED;
+    const c = pool.length ? rng.pick(pool) : null; if (c) offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
   }
   return offer;
 }

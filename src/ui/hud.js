@@ -29,18 +29,18 @@ const CSS = `
 #hud .bar .seg{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(0,0,0,.55) 14px 16px)}
 #hud .xp{height:4px;background:rgba(46,230,214,.12);border:1px solid rgba(46,230,214,.35);position:relative;width:calc(100% - 9px)}
 #hud .xp .f{height:100%;width:0;background:linear-gradient(90deg,#14a8a0,#2ee6d6);box-shadow:0 0 8px #2ee6d6}
-#hud .slots{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end}
-#hud .sl{min-width:118px;padding:6px 12px 8px;background:rgba(10,8,14,.6);border:1px solid rgba(255,255,255,.15);transform:skewX(-14deg);opacity:.55}
+#hud .slots{position:absolute;left:50%;bottom:22px;transform:translateX(-62%);display:flex;gap:clamp(4px,.8vw,10px);align-items:flex-end}
+#hud .sl{min-width:clamp(64px,9.5vw,118px);padding:clamp(3px,.8vh,6px) clamp(6px,1vw,12px) clamp(4px,1vh,8px);background:rgba(10,8,14,.6);border:1px solid rgba(255,255,255,.15);transform:skewX(-14deg);opacity:.55}
 #hud .sl.on{opacity:1;border-color:#e23a44;box-shadow:inset 0 -3px 0 #e23a44,0 0 14px rgba(226,58,68,.35)}
 #hud .sl.empty{opacity:.25}
 #hud .sl .n{font-size:10px;letter-spacing:.3em;color:#e8b75a;transform:skewX(14deg)}
-#hud .sl .w{font-size:14px;letter-spacing:.14em;transform:skewX(14deg);white-space:nowrap}
+#hud .sl .w{font-size:clamp(10px,1.15vw,14px);letter-spacing:.14em;transform:skewX(14deg);white-space:nowrap}
 #hud .sl .ramp{height:3px;margin-top:5px;background:rgba(255,255,255,.12)}
 #hud .sl .ramp i{display:block;height:100%;width:0;background:#ffb02e;box-shadow:0 0 6px #ffb02e}
-#hud .skills{position:absolute;right:34px;bottom:30px;display:flex;gap:10px}
-#hud .sk{width:54px;height:54px;border:1px solid rgba(255,255,255,.25);background:rgba(10,8,14,.55);position:relative;transform:skewX(-8deg);overflow:hidden}
+#hud .skills{position:absolute;right:clamp(10px,2.6vw,34px);bottom:clamp(14px,3.5vh,30px);display:flex;gap:clamp(5px,.8vw,10px)}
+#hud .sk{width:clamp(40px,4.2vw,58px);height:clamp(40px,4.2vw,58px);border:1px solid rgba(255,255,255,.25);background:rgba(10,8,14,.55);position:relative;transform:skewX(-8deg);overflow:hidden}
 #hud .sk .fill{position:absolute;left:0;right:0;bottom:0;background:rgba(226,58,68,.35)}
-#hud .sk .lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font-size:11px;letter-spacing:.1em;transform:skewX(8deg)}
+#hud .sk .lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font-size:clamp(9px,.85vw,11px);letter-spacing:.1em;transform:skewX(8deg)}
 #hud .sk .pips{position:absolute;left:4px;right:4px;top:4px;display:flex;gap:3px}
 #hud .sk .pip{flex:1;height:4px;background:#e23a44;box-shadow:0 0 6px #e23a44}
 #hud .sk .pip.off{background:rgba(255,255,255,.15);box-shadow:none}
@@ -54,6 +54,21 @@ const CSS = `
 #hud .kills{position:absolute;left:32px;top:80px;font-size:12px;letter-spacing:.2em;opacity:.75}
 #hud .dn{position:absolute;font-weight:700;font-size:16px;transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#fff;-webkit-text-stroke:1px rgba(0,0,0,.6)}
 #hud .dn.crit{color:#ffb02e;font-size:19px}
+#hud .sk .key{position:absolute;right:4px;bottom:3px;font-size:9px;opacity:.6;letter-spacing:.05em;transform:skewX(8deg)}
+#hud .sk.ready{border-color:rgba(255,255,255,.55)}
+#hud .sk.live{border-color:#5ad0ff;box-shadow:0 0 16px rgba(90,208,255,.6)}
+#hud .sk .cdn{position:absolute;left:0;right:0;top:56%;text-align:center;font-size:10px;opacity:.8;transform:skewX(8deg)}
+#hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:7px 18px;font-size:13px;letter-spacing:.22em;color:#ffd77a;
+  background:rgba(10,8,14,.7);border:1px solid rgba(255,190,80,.6);clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);opacity:0;transition:opacity .15s}
+#hud .prompt.on{opacity:1}
+#hud .sande{position:absolute;inset:0;opacity:0;transition:opacity .25s;mix-blend-mode:screen;
+  background:radial-gradient(ellipse at center,rgba(20,90,200,.05) 35%,rgba(40,140,255,.42)),repeating-linear-gradient(0deg,rgba(120,200,255,.06) 0 2px,transparent 2px 5px)}
+#hud .sande svg{position:absolute;right:3vw;top:16vh;width:16vh;height:16vh;opacity:.32;filter:drop-shadow(0 0 12px #5ad0ff)}
+#hud .sande .bar{position:absolute;left:50%;bottom:clamp(70px,15vh,110px);width:22vw;height:3px;transform:translateX(-50%);background:rgba(90,208,255,.2);border:none;clip-path:none;overflow:visible}
+#hud .sande .bar i{display:block;height:100%;background:#5ad0ff;box-shadow:0 0 10px #5ad0ff}
+#hud .elite{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:12px;letter-spacing:.3em;opacity:0;transition:opacity .2s;text-align:center}
+#hud .elite .eb{width:26vw;height:5px;margin-top:5px;background:rgba(255,255,255,.12)}
+#hud .elite .eb i{display:block;height:100%}
 #hud .dbg{position:absolute;left:10px;top:104px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
@@ -67,13 +82,18 @@ export function makeHud(root) {
   <div class="diff"><div class="time">00:00</div><div class="lab">DUSK</div><div class="track">${LABELS.map(() => '<i></i>').join('')}</div><div class="sub"></div></div>
   <div class="hp"><div class="lvp"><span class="lv">1</span><small>LV</small></div><div class="col"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
   <div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
-  <div class="skills"><div class="sk" id="sk-dash"><div class="fill"></div><div class="pips"></div><div class="lbl">DASH</div></div></div>
+  <div class="skills">${['dash', 'wave', 'sande'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div>
+  <div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
+  <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
   root.appendChild(el);
   const $ = (q) => el.querySelector(q);
   const dash = $('#sk-dash'), dfill = dash.querySelector('.fill'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
   const hpF = $('.hp .f'), hpLag = $('.hp .lag'), hpB = $('.hp .b'), hpV = $('.hp .v'), lvEl = $('.hp .lv'), xpF = $('.xp .f');
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .track i')], subEl = $('.diff .sub');
+  const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
+  const eliteEl = $('.elite'), eliteName = $('.elite .en'), eliteBar = $('.elite .eb i');
+  let lastPrompt = '', lastKeys = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills');
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
@@ -103,6 +123,24 @@ export function makeHud(root) {
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
       dfill.style.height = d.charges < d.max ? `${100 * Math.max(0, d.cd) / g.dashCd}%` : '0%';
+      // wave / sandevistan
+      if (g.skills) {
+        for (const k of ['wave', 'sande']) {
+          const sk = g.skills[k], e = skEl[k];
+          e.querySelector('.fill').style.height = `${Math.min(1, sk.k) * 100}%`;
+          e.querySelector('.cdn').textContent = sk.cd > 0.05 ? sk.cd.toFixed(sk.cd < 3 ? 1 : 0) : '';
+          e.classList.toggle('ready', sk.cd <= 0 && !sk.live); e.classList.toggle('live', !!sk.live);
+        }
+        const keys = g.pad ? 'L1×2|R1|L1+R1' : 'SHIFT|E|Q';
+        if (keys !== lastKeys) { const ks = keys.split('|'); ['dash', 'wave', 'sande'].forEach((k, i) => { $('#sk-' + k + ' .key').textContent = ks[i]; }); lastKeys = keys; }
+        sandeEl.style.opacity = g.skills.sande.live ? 1 : 0;
+        if (g.skills.sande.live) sandeBar.style.width = `${g.skills.sande.left * 100}%`;
+      }
+      const pr = g.prompt ?? '';
+      if (pr !== lastPrompt) { promptEl.textContent = pr; promptEl.classList.toggle('on', !!pr); lastPrompt = pr; }
+      // nearest elite / boss bar under the timer area
+      if (g.elite) { eliteEl.style.opacity = 1; eliteName.textContent = g.elite.name; eliteName.style.color = g.elite.color; eliteBar.style.background = g.elite.color; eliteBar.style.width = `${Math.max(0, g.elite.k) * 100}%`; }
+      else eliteEl.style.opacity = 0;
       // hp / barrier
       const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);
       hpF.style.width = `${hpk * 100}%`; hpLag.style.width = `${lagHp * 100}%`; hpB.style.width = `${Math.min(1, run.barrier / g.maxHp) * 100}%`;

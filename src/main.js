@@ -23,16 +23,27 @@ import { makeDirector, tickDirector } from './enemies/director.js';
 import { makeCombat, tickCombat, damageMob, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeFx } from './combat/fx.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
-import { makeCardsUi } from './ui/cardsUi.js';
+import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
+import { makeSpinUi } from './ui/spinUi.js';
+import { makeReliquaries } from './world/reliquary3d.js';
+import { chestChance, spin } from './progression/reliquary.js';
+import { rollCard } from './progression/cards.js';
+import { makeSkills, tickSkills, waveCooldown, sandeCooldown } from './combat/skills.js';
+import { aimAssist } from './combat/aimAssist.js';
+import { seeker } from './combat/combat.js';
+import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
+import { AFFIXES, MOBS } from './data/enemies.js';
+import { groundAt } from './world/collision.js';
+import { playerDmgMul } from './progression/xp.js';
 import { ARENA } from './world/arena.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.2.0 — stage 2';
+const VERSION = '0.3.0 — stage 3';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
 const SETTINGS_KEY = 'lastbell.settings.v1';
-const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, aimAssist: 1, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 // ---------- fullscreen. Browsers only allow it from a tap/click/key (a gamepad press does not count),
@@ -83,6 +94,8 @@ const stats = {};
 const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
+let skills = makeSkills(), ghosts = [], aimTarget = null;
+const affixes = makeAffixes(), reliq = makeReliquaries(scene);
 const tmpV = new THREE.Vector3();
 let hud = null;
 const applySettings = () => {
@@ -98,6 +111,7 @@ const ui = document.getElementById('ui');
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
 const cards = makeCardsUi(ui);
+const spinUi = makeSpinUi(ui);
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
@@ -128,6 +142,7 @@ menus.define('settings', {
     { label: 'Brightness', values: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 2], get: () => settings.brightness ?? 1, set: (v) => { settings.brightness = v; applyBrightness(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Aim Assist (gamepad)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
     { label: 'Crosshair Color', values: Object.keys(XH_COLORS), get: () => settings.xhColor, set: (v) => { settings.xhColor = v; applySettings(); saveSettings(); }, format: (v) => `<span style="color:${XH_COLORS[v]}">■</span> ${XH_COLOR_NAMES[v]}` },
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
@@ -148,8 +163,8 @@ const fmtT = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Mat
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${Math.round(n)}`);
 
 events.on('state', ({ prev, next }) => {
-  hud.show(next === S.PLAYING || next === S.LEVELUP);
-  if (next === S.LEVELUP || next === S.GAMEOVER) document.exitPointerLock?.();
+  hud.show(next === S.PLAYING || next === S.LEVELUP || next === S.SPIN);
+  if (next === S.LEVELUP || next === S.GAMEOVER || next === S.SPIN) document.exitPointerLock?.();
   if (next === S.GAMEOVER) {
     overMenu.sub = `SURVIVED ${fmtT(run.t)} · LEVEL ${run.level} · ${run.kills} SLAIN · TOP HIT ${fmtN(run.topHit)} · ${label(run.C).toUpperCase()}`;
     menus.open('gameover');
@@ -180,7 +195,7 @@ function showControls(on) {
   ctrlEl.innerHTML = `<h2>CONTROLS</h2><table style="border-collapse:collapse;font-size:clamp(11px,2.3vh,15px);letter-spacing:.08em">
     <tr style="opacity:.5"><td style="padding:4px 22px"></td><td style="padding:4px 22px;${pad ? 'color:#e8b75a;opacity:1' : ''}">GAMEPAD</td><td style="padding:4px 22px;${!pad ? 'color:#e8b75a;opacity:1' : ''}">KEYBOARD + MOUSE</td></tr>
     ${CTRL.map(([a, g, k]) => `<tr style="border-top:1px solid rgba(255,255,255,.08)"><td style="padding:clamp(2px,.8vh,6px) 22px;color:#bdb3a6">${a.toUpperCase()}</td><td style="padding:0 22px;${pad ? 'color:#fff' : 'opacity:.45'}">${g}</td><td style="padding:0 22px;${!pad ? 'color:#fff' : 'opacity:.45'}">${k}</td></tr>`).join('')}
-  </table><div class="hint">○ / Esc — back · Skills marked here unlock in later stages</div>`;
+  </table><div class="hint">○ / Esc — back</div>`;
 }
 ctrlEl.onclick = () => showControls(false);
 
@@ -189,14 +204,15 @@ function startRun() {
   for (const k in stats) delete stats[k];
   run = makeRun(); rng = makeRng(run.seed); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); vm.equip(run.loadout[run.slot]);
+  skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   simTime = 0; loop.worldScale = 1;
   fsm.go(S.PLAYING);
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
+const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => id !== 'slot3' || run.loadout[3]));
 function offerCard() {
-  const allowed = new Set([...IMPLEMENTED_CARDS].filter((id) => id !== 'slot3' || run.loadout[3]));
-  const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed, cursed: false });
+  const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true });
   cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id); levelUp(run);
     if (run.pendingLevels > 0) offerCard(); else fsm.go(S.PLAYING);
@@ -217,22 +233,55 @@ const combatFx = {
   slash(hit) { if (hit) hud.hitmarker(false); },
   damage(m, dmg, crit, dot) { hud.damage(m, dmg, crit); if (!dot) hud.hitmarker(false); },
   blast(x, y, z, r, c) { fx.blast(x, y, z, r, c); },
-  zap(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0x8fd8ff, 0.15); },
+  zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
+  flame(d, range) {
+    camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV);
+    for (let i = 0; i < 5; i++) {
+      const sp = range * (2.2 + Math.random()), j = 0.22;
+      fx.emit(tmpV.x, tmpV.y, tmpV.z, (d[0] + (Math.random() - 0.5) * j) * sp, (d[1] + (Math.random() - 0.5) * j) * sp + 0.6, (d[2] + (Math.random() - 0.5) * j) * sp,
+        0.25, Math.random() < 0.3 ? 0xffd060 : 0xff5a10, 0.38, { grow: 4, drag: 2.5, a: 0.75 });
+    }
+  },
+  crescent(fx0, fz0, range, width) {
+    const e = eyePos;
+    for (let i = -6; i <= 6; i++) {
+      const o = (i / 6) * width * 0.5, bx = e.x + fz0 * -o, bz = e.z + fx0 * o;
+      fx.emit(bx + fx0 * 1.2, e.y - 0.3, bz + fz0 * 1.2, fx0 * range * 3, 0, fz0 * range * 3, 0.18, 0x9fdcff, 0.33, { drag: 0.5, a: 0.9 });
+    }
+  },
+};
+const skillFx = {
+  wave(x, y, z, R, power) {
+    fx.ring(x, y + 0.15, z, 1.2, power < 1 ? 0x8a1028 : 0xff2a48, 0.5, R / 1.2 - 1);
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; fx.emit(x, y + 0.6, z, Math.cos(a) * R * 2, 0.5, Math.sin(a) * R * 2, 0.3, 0xff3050, 0.45, { drag: 1.5, a: 0.8 }); }
+  },
+  sandeOn() { player.fovKick = 10; },
+  sandeOff() {},
 };
 const eyePos = { x: 0, y: 0, z: 0 };
 const combatCtx = {
   get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx,
   later: (t, fn) => later.push({ t, fn }),
+  spawnGhost(x, y, z) { if (ghosts.length < 8) ghosts.push({ x, y, z, t: 15, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
     hud.hitmarker(true);
+    if (m.affix) onEliteDeath(affixes, m);
+    if (rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0)) spawnChest(m.x, m.z);
     fx.puff(m.x, m.y, m.z, m.height, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8);
     orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
   },
 };
+function hurtPlayer(dmg) {
+  const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
+  if (taken > 0) hud.hurt(taken, maxHp(run));
+  return taken;
+}
+const affixCtx = { get run() { return run; }, get player() { return player; }, mobs, fx, hurtPlayer };
 const mobEvents = {
   onHitPlayer(m, dmg) {
-    const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
-    if (taken > 0) hud.hurt(taken, maxHp(run));
+    if (player.dash.iframes > 0) return;
+    hurtPlayer(dmg);
+    if (m.affix) onElitHitPlayer(affixes, m, affixCtx);
   },
   beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); },
   slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); },
@@ -243,28 +292,92 @@ const mobCtx = {
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),
 };
 const dirCtx = {
-  alive: () => mobs.alive, elitesEnabled: false, world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
-  spawn: (type, x, z, opts) => { const m = mobs.spawn(type, x, z, run, rng, opts); if (m) fx.puff(x, 0, z, 1.2, 0x5a2a6a); },
+  alive: () => mobs.alive, elitesEnabled: true, world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
+  spawn: (type, x, z, opts) => {
+    const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
+    if (opts.elite) assignAffix(m, opts.elite, rng);
+    fx.puff(x, 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
+  },
+};
+const skillCtx = {
+  get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
+  damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
+  setWorldScale: (k) => { loop.worldScale = k; },
 };
 
+// ---------- Reliquary 777
+function spawnChest(x, z) {
+  const c = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, x)), d = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, z));
+  reliq.spawn(c, groundAt(arena.world, c, d, 0.7, 20), d, rng.range(0, Math.PI * 2));
+}
+function openChest(chest) {
+  reliq.open(chest); run.chests++;
+  const r = spin(rng, run.stage, false, run.loadout), w = WEAPONS[r.weapon];
+  const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
+  if (r.equip) {
+    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.equip(r.weapon);
+  } else {
+    const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
+    applyCard(run.stats, run.stacks, c); run.picks.push(c.id);
+    result.consolation = { name: c.name, rarity: c.rarity, desc: fmtVal(c.card, c.value) };
+  }
+  fsm.go(S.SPIN);
+  spinUi.show(result, () => fsm.go(S.PLAYING));
+}
+function tickGhosts(dt) {
+  const base = 30 * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0));
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i]; g.t -= dt; g.a += dt * 1.3;
+    if (g.t <= 0) { fx.puff(g.x, g.y - 0.5, g.z, 1, 0x9fe8ff); ghosts.splice(i, 1); continue; }
+    const tx = player.x + Math.cos(g.a + i) * 2.2, tz = player.z + Math.sin(g.a + i) * 2.2, ty = player.y + 2.4 + Math.sin(g.a * 2) * 0.3;
+    g.x += (tx - g.x) * Math.min(1, dt * 3); g.y += (ty - g.y) * Math.min(1, dt * 3); g.z += (tz - g.z) * Math.min(1, dt * 3);
+    fx.emit(g.x, g.y, g.z, 0, 0.3, 0, 0.45, 0x9fe8ff, 0.12, { a: 0.7 });
+    if ((g.cd -= dt) <= 0) { g.cd = 0.8; seeker(combatCtx, { x: g.x, y: g.y - 0.7, z: g.z, height: 1 }, base, 0x9fe8ff); }
+  }
+}
+function eliteInView() {
+  if (aimTarget?.elite && aimTarget.state !== 'dead') return aimTarget;
+  let best = null, bk = 0.97;
+  const fx0 = -Math.sin(player.yaw), fz0 = -Math.cos(player.yaw);
+  for (const m of mobs.list) {
+    if (!m.active || !m.elite || m.state === 'dead') continue;
+    const dx = m.x - player.x, dz = m.z - player.z, L = Math.hypot(dx, dz); if (L > 40) continue;
+    const k = (dx * fx0 + dz * fz0) / L; if (k > bk) { bk = k; best = m; }
+  }
+  return best;
+}
+
+let promptText = '';
 function simulate(dt, wdt, inp) {
   tickRun(run, wdt);
   // player (real time; Sandevistan later slows only the world)
   const standing = Math.hypot(inp.move[0], inp.move[1]) < 0.1;
   stats.movePct = moveBonus(run); stats.dashCharges = run.stats.dashCharges ?? 0; stats.extraJumps = run.stats.extraJumps ?? 0;
+  if ((run.noCdT ?? 0) > 0) player.dash.charges = player.dash.max;
   updatePlayer(player, inp, arena.world, dt, stats, dashCooldownMul(run));
   passives(run, dt, standing);
+  eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
+  aimTarget = inp.mode === 'gamepad'
+    ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire)
+    : null;
+  tickSkills(skills, dt, inp, skillCtx);
   // combat from the eye
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
   tickCombat(combat, dt, inp, combatCtx);
-  if (run.loadout[run.slot] !== prevId) vm.equip(run.loadout[run.slot]);
+  if (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot]);
   // world
   dirCtx.yaw = player.yaw;
   tickDirector(director, wdt, run, rng, dirCtx);
   mobs.update(wdt, mobCtx);
   for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') fx.aimLine(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, Math.min(1, m.t / 0.95));
+  tickAffixes(affixes, wdt, affixCtx);
+  tickGhosts(wdt);
+  reliq.update(dt);
+  const chest = reliq.nearest(player.x, player.z, 2.6);
+  promptText = chest ? (inp.mode === 'gamepad' ? '□  OPEN RELIQUARY' : 'F  OPEN RELIQUARY') : '';
+  if (chest && inp.interact && fsm.state === S.PLAYING) { openChest(chest); return; }
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= wdt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
   const xp = orbs.update(wdt, player, run.stats.magnet ?? 0);
   if (xp > 0) addXp(run, xp);
@@ -299,6 +412,7 @@ const loop = makeLoop({
     }
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (fsm.state === S.LEVELUP) { cards.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
+    if (fsm.state === S.SPIN) { reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
     if (fsm.simulating) {
@@ -313,19 +427,24 @@ const loop = makeLoop({
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
     const live = fsm.state !== S.TITLE;
-    if (fsm.simulating || fsm.state === S.LEVELUP) { mobRender.update(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
-      label: label(run.C), labelIdx: labelIndex(run.C), rampK: w ? combat.rampIdx / magSize(run, w) : 0, weapons: WEAPONS,
-      project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 }; },
+      label: label(run.C), labelIdx: labelIndex(run.C), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '',
+      skills: {
+        wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
+        sande: { cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
+      },
+      elite: (() => { const e = eliteInView(); return e ? { name: `${AFFIXES[e.affix]?.name ?? 'Elite'} ${MOBS[e.type].name}`.toUpperCase(), color: e.eliteColor, k: (e.hp + (e.shield ?? 0)) / (e.maxHp + (e.shieldMax ?? 0)) } : null; })(), rampK: w ? combat.rampIdx / magSize(run, w) : 0, weapons: WEAPONS,
+      project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95 }; },
       debugText: () => {
       const i = renderer.info.render;
       return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)}  ${renderer.domElement.width}x${renderer.domElement.height}`;
     } });
     renderer.info.reset(); renderer.clear();
     renderer.render(scene, camera);
-    if (live && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE)) {
+    if (live && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN)) {
       vm.update(dt, player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
       renderer.clearDepth(); renderer.render(vm.scene, vm.camera);
     }
@@ -334,4 +453,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

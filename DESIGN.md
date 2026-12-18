@@ -39,7 +39,7 @@ C(t, s) = (1 + 0.0506 · D · t_minutes) · 1.15^s
 | Juggernaut (tank) | 400 | 40 | 15 | start |
 | Warden (mini-boss) | 1500 | 200 | 5 | after boss #1 |
 
-**Elites** (if the director can afford it, 50% chance):
+**Elites** (if the director can afford it, 30% chance; the director spawns in waves every 3–5 s so credits pool):
 - Tier 1 — HP ×4, DMG ×2, cost ×6: **Ashen** (fire trail), **Stormbound** (shield + sticky bolts), **Rimebound** (slow on hit, frost burst on death)
 - Tier 2 (after boss #5, 30% chance) — HP ×18, DMG ×6, cost ×36: **Blighted** (healing −50%, spike urchins), **Hallowed** (makes nearby allies invisible)
 
@@ -134,7 +134,17 @@ Rarity per card shown: **White 62% / Blue 27% / Purple 9% / Gold 2%**. Boss pick
 - **Cursed** (Lunar analog, 4% chance to replace one offered card): Shattered Halo (Shaped Glass), Penitent's Shroud (Transcendence), Rotting Chalice (Corpsebloom), Heretic's Pact (Gesture of the Drowned), Eclipse Eye.
 - Note: the sim models the core stats only; proc cards will be re-balanced via in-game telemetry in Stage 3.
 
-## 8. Simulation results (Requiem, 400 runs)
+## 8. Simulation results (v0.3: wave director, K=10, elites 30%)
+
+| Difficulty | run length p10 / median / p90 | kills at death p10 / median / p90 |
+|---|---|---|
+| Vigil (D=1) | 118 / **142** / 164 min | 10 051 / **14 301** / 18 531 |
+| Requiem (D=2) | 72 / **99** / 122 min | 5 466 / **9 191** / 13 236 |
+| Damnation (D=3) | 39 / **73** / 98 min | 2 530 / **6 389** / 10 232 |
+
+Full table: `tools/report_requiem.txt`. Older v0.2 numbers below for reference.
+
+### v0.2 Simulation results (Requiem, 400 runs)
 
 **Run length:** p10 70 min · median **93 min** · p90 111 min
 **Kills at death:** p10 6 086 · median **10 384** · p90 15 514

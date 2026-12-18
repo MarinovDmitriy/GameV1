@@ -7,7 +7,7 @@ import { groundAt, pushOut } from '../world/collision.js';
 export const MAX_ALIVE = 260;
 
 export function makeDirector() {
-  return { credits: 0, next: null, spawned: 0 };
+  return { credits: 0, next: null, spawned: 0, wait: 0 };
 }
 
 export function creditRate(C) { return DIRECTOR.creditK * (1 + DIRECTOR.creditPerC * C); }
@@ -37,8 +37,11 @@ export function findSpawnPoint(rng, world, player, yaw, half) {
 // Advance the director; calls spawn(type, x, z, opts) for each spawn. Returns number spawned this tick.
 export function tickDirector(dir, dt, run, rng, ctx) {
   dir.credits += creditRate(run.C) * dt;
+  // RoR2-style waves every 3-5 s: same total credits, but they pool, so elites (x6 cost) become affordable as C grows.
+  if ((dir.wait -= dt) > 0) return 0;
+  dir.wait = rng.range(3, 5);
   let n = 0;
-  while (n < 6) {
+  while (n < 30) {
     if (!dir.next) dir.next = pickCard(rng, run.stage);
     const base = MOBS[dir.next].cost;
     if (dir.credits < base) break;

@@ -39,7 +39,7 @@ level-up cards (37 implemented), Game Over / restart, Cyberpunk-style vitals HUD
 brightness + fullscreen settings, PWA manifest. Checks: 27 unit tests, smoke, `node tests/play.mjs 60` auto-play bot (0 errors).
 Moved to Stage 3: aim assist, elites/affixes, Wave/Sandevistan, reliquary.
 
-## Stage 3 — Skills, economy, scaling
+## Stage 3 — Skills, economy, scaling ✅ (v0.3.0)
 - Vampiric Wave (R1), Sandevistan (L1+R1 chord, world timeScale 0.6), CD formulas + floor 30%
 - All cards from DESIGN (incl. Cursed tier), stacking rules, caps
 - Difficulty C(t,s), labels bar, monster level scaling, Elites T1/T2 with affixes
@@ -47,6 +47,13 @@ Moved to Stage 3: aim assist, elites/affixes, Wave/Sandevistan, reliquary.
 - T1–T4 weapons (placeholder models), Wave Blade waves, Victoria splash, flamethrower cone
 - GameOver → restart (full reset of pools/timers/timeScale)
 **Self-check:** unit tests mirror tools/sim.py numbers; in-game telemetry over a 20-min accelerated bot run vs sim tables (±20%).
+
+Done & verified: Vampiric Wave + Cathedral Echo, Sandevistan (0.6 world scale, blue/skull overlay), gamepad aim assist (soft pull, setting),
+elites with 5 affixes + elite HP bar, wave-based director (3-5 s), all cards except Eclipse Eye (needs the Bell), cursed cards in offers,
+Reliquary 777 chest (agent model) + reel UI, T1-T4 weapons incl. Wave Blade crescent and flamethrower fx.
+Checks: 35 unit tests, smoke, play bot (skills + chest flow), `node tools/headless-run.mjs 20` = real modules, no render:
+kills/level at 5/10/15/20 min within 13% of tools/sim.py (re-tuned: K=10, elites 30%, Requiem median 99 min / 9.1k kills).
+Finding: a non-dodging stationary bot dies at ~4 min, a kiting bot survives 40+ min with little damage → pressure must come from bosses (stage 4).
 
 ## Stage 4 — The Bell & 10 bosses
 - Bell spawn/ring/holdout/auto-ring, boss rewards (spin + purple/gold pick), stage counter

@@ -13,8 +13,8 @@ export const LABELS = [
   [1.0, 'Dusk'], [1.6, 'Nightfall'], [2.3, 'Vespers'], [3.2, 'Compline'], [4.3, 'Penance'],
   [5.8, 'Inquisition'], [7.8, 'THE BELL TOLLS'], [10.5, 'IT SEES YOU'], [14.0, 'NO ABSOLUTION'],
 ];
-export const DIRECTOR = { creditK: 8, creditPerC: 0.4, minSpawnRadius: 18, maxSpawnRadius: 45, frontConeDeg: 70 };
-export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.5 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
+export const DIRECTOR = { creditK: 10, creditPerC: 0.4, minSpawnRadius: 18, maxSpawnRadius: 45, frontConeDeg: 70 };
+export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 9600, cPer: 0.4 };
 export const SPIN_TABLES = {

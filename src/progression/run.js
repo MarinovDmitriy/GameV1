@@ -15,6 +15,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     loadout: { ...START_LOADOUT }, slot: 1,
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0,
     lastCombat: -99, lastHurt: -99,
+    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0,
   };
 }
 
@@ -25,7 +26,8 @@ export function tickRun(run, dt) {
 }
 
 export const maxHp = (run) =>
-  (PLAYER.baseHp + (run.stats.flatHp ?? 0)) * playerHpMul(run.level) * (1 + (run.stats.hpPct ?? 0)) + run.chaliceHp;
+  ((PLAYER.baseHp + (run.stats.flatHp ?? 0)) * playerHpMul(run.level) * (1 + (run.stats.hpPct ?? 0)) + run.chaliceHp)
+  * 0.5 ** (run.stats.cursed_halo ?? 0) * (run.stats.cursed_shroud ? 1.5 : 1);
 
 export function addXp(run, amount) {
   run.xp += amount * (1 + (run.stats.xpPct ?? 0));
@@ -77,9 +79,11 @@ export function hurt(run, raw, rng, invulnerable = false) {
   run.hp -= d; run.lastHurt = run.t;
   return d;
 }
-export function heal(run, amount) {
-  if (amount <= 0) return;
-  const mh = maxHp(run); amount *= 1 + (run.stats.healMul ?? 0);
+export function heal(run, amount, direct = false) {
+  if (amount <= 0 || (run.stats.cursed_shroud && !direct)) return;   // Penitent's Shroud: no healing at all
+  if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1);
+  if (run.stats.cursed_rot && !direct) { run.rotPool += amount * 2; return; }   // Rotting Chalice: x2, but over time
+  const mh = maxHp(run);
   const over = run.hp + amount - mh;
   run.hp = Math.min(mh, run.hp + amount);
   if (over > 0 && run.stats.overheal) run.barrier = Math.min(mh, run.barrier + over * run.stats.overheal);
@@ -87,11 +91,14 @@ export function heal(run, amount) {
 // Per-tick passive effects: regen, Grave Moss, barrier decay
 export function passives(run, dt, standingStill) {
   const s = run.stats;
+  run.slowT = Math.max(0, run.slowT - dt); run.blightT = Math.max(0, run.blightT - dt); run.noCdT = Math.max(0, run.noCdT - dt);
+  if (run.rotPool > 0) { const a = Math.min(run.rotPool, maxHp(run) * 0.1 * dt); run.rotPool -= a; heal(run, a, true); }
+  if (s.cursed_shroud && run.t - run.lastHurt > 2) heal(run, maxHp(run) * 0.15 * dt, true);   // shield-like fast regen
   if (s.regen) heal(run, s.regen * dt);
   if (s.stillHeal && standingStill) heal(run, maxHp(run) * s.stillHeal * dt);
   if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
 }
 export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
-export const moveBonus = (run) => (run.stats.movePct ?? 0) + (outOfCombat(run) ? (run.stats.oocMove ?? 0) : 0);
+export const moveBonus = (run) => (run.stats.movePct ?? 0) + (outOfCombat(run) ? (run.stats.oocMove ?? 0) : 0) - (run.slowT > 0 ? 0.5 : 0);
 export const dashCooldownMul = (run) => cooldown(1, run.stats);
 export { xpToNext };

@@ -12,7 +12,7 @@ LABELS=[(1,"Dusk"),(1.6,"Nightfall"),(2.3,"Vespers"),(3.2,"Compline"),(4.3,"Pena
         (5.8,"Inquisition"),(7.8,"THE BELL TOLLS"),(10.5,"IT SEES YOU"),(14,"NO ABSOLUTION")]
 def label(C): return [n for c,n in LABELS if C>=c][-1]
 # ---------------- director ----------------
-K = 8.0                                   # credits multiplier (horde game, RoR2 uses 0.75)
+K = 10.0                                  # credits multiplier (horde game, RoR2 uses 0.75)
 MOBS = {  # name: hp, cost, weight, min_stage
  'ghoul':(60,8,50,0),'acolyte':(45,12,30,0),'juggernaut':(400,40,15,0),'warden':(1500,200,5,1)}
 ELITE1=(4,6); ELITE2=(18,36)              # hp mult, cost mult (RoR2)
@@ -87,14 +87,16 @@ class Player:
         return False
 
 def run(seed):
-    random.seed(seed); p=Player(); t=0; stage=0; credits=0; nxt=None
+    random.seed(seed); p=Player(); t=0; stage=0; credits=0; nxt=None; next_wave=0
     alive=deque(); kills=0; xp=0; L=1; lvl_times=[]; chests=0; spins=[]; gold_seen=0
     next_bell=BELL_AVG*random.uniform(.75,1.3); boss_hp=0; snaps={}; dead=None; KS=[100,500,1000,2500,5000,7500,10000,15000]
     tsnap={}
     while t<TMAX:
         t+=1; C=coeff(t,stage); ml=mlevel(C); hpm=1+0.3*(ml-1)
         credits+=K*(1+0.4*C)
-        while True:
+        wave = t>=next_wave                                 # spawn waves every 3-5 s (src/enemies/director.js)
+        if wave: next_wave=t+random.uniform(3,5)
+        while wave:
             if nxt is None:
                 c=[(n,v) for n,v in MOBS.items() if stage>=v[3]]
                 nxt=random.choices([n for n,_ in c],[v[2] for _,v in c])[0]
@@ -102,7 +104,7 @@ def run(seed):
             if credits<cost: break
             m=1;cm=1
             if stage>=5 and credits>=cost*ELITE2[1] and random.random()<.3: m,cm=ELITE2
-            elif credits>=cost*ELITE1[1] and random.random()<.5: m,cm=ELITE1
+            elif credits>=cost*ELITE1[1] and random.random()<.3: m,cm=ELITE1
             credits-=cost*cm; alive.append([hp*m*hpm,cost*cm]); nxt=None
         # boss
         if t>=next_bell:
