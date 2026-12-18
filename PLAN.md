@@ -1,0 +1,67 @@
+# SaYo — Build Plan
+
+Rule: a stage is DONE only when every check in its **Self-check** passes
+(`npm run check` = build + unit tests + headless smoke test + screenshot review).
+Only then move on. Each stage = one commit (or more) on GitHub.
+
+Output: single self-contained `dist/index.html` (Three.js + all code + assets inlined).
+Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the player needs nothing.
+
+---
+
+## Stage 0 — Skeleton ✅ when:
+- [x] Folder structure, module stubs with interfaces, balance data from DESIGN.md
+- [x] `npm run build` → dist/index.html opens, renders a test scene
+- [x] `npm run check` passes (11 unit tests + smoke, zero console errors)
+
+## Stage 1 — Core: arena, light, input, movement
+- Gamepad (standard mapping, DualSense) + KB/M toggle in settings, radial deadzone 0.13 + remap, look curve power 2.0
+- Camera yaw/pitch (pitch clamp ±85°), head-bob
+- Movement, jump (✕ / Space), dash (double-tap L1 / Shift double-tap): 8 m, horizontal projection, i-frames, FOV kick, CD 5 s, charges
+- Capsule vs AABB/cylinder collisions, steps/ramps onto mounds and platforms
+- Procedural arena: walls, columns, mounds, platforms, vaulted fresco ceiling (canvas textures)
+- Lighting: dark ambient + fog, instanced torches with additive glow sprites, ≤ 4 dynamic lights
+- FSM: Title/PadWait → Playing → Pause → Settings
+**Self-check:** unit tests for deadzone/curve/dash-tap detector; smoke: scripted virtual gamepad walks, jumps, dashes (position changes as expected, no wall clipping); screenshot review of the arena; render budget: ≤ 60 draw calls, ≤ 250k triangles (headless uses CPU SwiftShader, so FPS there is meaningless; real FPS is measured on the user's PC via the in-game F3 overlay).
+
+## Stage 2 — Combat base
+- 3 slots + cycling (△), RT/R2 fire, hitscan raycast / cone / sector, infinite ammo, magazine ramp (Deep Chamber), cosmetic cycle anim
+- T0 weapons with placeholder viewmodels (revolver, katana)
+- Mobs: Ghoul, Acolyte, Juggernaut — instanced, pooled, simple steering + separation; Acolyte hitscan-telegraph shots
+- Death: freeze + fade puff. Hitmarkers, aggregated damage numbers (toggle)
+- Director (credits, spawn cards, spawn rules), XP orbs + magnet, level-up pause, 3-card pick UI (A/✕ with hold-guard)
+- HUD v1: HP/XP bars, slot bar, crosshair
+**Self-check:** unit tests: director credits, XP curve = DESIGN, card roll distribution (χ² vs 62/27/9/2); smoke: auto-play bot shoots, kills, levels up, picks a card; 300 mobs on screen without FPS collapse.
+
+## Stage 3 — Skills, economy, scaling
+- Vampiric Wave (R1), Sandevistan (L1+R1 chord, world timeScale 0.6), CD formulas + floor 30%
+- All cards from DESIGN (incl. Cursed tier), stacking rules, caps
+- Difficulty C(t,s), labels bar, monster level scaling, Elites T1/T2 with affixes
+- Reliquary 777: drop formula, spin overlay, tier tables, slot rules, consolation
+- T1–T4 weapons (placeholder models), Wave Blade waves, Victoria splash, flamethrower cone
+- GameOver → restart (full reset of pools/timers/timeScale)
+**Self-check:** unit tests mirror tools/sim.py numbers; in-game telemetry over a 20-min accelerated bot run vs sim tables (±20%).
+
+## Stage 4 — The Bell & 10 bosses
+- Bell spawn/ring/holdout/auto-ring, boss rewards (spin + purple/gold pick), stage counter
+- 10 bosses with unique patterns + telegraphs, loop with affixes after #10
+**Self-check:** each boss spawn-able via debug menu; bot survives telegraph tests; no softlock when boss dies during Sandevistan / level-up / spin.
+
+## Stage 5 — Assets (Blender agents)
+- bpy procedural low-poly GLBs: 10 weapons (VICTORIA / SAYONARA engraved), 4 mobs + variations, 10 bosses, Bell, Reliquary, props
+- Preview renders → review → embed (draco/meshopt or plain GLB base64)
+- Procedural textures polish: floor, masonry, fresco ceiling, torch glow
+**Self-check:** every GLB < budget (weapon ≤ 3k tris, mob ≤ 1.5k, boss ≤ 8k); preview sheet approved by the user; total dist size reported.
+
+## Stage 6 — Polish
+- Run history (localStorage): kills by type, level, top hit / top aggregated, final slots, time, difficulty
+- Settings: input mode, stick sensitivity, damage numbers, FOV; title menu; pause menu
+- Perf pass, anti-softlock checklist, final review against DESIGN.md
+**Self-check:** full checklist in tests/CHECKLIST.md green.
+
+---
+## Conventions
+- `src/data/*` = all numbers. Gameplay code never hard-codes balance values.
+- Pure logic (`src/progression`, `src/input/stick.js`) has no Three.js/DOM imports → unit-testable in Node.
+- `window.__SAYO` debug hook exposes fsm/input/loop/scene for tests and a debug menu.
+- `tools/sim.py` = balance simulator; rerun after any change to balance.js and update DESIGN.md §8.

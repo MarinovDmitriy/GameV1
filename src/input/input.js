@@ -1,0 +1,80 @@
+// Unified action layer. Gameplay reads only `input.state`, never devices.
+// Modes: 'gamepad' | 'kbm' (switched in Settings, no auto-switching mid-play).
+import { INPUT, PLAYER } from '../data/balance.js';
+import { radialDeadzone, lookCurve, makeDoubleTap, makeChord } from './stick.js';
+
+// Standard Gamepad mapping indices (DualSense in Chrome/Edge/Firefox)
+export const PAD = { CROSS: 0, CIRCLE: 1, SQUARE: 2, TRIANGLE: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPTIONS: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, PS: 16, PAD: 17 };
+
+export function makeInput(canvas) {
+  const st = {
+    mode: 'gamepad', padConnected: false, sensitivity: 1,
+    move: [0, 0], look: [0, 0],            // look: rad/s for pad, accumulated delta for mouse
+    fire: false, jump: false, jumpHeld: false, dash: false, wave: false, sande: false,
+    cycle: false, interact: false, pause: false, confirm: false, back: false, nav: [0, 0],
+    anyPressed: false,
+  };
+  const keys = new Set(); let mouseDX = 0, mouseDY = 0, mouseDown = false;
+  const prevPad = []; const tapL1 = makeDoubleTap(PLAYER.dash.doubleTapMs); const tapShift = makeDoubleTap(PLAYER.dash.doubleTapMs);
+  const chord = makeChord(INPUT.chordMs);
+  let navCooldown = 0;
+
+  addEventListener('keydown', (e) => { keys.add(e.code); st.anyPressed = true; });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  canvas.addEventListener('mousedown', () => { mouseDown = true; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+  addEventListener('mouseup', () => { mouseDown = false; });
+  addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
+  addEventListener('gamepadconnected', () => { st.padConnected = true; });
+  addEventListener('gamepaddisconnected', () => { st.padConnected = !!getPad(); });
+
+  function getPad() { return [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected) ?? null; }
+
+  function poll(dt) {
+    const t = performance.now();
+    for (const k of ['jump', 'dash', 'wave', 'sande', 'cycle', 'interact', 'pause', 'confirm', 'back']) st[k] = false;
+    st.nav = [0, 0];
+    const pad = getPad(); st.padConnected = !!pad;
+    const btn = (i) => !!pad?.buttons[i]?.pressed;
+    const edge = (i) => btn(i) && !prevPad[i];
+    if (pad && pad.buttons.some((b) => b.pressed)) st.anyPressed = true;
+
+    if (st.mode === 'gamepad' && pad) {
+      st.move = radialDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), INPUT.deadzone);
+      const [lx, ly] = lookCurve(...radialDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0, INPUT.deadzone), INPUT.lookCurve);
+      st.look = [lx * INPUT.lookSpeedYaw * st.sensitivity * dt, ly * INPUT.lookSpeedPitch * st.sensitivity * dt];
+      st.fire = (pad.buttons[PAD.R2]?.value ?? 0) > 0.35;
+      st.jump = edge(PAD.CROSS); st.jumpHeld = btn(PAD.CROSS);
+      const c = chord(btn(PAD.L1), btn(PAD.R1), t);
+      if (c.chord) st.sande = true;
+      if (c.b) st.wave = true;
+      if (edge(PAD.L1) && tapL1(true, t)) st.dash = true;   // double-tap L1, chord-safe: chord resets via timing
+      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE);
+      st.pause = edge(PAD.OPTIONS); st.confirm = edge(PAD.CROSS); st.back = edge(PAD.CIRCLE);
+      const nx = (btn(PAD.RIGHT) ? 1 : 0) - (btn(PAD.LEFT) ? 1 : 0) || Math.round(st.move[0]);
+      const ny = (btn(PAD.DOWN) ? 1 : 0) - (btn(PAD.UP) ? 1 : 0) || -Math.round(st.move[1]);
+      navCooldown -= dt;
+      if ((nx || ny) && navCooldown <= 0) { st.nav = [nx, ny]; navCooldown = 0.18; }
+      if (!nx && !ny) navCooldown = 0;
+    } else if (st.mode === 'kbm') {
+      const k = (c) => keys.has(c);
+      st.move = radialDeadzone((k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0), 0);
+      st.look = [mouseDX * 0.0022 * st.sensitivity, mouseDY * 0.0022 * st.sensitivity]; mouseDX = mouseDY = 0;
+      st.fire = mouseDown;
+      st.jump = once('Space'); st.jumpHeld = k('Space');
+      if (once('ShiftLeft') && tapShift(true, t)) st.dash = true;
+      st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('Tab') || once('KeyR');
+      st.interact = once('KeyF'); st.pause = once('Escape'); st.confirm = once('Enter') || once('Space'); st.back = once('Escape');
+      const nx = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
+      const ny = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
+      navCooldown -= dt;
+      if ((nx || ny) && navCooldown <= 0) { st.nav = [nx, ny]; navCooldown = 0.18; }
+      if (!nx && !ny) navCooldown = 0;
+    }
+    if (pad) pad.buttons.forEach((b, i) => { prevPad[i] = b.pressed; });
+  }
+  const seen = new Set();
+  function once(code) { if (keys.has(code)) { if (seen.has(code)) return false; seen.add(code); return true; } seen.delete(code); return false; }
+
+  return { state: st, poll, getPad };
+}

@@ -1,0 +1,45 @@
+=== Difficulty D=2.0  runs=400 ===
+run length min: p10 70 | median 93 | p90 111
+kills at death: p10 6086 | median 10384 | p90 15514
+
+BY KILLS (median among runs that reached it)
+ kills reach%   min  lvl  coef           label stage chests ghoulHP    DPS
+   100   100%   2.1    8  1.21            Dusk     0      0      71    270
+   500   100%   9.5   21  1.97       Nightfall     0      1     113    567
+  1000   100%  20.2   33  4.02        Compline     2      3     225   2784
+  2500    99%  41.2   49  9.04  THE BELL TOLLS     4      6     499   7633
+  5000    94%  62.6   62 17.26   NO ABSOLUTION     6      9     947  15960
+  7500    81%  78.5   71 27.48   NO ABSOLUTION     8     12    1504  27375
+ 10000    54%  90.7   77 36.43   NO ABSOLUTION     9     14    1992  41443
+ 15000    13% 108.5   85 57.01   NO ABSOLUTION    11     17    3115  87970
+
+BY TIME (median among alive)
+ min alive%  kills   kpm  lvl lvl-up every  coef mobLvl chests DPS/ghoulHP
+   5   100%    252    50   14         23 s  1.51      3      0         4.3
+  10   100%    529    56   22         38 s  2.01      4      1         5.4
+  15   100%    749    44   28         50 s  2.90      7      2        11.0
+  20   100%    990    48   33         60 s  4.00     10      3        12.5
+  30   100%   1594    64   42         75 s  6.14     17      4        13.9
+  45    98%   2885    98   52        100 s  9.71     27      6        15.6
+  60    96%   4649   128   61        100 s 16.36     48      9        16.5
+  75    85%   6868   162   69        100 s 26.28     78     11        17.6
+  90    57%   9825   218   76        150 s 35.56    106     14        19.4
+ 120     5%  18936   346   90        150 s 80.87    243     19        32.3
+
+WEAPON MILESTONES (% of runs that REACHED N kills and own it)
+ wavesword:  10.5%   40.2%   66.7%   81.2%   88.1%
+     rifle:  25.0%   87.8%  100.0%  100.0%  100.0%
+   skullmg:  12.2%   62.0%   87.4%   98.1%  100.0%
+    flamer:  12.2%   62.0%   87.4%   98.1%  100.0%
+  victoria:   0.0%    0.0%   11.9%   23.3%   50.9%
+  sayonara:   0.0%    0.0%   12.1%   24.4%   44.5%
+  FULL SET:   0.0%    0.0%    0.3%    3.4%   17.0%
+            (columns: 500 / 1000 / 2500 / 5000 / 10000 kills)
+
+reliquary spins total 5414: boss 3659, random 1755
+  random chests by  10 min: mean 0.47, P(0) 62%
+  random chests by  20 min: mean 0.97, P(0) 38%
+  random chests by  30 min: mean 1.46, P(0) 23%
+  random chests by  45 min: mean 2.16, P(0) 12%
+  random chests by  60 min: mean 2.92, P(0) 5%
+  random chests by  90 min: mean 4.63, P(0) 1%

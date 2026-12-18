@@ -1,0 +1,40 @@
+// Single source of truth for numbers. Mirrors DESIGN.md; tools/sim.py must agree.
+export const DIFFICULTIES = {
+  vigil:     { id: 'vigil',     name: 'Vigil',     D: 1 },
+  requiem:   { id: 'requiem',   name: 'Requiem',   D: 2 },
+  damnation: { id: 'damnation', name: 'Damnation', D: 3 },
+};
+export const SCALING = {
+  timeK: 0.0506, stageMul: 1.15, levelPerCoeff: 0.33,
+  mobHpPerLevel: 0.30, mobDmgPerLevel: 0.20,
+  playerDmgPerLevel: 0.03, playerHpPerLevel: 0.04,
+};
+export const LABELS = [
+  [1.0, 'Dusk'], [1.6, 'Nightfall'], [2.3, 'Vespers'], [3.2, 'Compline'], [4.3, 'Penance'],
+  [5.8, 'Inquisition'], [7.8, 'THE BELL TOLLS'], [10.5, 'IT SEES YOU'], [14.0, 'NO ABSOLUTION'],
+];
+export const DIRECTOR = { creditK: 8, creditPerC: 0.4, minSpawnRadius: 18, maxSpawnRadius: 45, frontConeDeg: 70 };
+export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.5 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
+export const XP = { base: 150, growth: 1.12 };
+export const CHEST = { X: 9600, cPer: 0.4 };
+export const SPIN_TABLES = {
+  random: { 1: 55, 2: 30, 3: 12, 4: 3 },
+  boss:   { 1: 20, 2: 40, 3: 30, 4: 10 },
+  unlockT3Stage: 1, unlockT4Stage: 3,
+};
+export const RARITY = {
+  order: ['white', 'blue', 'purple', 'gold'],
+  weights: { white: 62, blue: 27, purple: 9, gold: 2 },
+  bossWeights: { purple: 80, gold: 20 },
+  cursedChance: 0.04,             // chance that one offered slot is replaced by a Cursed card
+  color: { white: '#d8d4cc', blue: '#4f8dff', purple: '#a24dff', gold: '#ffb52e', cursed: '#3fd8c8' },
+};
+export const BELL = { appearAfter: 240, holdout: 60, autoRingAfter: 720, bossHpBase: 2100, bossHpMul: 6 };
+export const PLAYER = {
+  baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
+  dash: { dist: 8, time: 0.16, cd: 5, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },
+  wave: { radius: 15, healPerHitPct: 0.02, cd: 12 },
+  sande: { slow: 0.4, duration: 8, cd: 40 },
+  cdFloor: 0.30,
+};
+export const INPUT = { deadzone: 0.13, lookCurve: 2.0, lookSpeedYaw: 3.2, lookSpeedPitch: 2.4, chordMs: 70, confirmHoldGuardMs: 250 };

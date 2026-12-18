@@ -1,0 +1,42 @@
+// Card offering & stacking. Pure logic, no rendering.
+import { CARDS, CURSED } from '../data/cards.js';
+import { RARITY, PLAYER } from '../data/balance.js';
+
+export function rollRarity(rng, { boss = false, luck = 0 } = {}) {
+  const w = boss ? RARITY.bossWeights : RARITY.weights;
+  let best = rng.weighted(w);
+  for (let i = 0; i < luck; i++) {
+    const r = rng.weighted(w);
+    if (RARITY.order.indexOf(r) > RARITY.order.indexOf(best)) best = r;
+  }
+  return best;
+}
+// capStacks = max number of picks; cap = max total value
+const capped = (c, stats, stacks) =>
+  (c.capStacks != null && (stacks[c.id] ?? 0) >= c.capStacks) || (c.cap != null && (stats[c.stat] ?? 0) >= c.cap);
+export function rollCard(rng, rarity, stats, stacks, exclude = new Set()) {
+  const pool = CARDS.filter((c) => c.v[rarity] != null && !exclude.has(c.id) && !capped(c, stats, stacks));
+  const card = rng.pick(pool);
+  return { id: card.id, name: card.name, rarity, value: card.v[rarity], card };
+}
+export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3 } = {}) {
+  const offer = [], used = new Set();
+  for (let i = 0; i < count; i++) {
+    const c = rollCard(rng, rollRarity(rng, { boss, luck }), stats, stacks, used);
+    used.add(c.id); offer.push(c);
+  }
+  if (!boss && rng.next() < RARITY.cursedChance) {
+    const c = rng.pick(CURSED); offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
+  }
+  return offer;
+}
+export function applyCard(stats, stacks, pick) {
+  const c = pick.card; stacks[pick.id] = (stacks[pick.id] ?? 0) + 1;
+  if (pick.rarity === 'cursed') { stats['cursed_' + pick.id] = (stats['cursed_' + pick.id] ?? 0) + 1; return; }
+  const k = c.stat, cur = stats[k] ?? 0;
+  if (c.stack === 'mul') stats[k] = 1 - (1 - cur) * (1 - pick.value);           // stats.cdr = total reduction
+  else stats[k] = c.cap != null ? Math.min(c.cap, cur + pick.value) : cur + pick.value;
+}
+export const hyperbolic = (sum) => 1 - 1 / (1 + sum);
+// Effective cooldown with floor (30% of base)
+export const cooldown = (base, stats) => base * Math.max(PLAYER.cdFloor, (1 - (stats.cdr ?? 0)) * (stats.cursed_heresy ? 0.5 ** stats.cursed_heresy : 1));

@@ -1,0 +1,6 @@
+=== Difficulty D=1.0  runs=200 ===
+run length min: p10 108 | median 133 | p90 155
+kills at death: p10 10186 | median 16453 | p90 23301
+=== Difficulty D=3.0  runs=200 ===
+run length min: p10 29 | median 64 | p90 85
+kills at death: p10 1692 | median 6238 | p90 10708

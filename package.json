@@ -1,0 +1,14 @@
+{
+  "name": "sayo",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/unit/*.test.js",
+    "smoke": "NODE_PATH=$(npm root -g) node tests/smoke.mjs",
+    "check": "npm run build && npm test && npm run smoke"
+  },
+  "dependencies": { "three": "^0.187.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
