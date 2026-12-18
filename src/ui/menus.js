@@ -14,6 +14,8 @@ const CSS = `
 #ui .menu .item.sel{color:#fff;border-color:#b3262f;background:linear-gradient(90deg,rgba(179,38,47,.35),rgba(179,38,47,0));box-shadow:inset 3px 0 0 #e23a44}
 #ui .menu .item.dis{opacity:.3}
 #ui .menu .val{color:#e8b75a}
+#ui .menu .arr{display:inline-block;padding:0 10px;font-weight:400;cursor:pointer}
+#ui .menu .arr:hover{color:#fff;text-shadow:0 0 8px #e23a44}
 #ui .menu .hint{position:absolute;bottom:3vh;opacity:.45;font-size:12px;letter-spacing:.2em}
 #ui .menu .ver{position:absolute;bottom:8px;right:12px;opacity:.25;font-size:11px}
 `;
@@ -33,13 +35,13 @@ export function makeMenus(root) {
   function render(id) {
     const m = menus[id];
     m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}` +
-      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val">◂ ${fmt(it)} ▸</span>` : ''}</div>`).join('') +
+      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : ''}</div>`).join('') +
       `<div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
     // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
     const nodes = m.el.querySelectorAll('.item');
     nodes.forEach((n) => {
       n.onmouseenter = () => { if (m.items[+n.dataset.i].disabled) return; m.sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); };
-      n.onclick = (e) => { e.stopPropagation(); m.sel = +n.dataset.i; activate(m, 0); };
+      n.onclick = (e) => { e.stopPropagation(); m.sel = +n.dataset.i; const d = +(e.target.closest('.arr')?.dataset.dir ?? 0); activate(m, d); };
       n.oncontextmenu = (e) => { e.preventDefault(); m.sel = +n.dataset.i; activate(m, -1); };   // right click = previous value
     });
   }
