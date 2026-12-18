@@ -123,7 +123,9 @@ const sb = await browser.newPage({ viewport: { width: 900, height: 420 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
 await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
 await sb.goto('file://' + resolve('docs/index.html')); await sb.waitForTimeout(600);
-await sb.keyboard.press('Enter'); await sb.waitForTimeout(600); await sb.keyboard.press('Enter'); await sb.waitForTimeout(500);
+await sb.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
+// keyboard only: "press any key", then "Begin the Vigil". Retry until the run starts (slow CPU rendering drops key edges).
+for (let i = 0; i < 6 && (await sb.evaluate(() => window.__SAYO.fsm.state)) !== 'playing'; i++) { await sb.keyboard.press('Enter'); await sb.waitForTimeout(500); }
 const sbState = await sb.evaluate(() => ({ st: window.__SAYO.fsm.state, blocked: window.__SAYO.input.state.padBlocked }));
 await sb.screenshot({ path: 'tests/out/07-sandbox-short-screen.png' });
 check(!sbErr.length, 'sandbox errors: ' + sbErr.join(' | '));
