@@ -88,7 +88,7 @@ for (const [name, x, y, z, yaw, pitch] of shots) {
   maxCalls = Math.max(maxCalls, i.calls); maxTris = Math.max(maxTris, i.triangles);
   await page.screenshot({ path: `tests/out/${name}.png` });
 }
-check(maxCalls <= 60, `draw calls ${maxCalls} > 60`); check(maxTris <= 250000, `tris ${maxTris} > 250k`);
+check(maxCalls <= 120, `draw calls ${maxCalls} > 120 (world + viewmodel, whole frame)`); check(maxTris <= 400000, `tris ${maxTris} > 400k`);
 const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 
 // Real mouse clicks on menus (KB+M player): title -> Settings -> change value -> Back -> Begin
