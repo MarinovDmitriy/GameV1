@@ -1,2 +1,97 @@
-// Stage 2 — not implemented yet. See PLAN.md.
-export {};
+// Run state + all player-side combat math (pure, unit-tested).
+import { PLAYER, DIFFICULTIES } from '../data/balance.js';
+import { WEAPONS, START_LOADOUT, MAG_RAMP } from '../data/weapons.js';
+import { coeff, mobLevel } from './difficulty.js';
+import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
+import { hyperbolic, cooldown } from './cards.js';
+
+export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
+  return {
+    seed, difficulty, D: DIFFICULTIES[difficulty].D,
+    t: 0, stage: 0, C: 1, mobLevel: 1,
+    level: 1, xp: 0, pendingLevels: 0,
+    stats: {}, stacks: {}, picks: [],
+    hp: PLAYER.baseHp, barrier: 0, chaliceHp: 0,
+    loadout: { ...START_LOADOUT }, slot: 1,
+    kills: 0, killsByType: {}, topHit: 0, damageDealt: 0,
+    lastCombat: -99, lastHurt: -99,
+  };
+}
+
+export function tickRun(run, dt) {
+  run.t += dt;
+  run.C = coeff(run.t, run.stage, run.D);
+  run.mobLevel = mobLevel(run.C);
+}
+
+export const maxHp = (run) =>
+  (PLAYER.baseHp + (run.stats.flatHp ?? 0)) * playerHpMul(run.level) * (1 + (run.stats.hpPct ?? 0)) + run.chaliceHp;
+
+export function addXp(run, amount) {
+  run.xp += amount * (1 + (run.stats.xpPct ?? 0));
+  let gained = 0;
+  while (run.xp >= xpToNext(run.level + gained)) { run.xp -= xpToNext(run.level + gained); gained++; }
+  if (gained) { run.pendingLevels += gained; }
+  return gained;
+}
+// Called when a level-up card is resolved: actually raise the level (HP scales up, keep HP ratio)
+export function levelUp(run) {
+  const before = maxHp(run); run.level++; run.pendingLevels--;
+  run.hp = Math.min(maxHp(run), run.hp + (maxHp(run) - before));
+}
+
+// ---------- weapons
+export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? WEAPONS[run.loadout[slot]] : null);
+export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0)));
+export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
+export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0); }
+
+// Damage for one hit (before enemy-specific conditionals). rampIndex = shots already fired in this magazine.
+export function hitDamage(run, w, rampIndex, rng) {
+  const s = run.stats;
+  let d = w.dmg * playerDmgMul(run.level) * (1 + (s['slotDmg' + w.slot] ?? 0)) * (1 + (s.dmgPct ?? 0));
+  d *= 1 + MAG_RAMP.perShot * rampIndex;
+  if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
+  if (s.cursed_halo) d *= 2 ** s.cursed_halo;
+  const cc = critChance(run);
+  const crit = rng.next() < Math.min(1, cc);
+  if (crit) d *= 2 + (s.critDmg ?? 0) + Math.max(0, cc - 1);
+  return { dmg: d, crit };
+}
+// Conditionals that depend on the target
+export function targetMul(run, mob, dist) {
+  const s = run.stats; let m = 1;
+  if (mob.hp >= mob.maxHp * 0.9) m *= 1 + (s.dmgVsHealthy ?? 0);
+  if (dist <= 10) m *= 1 + (s.dmgClose ?? 0);
+  if (mob.boss || mob.type === 'warden') m *= 1 + (s.dmgBoss ?? 0);
+  return m;
+}
+
+// ---------- incoming damage. Returns damage actually taken by HP (0 if blocked/absorbed).
+export function hurt(run, raw, rng, invulnerable = false) {
+  if (invulnerable || raw <= 0) return 0;
+  const s = run.stats;
+  if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
+  let d = raw * 100 / (100 + (s.armor ?? 0));
+  if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
+  run.hp -= d; run.lastHurt = run.t;
+  return d;
+}
+export function heal(run, amount) {
+  if (amount <= 0) return;
+  const mh = maxHp(run); amount *= 1 + (run.stats.healMul ?? 0);
+  const over = run.hp + amount - mh;
+  run.hp = Math.min(mh, run.hp + amount);
+  if (over > 0 && run.stats.overheal) run.barrier = Math.min(mh, run.barrier + over * run.stats.overheal);
+}
+// Per-tick passive effects: regen, Grave Moss, barrier decay
+export function passives(run, dt, standingStill) {
+  const s = run.stats;
+  if (s.regen) heal(run, s.regen * dt);
+  if (s.stillHeal && standingStill) heal(run, maxHp(run) * s.stillHeal * dt);
+  if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
+}
+export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
+export const moveBonus = (run) => (run.stats.movePct ?? 0) + (outOfCombat(run) ? (run.stats.oocMove ?? 0) : 0);
+export const dashCooldownMul = (run) => cooldown(1, run.stats);
+export { xpToNext };

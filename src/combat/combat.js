@@ -1,0 +1,153 @@
+// Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
+// No ballistics anywhere: every hit is resolved the instant the trigger fires.
+import { MAG_RAMP } from '../data/weapons.js';
+import { rayBlocked } from '../world/collision.js';
+import { rayMob } from '../enemies/mobs.js';
+import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
+import { playerDmgMul } from '../progression/xp.js';
+
+const DEG = Math.PI / 180;
+
+export function makeCombat() {
+  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1 };
+}
+
+export function viewDir(yaw, pitch) {
+  const cp = Math.cos(pitch);
+  return [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+}
+function spreadDir(d, deg, rng) {
+  if (!deg) return d;
+  const a = rng.range(0, Math.PI * 2), r = Math.sqrt(rng.next()) * Math.tan(deg * DEG);
+  // build orthonormal basis around d
+  const up = Math.abs(d[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
+  const rx = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]], rl = Math.hypot(...rx);
+  rx[0] /= rl; rx[1] /= rl; rx[2] /= rl;
+  const ux = [d[1] * rx[2] - d[2] * rx[1], d[2] * rx[0] - d[0] * rx[2], d[0] * rx[1] - d[1] * rx[0]];
+  const v = [d[0] + (rx[0] * Math.cos(a) + ux[0] * Math.sin(a)) * r, d[1] + (rx[1] * Math.cos(a) + ux[1] * Math.sin(a)) * r, d[2] + (rx[2] * Math.cos(a) + ux[2] * Math.sin(a)) * r];
+  const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+// ctx: { run, rng, mobs, world, eye:{x,y,z}, yaw, pitch, fx, onKill(m), cycleSlot }
+export function tickCombat(cb, dt, input, ctx) {
+  const { run } = ctx;
+  cb.cool -= dt; cb.swap -= dt; cb.sinceShot += dt; cb.cycleT = Math.max(0, cb.cycleT - dt);
+  if (input.cycle) {
+    for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; ctx.fx?.swap?.(s); } break; } }
+  }
+  const w = weaponOf(run); if (!w) return;
+  if (cb.sinceShot > 0.6 && cb.rampIdx) cb.rampIdx = 0;   // ramp needs consecutive fire
+  if (!input.fire || cb.cool > 0 || cb.swap > 0) return;
+
+  const interval = fireInterval(run, w);
+  // fire possibly several times this tick at very high rates
+  while (cb.cool <= 0) {
+    cb.cool += interval;
+    fireOnce(cb, w, ctx);
+    cb.sinceShot = 0; cb.shotCount++;
+    cb.rampIdx++;
+    if (cb.rampIdx >= magSize(run, w)) { cb.rampIdx = 0; cb.cycleT = 0.25; ctx.fx?.cycle?.(); }   // cosmetic, zero downtime
+  }
+}
+
+function fireOnce(cb, w, ctx) {
+  const { run, rng, mobs, world, eye, yaw, pitch } = ctx;
+  const d = viewDir(yaw, pitch);
+  const ramp = cb.rampIdx;
+  ctx.fx?.shot?.(w, cb.shotCount);
+  if (w.kind === 'ray' || w.kind === 'pellets') {
+    const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
+    for (let p = 0; p < n; p++) {
+      const dir = spreadDir(d, w.spread, rng);
+      const wallD = rayBlocked(world, eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], 120);
+      const hits = [];
+      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+        const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < wallD) hits.push([t, m]);
+      }
+      hits.sort((a, b) => a[0] - b[0]);
+      const pierce = 1 + (w.pierce ?? 0); let endD = wallD;
+      for (let h = 0; h < Math.min(pierce, hits.length); h++) {
+        const [t, m] = hits[h]; endD = t;
+        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        damageMob(ctx, m, dmg * targetMul(run, m, t), { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
+        if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
+      }
+      if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
+      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0);
+    }
+  } else if (w.kind === 'cone') {
+    const cos = Math.cos((w.coneDeg / 2) * DEG);
+    for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+      const mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, L = Math.hypot(mx, my, mz);
+      if (L > w.range + m.radius || (mx * d[0] + my * d[1] + mz * d[2]) / L < cos) continue;
+      if (rayBlocked(world, eye.x, eye.y, eye.z, mx / L, my / L, mz / L, L) < L - m.radius) continue;
+      const { dmg, crit } = hitDamage(run, w, ramp, rng);
+      damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 0.3, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+    }
+  } else if (w.kind === 'melee') {
+    const cos = Math.cos((w.arc / 2) * DEG), fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
+    let hitAny = false;
+    for (const m of mobs.near(eye.x, eye.z, w.range + 2)) {
+      if (m.state === 'dead' || m.state === 'spawn') continue;
+      const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
+      if (L > w.range + m.radius || Math.abs(m.y + m.height * 0.5 - eye.y) > m.height * 0.5 + 1.2) continue;
+      if (L > 0.3 && (mx * fx + mz * fz) / L < cos) continue;
+      const { dmg, crit } = hitDamage(run, w, ramp, rng);
+      damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true;
+    }
+    ctx.fx?.slash?.(hitAny);
+  }
+}
+
+function splash(ctx, x, y, z, r, dmg, except) {
+  for (const o of ctx.mobs.near(x, z, r + 1)) {
+    if (o === except || o.state === 'dead' || o.state === 'spawn') continue;
+    if (Math.hypot(o.x - x, o.z - z) < r + o.radius) damageMob(ctx, o, dmg, { proc: 0, x: o.x, y: o.y + o.height * 0.5, z: o.z });
+  }
+  ctx.fx?.blast?.(x, y, z, r, 0xffc36a);
+}
+
+// Central damage entry point (weapon hits, procs, DoTs). opts: {crit, proc, weapon, dot, x,y,z}
+export function damageMob(ctx, m, dmg, opts = {}) {
+  if (!m.active || m.state === 'dead' || dmg <= 0) return;
+  const { run, rng } = ctx;
+  m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t;
+  if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
+  ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
+  const s = run.stats, proc = opts.proc ?? 0;
+  if (proc > 0) {
+    if (s.leech) heal(run, dmg * s.leech * proc);
+    const baseHit = (opts.weapon?.dmg ?? 10) * playerDmgMul(run.level);
+    if ((s.bleedChance && rng.next() < s.bleedChance * proc) || (s.burstHeart && opts.crit)) { const stack = m.bleed > 0 ? m.bleedDps : 0; m.bleed = 3; m.bleedDps = stack + (2.4 * baseHit) / 3; }
+    if (s.chainChance && rng.next() < s.chainChance * proc) chain(ctx, m, dmg * 0.8);
+    if (s.bombChance && rng.next() < s.bombChance * proc) ctx.later?.(1.4, () => { if (m.active && m.state !== 'dead') splash(ctx, m.x, m.y + 1, m.z, 3, baseHit * 1.8, null); });
+    if (s.hitBlast) splash(ctx, opts.x ?? m.x, opts.y ?? m.y + 1, opts.z ?? m.z, 4, dmg * s.hitBlast, m);
+  }
+  if (m.elite && s.execute && m.hp / m.maxHp < s.execute) m.hp = 0;
+  if (m.hp <= 0) {
+    ctx.mobs.kill(m);
+    run.kills++; run.killsByType[m.type] = (run.killsByType[m.type] ?? 0) + 1;
+    if (s.healOnKill) heal(run, s.healOnKill);
+    if (s.barrierOnKill) run.barrier = Math.min(maxHp(run), run.barrier + s.barrierOnKill);
+    if (s.killMaxHp && run.chaliceHp < s.killMaxHp) { run.chaliceHp++; run.hp++; }
+    if (s.killBlast) ctx.later?.(0, () => splash(ctx, m.x, m.y + 1, m.z, 4, (opts.weapon?.dmg ?? 20) * playerDmgMul(run.level) * s.killBlast, m));
+    ctx.onKill(m);
+  }
+}
+
+function chain(ctx, from, dmg) {
+  const targets = ctx.mobs.near(from.x, from.z, 10).filter((o) => o !== from && o.state !== 'dead' && o.state !== 'spawn')
+    .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z)).slice(0, 3);
+  let px = from.x, py = from.y + from.height * 0.6, pz = from.z;
+  for (const t of targets) {
+    ctx.fx?.zap?.(px, py, pz, t.x, t.y + t.height * 0.6, t.z);
+    damageMob(ctx, t, dmg, { proc: 0, x: t.x, y: t.y + 1, z: t.z });
+    px = t.x; py = t.y + t.height * 0.6; pz = t.z;
+  }
+}
+
+export const IMPLEMENTED_CARDS = new Set([
+  'slot1', 'slot2', 'slot3', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
+  'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
+  'lantern', 'charm', 'boneward', 'saintward', 'moss', 'whip', 'feather', 'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
+]);

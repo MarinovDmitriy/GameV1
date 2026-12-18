@@ -2,6 +2,7 @@
 // sarcophagi, fallen columns & stumps, braziers, candles, tattered banners, hanging chains, rune ring.
 // Everything is instanced (one draw call per part). Big pieces add colliders and "occupied" zones.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeRng } from '../core/rng.js';
 import { stainedGlassTexture, roseWindowTexture, bannerTexture, runeRingTexture } from './textures.js';
 
@@ -72,22 +73,32 @@ export function buildDecor(scene, { H, WH, stoneMat, darkMat, colliders, torchSp
   }
   instanced(scene, new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: bannerTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }), bannerMats);
 
-  // ---------- saint statues: plinth, robe, head, halo
-  const plinths = [], robes = [], heads = [], halos = [];
+  // ---------- saint statues: plinth + one merged hooded figure (robe, shoulders, clasped hands, hood, face) + halo
+  const plinths = [], figures = [], halos = [];
   for (const wall of walls) for (const k of slot.statue) {
-    const f = wall(k), x = f.x + f.nx * 2, z = f.z + f.nz * 2;
+    const f = wall(k), x = f.x + f.nx * 2, z = f.z + f.nz * 2, tx = -f.nz, tz = f.nx;
     plinths.push(M(V3(x, 0.6, z), Q(0, f.yaw, 0), V3(1.8, 1.2, 1.8)));
-    robes.push(M(V3(x, 2.5, z), Q(0, f.yaw + Math.PI / 6, 0), V3(1, 1, 1)));
-    heads.push(M(V3(x, 4.05, z), Q(0.3, f.yaw, 0), V3(1, 1.1, 1)));
-    halos.push(M(V3(x - f.nx * 0.25, 4.15, z - f.nz * 0.25), Q(0, f.yaw, 0), V3(1, 1, 1)));
+    figures.push(M(V3(x, 1.2, z), Q(0, f.yaw, 0), V3(1, 1, 1)));
+    halos.push(M(V3(x - f.nx * 0.22, 4.25, z - f.nz * 0.22), Q(0, f.yaw, 0), V3(1, 1, 1)));
     colliders.push({ type: 'cyl', x, z, r: 1.15, top: 4.6 }); occupied.push([x, z, 2.5]);
-    for (let c = 0; c < 4; c++) candleSpots.push([x + f.nx * 1.3 + rng.range(-0.7, 0.7), 1.2, z + f.nz * 1.3 + rng.range(-0.7, 0.7), true]);
+    // two candles on the plinth's front corners, a few on the floor in front of it
+    for (const sgn of [-1, 1]) candleSpots.push([x + f.nx * 0.68 + tx * 0.62 * sgn, 1.2, z + f.nz * 0.68 + tz * 0.62 * sgn, true]);
+    for (let c = 0; c < 3; c++) { const d = rng.range(1.5, 2.1), o = rng.range(-1, 1); candleSpots.push([x + f.nx * d + tx * o, null, z + f.nz * d + tz * o, true]); }
   }
   instanced(scene, new THREE.BoxGeometry(1, 1, 1), darkMat, plinths);
-  const robeMat = new THREE.MeshStandardMaterial({ color: 0x8c8498, roughness: 0.85, flatShading: true });
-  instanced(scene, new THREE.CylinderGeometry(0.42, 0.8, 2.6, 6), robeMat, robes);
-  instanced(scene, new THREE.IcosahedronGeometry(0.34, 0), robeMat, heads);
-  instanced(scene, new THREE.TorusGeometry(0.55, 0.05, 4, 16), new THREE.MeshBasicMaterial({ color: 0xd8a83c }), halos);
+  const part = (g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { g.applyMatrix4(M(V3(x, y, z), Q(rx, ry, rz), V3(sx, sy, sz))); return g.index ? g.toNonIndexed() : g; };
+  const figGeo = mergeGeometries([
+    part(new THREE.CylinderGeometry(0.5, 0.78, 1.9, 8), 0, 0.95, 0),                 // robe skirt
+    part(new THREE.CylinderGeometry(0.62, 0.5, 0.75, 8), 0, 2.25, 0, 0, 0, 0, 1, 1, 0.72),   // chest + shoulders
+    part(new THREE.BoxGeometry(0.34, 0.5, 0.3), 0, 2.05, 0.4, -0.5),                // clasped hands
+    part(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 6), 0.3, 1.98, 0.3, 0.9, 0, 0.5),  // forearms meeting at the hands
+    part(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 6), -0.3, 1.98, 0.3, 0.9, 0, -0.5),
+    part(new THREE.ConeGeometry(0.44, 1.0, 7), 0, 2.95, -0.04),                     // hood
+    part(new THREE.IcosahedronGeometry(0.24, 0), 0, 2.78, 0.16, 0, 0, 0, 1, 1.15, 0.9), // bowed face
+  ]);
+  figGeo.computeVertexNormals();
+  instanced(scene, figGeo, new THREE.MeshStandardMaterial({ color: 0x8f8a86, roughness: 0.9, flatShading: true }), figures);
+  instanced(scene, new THREE.TorusGeometry(0.52, 0.045, 4, 20), new THREE.MeshBasicMaterial({ color: 0xd8a83c }), halos);
 
   // ---------- sarcophagi around the dais (cover, needs a jump)
   const sarcBase = [], sarcLid = [];
@@ -129,9 +140,12 @@ export function buildDecor(scene, { H, WH, stoneMat, darkMat, colliders, torchSp
   instanced(scene, new THREE.CylinderGeometry(0.14, 0.4, 1.1, 5), iron, stands);
   instanced(scene, new THREE.CylinderGeometry(0.95, 0.45, 0.5, 7, 1, true), iron, bowls);
   instanced(scene, new THREE.ConeGeometry(0.5, 1, 4), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), fires);
-  for (const [x, z] of [[7, 7], [-7, 7], [7, -7], [-7, -7]]) for (let c = 0; c < 3; c++) candleSpots.push([x + rng.range(-0.8, 0.8), 0.5, z + rng.range(-0.8, 0.8), false]);
+  for (const [x, z] of [[6.2, 6.2], [-6.2, 6.2], [6.2, -6.2], [-6.2, -6.2]]) for (let c = 0; c < 3; c++) candleSpots.push([x + rng.range(-0.5, 0.5), null, z + rng.range(-0.5, 0.5), false]);
 
   // ---------- candles (bodies instanced; flames are glow points added by lighting)
+  // y = null -> stand on whatever surface is under the candle (never floating, never half off an edge)
+  const surface = (x, z) => colliders.reduce((h, c) => ((c.type === 'box' ? x > c.minX + 0.1 && x < c.maxX - 0.1 && z > c.minZ + 0.1 && z < c.maxZ - 0.1 : Math.hypot(x - c.x, z - c.z) < c.r - 0.1) && (c.bottom ?? 0) <= h + 0.01 ? Math.max(h, c.top) : h), 0);
+  for (const c of candleSpots) if (c[1] == null) c[1] = surface(c[0], c[2]);
   const candles = candleSpots.map(([x, y, z]) => { const h = rng.range(0.2, 0.55); return M(V3(x, y + h / 2, z), Q(), V3(0.07, h, 0.07)); });
   candleSpots.forEach((c, i) => { c[1] += candles[i].elements[5] * 1 + 0.08; });
   instanced(scene, new THREE.CylinderGeometry(1, 1, 1, 5), new THREE.MeshStandardMaterial({ color: 0xd9ccb0, roughness: 0.9, emissive: 0x2a1a08 }), candles);

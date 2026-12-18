@@ -14,18 +14,19 @@ export function rollRarity(rng, { boss = false, luck = 0 } = {}) {
 // capStacks = max number of picks; cap = max total value
 const capped = (c, stats, stacks) =>
   (c.capStacks != null && (stacks[c.id] ?? 0) >= c.capStacks) || (c.cap != null && (stats[c.stat] ?? 0) >= c.cap);
-export function rollCard(rng, rarity, stats, stacks, exclude = new Set()) {
-  const pool = CARDS.filter((c) => c.v[rarity] != null && !exclude.has(c.id) && !capped(c, stats, stacks));
+export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowed = null) {
+  let pool = CARDS.filter((c) => c.v[rarity] != null && !exclude.has(c.id) && !capped(c, stats, stacks) && (!allowed || allowed.has(c.id)));
+  if (!pool.length) pool = CARDS.filter((c) => c.v[rarity] != null && (!allowed || allowed.has(c.id)));   // never empty
   const card = rng.pick(pool);
   return { id: card.id, name: card.name, rarity, value: card.v[rarity], card };
 }
-export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3 } = {}) {
+export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3, allowed = null, cursed = true } = {}) {
   const offer = [], used = new Set();
   for (let i = 0; i < count; i++) {
-    const c = rollCard(rng, rollRarity(rng, { boss, luck }), stats, stacks, used);
+    const c = rollCard(rng, rollRarity(rng, { boss, luck }), stats, stacks, used, allowed);
     used.add(c.id); offer.push(c);
   }
-  if (!boss && rng.next() < RARITY.cursedChance) {
+  if (cursed && !boss && rng.next() < RARITY.cursedChance) {
     const c = rng.pick(CURSED); offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
   }
   return offer;

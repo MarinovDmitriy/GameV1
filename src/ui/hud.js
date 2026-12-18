@@ -1,10 +1,42 @@
-// HUD v1 (Stage 1): crosshair, dash charges, debug overlay (F3 / Share).
+// HUD v2: cyber HP/XP bars, slot bar with magazine ramp, skills, run timer + difficulty bar (RoR-style),
+// hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { crosshairSvg } from './crosshair.js';
-// Stage 2 adds HP/XP cyber bars, slot bar; Stage 3 skills panel and difficulty bar.
+import { LABELS } from '../data/balance.js';
+
 const CSS = `
-#hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:'Trebuchet MS',system-ui,sans-serif}
+#hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:'Trebuchet MS',system-ui,sans-serif;color:#eee;text-shadow:0 1px 2px #000}
 #hud.on{display:block}
 #hud .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0}
+#hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
+#hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#fff;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #fff}
+#hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #fff}
+#hud .hm.kill:before,#hud .hm.kill:after{background:#ff3046;box-shadow:0 25px 0 #ff3046}
+#hud .hm.kill:after{box-shadow:25px 0 0 #ff3046}
+#hud .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(170,0,20,.55));opacity:0;transition:opacity .25s}
+#hud .hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(255,20,40,.8);opacity:0}
+/* top-left vitals, Cyberpunk-style: slanted level plate + segmented HP + thin turquoise XP of the same width */
+#hud .hp{position:absolute;left:28px;top:24px;display:flex;align-items:stretch;gap:10px}
+#hud .hp .lvp{width:46px;min-height:44px;clip-path:polygon(0 0,100% 0,100% 72%,78% 100%,0 100%);background:linear-gradient(160deg,rgba(46,230,214,.22),rgba(10,8,14,.75));border-left:3px solid #2ee6d6;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#hud .hp .lvp small{font-size:9px;letter-spacing:.25em;color:#2ee6d6;opacity:.85}
+#hud .hp .lv{font-size:22px;font-weight:700;line-height:1;color:#eafffd;text-shadow:0 0 8px rgba(46,230,214,.7)}
+#hud .hp .col{width:min(330px,32vw);display:flex;flex-direction:column;justify-content:center;gap:5px}
+#hud .hp .txt{font-size:11px;letter-spacing:.18em;display:flex;justify-content:space-between;color:#ffb3ba}
+#hud .hp .txt b{font-weight:400;color:#ff5a6a}
+#hud .bar{height:13px;background:rgba(40,4,10,.55);border:1px solid rgba(255,70,90,.55);position:relative;overflow:hidden;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+#hud .bar .f{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#b0102a,#ff3b52);box-shadow:0 0 12px #ff2a44}
+#hud .bar .lag{position:absolute;left:0;top:0;bottom:0;background:rgba(255,220,220,.45)}
+#hud .bar .b{position:absolute;left:0;top:0;height:4px;background:#f0f0ff;box-shadow:0 0 8px #fff}
+#hud .bar .seg{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(0,0,0,.55) 14px 16px)}
+#hud .xp{height:4px;background:rgba(46,230,214,.12);border:1px solid rgba(46,230,214,.35);position:relative;width:calc(100% - 9px)}
+#hud .xp .f{height:100%;width:0;background:linear-gradient(90deg,#14a8a0,#2ee6d6);box-shadow:0 0 8px #2ee6d6}
+#hud .slots{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end}
+#hud .sl{min-width:118px;padding:6px 12px 8px;background:rgba(10,8,14,.6);border:1px solid rgba(255,255,255,.15);transform:skewX(-14deg);opacity:.55}
+#hud .sl.on{opacity:1;border-color:#e23a44;box-shadow:inset 0 -3px 0 #e23a44,0 0 14px rgba(226,58,68,.35)}
+#hud .sl.empty{opacity:.25}
+#hud .sl .n{font-size:10px;letter-spacing:.3em;color:#e8b75a;transform:skewX(14deg)}
+#hud .sl .w{font-size:14px;letter-spacing:.14em;transform:skewX(14deg);white-space:nowrap}
+#hud .sl .ramp{height:3px;margin-top:5px;background:rgba(255,255,255,.12)}
+#hud .sl .ramp i{display:block;height:100%;width:0;background:#ffb02e;box-shadow:0 0 6px #ffb02e}
 #hud .skills{position:absolute;right:34px;bottom:30px;display:flex;gap:10px}
 #hud .sk{width:54px;height:54px;border:1px solid rgba(255,255,255,.25);background:rgba(10,8,14,.55);position:relative;transform:skewX(-8deg);overflow:hidden}
 #hud .sk .fill{position:absolute;left:0;right:0;bottom:0;background:rgba(226,58,68,.35)}
@@ -12,25 +44,100 @@ const CSS = `
 #hud .sk .pips{position:absolute;left:4px;right:4px;top:4px;display:flex;gap:3px}
 #hud .sk .pip{flex:1;height:4px;background:#e23a44;box-shadow:0 0 6px #e23a44}
 #hud .sk .pip.off{background:rgba(255,255,255,.15);box-shadow:none}
-#hud .dbg{position:absolute;left:10px;top:10px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
+#hud .diff{position:absolute;right:28px;top:22px;width:min(300px,30vw);text-align:right}
+#hud .diff .time{font-size:30px;font-weight:200;letter-spacing:.12em}
+#hud .diff .lab{font-size:12px;letter-spacing:.25em;color:#ff5a5a;margin:2px 0 5px}
+#hud .diff .track{display:flex;gap:2px;height:7px}
+#hud .diff .track i{flex:1;background:rgba(255,255,255,.1)}
+#hud .diff .track i.on{background:linear-gradient(90deg,#ffb02e,#ff2a3a)}
+#hud .diff .sub{font-size:10px;opacity:.55;letter-spacing:.15em;margin-top:4px}
+#hud .kills{position:absolute;left:32px;top:80px;font-size:12px;letter-spacing:.2em;opacity:.75}
+#hud .dn{position:absolute;font-weight:700;font-size:16px;transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#fff;-webkit-text-stroke:1px rgba(0,0,0,.6)}
+#hud .dn.crit{color:#ffb02e;font-size:19px}
+#hud .dbg{position:absolute;left:10px;top:104px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
+const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toString());
+
 export function makeHud(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `<div class="xh"></div><div class="skills"><div class="sk" id="sk-dash"><div class="fill"></div><div class="pips"></div><div class="lbl">DASH</div></div></div><div class="dbg"></div>`;
+  el.innerHTML = `<div class="vig"></div><div class="hurt"></div><div class="xh"></div><div class="hm"></div>
+  <div class="kills"></div>
+  <div class="diff"><div class="time">00:00</div><div class="lab">DUSK</div><div class="track">${LABELS.map(() => '<i></i>').join('')}</div><div class="sub"></div></div>
+  <div class="hp"><div class="lvp"><span class="lv">1</span><small>LV</small></div><div class="col"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
+  <div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
+  <div class="skills"><div class="sk" id="sk-dash"><div class="fill"></div><div class="pips"></div><div class="lbl">DASH</div></div></div>
+  <div class="dbg"></div>`;
   root.appendChild(el);
-  const dash = el.querySelector('#sk-dash'), dfill = dash.querySelector('.fill'), pips = dash.querySelector('.pips'), dbg = el.querySelector('.dbg');
-  let lastPips = '';
+  const $ = (q) => el.querySelector(q);
+  const dash = $('#sk-dash'), dfill = dash.querySelector('.fill'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
+  const hpF = $('.hp .f'), hpLag = $('.hp .lag'), hpB = $('.hp .b'), hpV = $('.hp .v'), lvEl = $('.hp .lv'), xpF = $('.xp .f');
+  const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .track i')], subEl = $('.diff .sub');
+  const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills');
+  // damage numbers: pooled divs, one per enemy burst
+  const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
+  const byMob = new Map();
+  let lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lagHp = 1, lastLabel = -1;
   return {
+    showDamage: true,
     show(v) { el.classList.toggle('on', v); },
-    setCrosshair(style, color, size) { el.querySelector('.xh').innerHTML = crosshairSvg(style, color, size); },
+    setCrosshair(style, color, size) { $('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
-    update(p, PLAYERDASHCD, debugText) {
-      const d = p.dash, key = `${d.charges}/${d.max}`;
+    hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
+    hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
+    damage(m, dmg, crit) {
+      if (!this.showDamage) return;
+      let d = byMob.get(m);
+      if (!d || d.t > 0.6) {
+        d = dns.reduce((a, b) => (b.t > a.t ? b : a)); // reuse the oldest
+        if (d.m) byMob.delete(d.m);
+        d.m = m; d.sum = 0; d.crit = false; byMob.set(m, d);
+      }
+      d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
+    },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; },
+    update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
+      const { run, player } = g;
+      // dash
+      const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
-      dfill.style.height = d.charges < d.max ? `${100 * Math.max(0, d.cd) / PLAYERDASHCD}%` : '0%';
-      if (dbg.classList.contains('on')) dbg.textContent = debugText();
+      dfill.style.height = d.charges < d.max ? `${100 * Math.max(0, d.cd) / g.dashCd}%` : '0%';
+      // hp / barrier
+      const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);
+      hpF.style.width = `${hpk * 100}%`; hpLag.style.width = `${lagHp * 100}%`; hpB.style.width = `${Math.min(1, run.barrier / g.maxHp) * 100}%`;
+      hpV.textContent = `${Math.ceil(Math.max(0, run.hp))} / ${Math.round(g.maxHp)}${run.barrier > 1 ? `  +${Math.round(run.barrier)}` : ''}`;
+      lvEl.textContent = `${run.level}`; xpF.style.width = `${Math.min(1, run.xp / g.xpNeed) * 100}%`;
+      vig.style.opacity = hpk < 0.3 ? (0.3 - hpk) / 0.3 * (0.75 + 0.25 * Math.sin(performance.now() / 180)) : 0;
+      hurtT = Math.max(0, hurtT - dt * 2.5); hurtEl.style.opacity = hurtT;
+      // slots
+      const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}|${run.loadout[3]}`;
+      if (sk !== lastSlots) {
+        slotEls.forEach((s, i) => { const id = run.loadout[i + 1]; s.classList.toggle('on', run.slot === i + 1); s.classList.toggle('empty', !id); s.querySelector('.w').textContent = id ? g.weapons[id].name.toUpperCase() : '—'; });
+        lastSlots = sk;
+      }
+      const act = slotEls[run.slot - 1].querySelector('.ramp i'); slotEls.forEach((s) => { if (s !== slotEls[run.slot - 1]) s.querySelector('.ramp i').style.width = '0'; });
+      act.style.width = `${Math.min(1, g.rampK) * 100}%`;
+      // timer + difficulty
+      const t = Math.floor(run.t); timeEl.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+      if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.toUpperCase(); track.forEach((x, i) => x.classList.toggle('on', i <= g.labelIdx)); lastLabel = g.labelIdx; }
+      subEl.textContent = `MONSTER LV ${Math.floor(run.mobLevel)} · STAGE ${run.stage}`;
+      killsEl.textContent = `☠ ${run.kills}`;
+      // hitmarker
+      hmT = Math.max(0, hmT - dt); hm.style.opacity = hmT > 0 ? 1 : 0;
+      // damage numbers
+      for (const n of dns) {
+        if (!n.m) continue;
+        n.t += dt;
+        if (n.t > 0.9) { n.el.style.opacity = 0; byMob.delete(n.m); n.m = null; continue; }
+        if (n.m.active && n.m.state !== 'dead') { n.x = n.m.x; n.z = n.m.z; }
+        const p = g.project(n.x, n.y + n.t * 0.6, n.z);
+        if (!p.vis) { n.el.style.opacity = 0; continue; }
+        const txt = fmtNum(n.sum); if (txt !== n.txt) { n.el.textContent = txt; n.txt = txt; }
+        n.el.classList.toggle('crit', n.crit);
+        n.el.style.left = p.x + 'px'; n.el.style.top = p.y + 'px'; n.el.style.opacity = (n.t < 0.5 ? 0.85 : 0.85 * (1 - (n.t - 0.5) / 0.4)).toFixed(2);
+      }
+      if (dbg.classList.contains('on')) dbg.textContent = g.debugText();
     },
   };
 }

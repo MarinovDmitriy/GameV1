@@ -25,7 +25,7 @@ Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the playe
 **Done:** 19 unit tests (stick math, chord, double-tap, collision, step-up, jump apex, dash distance/charges); smoke plays the build with a virtual DualSense (title→start, walk, jump, double-tap dash, look, pause/resume, KB+M walk); 15 draw calls / 3.8k tris; screenshots reviewed (lighting re-tuned twice).
 **Self-check:** unit tests for deadzone/curve/dash-tap detector; smoke: scripted virtual gamepad walks, jumps, dashes (position changes as expected, no wall clipping); screenshot review of the arena; render budget: ≤ 60 draw calls, ≤ 250k triangles (headless uses CPU SwiftShader, so FPS there is meaningless; real FPS is measured on the user's PC via the in-game F3 overlay).
 
-## Stage 2 — Combat base
+## Stage 2 — Combat base ✅ (v0.2.0)
 - 3 slots + cycling (△), RT/R2 fire, hitscan raycast / cone / sector, infinite ammo, magazine ramp (Deep Chamber), cosmetic cycle anim
 - T0 weapons with placeholder viewmodels (revolver, katana)
 - Mobs: Ghoul, Acolyte, Juggernaut — instanced, pooled, simple steering + separation; Acolyte hitscan-telegraph shots
@@ -33,6 +33,11 @@ Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the playe
 - Director (credits, spawn cards, spawn rules), XP orbs + magnet, level-up pause, 3-card pick UI (A/✕ with hold-guard)
 - HUD v1: HP/XP bars, slot bar, crosshair
 **Self-check:** unit tests: director credits, XP curve = DESIGN, card roll distribution (χ² vs 62/27/9/2); smoke: auto-play bot shoots, kills, levels up, picks a card; 300 mobs on screen without FPS collapse.
+
+Done & verified: hitscan weapons + magazine ramp, 4 mob archetypes (instanced, rim-lit), RoR2 director, XP orbs (auto-home),
+level-up cards (37 implemented), Game Over / restart, Cyberpunk-style vitals HUD, weapon viewmodels (VICTORIA / SAYONARA engraved),
+brightness + fullscreen settings, PWA manifest. Checks: 27 unit tests, smoke, `node tests/play.mjs 60` auto-play bot (0 errors).
+Moved to Stage 3: aim assist, elites/affixes, Wave/Sandevistan, reliquary.
 
 ## Stage 3 — Skills, economy, scaling
 - Vampiric Wave (R1), Sandevistan (L1+R1 chord, world timeScale 0.6), CD formulas + floor 30%
