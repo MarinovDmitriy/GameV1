@@ -12,7 +12,7 @@ import { makeHud } from './ui/hud.js';
 import { PLAYER } from './data/balance.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.1.3 — stage 1';
+const VERSION = '0.1.4 — stage 1';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -22,7 +22,13 @@ const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(set
 
 // ---------- renderer / scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+// Which GPU actually renders? Software rasterizers (SwiftShader / llvmpipe / Microsoft Basic Render) = hardware acceleration is off.
+const GPU = (() => { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch { return 'unknown'; } })();
+const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|softpipe/i.test(GPU);
+const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
+const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (settings.renderScale ?? 1));
+applyRenderScale();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
@@ -82,6 +88,7 @@ menus.define('settings', {
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
     { label: 'Crosshair Color', values: Object.keys(XH_COLORS), get: () => settings.xhColor, set: (v) => { settings.xhColor = v; applySettings(); saveSettings(); }, format: (v) => `<span style="color:${XH_COLORS[v]}">■</span> ${XH_COLOR_NAMES[v]}` },
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
+    { label: 'Render Scale', values: [0.5, 0.67, 0.75, 0.85, 1], get: () => settings.renderScale ?? 1, set: (v) => { settings.renderScale = v; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Back', action: () => fsm.go(settingsReturn) },
   ],
@@ -146,7 +153,7 @@ const loop = makeLoop({
       if (inp.anyPressed) {
         // First device used picks the default control mode (only if the player never chose one in Settings)
         if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : 'kbm'; }
-        titleReady = true; titleMenu.sub = input.state.padBlocked ? PAD_BLOCKED : '';
+        titleReady = true; titleMenu.sub = SOFTWARE_GPU ? SOFT_MSG : input.state.padBlocked ? PAD_BLOCKED : '';
         menus.open('title');
       }
       inp.anyPressed = false; return;
@@ -167,7 +174,7 @@ const loop = makeLoop({
     lighting.update(dt, camera.position.x, camera.position.z);
     hud.update(player, PLAYER.dash.cd, () => {
       const i = renderer.info.render;
-      return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}`;
+      return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)}  ${renderer.domElement.width}x${renderer.domElement.height}`;
     });
     renderer.render(scene, camera);
   },
