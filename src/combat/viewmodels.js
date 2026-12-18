@@ -549,7 +549,7 @@ function buildVictoria() {
 // ================================================================= assembly
 // Global hold adjustment: keep weapons in the lower-right corner, barrels nearly parallel to the view,
 // so nothing crowds the crosshair. (Engravings still read: the left flank is visible through perspective.)
-const HOLD = { dx: 0.12, dy: -0.05, yawK: 0.35, scaleK: 0.85 };
+const HOLD = { dx: 0.2, dy: -0.07, yawK: 0.12, scaleK: 0.72 };
 // hold poses (camera space)
 const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
   sayo:    { p: [0.3, -0.34, -0.6], r: [0.1, 0.28, -0.12], s: 1.75 },
@@ -565,7 +565,7 @@ const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle:
 // Orientation for a blade held in the right hand: point up-forward-left, flat of the
 // blade turned toward the eye (then twisted by `twist` so the bright edge reads).
 function bladeHold(twist) {
-  const d = new THREE.Vector3(-0.2, 0.85, -0.5).normalize();         // blade direction (model -Z)
+  const d = new THREE.Vector3(0.05, 0.8, -0.6).normalize();          // blade direction (model -Z): up-forward, no lean into the centre
   const toEye = new THREE.Vector3(-0.3, 0.33, 0.45).normalize();
   const X = toEye.sub(d.clone().multiplyScalar(toEye.dot(d))).normalize().applyAxisAngle(d, twist);
   const Z = d.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X);
@@ -591,9 +591,9 @@ export function buildViewmodel(id) {
     const { root, tip } = id === 'katana' ? buildKatana() : buildWaveblade();
     const pivot = new THREE.Group(); pivot.add(root);
     // blade up-and-forward, leaning toward the centre, edge facing away
-    root.scale.setScalar((id === 'katana' ? 1.45 : 1.3) * HOLD.scaleK);
+    root.scale.setScalar((id === 'katana' ? 1.3 : 1.1) * HOLD.scaleK);
     pivot.quaternion.copy(bladeHold(id === 'katana' ? 0.45 : 0.3));
-    group.position.set(0.3 + HOLD.dx, -0.33 + HOLD.dy, -0.45);
+    group.position.set(0.3 + HOLD.dx, -0.38 + HOLD.dy, -0.5);
     group.add(pivot);
     return { group, muzzles: [tip], kind: 'blade', pivot };
   }

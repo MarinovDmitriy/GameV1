@@ -1,0 +1,17 @@
+// In-game viewmodel check: same scene, each weapon equipped, 1280x720.
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['sayo', 'katana', 'victoria', 'sayonara'];
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+await p.goto('file://' + resolve('docs/index.html'));
+await p.waitForFunction(() => window.__SAYO);
+await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; G.director.credits = -1e12; const P = G.player; P.x = 0; P.z = 40; P.yaw = 0; P.pitch = -0.05; });
+for (const id of ids) {
+  await p.evaluate((id) => { const G = window.__SAYO, slot = { sayo: 1, sayonara: 1, katana: 2, waveblade: 2 }[id] ?? 3; G.run.loadout[slot] = id; G.run.slot = slot; }, id);
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `tests/out/vm-ingame-${id}.png` });
+}
+console.log('errors', errs); await b.close();
