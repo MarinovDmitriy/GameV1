@@ -12,7 +12,7 @@ export function makeInput(canvas) {
     move: [0, 0], look: [0, 0],            // look: rad/s for pad, accumulated delta for mouse
     fire: false, jump: false, jumpHeld: false, dash: false, wave: false, sande: false,
     cycle: false, interact: false, pause: false, confirm: false, back: false, nav: [0, 0],
-    anyPressed: false,
+    anyPressed: false, padBlocked: false,
   };
   const keys = new Set(); let mouseDX = 0, mouseDY = 0, mouseDown = false;
   const prevPad = []; const tapL1 = makeDoubleTap(PLAYER.dash.doubleTapMs); const tapShift = makeDoubleTap(PLAYER.dash.doubleTapMs);
@@ -29,7 +29,12 @@ export function makeInput(canvas) {
   addEventListener('gamepadconnected', () => { st.padConnected = true; });
   addEventListener('gamepaddisconnected', () => { st.padConnected = !!getPad(); });
 
-  function getPad() { return [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected) ?? null; }
+  // Sandboxed viewers (e.g. in-app file previews, some iframes) forbid the Gamepad API and getGamepads() throws.
+  function getPad() {
+    if (st.padBlocked) return null;
+    try { return [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected) ?? null; }
+    catch { st.padBlocked = true; return null; }
+  }
 
   function poll(dt) {
     const t = performance.now();

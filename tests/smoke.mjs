@@ -78,6 +78,17 @@ for (const [name, x, y, z, yaw, pitch] of shots) {
 }
 check(maxCalls <= 60, `draw calls ${maxCalls} > 60`); check(maxTris <= 250000, `tris ${maxTris} > 250k`);
 const fps = await page.evaluate(() => window.__SAYO.loop.fps);
+
+// Sandboxed viewer: getGamepads() throws SecurityError -> game must survive and stay playable on keyboard
+const sb = await browser.newPage({ viewport: { width: 900, height: 420 } });
+const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
+await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
+await sb.goto('file://' + resolve('dist/index.html')); await sb.waitForTimeout(600);
+await sb.keyboard.press('Enter'); await sb.waitForTimeout(300); await sb.keyboard.press('Enter'); await sb.waitForTimeout(400);
+const sbState = await sb.evaluate(() => ({ st: window.__SAYO.fsm.state, blocked: window.__SAYO.input.state.padBlocked }));
+await sb.screenshot({ path: 'tests/out/07-sandbox-short-screen.png' });
+check(!sbErr.length, 'sandbox errors: ' + sbErr.join(' | '));
+check(sbState.blocked && sbState.st === 'playing', 'sandbox not playable: ' + JSON.stringify(sbState));
 await browser.close();
 if (errors.length) fail.push('console errors: ' + errors.join(' | '));
 console.log(JSON.stringify({ maxCalls, maxTris, fpsSwiftShader: +fps.toFixed(1), errors: errors.length }));

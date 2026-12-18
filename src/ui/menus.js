@@ -6,15 +6,15 @@ const CSS = `
 #ui .menu{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
   background:radial-gradient(ellipse at center,rgba(10,6,12,.55),rgba(0,0,0,.92));font-family:'Trebuchet MS',system-ui,sans-serif}
 #ui .menu.on{display:flex}
-#ui .menu h1{font-weight:200;letter-spacing:.45em;font-size:84px;margin:0 0 6px;color:#efe6d6;text-shadow:0 0 30px rgba(200,40,40,.45)}
-#ui .menu h2{font-weight:300;letter-spacing:.3em;font-size:30px;margin:0 0 26px;color:#e8dccb}
-#ui .menu .sub{opacity:.55;letter-spacing:.25em;font-size:13px;margin-bottom:38px}
-#ui .menu .item{min-width:340px;padding:11px 22px;margin:4px;display:flex;justify-content:space-between;gap:30px;
-  color:#bdb3a6;letter-spacing:.18em;font-size:16px;border:1px solid transparent;cursor:pointer;text-transform:uppercase}
+#ui .menu h1{font-weight:200;letter-spacing:.45em;font-size:clamp(34px,13vh,84px);margin:0 0 6px;color:#efe6d6;text-shadow:0 0 30px rgba(200,40,40,.45)}
+#ui .menu h2{font-weight:300;letter-spacing:.3em;font-size:clamp(18px,5vh,30px);margin:0 0 3vh;color:#e8dccb}
+#ui .menu .sub{opacity:.6;letter-spacing:.2em;font-size:clamp(10px,2vh,13px);margin-bottom:4vh;text-align:center;max-width:90vw;color:#e8b75a}
+#ui .menu .item{min-width:min(340px,80vw);padding:clamp(5px,1.6vh,11px) 22px;margin:clamp(2px,.6vh,4px);display:flex;justify-content:space-between;gap:30px;
+  color:#bdb3a6;letter-spacing:.18em;font-size:clamp(12px,2.6vh,16px);border:1px solid transparent;cursor:pointer;text-transform:uppercase}
 #ui .menu .item.sel{color:#fff;border-color:#b3262f;background:linear-gradient(90deg,rgba(179,38,47,.35),rgba(179,38,47,0));box-shadow:inset 3px 0 0 #e23a44}
 #ui .menu .item.dis{opacity:.3}
 #ui .menu .val{color:#e8b75a}
-#ui .menu .hint{position:absolute;bottom:26px;opacity:.45;font-size:12px;letter-spacing:.2em}
+#ui .menu .hint{position:absolute;bottom:3vh;opacity:.45;font-size:12px;letter-spacing:.2em}
 #ui .menu .ver{position:absolute;bottom:8px;right:12px;opacity:.25;font-size:11px}
 `;
 

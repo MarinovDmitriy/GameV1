@@ -11,7 +11,8 @@ import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
 import { PLAYER } from './data/balance.js';
 
-const VERSION = '0.1.0 — stage 1';
+const VERSION = '0.1.1 — stage 1';
+const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
 const SETTINGS_KEY = 'sayo.settings.v1';
@@ -111,10 +112,11 @@ const loop = makeLoop({
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
     if (fsm.state === S.TITLE && !titleReady) {
+      if (input.state.padBlocked && titleMenu.sub !== PAD_BLOCKED) { titleMenu.sub = PAD_BLOCKED; menus.open('title'); }
       if (inp.anyPressed) {
         // First device used picks the default control mode (only if the player never chose one in Settings)
         if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : 'kbm'; }
-        titleReady = true; titleMenu.sub = '';
+        titleReady = true; titleMenu.sub = input.state.padBlocked ? PAD_BLOCKED : '';
         menus.open('title');
       }
       inp.anyPressed = false; return;
