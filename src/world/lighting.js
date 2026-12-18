@@ -5,7 +5,7 @@ import { glowTexture } from './textures.js';
 
 const LIGHTS = 4;
 
-export function buildLighting(scene, torchSpots) {
+export function buildLighting(scene, torchSpots, candleSpots = []) {
   scene.background = new THREE.Color(0x0d0b12);
   scene.fog = new THREE.FogExp2(0x15111c, 0.012);              // violet haze: silhouettes stay readable
   scene.add(new THREE.HemisphereLight(0x8a80b0, 0x2a2018, 1.5));
@@ -18,8 +18,9 @@ export function buildLighting(scene, torchSpots) {
   const flame = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 5), new THREE.MeshBasicMaterial({ color: 0xffb050 }), n);
   const m = new THREE.Matrix4();
   torchSpots.forEach((t, i) => {
-    sconce.setMatrixAt(i, m.makeTranslation(t.x, t.y - 0.3, t.z));
-    flame.setMatrixAt(i, m.makeTranslation(t.x, t.y + 0.2, t.z));
+    const hide = t.big ? 0 : 1;   // braziers draw their own bowl and fire
+    sconce.setMatrixAt(i, m.makeTranslation(t.x, t.y - 0.3, t.z).scale(new THREE.Vector3(hide, hide, hide)));
+    flame.setMatrixAt(i, m.makeTranslation(t.x, t.y + 0.2, t.z).scale(new THREE.Vector3(hide, hide, hide)));
   });
   scene.add(sconce, flame);
 
@@ -28,6 +29,11 @@ export function buildLighting(scene, torchSpots) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const halos = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture(), size: 3.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   scene.add(halos);
+  // candle flames: tiny glow points, one more draw call
+  const cpos = new Float32Array(candleSpots.length * 3); candleSpots.forEach(([x, y, z], i) => cpos.set([x, y, z], i * 3));
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(cpos, 3));
+  const candles = new THREE.Points(cg, new THREE.PointsMaterial({ map: halos.material.map, size: 0.55, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  scene.add(candles);
 
   // dynamic light budget
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffa048, 0, 18, 1.6); scene.add(l); return { l, spot: -1, w: 0 }; });

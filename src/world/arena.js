@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { makeWorld } from './collision.js';
 import { floorTexture, masonryTexture, frescoTexture } from './textures.js';
+import { buildDecor } from './decor.js';
 
 export const ARENA = { half: 60, wallH: 26, wallT: 2 };
 
 export function buildArena(scene, seed = 1337) {
   const rng = makeRng(seed);
-  const colliders = [], torchSpots = [];
+  const colliders = [], torchSpots = [], occupied = [], candleSpots = [];
   const H = ARENA.half, WH = ARENA.wallH;
 
   const tex = { floor: floorTexture(), mason: masonryTexture(), fresco: frescoTexture() };
@@ -40,14 +41,14 @@ export function buildArena(scene, seed = 1337) {
   pil.forEach(([x, z, nx, nz], i) => {
     const m4 = new THREE.Matrix4().makeRotationY(nx !== 0 ? Math.PI / 2 : 0).setPosition(x, WH / 2, z);
     pilMesh.setMatrixAt(i, m4);
-    if (i % 2 === 0) torchSpots.push({ x: x + nx * 0.9 + (nz === 0 ? 0 : 0), z: z + nz * 0.9, y: 4.2, nx, nz });
+    if (Math.floor(i / 4) % 2 === 0) torchSpots.push({ x: x + nx * 0.9 + (nz === 0 ? 0 : 0), z: z + nz * 0.9, y: 4.2, nx, nz });
   });
   scene.add(pilMesh);
 
-  // ---- columns: inner ring of 8 + outer ring of 12, octagonal with plinth and capital
+  // ---- columns: inner ring of 6 + outer ring of 8, octagonal with plinth and capital
   const cols = [];
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; cols.push([Math.cos(a) * 22, Math.sin(a) * 22, 1.5]); }
-  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; cols.push([Math.cos(a) * 42, Math.sin(a) * 42, 1.7]); }
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; cols.push([Math.cos(a) * 22, Math.sin(a) * 22, 1.5]); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; cols.push([Math.cos(a) * 44, Math.sin(a) * 44, 1.7]); }
   const colGeo = new THREE.CylinderGeometry(1, 1, 1, 8); scaleUV(colGeo, 2, 4);
   const shaft = new THREE.InstancedMesh(colGeo, matStone(1), cols.length);
   const plinth = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mDark, cols.length * 2);
@@ -55,7 +56,7 @@ export function buildArena(scene, seed = 1337) {
     shaft.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, WH / 2, z), new THREE.Quaternion(), new THREE.Vector3(r, WH, r)));
     plinth.setMatrixAt(i * 2, new THREE.Matrix4().compose(new THREE.Vector3(x, 0.6, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 8, 0)), new THREE.Vector3(r * 2.5, 1.2, r * 2.5)));
     plinth.setMatrixAt(i * 2 + 1, new THREE.Matrix4().compose(new THREE.Vector3(x, WH - 1.5, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 8, 0)), new THREE.Vector3(r * 2.6, 1.4, r * 2.6)));
-    colliders.push({ type: 'cyl', x, z, r: r * 1.25, top: WH });
+    colliders.push({ type: 'cyl', x, z, r: r * 1.25, top: WH }); occupied.push([x, z, 5]);
     const len = Math.hypot(x, z), nx = -x / len, nz = -z / len;     // torch facing the center
     torchSpots.push({ x: x + nx * (r + 0.25), z: z + nz * (r + 0.25), y: 3.6, nx, nz });
   });
@@ -76,11 +77,13 @@ export function buildArena(scene, seed = 1337) {
     for (let s = 1; s <= 5; s++) addBox(px - sx * (6 + s * 0.9 - 0.45), pz, 0.9, 4, 3 - s * 0.5);
   }
   // broken slabs & crypt walls as cover (random, avoid columns and center)
+  buildDecor(scene, { H, WH, stoneMat: mStone, darkMat: mDark, colliders, torchSpots, occupied, candleSpots });
   let tries = 0, placed = 0;
-  while (placed < 18 && tries++ < 400) {
+  while (placed < 12 && tries++ < 600) {
     const x = rng.range(-50, 50), z = rng.range(-50, 50);
     if (Math.hypot(x, z) < 12 || Math.abs(Math.abs(x) - 49) < 10 && Math.abs(Math.abs(z) - 49) < 10) continue;
-    if (cols.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 6)) continue;
+    if (occupied.some(([ox, oz, r]) => Math.hypot(ox - x, oz - z) < r + 4)) continue;
+    if (Math.abs(x) > 52 || Math.abs(z) > 52) continue;
     if (boxes.some((b) => Math.abs(b.cx - x) < b.w / 2 + 4 && Math.abs(b.cz - z) < b.d / 2 + 4)) continue;
     const kind = rng.next();
     if (kind < 0.4) { const w = rng.range(4, 7); addBox(x, z, w, w * rng.range(0.6, 1), 0.5); addBox(x, z, w * 0.6, w * 0.45, 1.0); } // stepped mound
@@ -103,7 +106,7 @@ export function buildArena(scene, seed = 1337) {
   const beamMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mBeam, beams.length);
   beams.forEach(([x, z, w, d], i) => beamMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, WH - 0.6, z), new THREE.Quaternion(), new THREE.Vector3(w, 1.2, d))));
   scene.add(beamMesh);
-  return { world: makeWorld(colliders, H), colliders, torchSpots, spawnPoint: { x: 0, y: 1.5, z: 16 } };
+  return { world: makeWorld(colliders, H), colliders, torchSpots, candleSpots, spawnPoint: { x: 4, y: 0, z: 20 } };
 }
 
 function scaleUV(geo, su, sv) {

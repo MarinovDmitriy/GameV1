@@ -9,6 +9,6 @@ const res = await build({
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const html = readFileSync('src/index.template.html', 'utf8').replace('/*__BUNDLE__*/', () => js);
-mkdirSync('dist', { recursive: true });
-writeFileSync('dist/index.html', html);
-console.log(`dist/index.html  ${(html.length / 1024).toFixed(0)} KB`);
+mkdirSync('docs', { recursive: true });
+writeFileSync('docs/index.html', html); writeFileSync('docs/.nojekyll', '');
+console.log(`docs/index.html  ${(html.length / 1024).toFixed(0)} KB`);

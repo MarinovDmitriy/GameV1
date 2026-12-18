@@ -1,4 +1,4 @@
-# SaYo — Economy & Progression Design (v1)
+# LAST BELL — Economy & Progression Design (v1)
 
 Dark-fantasy FPS roguelite. Endless run. Language: English only.
 All numbers below are validated by `sim.py` (Monte-Carlo, 400 runs, step 1 s, up to 200 min).
@@ -73,7 +73,7 @@ Spawn: outside min radius from player and outside the frontal view cone.
 ## 5. Weapons (3 hard slots, all hitscan, infinite ammo)
 | Tier | Slot I (revolvers) | Slot II (melee) | Slot III (heavy) |
 |---|---|---|---|
-| T0 | **Nosferatu** revolver | Katana | — |
+| T0 | **SaYo** revolver | Katana | — |
 | T1 | | | Shotgun, SMG |
 | T2 | | **Wave Blade** (piercing waves) | Rifle |
 | T3 | | | **Skull MG** (purple eye fire), Flamethrower (cone) |

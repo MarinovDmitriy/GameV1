@@ -126,3 +126,76 @@ export function glowTexture() {
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   return finish(c, 1);
 }
+
+// Stained glass for lancet windows: lead lines over jewel-toned panes.
+export function stainedGlassTexture(seed = 51) {
+  const W = 128, H = 384, rng = makeRng(seed), [c, x] = canvas(W, H);
+  const pal = ['#8a1022', '#b8243a', '#24308a', '#3a1f7a', '#c08a20', '#6a1a6a', '#1d5a6a'];
+  x.fillStyle = '#0a0608'; x.fillRect(0, 0, W, H);
+  const cols = 3, rows = 10, cw = W / cols, rh = H / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    x.fillStyle = pal[rng.int(0, pal.length - 1)];
+    x.globalAlpha = rng.range(0.55, 1); x.fillRect(i * cw + 2, j * rh + 2, cw - 4, rh - 4);
+  }
+  x.globalAlpha = 1;
+  // central saint medallion
+  x.fillStyle = '#e8c070'; x.beginPath(); x.arc(W / 2, H * 0.32, 26, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#2a1a30'; x.beginPath(); x.arc(W / 2, H * 0.32, 15, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#7a1a2a'; x.beginPath(); x.moveTo(W / 2 - 22, H * 0.4); x.lineTo(W / 2 + 22, H * 0.4); x.lineTo(W / 2 + 30, H * 0.72); x.lineTo(W / 2 - 30, H * 0.72); x.closePath(); x.fill();
+  x.strokeStyle = '#050304'; x.lineWidth = 3;
+  for (let i = 0; i <= cols; i++) { x.beginPath(); x.moveTo(i * cw, 0); x.lineTo(i * cw, H); x.stroke(); }
+  for (let j = 0; j <= rows; j++) { x.beginPath(); x.moveTo(0, j * rh); x.lineTo(W, j * rh); x.stroke(); }
+  noiseLayer(x, W, 8, 0.35, rng);
+  return finish(c, 1);
+}
+
+// Rose window: radial petals.
+export function roseWindowTexture() {
+  const S = 512, [c, x] = canvas(S), cx = S / 2;
+  x.fillStyle = '#060406'; x.fillRect(0, 0, S, S);
+  const pal = ['#9a1428', '#2a3496', '#c8902a', '#4a2088', '#b02a4a'];
+  for (let ring = 4; ring >= 0; ring--) {
+    const r = 50 + ring * 50, n = 6 + ring * 4;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+      x.fillStyle = pal[(k + ring) % pal.length]; x.beginPath(); x.moveTo(cx, cx); x.arc(cx, cx, r, a0, a1); x.closePath(); x.fill();
+      x.strokeStyle = '#050304'; x.lineWidth = 4; x.stroke();
+    }
+  }
+  x.fillStyle = '#f0c060'; x.beginPath(); x.arc(cx, cx, 30, 0, Math.PI * 2); x.fill();
+  const t = finish(c, 1); return t;
+}
+
+// Tattered crimson banner with a bell sigil. Alpha-cut ragged bottom.
+export function bannerTexture(seed = 77) {
+  const W = 128, H = 384, rng = makeRng(seed), [c, x] = canvas(W, H);
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5a0a14'); g.addColorStop(1, '#2a0408');
+  x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0);
+  let y = H * 0.82; x.lineTo(W, y);
+  for (let px = W; px >= 0; px -= 8) x.lineTo(px, H * 0.78 + rng.range(0, H * 0.2) + (px === W / 2 ? 30 : 0));
+  x.closePath(); x.fill();
+  x.strokeStyle = '#b8902a'; x.lineWidth = 3; x.strokeRect(6, 6, W - 12, H * 0.72);
+  // bell sigil
+  x.fillStyle = '#d4a63a'; x.beginPath();
+  x.moveTo(W / 2, 90); x.bezierCurveTo(W / 2 + 34, 92, W / 2 + 30, 160, W / 2 + 42, 175); x.lineTo(W / 2 - 42, 175); x.bezierCurveTo(W / 2 - 30, 160, W / 2 - 34, 92, W / 2, 90); x.fill();
+  x.beginPath(); x.arc(W / 2, 186, 9, 0, Math.PI * 2); x.fill();
+  x.fillRect(W / 2 - 3, 70, 6, 22);
+  for (let k = 0; k < 40; k++) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.arc(rng.next() * W, rng.next() * H, rng.range(2, 10), 0, Math.PI * 2); x.fill(); }
+  const t = finish(c, 1); return t;
+}
+
+// Faint glowing rune ring for the floor around the dais.
+export function runeRingTexture() {
+  const S = 1024, [c, x] = canvas(S), cx = S / 2;
+  x.clearRect(0, 0, S, S);
+  x.strokeStyle = 'rgba(255,60,50,0.9)'; x.lineWidth = 6;
+  x.beginPath(); x.arc(cx, cx, 470, 0, Math.PI * 2); x.stroke();
+  x.beginPath(); x.arc(cx, cx, 400, 0, Math.PI * 2); x.stroke();
+  x.font = 'bold 44px serif'; x.fillStyle = 'rgba(255,80,60,0.95)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const glyphs = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+  for (let k = 0; k < 36; k++) {
+    const a = (k / 36) * Math.PI * 2; x.save(); x.translate(cx + Math.cos(a) * 435, cx + Math.sin(a) * 435); x.rotate(a + Math.PI / 2);
+    x.fillText(glyphs[k % glyphs.length], 0, 0); x.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

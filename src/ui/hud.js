@@ -1,12 +1,10 @@
 // HUD v1 (Stage 1): crosshair, dash charges, debug overlay (F3 / Share).
+import { crosshairSvg } from './crosshair.js';
 // Stage 2 adds HP/XP cyber bars, slot bar; Stage 3 skills panel and difficulty bar.
 const CSS = `
 #hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:'Trebuchet MS',system-ui,sans-serif}
 #hud.on{display:block}
-#hud .xh{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
-#hud .xh:before,#hud .xh:after{content:'';position:absolute;background:rgba(255,240,230,.85);box-shadow:0 0 3px #000}
-#hud .xh:before{left:10px;top:3px;width:2px;height:5px;box-shadow:0 11px 0 rgba(255,240,230,.85)}
-#hud .xh:after{top:10px;left:3px;height:2px;width:5px;box-shadow:11px 0 0 rgba(255,240,230,.85)}
+#hud .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0}
 #hud .skills{position:absolute;right:34px;bottom:30px;display:flex;gap:10px}
 #hud .sk{width:54px;height:54px;border:1px solid rgba(255,255,255,.25);background:rgba(10,8,14,.55);position:relative;transform:skewX(-8deg);overflow:hidden}
 #hud .sk .fill{position:absolute;left:0;right:0;bottom:0;background:rgba(226,58,68,.35)}
@@ -26,6 +24,7 @@ export function makeHud(root) {
   let lastPips = '';
   return {
     show(v) { el.classList.toggle('on', v); },
+    setCrosshair(style, color, size) { el.querySelector('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
     update(p, PLAYERDASHCD, debugText) {
       const d = p.dash, key = `${d.charges}/${d.max}`;

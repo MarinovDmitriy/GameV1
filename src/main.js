@@ -10,13 +10,14 @@ import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
 import { PLAYER } from './data/balance.js';
+import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.1.1 — stage 1';
+const VERSION = '0.1.2 — stage 1';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
-const SETTINGS_KEY = 'sayo.settings.v1';
-const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+const SETTINGS_KEY = 'lastbell.settings.v1';
+const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 // ---------- renderer / scene
@@ -34,11 +35,13 @@ const events = makeEvents();
 const fsm = makeFsm(events);
 const input = makeInput(renderer.domElement);
 const arena = buildArena(scene);
-const lighting = buildLighting(scene, arena.torchSpots);
+const lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots);
 const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
+let hud = null;
 const applySettings = () => {
+  hud?.setCrosshair(settings.xhStyle, settings.xhColor, settings.xhSize);
   input.state.sensitivity = settings.sensitivity; rig.baseFov = settings.fov;
   if (settings.inputMode) input.state.mode = settings.inputMode;
 };
@@ -46,16 +49,17 @@ applySettings();
 
 // ---------- UI
 const ui = document.getElementById('ui');
-const hud = makeHud(ui);
+hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
 const titleMenu = menus.define('title', {
-  title: '<h1>SaYo</h1>', sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
+  title: '<h1>LAST BELL</h1>', sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
   items: [
     { label: 'Begin the Vigil', action: () => startRun() },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
+    { label: 'Controls', action: () => showControls(true) },
     { label: 'Run History', disabled: true },
   ],
 });
@@ -64,6 +68,7 @@ menus.define('pause', {
   items: [
     { label: 'Resume', action: () => resume() },
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
+    { label: 'Controls', action: () => showControls(true) },
     { label: 'Abandon Run', action: () => fsm.go(S.TITLE) },
   ],
 });
@@ -74,6 +79,9 @@ menus.define('settings', {
     { label: 'Look Sensitivity', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2], get: () => settings.sensitivity, set: (v) => { settings.sensitivity = v; applySettings(); saveSettings(); }, format: (v) => v.toFixed(2) },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
+    { label: 'Crosshair Color', values: Object.keys(XH_COLORS), get: () => settings.xhColor, set: (v) => { settings.xhColor = v; applySettings(); saveSettings(); }, format: (v) => `<span style="color:${XH_COLORS[v]}">■</span> ${XH_COLOR_NAMES[v]}` },
+    { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Back', action: () => fsm.go(settingsReturn) },
   ],
@@ -88,6 +96,28 @@ events.on('state', ({ prev, next }) => {
   if (prev === S.SETTINGS && next === S.PAUSE) document.exitPointerLock?.();
 });
 menus.open('title');
+
+// Controls overlay: both layouts, current device highlighted. Closed by back / confirm.
+const CTRL = [
+  ['Move', 'Left Stick', 'W A S D'], ['Look', 'Right Stick', 'Mouse'], ['Jump', '✕', 'Space'],
+  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / Tab / R'],
+  ['Vampiric Wave', 'R1', 'E'], ['Sandevistan', 'L1 + R1', 'Q'], ['Interact (Bell, Reliquary)', '□', 'F'],
+  ['Pause', 'Options', 'Esc'], ['Menu select / back', '✕ / ○', 'Enter / Esc'], ['Debug overlay', 'Create', 'F3'],
+];
+const ctrlEl = document.createElement('div'); ctrlEl.className = 'menu'; ctrlEl.id = 'menu-controls';
+ui.appendChild(ctrlEl);
+let controlsOpen = false, controlsReturn = null;
+function showControls(on) {
+  controlsOpen = on; ctrlEl.classList.toggle('on', on);
+  if (!on) { if (controlsReturn) menus.open(controlsReturn); return; }
+  controlsReturn = menus.active; menus.close();
+  const pad = input.state.mode === 'gamepad';
+  ctrlEl.innerHTML = `<h2>CONTROLS</h2><table style="border-collapse:collapse;font-size:clamp(11px,2.3vh,15px);letter-spacing:.08em">
+    <tr style="opacity:.5"><td style="padding:4px 22px"></td><td style="padding:4px 22px;${pad ? 'color:#e8b75a;opacity:1' : ''}">GAMEPAD</td><td style="padding:4px 22px;${!pad ? 'color:#e8b75a;opacity:1' : ''}">KEYBOARD + MOUSE</td></tr>
+    ${CTRL.map(([a, g, k]) => `<tr style="border-top:1px solid rgba(255,255,255,.08)"><td style="padding:clamp(2px,.8vh,6px) 22px;color:#bdb3a6">${a.toUpperCase()}</td><td style="padding:0 22px;${pad ? 'color:#fff' : 'opacity:.45'}">${g}</td><td style="padding:0 22px;${!pad ? 'color:#fff' : 'opacity:.45'}">${k}</td></tr>`).join('')}
+  </table><div class="hint">○ / Esc — back · Skills marked here unlock in later stages</div>`;
+}
+ctrlEl.onclick = () => showControls(false);
 
 function startRun() {
   player = makePlayer(arena.spawnPoint); rig.reset();
@@ -121,6 +151,7 @@ const loop = makeLoop({
       }
       inp.anyPressed = false; return;
     }
+    if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
     if (fsm.simulating) {

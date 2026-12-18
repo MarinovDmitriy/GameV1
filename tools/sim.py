@@ -1,4 +1,4 @@
-"""SaYo economy simulator: RoR2-style difficulty, director, XP, cards, reliquary (777)."""
+"""LAST BELL economy simulator: RoR2-style difficulty, director, XP, cards, reliquary (777)."""
 import random, math, statistics as st, sys
 from collections import deque
 

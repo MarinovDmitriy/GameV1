@@ -1,17 +1,17 @@
-# SaYo — Build Plan
+# LAST BELL — Build Plan
 
 Rule: a stage is DONE only when every check in its **Self-check** passes
 (`npm run check` = build + unit tests + headless smoke test + screenshot review).
 Only then move on. Each stage = one commit (or more) on GitHub.
 
-Output: single self-contained `dist/index.html` (Three.js + all code + assets inlined).
+Output: single self-contained `docs/index.html` (Three.js + all code + assets inlined).
 Dev tooling (esbuild, Playwright, Blender) lives only on the dev side; the player needs nothing.
 
 ---
 
 ## Stage 0 — Skeleton ✅ when:
 - [x] Folder structure, module stubs with interfaces, balance data from DESIGN.md
-- [x] `npm run build` → dist/index.html opens, renders a test scene
+- [x] `npm run build` → docs/index.html opens, renders a test scene
 - [x] `npm run check` passes (11 unit tests + smoke, zero console errors)
 
 ## Stage 1 — Core: arena, light, input, movement ✅

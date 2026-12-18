@@ -14,8 +14,8 @@ export function makeInput(canvas) {
     cycle: false, interact: false, pause: false, confirm: false, back: false, nav: [0, 0],
     anyPressed: false, padBlocked: false,
   };
-  const keys = new Set(); let mouseDX = 0, mouseDY = 0, mouseDown = false;
-  const prevPad = []; const tapL1 = makeDoubleTap(PLAYER.dash.doubleTapMs); const tapShift = makeDoubleTap(PLAYER.dash.doubleTapMs);
+  const keys = new Set(); let mouseDX = 0, mouseDY = 0, mouseDown = false, wheelDelta = 0;
+  const prevPad = []; const tapL1 = makeDoubleTap(PLAYER.dash.doubleTapMs);
   const chord = makeChord(INPUT.chordMs);
   let navCooldown = 0;
 
@@ -24,6 +24,8 @@ export function makeInput(canvas) {
   addEventListener('blur', () => keys.clear());
   canvas.addEventListener('mousedown', () => { mouseDown = true; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
   addEventListener('mouseup', () => { mouseDown = false; });
+  addEventListener('wheel', (e) => { if (document.pointerLockElement === canvas) wheelDelta += e.deltaY; }, { passive: true });
+  addEventListener('keydown', (e) => { if (['Tab', 'Space'].includes(e.code) && document.pointerLockElement === canvas) e.preventDefault(); });
   addEventListener('mousedown', () => { st.anyPressed = true; });
   addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
   addEventListener('gamepadconnected', () => { st.padConnected = true; });
@@ -65,12 +67,14 @@ export function makeInput(canvas) {
     } else if (st.mode === 'kbm') {
       const k = (c) => keys.has(c);
       st.move = radialDeadzone((k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0), 0);
+      let wheel = false; if (wheelDelta) { wheel = true; wheelDelta = 0; }
       st.look = [mouseDX * 0.0022 * st.sensitivity, mouseDY * 0.0022 * st.sensitivity]; mouseDX = mouseDY = 0;
       st.fire = mouseDown;
-      st.jump = once('Space'); st.jumpHeld = k('Space');
-      if (once('ShiftLeft') && tapShift(true, t)) st.dash = true;
-      st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('Tab') || once('KeyR');
-      st.interact = once('KeyF'); st.pause = once('Escape'); st.confirm = once('Enter') || once('Space'); st.back = once('Escape');
+      const space = once('Space'), esc = once('Escape');   // read each key edge once, share it
+      st.jump = space; st.jumpHeld = k('Space');
+      st.dash = once('ShiftLeft') || once('ShiftRight');   // KB+M: single Shift (double-tap is for the pad's L1)
+      st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('Tab') || once('KeyR') || wheel;
+      st.interact = once('KeyF'); st.pause = esc; st.confirm = once('Enter') || space; st.back = esc;
       const nx = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
       const ny = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
       navCooldown -= dt;

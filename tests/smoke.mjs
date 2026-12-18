@@ -27,7 +27,7 @@ const axes = (a) => page.evaluate((a) => { window.__pad.axes = a; }, a);
 const P = () => page.evaluate(() => { const p = window.__SAYO.player; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, g: p.onGround, ch: p.dash.charges, st: window.__SAYO.fsm.state, mode: window.__SAYO.input.state.mode }; });
 const check = (cond, msg) => { if (!cond) fail.push(msg); };
 
-await page.goto('file://' + resolve('dist/index.html'));
+await page.goto('file://' + resolve('docs/index.html'));
 await page.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
 await page.waitForTimeout(500);
 check((await P()).st === 'title', 'not on title');
@@ -57,17 +57,29 @@ await axes([0, 0, 1, 0]); await page.waitForTimeout(400); await axes([0, 0, 0, 0
 const yawAfter = (await P()).yaw; check(yawAfter < -0.3, `look right failed yaw=${yawAfter.toFixed(2)}`);
 
 await press(B.OPTIONS); s = await P(); check(s.st === 'pause', 'pause failed: ' + s.st);
-await press(B.CIRCLE); await page.waitForTimeout(300); s = await P(); check(s.st === 'playing', 'resume failed: ' + s.st);
+await page.waitForTimeout(350); await press(B.CIRCLE); await page.waitForTimeout(300); s = await P(); check(s.st === 'playing', 'resume failed: ' + s.st);
 
 // Keyboard + mouse mode: W walks forward
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; const p = window.__SAYO.player; Object.assign(p, { x: 30, y: 0, z: 20, yaw: 0, vx: 0, vz: 0 }); });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(800); await page.keyboard.up('KeyW');
 s = await P(); check(20 - s.z > 2, `kbm walk failed dz=${(20 - s.z).toFixed(2)}`);
+await page.evaluate(() => { const p = window.__SAYO.player; Object.assign(p, { x: 30, y: 0, z: 20, yaw: 0, vx: 0, vz: 0 }); p.dash.charges = p.dash.max; });
+await page.keyboard.down('ShiftLeft'); await page.waitForTimeout(150); await page.keyboard.up('ShiftLeft'); await page.waitForTimeout(400);
+s = await P(); check(20 - s.z > 6, `kbm dash failed dz=${(20 - s.z).toFixed(2)}`);
+// controls screen opens from pause and closes with Esc
+await page.evaluate(() => window.__SAYO.fsm.go('pause')); await page.waitForTimeout(350);
+await page.evaluate(() => document.querySelectorAll('#menu-pause .item')[2].click()); await page.waitForTimeout(300);
+await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
+await page.screenshot({ path: 'tests/out/10-controls.png' });
+check(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on')), 'controls screen did not open');
+await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+check(!(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on'))), 'controls screen did not close');
+await page.evaluate(() => window.__SAYO.fsm.go('playing'));
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; });
 
 // Scenic shots for visual review + render budget (full size)
 await page.setViewportSize({ width: 1280, height: 720 });
-const shots = [['03-center', 0, 1.65, 16, 0, -0.05], ['04-columns', 30, 0, 30, Math.PI * 0.75, 0.05], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1]];
+const shots = [['03-center', 0, 1.65, 16, 0, 0.05], ['04-north', 0, 0, 40, 0, 0.25], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1], ['08-statues', 30, 0, 20, -Math.PI / 2, 0.1], ['09-dais', 18, 0, 18, Math.PI / 4, -0.15]];
 let maxCalls = 0, maxTris = 0;
 for (const [name, x, y, z, yaw, pitch] of shots) {
   await page.evaluate(([x, y, z, yaw, pitch]) => { const p = window.__SAYO.player; Object.assign(p, { x, y: 0, z, yaw, pitch, vx: 0, vz: 0 }); }, [x, y, z, yaw, pitch]);
@@ -83,7 +95,7 @@ const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 const sb = await browser.newPage({ viewport: { width: 900, height: 420 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
 await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
-await sb.goto('file://' + resolve('dist/index.html')); await sb.waitForTimeout(600);
+await sb.goto('file://' + resolve('docs/index.html')); await sb.waitForTimeout(600);
 await sb.keyboard.press('Enter'); await sb.waitForTimeout(300); await sb.keyboard.press('Enter'); await sb.waitForTimeout(400);
 const sbState = await sb.evaluate(() => ({ st: window.__SAYO.fsm.state, blocked: window.__SAYO.input.state.padBlocked }));
 await sb.screenshot({ path: 'tests/out/07-sandbox-short-screen.png' });
