@@ -25,7 +25,7 @@ await page.waitForTimeout(900); await page.screenshot({ path: 'tests/out/portal/
 const stage = await page.evaluate(() => window.__SAYO.run.stage);
 await page.evaluate(() => { const S = window.__SAYO, p = S.portal; S.player.x = p.x; S.player.z = p.z + 1.5; });
 await page.waitForTimeout(300); out.prompt = await page.evaluate(() => document.body.innerText.match(/ENTER THE PORTAL[^\n]*/)?.[0] ?? null); await page.keyboard.down('KeyF'); await page.waitForTimeout(120); await page.keyboard.up('KeyF'); await page.waitForTimeout(1500);
-out.after = await page.evaluate(() => { const S = window.__SAYO; return { loc: S.run.loc, visited: S.run.locsVisited, portal: S.portal, bossIndex: S.bell.bossIndex, here: S.bell.here, stage: S.run.stage, mobs: S.mobs.alive, x: Math.round(S.player.x), z: Math.round(S.player.z) }; });
+out.after = await page.evaluate(() => { const S = window.__SAYO; return { name: S.arena.name, half: S.arena.world.half, loc: S.run.loc, visited: S.run.locsVisited, portal: S.portal, bossIndex: S.bell.bossIndex, here: S.bell.here, stage: S.run.stage, mobs: S.mobs.alive, x: Math.round(S.player.x), z: Math.round(S.player.z) }; });
 out.stageKept = out.after.stage === stage;
 await page.screenshot({ path: 'tests/out/portal/arrived.png' });
 out.errs = errs;

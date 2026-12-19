@@ -4,6 +4,7 @@ import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
 import { makeInput, PAD } from './input/input.js';
 import { buildArena } from './world/arena.js';
+import { LOCATIONS, buildLocation } from './world/locations.js';
 import { buildLighting } from './world/lighting.js';
 import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
@@ -99,7 +100,8 @@ applyRenderScale();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-const applyBrightness = () => { renderer.toneMappingExposure = 1.25 * (settings.brightness ?? 1); };
+let locExposure = 1;
+const applyBrightness = () => { renderer.toneMappingExposure = 1.25 * (settings.brightness ?? 1) * locExposure; };
 applyBrightness();
 renderer.autoClear = false;   // world, then the viewmodel layer on top
 renderer.info.autoReset = false;   // count the whole frame (world + viewmodel), reset manually
@@ -112,7 +114,8 @@ const events = makeEvents();
 const fsm = makeFsm(events);
 const input = makeInput(renderer.domElement);
 let arena = buildArena(scene);
-let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots);
+let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots, arena.lightingPalette);
+locExposure = arena.lightingPalette?.exposure ?? 1; applyBrightness();
 let locIndex = 0, portal = null;   // portal: {x,y,z,t} once the location's Grand boss falls
 const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
@@ -703,13 +706,13 @@ function bossFallen(boss) {
   if (coop.localDead) revive();
 }
 // ---------- locations: the Grand boss (2nd Bell of each location) opens a portal; entering it moves the whole run on
-const LOC_FALLBACK = ['Monastery of the Last Bell'];
-const locCount = () => LOC_FALLBACK.length;
-const locName = (i) => LOC_FALLBACK[i % locCount()];
+const locCount = () => LOCATIONS.length;
+const locName = (i) => LOCATIONS[i % locCount()].name;
 const nextLoc = () => (locIndex + 1) % locCount();
 function openPortal(x, z) {
   const H = arena.world.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
   portal = { x, z, y: groundAt(arena.world, x, z, 1.5, 30), t: 0 };
+  portalRender.setColor([0xd9a2ff, 0x50ffb8, 0xff5a3a, 0x9fd8ff][nextLoc() % 4]);
   fx.ring(x, portal.y + 0.2, z, 1, 0xb46cff, 0.9, 18); fx.blast(x, portal.y + 2, z, 4, 0xb46cff);
   hud.banner('THE WAY OPENS', `A PORTAL TO ${locName(nextLoc()).toUpperCase()} · ENTER WHEN READY`, 4);
 }
@@ -721,7 +724,12 @@ function enterPortal() {
 }
 // Rebuild the arena in place: the shared world object is mutated so every ctx holding arena.world stays valid.
 function loadLocation(i, seed) {
-  locIndex = i;
+  arena.dispose?.(); lighting.dispose?.();
+  const L = buildLocation(scene, i, seed);
+  const world = arena.world; Object.assign(world, L.world); L.world = world;   // keep the shared object every ctx holds
+  arena = L; locIndex = i;
+  lighting = buildLighting(scene, L.torchSpots, L.candleSpots, L.lightingPalette);
+  locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness();
 }
 function switchLocation(i, seed) {
   const fade = document.createElement('div');
@@ -734,7 +742,7 @@ function switchLocation(i, seed) {
   const bi = bell.bossIndex; bell = makeBell(); bell.bossIndex = bi;
   const sp = arena.spawnPoint; player.x = sp.x + (coop.isClient ? 2.5 : 0); player.z = sp.z; player.y = sp.y ?? 0; player.vy = 0; player.dash.iframes = 2;
   if (coop.isHost) coop.sendBell();
-  hud.banner(locName(i).toUpperCase(), `STAGE ${run.stage + 1} · THE BELL WILL FIND YOU AGAIN`, 4);
+  hud.banner(locName(i).toUpperCase(), `${(LOCATIONS[i].subtitle ?? '').toUpperCase()} · STAGE ${run.stage + 1}`, 4.5);
 }
 function revive() {
   coop.localDead = false; run.hp = Math.max(1, maxHp(run) * 0.5); player.dash.iframes = 2;
@@ -1033,4 +1041,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

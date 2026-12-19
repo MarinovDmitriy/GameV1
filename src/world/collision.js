@@ -64,7 +64,10 @@ export function resolve(world, p, r, height) {
 // Raycast vs colliders on the XZ plane + vertical range (used for hitscan blocking, spawn LOS).
 export function rayBlocked(world, ox, oy, oz, dx, dy, dz, maxD) {
   let best = maxD;
+  // cheap reject: segment AABB vs collider AABB (levels now hold 130-230 colliders and this runs per shot / per mob)
+  const ex = ox + dx * maxD, ez = oz + dz * maxD, x0 = Math.min(ox, ex), x1 = Math.max(ox, ex), z0 = Math.min(oz, ez), z1 = Math.max(oz, ez);
   for (const c of world.colliders) {
+    if (c.type === 'cyl' ? (c.x + c.r < x0 || c.x - c.r > x1 || c.z + c.r < z0 || c.z - c.r > z1) : (c.maxX < x0 || c.minX > x1 || c.maxZ < z0 || c.minZ > z1)) continue;
     const t = c.type === 'cyl' ? rayCyl(c, ox, oz, dx, dz) : rayBox(c, ox, oz, dx, dz);
     if (t == null || t < 0 || t >= best) continue;
     const y = oy + dy * t;
