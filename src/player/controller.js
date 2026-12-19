@@ -23,12 +23,12 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
   const d = p.dash; d.max = 1 + (stats.dashCharges ?? 0);
   if (d.charges < d.max) { d.cd -= dt; if (d.cd <= 0) { d.charges++; d.cd = d.charges < d.max ? PLAYER.dash.cd * cdMul : 0; } }
   if (input.dash && d.charges > 0 && d.t <= 0) {
-    // full 3D look direction: look up = sky dash (climb ledges), look down in the air = dive; on the ground never dig in.
-    const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), [mx, my] = input.move;
-    let fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), fy = sp;
-    if (Math.abs(mx) > 0.5 && Math.abs(my) < 0.5) { const k = Math.sign(mx); [fx, fz] = [-fz * k, fx * k]; fy = 0; }   // strafe = side dash
-    else if (Math.hypot(mx, my) > 0.5 && my < -0.3) { fx = -fx; fz = -fz; fy = 0; }                               // pulling back = backdash
-    else { fx *= cp; fz *= cp; }
+    // movement direction: the stick/WASD vector decides where you go (horizontal);
+    // no input = camera forward in 3D (look up = sky dash, look down in the air = dive)
+    const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), [mx, my] = input.move, ml = Math.hypot(mx, my);
+    let fx, fz, fy;
+    if (ml > 0.2) { const s0 = Math.sin(p.yaw), c0 = Math.cos(p.yaw), ux = mx / ml, uy = my / ml; fx = ux * c0 - uy * s0; fz = -ux * s0 - uy * c0; fy = 0; }
+    else { fx = -Math.sin(p.yaw) * cp; fz = -Math.cos(p.yaw) * cp; fy = sp; }
     if (p.onGround && fy < 0) { const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; fy = 0; }
     d.dx = fx; d.dz = fz; d.dy = fy; d.t = PLAYER.dash.time; d.iframes = PLAYER.dash.iframes;
     if (d.charges === d.max) d.cd = PLAYER.dash.cd * cdMul;
