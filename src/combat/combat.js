@@ -164,7 +164,8 @@ function fireOnce(cb, w, ctx) {
     }
     ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
     if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w);
-    if (st.meleeLeech && dealt > 0) heal(run, Math.min(dealt * st.meleeLeech, maxHp(run) * 0.05));
+    // blades always drink: innate lifesteal (Blooded Edge stacks on top), capped per swing so crowds can't make you immortal
+    if (dealt > 0) heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)), maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0))));
     if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }
     if (fin?.quake && w.quake) w._finQuake = true;
     if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim

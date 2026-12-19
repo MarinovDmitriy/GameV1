@@ -30,4 +30,4 @@ export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul'], 2: ['rifle
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
 // a lunge closes up to lungeReach m onto the target; guardT s of damage reduction after each swing (base + Iron Stance).
-export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard: 0.15, baseMove: 0.1, finisher: { mul: 1.8, arc: 360, range: 1.2, name: 'WHIRL' } };
+export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard: 0.2, baseMove: 0.1, leech: 0.025, leechCap: 0.03, finisher: { mul: 1.8, arc: 360, range: 1.2, name: 'WHIRL' } };
