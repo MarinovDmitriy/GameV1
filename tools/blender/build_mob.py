@@ -46,6 +46,13 @@ for name, file in clips:
     src_arm = next(o for o in new if o.type == 'ARMATURE')
     act = src_arm.animation_data.action
     act.name = name; act.use_fake_user = True
+    # report root-motion drift (root/pelvis translation) so in-place problems show up at build time
+    drift = []
+    for fc in getattr(act, 'fcurves', []) or []:
+        if fc.data_path.endswith('"].location') and ('"root"' in fc.data_path or '"pelvis"' in fc.data_path) and fc.array_index in (0, 1):
+            ks = [k.co[1] for k in fc.keyframe_points]
+            if ks: drift.append(round(max(ks) - min(ks), 1))
+    print('CLIP', name, file, 'frames', act.frame_range[:], 'drift', drift)
     slot = src_arm.animation_data.action_slot
     for o in new: bpy.data.objects.remove(o, do_unlink=True)
     tr = arm.animation_data.nla_tracks.new(); tr.name = name

@@ -59,7 +59,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.11.0 — flesh';
+const VERSION = '0.11.1 — brutes';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -126,7 +126,7 @@ const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
-const mobs = makeMobs(), mobRender = makeMobRender(scene), skinned = makeSkinnedMobs(scene), fx = makeFx(scene), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
+const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], aimTarget = null;

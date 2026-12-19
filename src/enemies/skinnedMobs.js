@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetBuffer, assetUrl } from '../core/assets.js';
 import { GFX } from '../core/gfx.js';
 import { MAX_MOBS } from './mobs.js';
+import { groundAt } from '../world/collision.js';
 import { ANIM } from './mobRender.js';
 import mutantGlb from '../assets/mobs/mutant.glb';
 import m1d1 from '../assets/mobs/mutant_s1_d_q1.webp'; import m1d2 from '../assets/mobs/mutant_s1_d_q2.webp';
@@ -27,11 +28,21 @@ const FPS = 30;
 const MUTANT_SKINS = [[m1d1, m1d2, m1n1, m1n2, m1o], [m2d1, m2d2, m2n1, m2n2, m2o], [m3d1, m3d2, m3n1, m3n2, m3o]];
 // type → model. height: target standing height (m) at scale 1. yaw: model forward correction (rad).
 // move: [clip, native ground speed m/s] by speed band. atk: attack clips + impact fraction. die: death clips.
+// Types sharing a glb share one bake (normalised to bakeH); height/girth then scale the instance, tint/rim/veins restyle it,
+// and each type drives its own clip set (different Paragon heroes) so the horde never reads as one rig copy-pasted.
+const MUTANT = { glb: mutantGlb, skins: MUTANT_SKINS, bakeH: 1.75, yaw: 0, idle: 'idle' };
 export const SKINNED = {
-  ghoul: { glb: mutantGlb, skins: MUTANT_SKINS, height: 1.75, yaw: 0, tint: [1, 1, 1],
+  ghoul: { ...MUTANT, height: 1.75, girth: 1, tint: [1, 1, 1], rim: null, veins: 0,
     move: { idle: 'idle', run: ['run', 3.6], sprint: ['sprint', 6.5] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.42, die: ['dieA', 'dieB'], hit: 'hit' },
+  // juggernaut: hulking, charred near-black flesh with glowing blood veins; slow heavy two-handed slams (Grux)
+  juggernaut: { ...MUTANT, height: 3.2, girth: 1.22, tint: [0.42, 0.34, 0.34], rim: [0.5, 0.04, 0.03, 0.4], veins: 1.0,
+    move: { idle: 'j_idle', run: ['j_run', 3.0], sprint: ['j_sprint', 5.2] }, atk: ['j_atkA', 'j_atkB', 'j_atkC', 'j_atkD'], impact: 0.5, die: ['j_dieA', 'j_dieB'], hit: 'j_hit' },
+  // champion: flayed-red brawler, fast boxing combos and an uppercut (Crunch)
+  champion: { ...MUTANT, height: 2.3, girth: 1.08, tint: [0.5, 0.33, 0.31], rim: [0.5, 0.05, 0.03, 0.2], veins: 0.6,
+    move: { idle: 'c_idle', run: ['c_run', 4.0], sprint: ['c_sprint', 7.0] }, atk: ['c_atkA', 'c_atkB', 'c_atkC', 'c_atkD'], impact: 0.45, die: ['c_die'], hit: 'c_hit' },
 };
-const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16;
+const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16, BURST_T = 0.42, G = 22;
+const BLOOD = 0x8a0710, BLOOD_HI = 0xd01822;
 
 const VERT_HEAD = `
 uniform sampler2D uBones; uniform float uNow;
@@ -69,13 +80,13 @@ function bake(gltf, cfg) {
   // normalisation: feet on y=0, centred, scaled to cfg.height, facing +Z (+ cfg.yaw)
   root.updateMatrixWorld(true);
   const mixer = new THREE.AnimationMixer(root);
-  const idle = gltf.animations.find((a) => a.name === cfg.move.idle) ?? gltf.animations[0];
+  const idle = gltf.animations.find((a) => a.name === cfg.idle) ?? gltf.animations[0];
   mixer.clipAction(idle).play(); mixer.setTime(0); root.updateMatrixWorld(true);
   const box = new THREE.Box3(), v = new THREE.Vector3(), pos = mesh.geometry.attributes.position;
   sk.update();
   const tmpM = new THREE.Matrix4();
   for (let i = 0; i < pos.count; i += 7) { mesh.getVertexPosition(i, v); box.expandByPoint(v.applyMatrix4(mesh.matrixWorld)); }
-  const h = box.max.y - box.min.y, k = cfg.height / h;
+  const h = box.max.y - box.min.y, k = cfg.bakeH / h;
   const norm = new THREE.Matrix4().makeRotationY(cfg.yaw ?? 0)
     .multiply(new THREE.Matrix4().makeScale(k, k, k))
     .multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
@@ -101,12 +112,14 @@ function bake(gltf, cfg) {
   return { tex, clips, mesh, bones: nb };
 }
 
+const TEX = new Map();
 function loadTex(u, srgb) {
+  if (TEX.has(u)) return TEX.get(u);
   const t = new THREE.TextureLoader().load(assetUrl(u)); t.flipY = false; t.anisotropy = Math.min(4, GFX.aniso ?? 4);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; TEX.set(u, t); return t;
 }
 
-export function makeSkinnedMobs(scene) {
+export function makeSkinnedMobs(scene, fx = null) {
   const types = {};            // type → { cfg, baked, sets: [{ im, at, n }] (per skin) }
   const uNow = { value: 0 };
   const CAP = MAX_MOBS + 160;
@@ -114,8 +127,7 @@ export function makeSkinnedMobs(scene) {
   const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, pclip: '', pt: 0, fade: 0, atk: 0, dead: false, last: '' }));
   const corpses = [];
 
-  function buildType(type, cfg, gltf) {
-    const baked = bake(gltf, cfg);
+  function buildType(type, cfg, baked) {
     const sets = cfg.skins.map((sk) => {
       const [d1, d2, n1, n2, orm] = sk, q = GFX.texQ ?? 2;
       const ormT = loadTex(orm, false);
@@ -123,10 +135,12 @@ export function makeSkinnedMobs(scene) {
         roughnessMap: ormT, metalnessMap: ormT, aoMap: ormT, roughness: 1, metalness: 1, aoMapIntensity: 0.9 });
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
+        sh.uniforms.uTint = { value: new THREE.Vector3(...cfg.tint) }; sh.uniforms.uVeins = { value: cfg.veins ?? 0 };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
           .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
           .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = transformed; vH = iC.z;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uVeins; uniform float uNow;\n' + FRAG_HEAD)
+          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;')
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float nz = vnoise(vObj * 13.0), n2 = vnoise(vObj * 34.0 + 3.7), burn = 0.0;
   if (vFx.z > 0.0) { float d = (nz * 0.65 + n2 * 0.35) - (vFx.z * 1.2 - 0.15 + (vObj.y / vH - 0.5) * 0.25 * vFx.z); if (d < 0.0) discard; burn = 1.0 - smoothstep(0.0, 0.09, d); }
@@ -134,7 +148,12 @@ export function makeSkinnedMobs(scene) {
           .replace('#include <opaque_fragment>', `
   vec3 Vd = normalize(vViewPosition);
   float rim = pow(1.0 - abs(dot(normal, Vd)), 3.0);
-  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.35 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
+  if (uVeins > 0.0) {   // pulsing blood veins: thin ridged noise lines, brighter on the chest
+    float vn = abs(vnoise(vObj * 5.5 + vec3(0.0, uNow * 0.15, 0.0)) - 0.5) + abs(vnoise(vObj * 11.0 + 7.3) - 0.5) * 0.5;
+    float vein = (1.0 - smoothstep(0.025, 0.08, vn)) * (0.55 + 0.45 * sin(uNow * 3.0 + vObj.y * 4.0));
+    outgoingLight += vec3(0.75, 0.04, 0.02) * vein * uVeins;
+  }
+  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.2 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
 #include <opaque_fragment>`);
       };
       mat.customProgramCacheKey = () => 'skinned-mob-' + type;
@@ -151,10 +170,15 @@ export function makeSkinnedMobs(scene) {
     types[type] = { cfg, baked, sets };
   }
 
+  const BAKES = new Map();   // glb → Promise<baked>, one parse + bake per shared rig
+  const bakeOf = (cfg) => {
+    if (!BAKES.has(cfg.glb)) BAKES.set(cfg.glb, assetBuffer(cfg.glb).then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(bake(g, cfg)), rej))));
+    return BAKES.get(cfg.glb);
+  };
   for (const [type, cfg] of Object.entries(SKINNED)) {
     if (typeof document === 'undefined') break;
-    assetBuffer(cfg.glb).then((buf) => loader.parse(buf, '', (gltf) => { try { buildType(type, cfg, gltf); } catch (e) { console.warn('skinned mob', type, e); } },
-      (e) => console.warn('skinned mob glb', type, e))).catch((e) => console.warn('skinned mob', type, e));
+    bakeOf(cfg).then((baked) => { try { buildType(type, cfg, baked); } catch (e) { console.warn('skinned mob', type, e); } })
+      .catch((e) => console.warn('skinned mob', type, e));
   }
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), rimC = new THREE.Color();
@@ -171,8 +195,8 @@ export function makeSkinnedMobs(scene) {
   const RA = [0, 0, 0], RB = [0, 0, 0];
   function emit(T, skin, x, y, z, yaw, sc, A, B, C, rim) {
     const set = T.sets[skin % T.sets.length]; if (set.n >= CAP) return;
-    const i = set.n++, at = set.at;
-    q.setFromEuler(eu.set(0, yaw, 0, 'YXZ')); m4.compose(p.set(x, y, z), q, s.set(sc, sc, sc)); set.im.setMatrixAt(i, m4);
+    const i = set.n++, at = set.at, k = sc * T.cfg.height / T.cfg.bakeH, gk = k * (T.cfg.girth ?? 1);
+    q.setFromEuler(eu.set(0, yaw, 0, 'YXZ')); m4.compose(p.set(x, y, z), q, s.set(gk, k, gk)); set.im.setMatrixAt(i, m4);
     at.iA.setXYZW(i, A[0], A[1], A[2], A[3]); at.iB.setXYZW(i, B[0], B[1], B[2], B[3]); at.iC.setXYZW(i, C[0], C[1], C[2], C[3]);
     at.iRim.setXYZW(i, rim[0], rim[1], rim[2], rim[3]);
   }
@@ -182,7 +206,7 @@ export function makeSkinnedMobs(scene) {
 
   return {
     has: (type) => !!types[type],
-    update(dt, mobs) {
+    update(dt, mobs, world = null) {
       time += dt; uNow.value = time;
       for (const k in types) for (const set of types[k].sets) set.n = 0;
       const xfade = (GFX.mobDetail ?? 1) > 0;
@@ -193,8 +217,16 @@ export function makeSkinnedMobs(scene) {
         if (m.state === 'dead') {
           if (!S.dead) {
             S.dead = true;
+            // died in the air (launched / knocked up / leaping) → no death clip mid-flight: burst into blood mist
+            const gy = world ? groundAt(world, m.x, m.z, m.radius ?? 0.5, m.y + 0.5) : 0;
+            const air = m.y - gy > 0.35 || Math.abs(m.vy ?? 0) > 2.5;
+            if (air && fx) {
+              const h = cfg.height * m.scale, cy = m.y + h * 0.55;
+              fx.sparks(m.x, cy, m.z, BLOOD_HI, 14, 6); fx.sparks(m.x, cy + h * 0.2, m.z, BLOOD, 10, 3.5);
+              fx.puff(m.x, cy, m.z, h * 0.8, BLOOD);
+            }
             corpses.push({ type: m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)], from: S.clip, ft: S.t,
-              rim: m.elite ? (m.eliteColor ?? 0xffffff) : null });
+              rim: m.elite ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
             if (corpses.length > 160) corpses.shift();
           }
           continue;
@@ -223,14 +255,29 @@ export function makeSkinnedMobs(scene) {
         A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = S.fade > 0 ? S.fade : 0;
         if (S.fade > 0) { rowsOf(baked, S.pclip, S.pt, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
         B4[3] = 0;
-        C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.height * 1.05; C4[3] = seed;
+        C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.bakeH * 1.05; C4[3] = seed;
         if (m.elite) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
+        else if (cfg.rim) { R4[0] = cfg.rim[0]; R4[1] = cfg.rim[1]; R4[2] = cfg.rim[2]; R4[3] = cfg.rim[3]; }
         else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.5; }
         emit(T, m.variant ?? 0, m.x, y, m.z, m.yaw, m.scale, A4, B4, C4, R4);
       }
       // corpses: death clip (cross-faded from what it was doing) → hold → sink + ember dissolve
       for (let k = corpses.length - 1; k >= 0; k--) {
         const o = corpses[k], T = types[o.type]; o.t += dt;
+        if (o.burst) {   // frozen in its last pose, keeps flying, shreds away in ~0.4 s
+          if (o.t >= BURST_T) { corpses.splice(k, 1); continue; }
+          o.vy -= G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+          if (o.y < o.gy) { o.y = o.gy; o.vy = 0; o.vx *= 0.5; o.vz *= 0.5; }
+          rowsOf(T.baked, o.from || T.cfg.move.idle, o.ft, true, RA, 0);
+          A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = 0; B4[0] = B4[1] = A4[0]; B4[2] = 0;
+          B4[3] = Math.max(1e-4, 0.25 + 0.75 * o.t / BURST_T);
+          C4[0] = Math.max(0, 1 - o.t * 8); C4[1] = 0; C4[2] = T.cfg.bakeH * 1.05; C4[3] = 0;
+          R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.3;
+          emit(T, o.skin, o.x, o.y, o.z, o.yaw, o.sc, A4, B4, C4, R4);
+          continue;
+        }
+        // grounded death: settle onto the floor if it died a bit above it
+        if (o.y > o.gy) { o.vy -= G * dt; o.y = Math.max(o.gy, o.y + o.vy * dt); }
         const c = T.baked.clips[o.clip], end = c.dur + CORPSE_HOLD + CORPSE_SINK;
         if (o.t >= end) { corpses.splice(k, 1); continue; }
         rowsOf(T.baked, o.clip, o.t, false, RA, 0);
@@ -239,7 +286,7 @@ export function makeSkinnedMobs(scene) {
         if (fade > 0 && o.from) { rowsOf(T.baked, o.from, o.ft, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
         const sinkK = Math.max(0, (o.t - c.dur - CORPSE_HOLD) / CORPSE_SINK);
         B4[3] = Math.max(1e-4, sinkK);   // dissolve
-        C4[0] = Math.max(0, 1 - o.t * 6); C4[1] = 0; C4[2] = T.cfg.height * 1.05; C4[3] = 0;
+        C4[0] = Math.max(0, 1 - o.t * 6); C4[1] = 0; C4[2] = T.cfg.bakeH * 1.05; C4[3] = 0;
         if (o.rim != null) { rimC.set(o.rim); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.2 * (1 - sinkK); } else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.4; }
         emit(T, o.skin, o.x, o.y - 0.35 * sinkK * o.sc, o.z, o.yaw, o.sc, A4, B4, C4, R4);
       }
