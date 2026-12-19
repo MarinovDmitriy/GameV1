@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export const VIEWMODEL_IDS = ['sayo', 'katana', 'shotgun', 'smg', 'rifle', 'waveblade', 'skullmg', 'flamer', 'victoria', 'sayonara', 'maul', 'crossbow', 'censer', 'runecannon', 'reaper', 'organ'];
+export const VIEWMODEL_IDS = ['sayo', 'katana', 'shotgun', 'smg', 'rifle', 'waveblade', 'skullmg', 'flamer', 'victoria', 'sayonara', 'maul', 'crossbow', 'censer', 'runecannon', 'organ'];
 
 const HAS_DOM = typeof document !== 'undefined';
 const CRIMSON = 0xff1e3c, GOLD = 0xffc85a, VIOLET = 0xa050ff, ICE = 0x7fd8ff, PSALM = 0xbfe6ff,
@@ -1286,7 +1286,7 @@ function buildOrgan() {
 // ================================================================= assembly
 // Global hold adjustment: keep weapons in the lower-right corner, barrels nearly parallel to the view,
 // so nothing crowds the crosshair. (Engravings still read: the left flank is visible through perspective.)
-const HOLD = { dx: 0.17, dy: -0.035, yawK: 0.12, scaleK: 0.72 };
+const HOLD = { dx: 0.07, dy: -0.045, yawK: 0.3, scaleK: 1.0 };   // v0.11: bigger, closer, a touch more flank (Apex-like)
 // hold poses (camera space)
 const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
   sayo:    { p: [0.3, -0.34, -0.6], r: [0.1, 0.28, -0.12], s: 1.75 },

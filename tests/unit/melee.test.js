@@ -1,4 +1,4 @@
-// Blade style II: dash-strike along the path, plunge AoE, charged heavy, dual-wield alternation, new blades.
+// Blade style II: dash-strike along the path, plunge AoE, hold = auto-repeat, dual-wield alternation, new blades.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMobs } from '../../src/enemies/mobs.js';
@@ -34,20 +34,13 @@ test('tap strikes once, mashing chains the 3-strike combo with the finisher on t
   assert.equal(cb.charge, 0);
 });
 
-test('holding charges a heavy; release when full = 360° spin that hits behind you', () => {
-  const { step, events, list } = setup('waveblade', [[0, 2.5]]);   // enemy behind (yaw 0 looks toward -z)
-  step(true, 1); assert.equal(hurt(list[0]), 0, 'the opening tap only cuts in front');
-  step(true, Math.ceil((MELEE.heavy.tap + MELEE.heavy.t) * 60) + 2);
-  step(false);
-  const h = events.find((e) => e.mode === 'heavy');
-  assert.ok(h, 'heavy released'); assert.equal(h.heavy, 'spin');
-  assert.ok(hurt(list[0]) > 0, 'spin hits behind');
-});
-
-test('releasing before the charge is full does not fire a heavy', () => {
-  const { step, events } = setup('katana', [[0, -2]]);
-  step(true, 1); step(true, 20); step(false, 2);
+test('holding fire auto-repeats the normal combo — no heavy, no lunge toward targets', () => {
+  const { step, events, player } = setup('katana', [[0, -4.5]]);   // enemy just out of reach: must NOT pull you in
+  step(true, 150); step(false);
+  const strikes = events.filter((e) => e.mode === 'strike');
+  assert.ok(strikes.length >= 4, `auto-repeat strikes ${strikes.length}`);
   assert.equal(events.filter((e) => e.mode === 'heavy').length, 0);
+  assert.ok(Math.hypot(player.x, player.z) < 1e-9 && !(player.dash.t > 0), 'player never moved toward the enemy');
 });
 
 test('dash-strike hits enemies along the whole dash path', () => {

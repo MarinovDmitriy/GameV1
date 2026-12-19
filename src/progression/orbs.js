@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 
 const MAX = 360, BASE_MAGNET = 4.5, PICK = 0.9, HOME_AFTER = 2.5;   // RoR-style: orbs fly to you on their own, magnet just makes it instant
-// tiers by value: colour (linear via THREE.Color), shard scale, glow size (m)
+// tiers by value: colour (linear via THREE.Color), shard scale, glow size (m) — v0.11: −30% size
 const TIERS = [
-  { max: 12, color: 0x18d6b0, shard: 0.75, glow: 0.8 },
-  { max: 40, color: 0x2ff0e0, shard: 1.0, glow: 1.0 },
-  { max: Infinity, color: 0x8ffff0, shard: 1.45, glow: 1.4 },
+  { max: 12, color: 0x18d6b0, shard: 0.525, glow: 0.56 },
+  { max: 40, color: 0x2ff0e0, shard: 0.7, glow: 0.7 },
+  { max: Infinity, color: 0x8ffff0, shard: 1.015, glow: 0.98 },
 ];
 const tierOf = (v) => TIERS.find((t) => v <= t.max);
 

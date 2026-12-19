@@ -10,12 +10,27 @@ export function spinTable(stage, boss) {
   if (stage < SPIN_TABLES.unlockT4Stage) t[4] = 0;
   return t;
 }
-// Returns { tier, weapon, equip:boolean } — equip false => consolation card of tier rarity
-export function spin(rng, stage, boss, loadout) {
-  const tier = Number(rng.weighted(spinTable(stage, boss)));
-  let weapon = rng.pick(TIER_POOL[tier]);
-  if (weapon === 'waveblade' && loadout[2] === 'waveblade') weapon = 'rifle';
-  const w = WEAPONS[weapon], cur = loadout[w.slot];
-  const equip = cur !== weapon && (!cur || WEAPONS[cur].tier < w.tier);
-  return { tier, weapon, equip, consolation: ['white', 'white', 'blue', 'purple', 'gold'][tier] };
+// Returns { tier, weapon, equip, consolation }. v0.11: weapons first, never a duplicate.
+// Candidates = weapons of unlocked tiers you don't own yet. Upgrades (empty slot, or tier >= the equipped one)
+// are preferred; the tier roll is re-weighted over tiers that still hold an upgrade. Only when nothing new
+// is left does the reel pay out a consolation card (and a lower-tier newcomer goes to the inventory).
+export function spin(rng, stage, boss, loadout, owned = null) {
+  const table = spinTable(stage, boss);
+  const have = new Set(Object.values(loadout).filter(Boolean));
+  if (owned) for (const k in owned) for (const id of owned[k]) have.add(id);
+  const isUp = (id) => { const w = WEAPONS[id], cur = loadout[w.slot]; return !cur || w.tier >= WEAPONS[cur].tier; };
+  const fresh = (t) => (TIER_POOL[t] ?? []).filter((id) => !have.has(id));
+  const pickFrom = (filter) => {
+    const w = {}; for (const t in table) if (table[t] > 0 && fresh(t).some(filter)) w[t] = table[t];
+    if (!Object.keys(w).length) return null;
+    const tier = Number(rng.weighted(w)); return { tier, weapon: rng.pick(fresh(tier).filter(filter)) };
+  };
+  const cons = (t) => ['white', 'white', 'blue', 'purple', 'gold'][t];
+  let r = pickFrom(isUp);
+  if (r) return { ...r, equip: true, consolation: cons(r.tier) };
+  r = pickFrom(() => true);
+  if (r) return { ...r, equip: false, consolation: cons(r.tier) };
+  // everything owned: re-roll an owned weapon purely for the consolation rarity
+  const tier = Number(rng.weighted(table));
+  return { tier, weapon: rng.pick(TIER_POOL[tier]), equip: false, consolation: cons(tier) };
 }

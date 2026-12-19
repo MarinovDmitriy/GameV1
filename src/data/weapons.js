@@ -20,7 +20,6 @@ export const WEAPONS = {
   // Runebreaker: rune-shell hand cannon; every shot detonates where it lands (enemy or wall)
   runecannon:{ name: 'Runebreaker', slot: 3, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xc090ff },
   // Soul Reaper: a wide reaping arc; each soul cut mends you, each kill sends a wisp after the next victim
-  reaper:    { name: 'Soul Reaper', slot: 2, tier: 3, kind: 'melee', dmg: 130, rate: 2.0, mag: 4, arc: 170, range: 4.6, reap: { heal: 1.2, healCap: 8, wisp: 0.6 }, finisher: { mul: 1.9, arc: 360, range: 1.6, name: 'HARVEST' }, heavy: { kind: 'spin', mul: 2.5 } },
   // ---- Blade arsenal II
   // Twin Daggers: dual-wield, hands alternate; quick stabs, finisher = a flurry of extra cuts on everything in front
   daggers:   { name: 'Twin Fangs',  slot: 2, tier: 1, kind: 'melee', dmg: 24, rate: 6.0, mag: 4, arc: 90, range: 2.9, dual: true, finisher: { mul: 1.3, arc: 110, flurry: 5, flurryMul: 0.55, name: 'THOUSAND CUTS' }, heavy: { kind: 'spin', mul: 2.2 } },
@@ -32,7 +31,7 @@ export const WEAPONS = {
   organ:     { name: 'Requiem',    slot: 3, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana'], 3: ['skullmg', 'flamer', 'runecannon', 'reaper'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana'], 3: ['skullmg', 'flamer', 'runecannon'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);

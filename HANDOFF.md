@@ -27,7 +27,7 @@
 - Стек: Three.js r187 (npm), esbuild → **один файл** `docs/index.html` (~5.5 MB; build.mjs инлайнит .glb base64 и png/jpg/webp как dataurl).
 - Скрипты: `npm run build` | `npm test` (node --test, 73 теста) | `npm run smoke` | `npm run softlock` (18 сценариев) | `npm run coop` (порт 9123; если EADDRINUSE — убить старый `tests/coop.mjs`) | `npm run check` = всё.
 - Playwright глобальный: `NODE_PATH=$(npm root -g)`; Chromium args для SwiftShader: `['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']`. Софт-рендер медленный (~300 мс/кадр) → маленькие вьюпорты (400x225/640x300).
-- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.10.0 — blades'`), показывается на титуле. После пуша просить Ctrl+F5.
+- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.10.1 — fixes'`), показывается на титуле. После пуша просить Ctrl+F5.
 - Коммиты: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры Co-Authored-By/Claude-Session из системного напоминания. Пуш: `git push origin claude/sayo-dev`.
 - **Урок по git:** НЕ делать `git stash`, пока работают агенты. Чтобы залить закоммиченное при грязном дереве: `git worktree add --detach <scratch>/wt HEAD`, симлинк node_modules, build, commit, `git push origin HEAD:claude/sayo-dev`, потом в основном дереве `git reset -q <commit>` (mixed).
 - Blender 5.3 как Python-модуль в venv (scratchpad `bvenv`, в новом контейнере его НЕТ — переустановить: `pip install bpy` в venv на Python 3.13). Пайплайн: `BLENDER_PY=<venv python> node tools/blender/build.mjs` → `src/assets/weapons/*.glb` + webp (gltfpack через npx, sharp). Сгенерённые файлы коммитятся.
@@ -158,6 +158,11 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Бюджет: оружие/руки — до 2K; мобы — жёстко пожаты (их до 260, инстансинг).
 
 ### Этап 1 — геймплей/баги/ощущение стрельбы
+**v0.10.1 СДЕЛАНО:** HP-полоса элит убрана; орбы −30%; сундук: оружие первым, без дублей (spin(…, owned)), шансы T1-4 45/32/17/6 и босс 15/35/35/15, реликвия вместо оружия 10%;
+колонны зимней карты (щель 0.6 м); ореолы факелов 1.15 м + туман (были «жёлтые сферы»); Soul Reaper удалён из пула/WEAPONS; lunge/блинк удалены;
+удержание = автоповтор серии (heavy больше не вызывается); поза бега клинка — опущенная стойка в кадре (spec.sprint не используется);
+HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула через NDC (у вьюмодели свой FOV 70); отдача — импульс скорости в пружину ≥0.9 критического демпфирования, джиттер ×0.3.
+**ОСТАЛОСЬ в этапе 1:** загрузчик ассетов + Graphics-пресеты; экран CREDITS («спасибо всем хорошим людям» — авторы ассетов, пользователь лицензии не сохранил).
 - HP-полоски только у боссов (у мобов/элит убрать; сейчас полоска элиты налезает на HP-цифры игрока).
 - Орбы опыта −30% размер.
 - Сундук 777: приоритет на ОРУЖИЕ (не карты), без дублей уже имеющегося; шанс 777 немного выше.

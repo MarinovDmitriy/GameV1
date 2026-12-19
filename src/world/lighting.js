@@ -37,11 +37,12 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
     flame.setMatrixAt(i, m.makeTranslation(t.x, t.y + 0.2, t.z).scale(new THREE.Vector3(hide, hide, hide)));
   });
 
-  // halos: one Points draw call
+  // halos: one Points draw call. v0.11: small + fogged + dim — the old 3.2 m unfogged halo read as a floating yellow sphere
+  const HALO = 1.15;
   const haloTex = glowTex(P.torch.halo); disposables.push(haloTex);
   const pos = new Float32Array(Math.max(1, n) * 3); torchSpots.forEach((t, i) => pos.set([t.x, t.y + 0.25, t.z], i * 3));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setDrawRange(0, n);
-  const halos = add(new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex, size: 3.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+  const halos = add(new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex, size: HALO, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })));
   // candle flames: tiny glow points, one more draw call
   const candleTex = P.candle === P.torch.halo ? haloTex : glowTex(P.candle); if (candleTex !== haloTex) disposables.push(candleTex);
   const cpos = new Float32Array(Math.max(1, candleSpots.length) * 3); candleSpots.forEach(([x, y, z], i) => cpos.set([x, y, z], i * 3));
@@ -86,7 +87,7 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
     dark += (darkWant - dark) * Math.min(1, dt * (darkWant > dark ? 3 : 0.8));
     const lit = 1 - 0.9 * dark;
     hemi.intensity = P.hemi.intensity * (1 - 0.55 * dark); moon.intensity = P.key.intensity * (1 - 0.5 * dark);
-    halos.material.opacity = lit; candles.material.opacity = lit; flame.visible = dark < 0.6;
+    halos.material.opacity = 0.55 * lit; candles.material.opacity = lit; flame.visible = dark < 0.6;
     scene.fog.density = P.fog.density + 0.03 * dark;
     if (parts) { parts.material.uniforms.uT.value = flick; parts.material.uniforms.uCam.value.set(px, 0, pz); parts.material.uniforms.uA.value = 1 - 0.6 * dark; }
     const order = torchSpots.map((t, i) => [i, (t.x - px) ** 2 + (t.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, LIGHTS).map((a) => a[0]);
@@ -99,7 +100,7 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
       const f = 1 + 0.08 * Math.sin(flick * 13 + L.spot) + 0.05 * Math.sin(flick * 29 + L.spot * 3);
       L.l.intensity = P.torch.intensity * L.w * f * lit;
     }
-    halos.material.size = 3.2 * (1 + 0.04 * Math.sin(flick * 11));
+    halos.material.size = HALO * (1 + 0.04 * Math.sin(flick * 11));
   }
   function dispose() {
     for (const o of added) {

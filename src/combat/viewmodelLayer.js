@@ -231,17 +231,21 @@ export function makeViewmodelLayer() {
     if (pendingId == null) st.lower = 0;
     pendingId = id;                      // lower the current weapon first, then swap meshes and raise (see update)
   }
+  // v0.11 (Apex-like): recoil is a VELOCITY impulse into a near-critically damped spring — the gun travels back/up
+  // over ~1/ω s and settles without the old instant snap or wobble; random jitter is much smaller.
+  const E = Math.E;
   function kick(h, w) {
-    const f = feel, p = rp[h], j = (Math.random() - 0.5) * 2;
+    const f = feel, p = rp[h], v = rv[h], j = (Math.random() - 0.5) * 2, om = Math.sqrt(f.k);
     const rateK = Math.min(1, 6 / Math.max(1, w?.rate ?? 4));  // fast guns: less per-shot displacement
-    p[0] = Math.min(p[0] + f.kick, f.kick * 2.2);
-    p[1] = Math.min(p[1] + f.up, f.up * 2.2);
-    p[2] = Math.min(p[2] + f.rise * (0.85 + Math.random() * 0.3), f.rise * (1.6 + rateK));
-    p[3] += (f.roll * (cur.hands ? (h === 0 ? -1 : 1) : 1) + f.jit * j);
-    p[4] += f.jit * (Math.random() - 0.5) * 2;
+    const imp = (i, amt, cap) => { if (p[i] >= cap) return; v[i] += amt * om * E; };
+    imp(0, f.kick, f.kick * 2.2);
+    imp(1, f.up, f.up * 2.2);
+    imp(2, f.rise * (0.9 + Math.random() * 0.2), f.rise * (1.6 + rateK));
+    v[3] += (f.roll * 0.5 * (cur.hands ? (h === 0 ? -1 : 1) : 1) + f.jit * 0.3 * j) * om * E;
+    v[4] += f.jit * 0.3 * (Math.random() - 0.5) * 2 * om * E;
   }
   function stepSprings(dt) {
-    const k = feel.k, c = feel.c;
+    const k = feel.k, c = Math.max(feel.c, 1.8 * Math.sqrt(k));   // ≥0.9 of critical damping: no bounce
     let n = Math.ceil(dt / (1 / 120)); const h = dt / n;
     while (n-- > 0) for (let s = 0; s < 2; s++) { const p = rp[s], v = rv[s]; for (let i = 0; i < NCH; i++) { v[i] += (-k * p[i] - c * v[i]) * h; p[i] += v[i] * h; } }
   }
@@ -356,6 +360,12 @@ export function makeViewmodelLayer() {
       const mz = cur?.muzzles?.[st.hand] ?? cur?.group;
       if (!mz) return out.copy(mainCam.position);
       mz.getWorldPosition(tmp);                     // in vm scene == camera space (vm camera at origin)
+      // v0.11: the vm camera has its own FOV, so map by SCREEN position (not raw view coords): take the muzzle's
+      // NDC under the vm camera and place a point at the same NDC / same depth under the main camera.
+      const d = Math.max(0.05, -tmp.z);
+      const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), tm = Math.tan(THREE.MathUtils.degToRad(mainCam.fov) / 2);
+      const nx = tmp.x / (d * tv * camera.aspect), ny = tmp.y / (d * tv);
+      tmp.set(nx * d * tm * mainCam.aspect, ny * d * tm, -d);
       return out.copy(tmp).applyMatrix4(mainCam.matrixWorld);
     },
     update(dt, p, lookDX, lookDY, aspect) {

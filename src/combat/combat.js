@@ -137,13 +137,12 @@ function fireOnce(cb, w, ctx) {
 
 // ---------------------------------------------------------------- Blade style
 // Input: a press strikes at once (buffered 0.22 s through the cooldown, so mashing chains the combo);
-// holding on past MELEE.heavy.tap charges a heavy, released when full. A press in the air (high enough)
+// holding keeps striking the normal combo (no charge, no lunge toward targets). A press in the air (high enough)
 // is a plunge; a press during / just after a dash is a dash-strike along the whole dash path.
 function tickMelee(cb, dt, input, ctx, w) {
-  const { run } = ctx, P = ctx.player, H = MELEE.heavy;
+  const { run } = ctx, P = ctx.player;
   const fire = !!input.fire, pressed = fire && !cb.fireHeld;
   cb.fireHeld = fire;
-  if (cb.charge !== cb.chargeSent) { cb.chargeSent = cb.charge; ctx.fx?.charge?.(cb.charge); }   // viewmodel charge pose (1 tick late)
   if (P) {   // dash tracking (real dashes only: lunges reuse dash.t but never change dash.id)
     const d = P.dash;
     if (d && d.t > 0 && d.id !== undefined && d.id !== cb.dashId) { cb.dashId = d.id; cb.dashX0 = P.x; cb.dashZ0 = P.z; cb.dashLive = true; cb.dashUsed = false; }
@@ -153,20 +152,13 @@ function tickMelee(cb, dt, input, ctx, w) {
       else P.vy = Math.min(P.vy, MELEE.plunge.vy);
     }
   }
-  if (pressed) { cb.buffer = 0.22; cb.holdT = 0; } else cb.buffer = Math.max(0, cb.buffer - dt);
-  if (fire) cb.holdT += dt;
-  if (cb.swap > 0) { cb.charge = 0; return; }
-  if (fire) {
-    if (cb.holdT > H.tap && !cb.plunge) { const k = Math.min(1, (cb.holdT - H.tap) / H.t); if (k >= 1 && cb.charge < 1) ctx.fx?.melee?.({ mode: 'charged' }); cb.charge = k; }
-  } else {
-    if (cb.charge >= 1 && cb.cool <= 0.12 && !cb.plunge) { cb.charge = 0; cb.buffer = 0; meleeStrike(cb, w, ctx, 'heavy'); cb.cool = Math.max(cb.cool, 0) + fireInterval(run, w) * H.cdK; return; }
-    if (cb.charge > 0) ctx.fx?.melee?.({ mode: 'uncharge' });
-    cb.charge = 0;
-  }
-  if (cb.buffer > 0 && cb.cool <= 0 && !cb.plunge) {
-    cb.buffer = 0;
+  if (pressed) cb.buffer = 0.22; else cb.buffer = Math.max(0, cb.buffer - dt);
+  if (cb.swap > 0) return;
+  // v0.11: no charged heavy — holding fire simply keeps the normal combo going (auto-repeat)
+  if ((cb.buffer > 0 || fire) && cb.cool <= 0 && !cb.plunge) {
+    const fresh = cb.buffer > 0; cb.buffer = 0;
     let mode = 'strike';
-    if (P && !P.onGround && ctx.world) {
+    if (fresh && P && !P.onGround && ctx.world) {   // plunge only on a fresh press, never from a held button
       const g = groundAt(ctx.world, P.x, P.z, 0.4, P.y);
       if (P.y - g > MELEE.plunge.minH) mode = 'plunge';
     }
@@ -208,16 +200,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     cb.combo = 0; cb.lastSwingT = -9;
   } else { arc = Math.min(360, w.arc * reach); range = w.range * reach; }
   const cos = Math.cos((arc / 2) * DEG);
-  if (ctx.lunge && mode !== 'dash') {   // close the gap: nearest enemy in a 70° cone just beyond reach
-    let best = null, bd = range + MELEE.lungeReach;
-    for (const m of mobs.near(eye.x, eye.z, bd + 2)) {
-      if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
-      const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz) - m.radius;
-      if (L < bd && L > range * 0.55 && (mx * fx + mz * fz) / (L + m.radius) > 0.57 && Math.abs(m.y - (eye.y - 1.6)) < 2.5) { bd = L; best = m; }
-    }
-    if (best) ctx.lunge(best.x - eye.x, best.z - eye.z, Math.min(MELEE.lungeReach, bd - range * 0.5));
-  }
-  if (fin?.dash) ctx.lunge?.(fx, fz, fin.dash, true);   // Iaido / Cross Requiem: blink forward through the line
+  // v0.11: no lunge / blink — strikes never pull the player toward enemies
   let mul = fin ? fin.mul + (st.finisherDmg ?? 0) : heavy ? heavy.mul : mode === 'dash' ? MELEE.dashStrike.mul : 1;
   // dash path segment (start of the dash -> a little past where you are now)
   let seg = null;

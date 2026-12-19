@@ -56,7 +56,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.10.0 — blades';
+const VERSION = '0.10.1 — fixes';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -599,11 +599,11 @@ function giveRelic(id) {
   return old;
 }
 function doSpin(boss, done) {
-  if (!boss && rng.next() < 0.2) {   // one random reliquary in five holds a relic instead of a weapon
+  if (!boss && rng.next() < 0.1) {   // one random reliquary in ten holds a relic instead of a weapon
     const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id; run.relicCd = 0;
     fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, done); return;
   }
-  const r = spin(rng, run.stage, boss, run.loadout), w = WEAPONS[r.weapon];
+  const r = spin(rng, run.stage, boss, run.loadout, run.owned), w = WEAPONS[r.weapon];
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory

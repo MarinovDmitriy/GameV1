@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
-export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'reaper', 'nocturne'];
+export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne'];
 
 // ---- shared parts
 function ricassoBands(m, y, w, d, matName = 'gold') { add(m, box(w, d, y, y + 0.006, 0.0015), matName); }

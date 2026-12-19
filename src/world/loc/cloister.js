@@ -58,7 +58,7 @@ export function buildCloister(kit, H) {
     for (let t = -IN + step / 2; t < IN; t += step) { const [x, z] = at(t); kit.add(mats.pier, archShape, M(x, AH - 1.4, z, yaw).multiply(M(0, 0, -0.45))); }
     for (let t = -IN; t <= IN; t += step) {
       const [x, z] = at(t); const corner = Math.abs(t) === IN;
-      kit.add(mats.pier, colG, M(x, (AH - 1.4) / 2 + 0.6, z, 0, corner ? 2 : 1, AH - 2.6, corner ? 2 : 1));
+      kit.add(mats.pier, colG, M(x, AH / 2 - 0.4, z, 0, corner ? 2 : 1, AH - 2.0, corner ? 2 : 1));   // shaft spans plinth top (0.6) → capital (AH-1.4)
       kit.add(mats.dark, new THREE.BoxGeometry(corner ? 2.2 : 1.3, 0.6, corner ? 2.2 : 1.3), M(x, 0.3, z));
       kit.add(mats.dark, new THREE.BoxGeometry(corner ? 2.2 : 1.4, 0.5, corner ? 2.2 : 1.4), M(x, AH - 1.65, z));
       kit.cyl(x, z, corner ? 1.1 : 0.65, AH + 4);

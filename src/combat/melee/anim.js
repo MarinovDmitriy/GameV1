@@ -240,6 +240,7 @@ export function makeMeleeAnim(scene) {
     cam: { r: 0, p: 0, y: 0, vr: 0, vp: 0, vy: 0, fov: 0 }, sprintK: 0, rate: 2.5, rateMap: {} };
   const tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), restP = new THREE.Vector3(), restQ = new THREE.Quaternion();
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
+  const AX_X = new THREE.Vector3(1, 0, 0);
 
   // ---- hand state
   function mkHand(i) { return { i, p: new THREE.Vector3(), q: new THREE.Quaternion(), seq: null, tipL: new THREE.Vector3(), baseL: new THREE.Vector3() }; }
@@ -247,14 +248,16 @@ export function makeMeleeAnim(scene) {
 
   function restPose(h, outP, outQ) {
     const sp = S.spec, side = h.i === 1 ? -1 : 1;
-    const base = sp.rest, spr = sp.sprint;
+    const base = sp.rest;
     const ch = S.chargeShown, cp = ch > 0 ? CHARGE[SPEC[S.cur.id].heavy === 'spin' ? 'spin' : 'cleave'] : null;
     const tp = (v) => (side < 0 ? mir(v) : v);
     const k = S.sprintK;
-    const P0 = tp(base.p), P1 = tp(spr.p);
-    outP.set(P0[0] + (P1[0] - P0[0]) * k, P0[1] + (P1[1] - P0[1]) * k, P0[2] + (P1[2] - P0[2]) * k);
+    // v0.11: running keeps the blade IN VIEW — a lowered, slightly dipped guard instead of the old over-the-shoulder
+    // carry (its blade pointed back past the camera and read as the sword "flying away"). spec.sprint is unused now.
+    const P0 = tp(base.p);
+    outP.set(P0[0] + 0.02 * side * k, P0[1] - 0.06 * k, P0[2] + 0.03 * k);
     quatFrom(tp(base.d), tp(base.e), outQ);
-    if (k > 0.01) outQ.slerp(quatFrom(tp(spr.d), tp(spr.e), qB), k);
+    if (k > 0.01) outQ.premultiply(qB.setFromAxisAngle(AX_X, -0.28 * k));
     if (cp) {
       const cP = offsetP(tp(cp.p));
       outP.lerp(vC.set(cP[0], cP[1], cP[2]), ch); outQ.slerp(quatFrom(tp(cp.d), tp(cp.e), qB), ch);

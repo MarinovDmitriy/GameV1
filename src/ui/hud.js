@@ -112,7 +112,7 @@ export function makeHud(root) {
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
   let banT = 0, lastBoss = '';
-  const eliteEl = $('.elite'), eliteName = $('.elite .en'), eliteBar = $('.elite .eb i');
+  const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastRelic = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills');
   // damage numbers: pooled divs, one per enemy burst
@@ -178,8 +178,7 @@ export function makeHud(root) {
       tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
       if (banT > 0) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
       if (g.boss) eliteEl.style.opacity = 0;
-      else if (g.elite) { eliteEl.style.opacity = 1; eliteName.textContent = g.elite.name; eliteName.style.color = g.elite.color; eliteBar.style.background = g.elite.color; eliteBar.style.width = `${Math.max(0, g.elite.k) * 100}%`; }
-      else eliteEl.style.opacity = 0;
+      else eliteEl.style.opacity = 0; // HP bars: bosses only (user request v0.11)
       // hp / barrier
       const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);
       hpF.style.width = `${hpk * 100}%`; hpLag.style.width = `${lagHp * 100}%`; hpB.style.width = `${Math.min(1, run.barrier / g.maxHp) * 100}%`;

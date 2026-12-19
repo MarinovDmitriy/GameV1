@@ -73,10 +73,12 @@ test('director: elites appear once credits pool up (late game)', () => {
   for (let i = 0; i < 60 * 60; i++) tickDirector(dir, 1 / 60, run, rng, ctx);
   assert.ok(elites > 10, `elites ${elites}`);
 });
-test('reliquary: early chests never give T3/T4; better weapon equips, worse is consolation', () => {
+test('reliquary: early chests never give T3/T4; weapons first, never a duplicate', () => {
   const rng = makeRng(9);
-  for (let i = 0; i < 500; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'katana', 3: null }); assert.ok(r.tier <= 2); }
-  let sawConsolation = false;
-  for (let i = 0; i < 200; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'waveblade', 3: 'rifle' }); if (!r.equip) sawConsolation = true; }
-  assert.ok(sawConsolation);
+  for (let i = 0; i < 500; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'katana', 3: null }); assert.ok(r.tier <= 2); assert.ok(r.equip); assert.notEqual(r.weapon, 'katana'); }
+  const owned = { 1: ['sayo'], 2: ['katana', 'daggers'], 3: ['shotgun'] };
+  for (let i = 0; i < 300; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'daggers', 3: 'shotgun' }, owned); assert.ok(!['sayo', 'katana', 'daggers', 'shotgun'].includes(r.weapon)); }
+  // nothing new left in unlocked tiers → consolation card
+  const all = { 1: [], 2: ['katana', 'daggers', 'maul', 'waveblade', 'twinkatana'], 3: ['shotgun', 'smg', 'crossbow', 'rifle', 'censer'] };
+  const r = spin(rng, 0, false, { 1: 'sayo', 2: 'twinkatana', 3: 'rifle' }, all); assert.equal(r.equip, false);
 });

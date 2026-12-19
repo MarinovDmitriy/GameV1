@@ -18,8 +18,8 @@ export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 1
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 480 };   // ~1 random chest per 5-6 min; elites +1%; none for 8 min → next kill drops one
 export const SPIN_TABLES = {
-  random: { 1: 55, 2: 30, 3: 12, 4: 3 },
-  boss:   { 1: 20, 2: 40, 3: 30, 4: 10 },
+  random: { 1: 45, 2: 32, 3: 17, 4: 6 },   // v0.11: richer reels
+  boss:   { 1: 15, 2: 35, 3: 35, 4: 15 },
   unlockT3Stage: 1, unlockT4Stage: 3,
 };
 export const RARITY = {
