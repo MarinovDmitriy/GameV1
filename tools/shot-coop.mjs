@@ -1,0 +1,23 @@
+// Screenshots for co-op: lobby (host) and the partner avatar seen from the client.
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright'); const { PeerServer } = require('peer');
+const server = PeerServer({ port: 9124, path: '/', host: '127.0.0.1' });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const open = async () => { const c = await browser.newContext({ viewport: { width: 960, height: 540 } }); const p = await c.newPage(); await p.goto('file://' + resolve('docs/index.html') + '?peer=127.0.0.1:9124'); await p.waitForFunction(() => window.__SAYO); return p; };
+const H = await open(), C = await open();
+await H.keyboard.press('Enter'); await H.waitForTimeout(400);
+await H.evaluate(() => window.__SAYO.menus.open('coop')); await H.waitForTimeout(300);
+await H.keyboard.press('Enter'); await H.waitForFunction(() => window.__SAYO.coop.net?.status === 'hosting');
+const code = await H.evaluate(() => window.__SAYO.coop.net.code);
+await C.evaluate((c) => window.__SAYO.coop.join(c), code);
+await H.waitForFunction(() => window.__SAYO.coop.connected); await H.waitForTimeout(1300);
+await H.screenshot({ path: 'tests/out/coop-lobby.png' });
+await H.evaluate(() => window.__SAYO.coop.begin('requiem'));
+await C.waitForFunction(() => window.__SAYO.fsm.state === 'playing');
+await H.evaluate(() => { const S = window.__SAYO; S.setGod(true); S.player.x = 0; S.player.z = -4; S.player.yaw = 0.6; });
+await C.evaluate(() => { const S = window.__SAYO; S.setGod(true); const p = S.player; p.x = 3; p.z = 2; p.yaw = Math.atan2(-(0 - 3), -(-4 - 2)); p.pitch = 0.05; });
+await C.waitForTimeout(1500);
+await C.screenshot({ path: 'tests/out/coop-avatar.png' });
+await browser.close(); server.close?.(); process.exit(0);

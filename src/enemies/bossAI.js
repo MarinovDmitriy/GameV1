@@ -30,7 +30,7 @@ export function bossForIndex(i) { const b = BOSSES[i % BOSSES.length]; return { 
 export function spawnBoss(ctx, index, x, z) {
   const { run, mobs } = ctx, def = bossForIndex(index), cfg = BOSS_CFG[def.id];
   const lvl = run.mobLevel, loopMul = 1 + 0.6 * def.loop;
-  const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * (ctx.eclipse ? 1.5 : 1);
+  const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * (ctx.eclipse ? 1.5 : 1) * (ctx.hpMul ?? 1);
   const y = groundAt(ctx.world, x, z, cfg.radius, 30);
   const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
     cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });
@@ -197,7 +197,7 @@ const MOVES = {
     const { m } = b, mv = b.mv, P = ctx.player;
     if (!mv.set) {
       mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z), dir = ctx.rng.next() < 0.5 ? 1 : -1, span = b.phase === 2 ? 1.5 : 1.0;
-      addSweep(h, { yaw0: a - span * dir, yaw1: a + span * dir, len: 45, dur: 2.6, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff2a2a,
+      addSweep(h, { yaw0: a - span * dir, yaw1: a + span * dir, len: 45, dur: 2.6, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff2a2a, org: 'eye',
         getOrigin: () => ({ x: m.x + Math.sin(m.yaw) * 0.8, y: m.y + m.height * 0.86, z: m.z + Math.cos(m.yaw) * 0.8 }) });
       mv.a0 = a - span * dir; mv.a1 = a + span * dir;
     }
@@ -224,8 +224,7 @@ const MOVES = {
         const a = angTo(m.x, m.z, P.x, P.z) + off, L = Math.hypot(P.x - m.x, P.z - m.z) + 8;
         const ox = m.x, oz = m.z, tx = ox + Math.sin(a) * L, tz = oz + Math.cos(a) * L;
         addProj(h, { kind: 'glaive', x: ox, y: 1.3, z: oz, r: 1.3, pierce: true, life: 9, dmg: m.dmg * 0.8, color: 0xffd35a, spin: 14,
-          path(p, dt2) { const T = 1.1, t = p.age; if (t < T) { const k = Math.sin((t / T) * Math.PI / 2); p.x = lerp(ox, tx, k); p.z = lerp(oz, tz, k); }
-            else { const k = Math.min(1, (t - T) / T); const e = 1 - Math.cos(k * Math.PI / 2); p.x = lerp(tx, m.x, e); p.z = lerp(tz, m.z, e); if (k >= 1) return true; } p.y = 1.3; return false; } });
+          boom: { ox, oz, tx, tz }, home: 'boss', getHome: () => m });
       }
       addLine(h, m.x, 1.0, m.z, m.x + Math.sin(angTo(m.x, m.z, P.x, P.z)) * 30, 1.0, m.z + Math.cos(angTo(m.x, m.z, P.x, P.z)) * 30, 0.01, 0.4, 0);   // brief aim flash
     }
@@ -274,7 +273,7 @@ const MOVES = {
     if (!mv.set) {
       mv.set = 1; mv.free = false; mv.headR = 2.2;
       const span = b.phase === 2 ? 3.6 : 2.4, dir = ctx.rng.next() < 0.5 ? 1 : -1;
-      for (let i = 0; i < 3; i++) addSweep(h, { yaw0: i * 2.094, yaw1: i * 2.094 + span * dir, len: 34, dur: 4.0, warn: 1.1, dmg: b.m.dmg * 0.6, beamY: 1.0, color: 0xfff3c0,
+      for (let i = 0; i < 3; i++) addSweep(h, { yaw0: i * 2.094, yaw1: i * 2.094 + span * dir, len: 34, dur: 4.0, warn: 1.1, dmg: b.m.dmg * 0.6, beamY: 1.0, color: 0xfff3c0, org: 'center',
         getOrigin: () => ({ x: b.cx, y: b.m.y + 1.2, z: b.cz }) });
     }
     mv.headSpin = b.t * 0.5;

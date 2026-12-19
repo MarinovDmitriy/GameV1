@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeSnap, decodeSnap, encodePose, decodePose } from '../../src/net/snapshot.js';
+import { makeCode, normCode, peerOptions } from '../../src/net/net.js';
+import { makeMobs } from '../../src/enemies/mobs.js';
+import { makeHazards, addProj, addSweep, mirrorHazard, tickHazards } from '../../src/enemies/hazards.js';
+import { makeRun } from '../../src/progression/run.js';
+import { makeRng } from '../../src/core/rng.js';
+import { makeCombat, damageMob } from '../../src/combat/combat.js';
+
+test('snapshot round-trip: positions, state, hp, aim, boss section', () => {
+  const mobs = makeMobs(), run = makeRun('requiem', 7), rng = makeRng(7);
+  const a = mobs.spawn('ghoul', 12.345, -40.5, run, rng); a.y = 1.25; a.state = 'windup'; a.hp = a.maxHp * 0.25; a.yaw = 1.0;
+  const b = mobs.spawn('acolyte', -3, 5, run, rng); b.state = 'windup'; b.aimX = 1.5; b.aimY = 2; b.aimZ = -7.25; b.hidden = true;
+  const buf = encodeSnap(123.5, 3, 1, mobs.list, { phase: 2, move: 4, mt: 1.23, intro: 0, cx: 4, cz: -5, glaiveOut: true });
+  const s = decodeSnap(buf);
+  assert.equal(s.stage, 3); assert.ok(Math.abs(s.t - 123.5) < 1e-3); assert.equal(s.dark, 1);
+  assert.deepEqual({ ...s.boss, mt: Math.round(s.boss.mt * 100) }, { phase: 2, move: 4, mt: 123, intro: 0, cx: 4, cz: -5, glaiveOut: true });
+  assert.equal(s.mobs.length, 2);
+  const A = s.mobs.find((m) => m.i === a.i), B = s.mobs.find((m) => m.i === b.i);
+  assert.ok(Math.abs(A.x - 12.345) < 0.01 && Math.abs(A.z + 40.5) < 0.01 && Math.abs(A.y - 1.25) < 0.01);
+  assert.equal(A.state, 'windup'); assert.ok(Math.abs(A.hpK - 0.25) < 1e-3); assert.ok(Math.abs(A.yaw - 1.0) < 0.03);
+  assert.equal(B.hidden, true); assert.equal(B.aimZ, -7.25);
+  assert.ok(buf.byteLength < 60, `compact: ${buf.byteLength} B`);
+});
+
+test('pose round-trip', () => {
+  const p = decodePose(encodePose({ x: 1.5, y: 2, z: -3, yaw: 0.7, pitch: -0.2, hpK: 0.5, alive: false, firing: true }));
+  assert.equal(p.x, 1.5); assert.equal(p.alive, false); assert.equal(p.firing, true); assert.ok(Math.abs(p.hpK - 0.5) < 0.01);
+});
+
+test('lobby codes: 5 chars, no ambiguous letters, normalised input', () => {
+  for (let i = 0; i < 200; i++) assert.match(makeCode(), /^[A-HJ-NP-Z2-9]{5}$/);
+  assert.equal(normCode(' ab-c d9xx '), 'ABCD9');
+  const o = peerOptions('?peer=localhost:9123', { urls: 'turn:x:443', username: 'u', credential: 'c' });
+  assert.equal(o.host, 'localhost'); assert.equal(o.port, 9123); assert.equal(o.config.iceServers.length, 2);
+});
+
+test('client damage goes to the host, not into a local kill', () => {
+  const mobs = makeMobs(), run = makeRun('requiem', 1), rng = makeRng(1), sent = [];
+  const m = mobs.spawn('ghoul', 0, 0, run, rng); m.state = 'move';
+  let kills = 0;
+  const ctx = { run, rng, mobs, remoteHit: (mm, d) => sent.push([mm.i, d]), onKill: () => kills++ };
+  damageMob(ctx, m, m.maxHp * 5, {});
+  assert.equal(kills, 0); assert.notEqual(m.state, 'dead'); assert.equal(sent.length, 1); assert.ok(sent[0][1] >= m.maxHp * 5);
+});
+
+test('mirrored hazards: sweep origin and boomerang home rebuilt from tags; homing picks the nearest player', () => {
+  const host = makeHazards(), cli = makeHazards(), boss = { x: 10, y: 0, z: 0, height: 4, yaw: 0 };
+  const wire = [];
+  host.onAdd = (kind, o) => wire.push([kind, JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'))))]);
+  addSweep(host, { yaw0: 0, yaw1: 1, len: 20, dur: 1, dmg: 5, org: 'eye', getOrigin: () => boss });
+  addProj(host, { kind: 'glaive', x: 10, y: 1.3, z: 0, boom: { ox: 10, oz: 0, tx: 30, tz: 0 }, home: 'boss', getHome: () => boss, pierce: true, dmg: 1 });
+  addProj(host, { kind: 'orb', x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 5, homing: 3, dmg: 1 });
+  for (const [k, o] of wire) mirrorHazard(cli, k, o, (tag) => (tag === 'eye' || tag === 'boss' ? boss : null));
+  assert.equal(cli.sweeps[0].getOrigin(), boss); assert.equal(cli.projs[0].getHome(), boss);
+  assert.equal(cli.projs[0].id, host.projs[0].id);
+  const far = { x: 0, y: 0, z: 500, onGround: true }, near = { x: 8, y: 0, z: 0 };
+  tickHazards(cli, 0.2, { player: far, targets: [far, near], world: { colliders: [] }, hurt: () => {} });
+  assert.ok(cli.projs.find((p) => p.kind === 'orb').vx > 0, 'homes toward the nearer target');
+});

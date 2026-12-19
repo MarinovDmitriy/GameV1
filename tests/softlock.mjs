@@ -60,7 +60,7 @@ check(await until(() => window.__SAYO.fsm.state === 'gameover'), 'death with rew
 const goText = await G(() => document.querySelector('#menu-gameover')?.innerText ?? '');
 check(/SURVIVED/.test(goText) && /TOP HIT/.test(goText), 'game over shows run stats', goText.slice(0, 80));
 await G(() => document.querySelectorAll('#menu-gameover .item')[0].click()); await wait(500);
-const clean = await G(() => { const S = window.__SAYO; return { st: S.fsm.state, rw: S.rewards.length, bell: S.bell.phase, boss: !!S.bell.boss, ws: S.loop.worldScale, haz: Object.values(S.hazards).reduce((a, v) => a + v.length, 0), t: S.run.t }; });
+const clean = await G(() => { const S = window.__SAYO; return { st: S.fsm.state, rw: S.rewards.length, bell: S.bell.phase, boss: !!S.bell.boss, ws: S.loop.worldScale, haz: Object.values(S.hazards).filter(Array.isArray).reduce((a, v) => a + v.length, 0), t: S.run.t }; });
 await wait(1500); const dark = await G(() => window.__SAYO.lighting.dark);
 check(clean.st === 'playing' && clean.rw === 0 && clean.bell === 'idle' && !clean.boss && clean.ws === 1 && clean.haz === 0 && dark < 0.3, 'restart is clean', JSON.stringify({ ...clean, dark }));
 

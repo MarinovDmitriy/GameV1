@@ -21,7 +21,10 @@ import { makeOrbs } from './progression/orbs.js';
 import { makeMobs } from './enemies/mobs.js';
 import { makeMobRender } from './enemies/mobRender.js';
 import { makeDirector, tickDirector } from './enemies/director.js';
-import { makeCombat, tickCombat, damageMob, IMPLEMENTED_CARDS } from './combat/combat.js';
+import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
+import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, TURN_KEY } from './net/coop.js';
+import { NET_ERRORS } from './net/net.js';
+import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
@@ -46,7 +49,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.6.0 — stage 6';
+const VERSION = '0.7.0 — co-op';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -117,6 +120,8 @@ const affixes = makeAffixes(), reliq = makeReliquaries(scene);
 const hazards = makeHazards(), bossRender = makeBossRender(scene);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
 const activeBoss = () => bell.boss;
+const avatar = makeAvatar(scene);
+let localScale = 1, darkNow = 0, chestClaimT = 0;
 const tmpV = new THREE.Vector3();
 let hud = null;
 const applySettings = () => {
@@ -140,6 +145,7 @@ const titleMenu = menus.define('title', {
   title: '<h1>LAST BELL</h1>', sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
   items: [
     { label: 'Begin the Vigil', action: () => { diffMenu.sel = Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); menus.open('difficulty'); } },
+    { label: 'Play Together', action: () => menus.open('coop') },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
@@ -150,7 +156,7 @@ const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED ·
 const diffMenu = menus.define('difficulty', {
   title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ○ / Esc — back',
   items: [
-    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <span style="opacity:.45;font-size:.7em;letter-spacing:.2em">${DIFF_DESC[d.id]}</span>`, action: () => { settings.difficulty = d.id; saveSettings(); startRun(d.id); } })),
+    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <span style="opacity:.45;font-size:.7em;letter-spacing:.2em">${DIFF_DESC[d.id]}</span>`, action: () => { settings.difficulty = d.id; saveSettings(); coop.leave(); startRun(d.id); } })),
     { label: 'Back', action: () => menus.open('title') },
   ],
 });
@@ -161,7 +167,7 @@ menus.define('pause', {
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     { label: 'Trials (test)', action: () => menus.open('trials') },
-    { label: 'Abandon Run', action: () => { endRun('abandoned'); fsm.go(S.TITLE); } },
+    { label: 'Abandon Run', action: () => { endRun('abandoned'); coop.leave(); fsm.go(S.TITLE); } },
   ],
 });
 let trialBoss = 0;
@@ -199,17 +205,67 @@ menus.define('settings', {
 
 const overMenu = menus.define('gameover', {
   title: 'YOU HAVE FALLEN', items: [
-    { label: 'Ring Again', action: () => startRun(run.difficulty) },
-    { label: 'Return to Title', action: () => fsm.go(S.TITLE) },
+    { label: 'Ring Again', action: () => { if (coop.active || coop.connected) { if (coop.net?.role === 'host' && coop.connected) coop.begin(run.difficulty); else if (!coop.connected) { coop.leave(); startRun(run.difficulty); } } else startRun(run.difficulty); } },
+    { label: 'Return to Title', action: () => { coop.leave(); fsm.go(S.TITLE); } },
   ],
 });
 const fmtT = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${Math.round(n)}`);
 
+// ---------- Play Together (online co-op lobby)
+const joinParam = new URLSearchParams(location.search).get('join');
+let lobbyMsg = '', lobbyDiff = settings.difficulty ?? 'requiem';
+menus.define('coop', {
+  title: 'PLAY TOGETHER', sub: 'TWO HUNTERS · TWO DEVICES · ONE BELL', onBack: () => menus.open('title'),
+  items: [
+    { label: 'Host a Vigil', action: () => { lobbyMsg = 'OPENING…'; coop.host(); refreshLobby(); menus.open('lobby'); } },
+    { label: 'Join a Vigil', action: () => { const c = prompt('Enter your partner\'s 5-letter code'); if (c) startJoin(c); } },
+    { label: 'Relay (TURN)', values: [false, true], get: () => !!localStorage.getItem(TURN_KEY), set: () => editTurn(), format: (v) => (v ? 'Set' : 'Off') },
+    { label: 'Back', action: () => menus.open('title') },
+  ],
+});
+const lobbyMenu = menus.define('lobby', { title: 'VIGIL FOR TWO', sub: '', onBack: () => { coop.leave(); menus.open('coop'); }, items: [] });
+function startJoin(code) { lobbyMsg = 'SEEKING YOUR PARTNER…'; coop.join(code); refreshLobby(); menus.open('lobby'); }
+function editTurn() {
+  const cur = JSON.parse(localStorage.getItem(TURN_KEY) || 'null');
+  const urls = prompt('TURN relay URL (e.g. turn:relay.example.com:443?transport=tcp). Leave empty to turn the relay off.', cur?.urls ?? '');
+  if (urls === null) return;
+  if (!urls.trim()) { localStorage.removeItem(TURN_KEY); menus.rerender(); return; }
+  const username = prompt('TURN username', cur?.username ?? '') ?? '', credential = prompt('TURN password / credential', cur?.credential ?? '') ?? '';
+  localStorage.setItem(TURN_KEY, JSON.stringify({ urls: urls.trim(), username, credential })); menus.rerender();
+}
+function inviteLink() {
+  const q = new URLSearchParams(location.search); q.delete('join'); q.set('join', coop.net.code);
+  return `${location.origin}${location.pathname}?${q}`;
+}
+function refreshLobby() {
+  const n = coop.net, host = n?.role === 'host', on = coop.connected;
+  const state = on ? `PARTNER CONNECTED · ${Math.round(n.rtt)} MS` : n?.status === 'error' ? (NET_ERRORS[n.error] ?? `ERROR: ${String(n.error).toUpperCase()}`) : lobbyMsg;
+  lobbyMenu.sub = host && n?.code && n.status !== 'opening' ? `CODE <b style="color:#fff;font-size:1.6em;letter-spacing:.3em">${n.code}</b><br>${state}` : state;
+  lobbyMenu.items = host ? [
+    { label: 'Share Invite Link', action: () => {
+      const url = inviteLink();
+      if (navigator.share) navigator.share({ title: 'LAST BELL', text: `Join my vigil — code ${n.code}`, url }).catch(() => {});
+      else navigator.clipboard?.writeText(url).then(() => { lobbyMsg = 'LINK COPIED'; refreshLobby(); }, () => {});
+    } },
+    { label: 'Difficulty', values: Object.keys(DIFFICULTIES), get: () => lobbyDiff, set: (v) => { lobbyDiff = v; }, format: (v) => DIFFICULTIES[v].name },
+    { label: on ? '» Begin the Vigil' : 'Waiting for partner…', disabled: !on, action: () => { if (coop.connected) coop.begin(lobbyDiff); } },
+    { label: 'Leave', action: () => { coop.leave(); menus.open('coop'); } },
+  ] : [
+    { label: on ? 'Waiting for the host to begin…' : 'Connecting…', disabled: true, action: () => {} },
+    ...(n?.status === 'error' ? [{ label: 'Try Again', action: () => startJoin(n.code) }] : []),
+    { label: 'Leave', action: () => { coop.leave(); menus.open('coop'); } },
+  ];
+  const m = lobbyMenu; if (m.items[m.sel]?.disabled || m.sel >= m.items.length) m.sel = Math.max(0, m.items.findIndex((it) => !it.disabled));
+  if (menus.active === 'lobby') menus.rerender();
+}
+setInterval(() => { if (menus.active === 'lobby') refreshLobby(); }, 1000);
+
 events.on('state', ({ prev, next }) => {
   hud.show(next === S.PLAYING || next === S.LEVELUP || next === S.SPIN);
   if (next === S.LEVELUP || next === S.GAMEOVER || next === S.SPIN) document.exitPointerLock?.();
   if (next === S.GAMEOVER) {
+    overMenu.items[0].label = coop.active && coop.net?.role === 'client' && coop.connected ? 'Waiting for the host…' : 'Ring Again';
     const r = endRun('fallen'), h = loadHistory(localStorage), rec = records(h);
     const best = (k) => (rec[k] === r && h.length > 1 ? ' <b style="color:#ffd77a">★ RECORD</b>' : '');
     overMenu.sub = `<div style="line-height:1.9;letter-spacing:.18em">${r.cause ? `SLAIN BY ${r.cause.toUpperCase()}<br>` : ''}`
@@ -291,16 +347,18 @@ function endRun(outcome) {
   runSaved = true;
   return rec;
 }
-function startRun(difficulty = settings.difficulty ?? 'requiem') {
-  player = makePlayer(arena.spawnPoint); rig.reset(); runSaved = false;
+function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
+  player = makePlayer(arena.spawnPoint); if (coop.isClient) player.x += 2.5; rig.reset(); runSaved = false;
   if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
   if (controlsOpen) { controlsOpen = false; ctrlEl.classList.remove('on'); }
   for (const k in stats) delete stats[k];
-  run = makeRun(difficulty); rng = makeRng(run.seed); director = makeDirector(); combat = makeCombat(); later = [];
+  run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); vm.equip(run.loadout[run.slot]);
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
-  simTime = 0; loop.worldScale = 1;
+  simTime = 0; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
+  hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
+  hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
   fsm.go(S.PLAYING);
 }
 
@@ -366,19 +424,32 @@ const skillFx = {
 const eyePos = { x: 0, y: 0, z: 0 };
 const combatCtx = {
   get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx,
+  get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
   shootProj: (e, d, maxD) => shootHazards(hazards, e.x, e.y, e.z, d[0], d[1], d[2], maxD, 1, fx),
   later: (t, fn) => later.push({ t, fn }),
   spawnGhost(x, y, z) { if (ghosts.length < 8) ghosts.push({ x, y, z, t: 15, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
     hud.hitmarker(true);
-    if (m.affix) onEliteDeath(affixes, m);
-    if (rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0)) spawnChest(m.x, m.z);
-    fx.puff(m.x, m.y, m.z, m.height, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8);
-    orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
+    if (coop.isClient) return;   // client: puff + orb came with the host's kill event
+    sharedKill(m);
+    if (coop.isHost) coop.hostKilled(m);
   },
 };
+const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8);
+// World side of a kill (host / solo): elite death effects, reliquary roll, puff, XP orb (each player collects their own copy)
+function sharedKill(m) {
+  if (m.affix) onEliteDeath(affixes, m);
+  if (rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0)) spawnChest(m.x, m.z);
+  killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
+}
+// Client: the host reported a kill. Orb for everyone; on-kill cards only if this player landed it.
+function clientKill(e, mine, cost) {
+  killPuff(e); orbs.drop(e.x, e.y, e.z, killXp(cost, run.C));
+  if (mine) killProcs(combatCtx, e, {});
+}
+const plainHazard = (o) => { const out = {}; for (const k in o) { const v = o[k]; if (typeof v === 'function') continue; out[k] = v && typeof v === 'object' ? { ...v } : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v; } return out; };
 function hurtPlayer(dmg, by) {
-  if (godMode) return 0;
+  if (godMode || coop.localDead) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
   if (taken > 0) run.lastHitBy = by ?? (bell.boss ? bell.boss.def.name : 'the dark');
   if (taken > 0) hud.hurt(taken, maxHp(run));
@@ -387,26 +458,30 @@ function hurtPlayer(dmg, by) {
 const AFFIX_CAUSE = { fire: 'Ashen fire', bolt: 'a Stormbound bolt', frost: 'a Rimebound burst' };
 const affixCtx = { get run() { return run; }, get player() { return player; }, mobs, fx, hurtPlayer: (d, kind) => hurtPlayer(d, AFFIX_CAUSE[kind]) };
 const mobEvents = {
-  onHitPlayer(m, dmg) {
+  onHitPlayer(m, dmg, kind, P) {
+    const by = m.custom ? bell.boss?.def.name : `${m.affix ? (AFFIXES[m.affix]?.name ?? '') + ' ' : ''}${MOBS[m.type]?.name ?? 'monster'}`;
+    if (P?.remote) { coop.send('hit', { dmg, by }); return; }   // the partner was the target: their side applies i-frames
     if (player.dash.iframes > 0) return;
-    hurtPlayer(dmg, m.custom ? bell.boss?.def.name : `${m.affix ? (AFFIXES[m.affix]?.name ?? '') + ' ' : ''}${MOBS[m.type]?.name ?? 'monster'}`);
+    hurtPlayer(dmg, by);
     if (m.affix) onElitHitPlayer(affixes, m, affixCtx);
   },
-  beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); },
-  slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); },
+  beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); if (coop.isHost) coop.send('fx', ['beam', ax, ay, az, bx, by, bz].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); if (coop.isHost) coop.send('fx', ['slam', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
 };
 const hazardCtx = {
   get player() { return player; }, world: arena.world, fx,
+  get targets() { return coop.active ? coop.targets(player) : null; },
   hurt: (dmg) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, bell.boss?.def.name ?? 'a lingering curse'); },
   slow: (s) => { run.slowT = Math.max(run.slowT ?? 0, s); },
 };
 const mobCtx = {
   get player() { return player; }, world: arena.world, events: mobEvents,
+  targetFor: (m) => (coop.isHost ? coop.targetFor(m, player) : player),
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),
 };
 const dirCtx = {
-  alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell), world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
+  alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell) * (coop.isHost ? COOP_CREDIT_MUL : 1), world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
   spawn: (type, x, z, opts) => {
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
@@ -416,15 +491,18 @@ const dirCtx = {
 const skillCtx = {
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
-  setWorldScale: (k) => { loop.worldScale = k; },
+  setWorldScale: (k) => { localScale = k; applyScale(); if (coop.active) coop.setScale(k); },
 };
 
 // ---------- Reliquary 777
 function spawnChest(x, z) {
   const c = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, x)), d = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, z));
-  reliq.spawn(c, groundAt(arena.world, c, d, 0.7, 20), d, rng.range(0, Math.PI * 2));
+  const y = groundAt(arena.world, c, d, 0.7, 20), yaw = rng.range(0, Math.PI * 2), ch = reliq.spawn(c, y, d, yaw);
+  ch.netId = ++coop.chestSeq;
+  if (coop.isHost) coop.send('c+', { id: ch.netId, x: c, y, z: d, yaw });
 }
 function openChest(chest) {
+  if (coop.isHost) coop.send('c-', { id: chest.netId, by: 'h' });
   reliq.open(chest); run.chests++;
   doSpin(false, () => fsm.go(S.PLAYING));
 }
@@ -444,8 +522,9 @@ function doSpin(boss, done) {
 
 // ---------- the Bell and bosses
 const bossCtx = {
-  get run() { return run; }, get rng() { return rng; }, get player() { return player; }, world: arena.world, mobs, hazards, half: ARENA.half,
-  spawnMob: (type, x, z, opts = {}) => dirCtx.spawn(type, x, z, opts), fx, setDark: (k) => lighting.setDark(k),
+  get run() { return run; }, get rng() { return rng; }, get player() { return coop.isHost ? coop.bossTarget(player, simTime) : player; }, world: arena.world, mobs, hazards, half: ARENA.half,
+  spawnMob: (type, x, z, opts = {}) => dirCtx.spawn(type, x, z, opts), fx, setDark: (k) => { darkNow = k; lighting.setDark(k); },
+  get hpMul() { return coop.isHost ? COOP_BOSS_HP : 1; },
   get eclipse() { return !!run.stats.cursed_eclipse; },
 };
 const bellCtx = {
@@ -456,25 +535,48 @@ const bellCtx = {
     const H = ARENA.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
     const b = spawnBoss(bossCtx, i, x, z);
     if (b.def.loop > 0) assignAffix(b.m, Math.min(2, b.def.loop), rng);
-    fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
-    hud.banner(b.def.name.toUpperCase(), b.def.loop ? `RETURNED · ${['', 'II', 'III', 'IV', 'V'][Math.min(4, b.def.loop)] || b.def.loop + 1}` : 'THE BELL HAS SUMMONED', 3.2);
+    bossArrives(b);
+    if (coop.isHost) { coop.flushSpawns(); coop.send('boss', { index: i, m: b.m.i, parts: b.parts.map((p) => p.i) }); }
     return b;
   },
   onToll: () => {},
-  onClear: (boss) => {
-    run.stage++; run.bossKills = (run.bossKills ?? 0) + 1;
-    resetHazards(hazards); lighting.setDark(0); bell.toll = 3;
-    // death: staggered bursts up the body, a column of embers, then a gold shockwave
-    const m = boss.m, H = m.height;
-    for (let k = 0; k < 6; k++) later.push({ t: k * 0.16, fn: () => { fx.blast(m.x + (Math.random() - 0.5) * m.radius * 2, m.y + H * (0.2 + k * 0.13), m.z + (Math.random() - 0.5) * m.radius * 2, 2 + k * 0.4, k % 2 ? 0xffd77a : 0xff3048); } });
-    later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
-      for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
-    hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
-    rewards.push(() => doSpin(true, nextReward), () => bossCard()); rewardAt = simTime + 2.4;   // let the death + banner play first
-  },
+  onClear: (boss) => { bossFallen(boss); if (coop.isHost) { coop.send('clear', 1); coop.sendBell(); } },
 };
+function bossArrives(b) {
+  const { x, z } = b.m;
+  fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
+  hud.banner(b.def.name.toUpperCase(), b.def.loop ? `RETURNED · ${['', 'II', 'III', 'IV', 'V'][Math.min(4, b.def.loop)] || b.def.loop + 1}` : 'THE BELL HAS SUMMONED', 3.2);
+}
+// Boss down (host via the Bell, client via the host's 'clear'): stage up, death show, rewards, fallen partners rise.
+function bossFallen(boss) {
+  run.stage++; run.bossKills = (run.bossKills ?? 0) + 1;
+  resetHazards(hazards); lighting.setDark(0); darkNow = 0; bell.toll = 3;
+  // death: staggered bursts up the body, a column of embers, then a gold shockwave
+  const m = boss.m, H = m.height;
+  for (let k = 0; k < 6; k++) later.push({ t: k * 0.16, fn: () => { fx.blast(m.x + (Math.random() - 0.5) * m.radius * 2, m.y + H * (0.2 + k * 0.13), m.z + (Math.random() - 0.5) * m.radius * 2, 2 + k * 0.4, k % 2 ? 0xffd77a : 0xff3048); } });
+  later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
+    for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
+  hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
+  rewards.push(() => doSpin(true, nextReward), () => bossCard()); rewardAt = simTime + 2.4;   // let the death + banner play first
+  if (coop.localDead) revive();
+}
+function revive() {
+  coop.localDead = false; run.hp = Math.max(1, maxHp(run) * 0.5); player.dash.iframes = 2;
+  coop.send('dead', false); hud.banner('RISEN', 'THE BELL CALLS YOU BACK', 2.5);
+}
+function localDie() {
+  coop.localDead = true; run.hp = 0; coop.send('dead', true);
+  hud.banner('YOU HAVE FALLEN', 'YOUR PARTNER FIGHTS ON · SLAY THE BOSS TO RISE', 4);
+  if (coop.isHost) checkWipe();
+}
+function checkWipe() {
+  if (!coop.isHost || !coop.localDead) return;
+  if (!coop.remote.present || !coop.remote.alive) { coop.send('over', 1); fsm.go(S.GAMEOVER); }
+}
+const applyScale = () => { loop.worldScale = Math.min(localScale, coop.active ? coop.remoteScale : 1); };
 // Trials: summon a given boss (index) or the next one (null) right in front of the player, via the real Bell flow.
 function summonBoss(index) {
+  if (coop.isClient) { hud.banner('HOST ONLY', 'ONLY THE HOST CAN SUMMON', 2); return; }
   const old = bell.boss;
   if (old) { for (const e of [old.m, ...old.parts]) if (e.active && e.state !== 'dead') mobs.kill(e); }
   resetHazards(hazards); lighting.setDark(0);
@@ -515,37 +617,49 @@ function simulate(dt, wdt, inp) {
   stats.movePct = moveBonus(run); stats.dashCharges = run.stats.dashCharges ?? 0; stats.extraJumps = run.stats.extraJumps ?? 0;
   if ((run.noCdT ?? 0) > 0) player.dash.charges = player.dash.max;
   updatePlayer(player, inp, arena.world, dt, stats, dashCooldownMul(run));
-  passives(run, dt, standing);
+  const dead = coop.localDead;   // co-op: a fallen hunter drifts as a spectator until the boss falls
+  if (!dead) passives(run, dt, standing);
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   aimTarget = inp.mode === 'gamepad'
     ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire)
     : null;
-  tickSkills(skills, dt, inp, skillCtx);
+  if (!dead) tickSkills(skills, dt, inp, skillCtx);
   // combat from the eye
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
-  tickCombat(combat, dt, inp, combatCtx);
+  if (!dead) tickCombat(combat, dt, inp, combatCtx);
   if (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot]);
   // world
   dirCtx.yaw = player.yaw;
-  tickDirector(director, wdt, run, rng, dirCtx);
-  mobs.update(wdt, mobCtx);
+  if (coop.isClient) {   // the host runs the world; ease toward its snapshots
+    mobs.remoteTick(wdt, mobCtx);
+    bell.t += wdt; bell.toll = Math.max(0, bell.toll - wdt); if (bell.phase === 'tolling') bell.holdT = Math.max(0, bell.holdT - wdt);
+  } else {
+    tickDirector(director, wdt, run, rng, dirCtx);
+    mobs.update(wdt, mobCtx);
+    tickAffixes(affixes, wdt, affixCtx);
+    tickBell(bell, wdt, bellCtx);
+    if (bell.boss) tickBoss(bell.boss, wdt, bossCtx);
+  }
   for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') fx.aimLine(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, Math.min(1, m.t / 0.95));
-  tickAffixes(affixes, wdt, affixCtx);
-  tickBell(bell, wdt, bellCtx);
-  if (bell.boss) tickBoss(bell.boss, wdt, bossCtx);
   tickHazards(hazards, wdt, hazardCtx);
   tickGhosts(wdt);
   reliq.update(dt);
   const chest = reliq.nearest(player.x, player.z, 2.6), ringable = canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
-  promptText = chest ? `${key}  OPEN RELIQUARY` : ringable ? `${key}  RING THE LAST BELL` : '';
-  if (chest && inp.interact && fsm.state === S.PLAYING) { openChest(chest); return; }
-  if (ringable && inp.interact) ringBell(bell, bellCtx);
+  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : ringable ? `${key}  RING THE LAST BELL` : '';
+  if (!dead && chest && inp.interact && fsm.state === S.PLAYING) {
+    if (!coop.isClient) { openChest(chest); return; }
+    if (simTime > chestClaimT) { chestClaimT = simTime + 0.5; coop.send('claim', chest.netId); }   // host decides who gets it
+  }
+  if (!dead && ringable && inp.interact) { if (coop.isClient) coop.send('ring', 1); else ringBell(bell, bellCtx); }
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= wdt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
   const xp = orbs.update(wdt, player, run.stats.magnet ?? 0);
   if (xp > 0) addXp(run, xp);
-  if (run.hp <= 0) { run.hp = 0; fsm.go(S.GAMEOVER); return; }
+  coop.tick(dt);
+  if (coop.isHost && coop.localDead) checkWipe();
+  if (fsm.state === S.GAMEOVER) return;
+  if (run.hp <= 0 && !coop.localDead) { run.hp = 0; if (coop.active) localDie(); else { fsm.go(S.GAMEOVER); return; } }
   if (run.pendingLevels > 0) { fsm.go(S.LEVELUP); offerCard(); }
   else if (rewards.length && simTime >= rewardAt) nextReward();
 }
@@ -560,11 +674,61 @@ document.addEventListener('pointerlockchange', () => {
 addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.toggleDebug(); } });
 let shareWas = false;
 
+// ---------- co-op glue (see net/coop.js)
+const partnerEl = document.createElement('div');
+partnerEl.style.cssText = 'position:fixed;left:max(2.2vw,14px);top:calc(max(2.2vw,14px) + 92px);width:min(170px,30vw);display:none;pointer-events:none;font:600 10px/1 system-ui;letter-spacing:.25em;color:#e8b75a;text-shadow:0 1px 2px #000';
+partnerEl.innerHTML = '<div class="pl" style="margin-bottom:4px">PARTNER</div><div style="height:6px;background:#0008;border:1px solid #e8b75a55;transform:skewX(-20deg)"><div class="pf" style="height:100%;width:100%;background:linear-gradient(90deg,#9a1020,#ff3048)"></div></div>';
+ui.appendChild(partnerEl);
+const partnerTag = document.createElement('div');
+partnerTag.style.cssText = 'position:fixed;left:0;top:0;display:none;pointer-events:none;transform:translate(-50%,-100%);font:600 10px/1.2 system-ui;letter-spacing:.25em;color:#ff5a6a;text-shadow:0 1px 3px #000;text-align:center;white-space:nowrap';
+ui.appendChild(partnerTag);
+const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
+const coop = makeCoop({
+  get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; },
+  startRun: (d, seed) => { menus.close(); startRun(d, seed); },
+  applyScale, sharedKill, clientKill, checkWipe,
+  hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
+  setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
+  netFx: ([k, ...a]) => { if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); },
+  gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
+  clientClear: () => { const b = bell.boss; bell.boss = null; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
+  claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); } },
+  chestOpened: (id, mine) => {
+    const c = reliq.list.find((o) => o.netId === id); if (!c) return;
+    reliq.open(c);
+    if (mine) { run.chests++; rewards.push(() => doSpin(false, nextReward)); rewardAt = Math.min(rewardAt, simTime); }
+  },
+  spawnChestNet: ({ id, x, y, z, yaw }) => { const c = reliq.spawn(x, y, z, yaw); c.netId = id; },
+  ringFromRemote: () => { if (bell.phase === 'ready') ringBell(bell, bellCtx); },
+  applyBell: (b) => { Object.assign(bell, b); },
+  clientBoss: (b) => { bell.boss = shadowBoss(mobs, b); bossArrives(bell.boss); },
+  originOf: (tag) => {
+    const b = bell.boss; if (!b) return { x: 0, y: 0, z: 0 };
+    const m = b.m;
+    if (tag === 'eye') return { x: m.x + Math.sin(m.yaw) * 0.8, y: m.y + m.height * 0.86, z: m.z + Math.cos(m.yaw) * 0.8 };
+    if (tag === 'center') return { x: b.cx, y: m.y + 1.2, z: b.cz };
+    return m;
+  },
+  onNet: (ev, d) => {
+    if (ev === 'lost' || ev === 'left') {
+      if (d?.was && fsm.state !== S.TITLE) {
+        if (coop.net?.role === 'host') { hud.banner('YOUR PARTNER IS GONE', 'THE VIGIL CONTINUES ALONE', 3.5); coop.leave(true); applyScale(); if (coop.localDead) { coop.localDead = false; fsm.go(S.GAMEOVER); } }
+        else { endRun('abandoned'); coop.leave(true); cards.hide(); spinUi.hide(); fsm.go(S.TITLE); titleReady = true; titleMenu.sub = 'THE HOST HAS LEFT THE VIGIL'; menus.open('title'); }
+        return;
+      }
+      lobbyMsg = ev === 'left' ? 'YOUR PARTNER LEFT' : 'CONNECTION LOST';
+    }
+    if (menus.active === 'lobby') refreshLobby();
+  },
+});
+
 // ---------- main loop
 let simTime = 0;
 const loop = makeLoop({
   update(dt, wdt) {
     input.poll(dt);
+    if (coop.active) coop.setBusy(fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
     const inp = input.state, pad = input.getPad();
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
@@ -588,6 +752,10 @@ const loop = makeLoop({
     const padNow = !!input.state.padConnected;
     if (padWas && !padNow && inp.mode === 'gamepad' && fsm.state === S.PLAYING) { padWas = padNow; fsm.go(S.PAUSE); return; }
     padWas = padNow;
+    if (fsm.simulating && coop.active && coop.partnerBusy) {   // shared pause: the partner is choosing a card / spinning / paused
+      if (inp.pause) { fsm.go(S.PAUSE); return; }
+      promptText = 'YOUR PARTNER IS CHOOSING…'; coop.tick(dt); return;
+    }
     if (fsm.simulating) {
       if (inp.pause) { fsm.go(S.PAUSE); return; }
       if (settings.invertY) inp.look[1] = -inp.look[1];
@@ -601,6 +769,19 @@ const loop = makeLoop({
     lighting.update(dt, camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     const live = fsm.state !== S.TITLE;
+    avatar.update(dt, coop.active ? coop.remote : null);
+    partnerEl.style.display = coop.active && live && fsm.state !== S.GAMEOVER ? 'block' : 'none';
+    const showTag = coop.active && coop.remote.present && fsm.simulating;
+    if (showTag) {
+      const r = coop.remote; tmpV.set(r.x, r.y + 2.9, r.z).project(camera);
+      const on = tmpV.z < 1 && Math.abs(tmpV.x) < 1 && Math.abs(tmpV.y) < 1;
+      const sx = on ? (tmpV.x * 0.5 + 0.5) * innerWidth : Math.max(40, Math.min(innerWidth - 40, (tmpV.z > 1 ? -tmpV.x : tmpV.x) > 0 ? innerWidth - 40 : 40));
+      const sy = on ? (-tmpV.y * 0.5 + 0.5) * innerHeight : innerHeight * 0.45;
+      partnerTag.style.left = `${sx}px`; partnerTag.style.top = `${sy}px`;
+      partnerTag.textContent = `${r.alive ? '◆' : '✝'} PARTNER · ${Math.round(Math.hypot(r.x - player.x, r.z - player.z))}M`;
+    }
+    partnerTag.style.display = showTag ? 'block' : 'none';
+    if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
@@ -630,4 +811,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

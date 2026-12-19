@@ -83,6 +83,15 @@ auto-pause (tab hidden, pad unplugged), dynamic resolution, tests/softlock.mjs (
 Fixed: stale any-press flipped a gamepad player to KB+M when returning to the title.
 
 ---
+## Stage 7 — Online co-op ✅ (v0.7.0)
+- PeerJS WebRTC (cloud signaling, Google STUN, optional TURN stored locally). Lobby: Play Together → Host (5-letter code, share link `?join=CODE`) / Join.
+- Host-authoritative: director, enemies, bosses, Bell, hazards on the host; 20 Hz binary snapshots (14 B/enemy) + reliable events.
+- Each player owns movement, HP, cards, loadout. Client hits → host applies, kill event back (on-kill cards for the killer). Shared XP (orb per player).
+- Hazards mirrored as data (sweep origin / boomerang home rebuilt from tags); each side takes its own hazard damage.
+- Shared pause while either player picks / spins / pauses. Fallen partner spectates, rises when the boss falls; both down = game over.
+- 2 players: director credits ×1.5, boss HP ×1.6. Partner leaves → host plays on solo; host leaves → client to title.
+- Tests: `tests/unit/coop.test.js`, `tests/coop.mjs` (local PeerServer, two browser contexts, 28 checks) in `npm run check`.
+
 ## Conventions
 - `src/data/*` = all numbers. Gameplay code never hard-codes balance values.
 - Pure logic (`src/progression`, `src/input/stick.js`) has no Three.js/DOM imports → unit-testable in Node.

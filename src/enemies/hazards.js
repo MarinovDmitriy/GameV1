@@ -7,15 +7,25 @@
 //   pool   — lingering ground area: damage over time (+ optional slow)
 import { rayBlocked } from '../world/collision.js';
 
-export function makeHazards() { return { rings: [], lines: [], shocks: [], sweeps: [], projs: [], pools: [] }; }
-export function resetHazards(h) { for (const k in h) h[k].length = 0; }
+export const HAZARD_KINDS = ['rings', 'lines', 'shocks', 'sweeps', 'projs', 'pools'];
+export function makeHazards() { return { rings: [], lines: [], shocks: [], sweeps: [], projs: [], pools: [], nextId: 0, onAdd: null, onShot: null }; }
+export function resetHazards(h) { for (const k of HAZARD_KINDS) h[k].length = 0; }
+// Every hazard gets an id; co-op hosts mirror new hazards to the client through h.onAdd(kind, obj).
+function put(h, kind, o) { o.id = ++h.nextId; h[kind].push(o); h.onAdd?.(kind, o); return o; }
+// Client side of co-op: recreate a hazard sent by the host (functions such as onBoom / getOrigin are not sent).
+export function mirrorHazard(h, kind, o, originOf) {
+  if (!HAZARD_KINDS.includes(kind)) return;
+  if (kind === 'sweeps' && o.org && originOf) o.getOrigin = () => originOf(o.org);
+  if (o.home && originOf) o.getHome = () => originOf(o.home);
+  h[kind].push(o);
+}
 
-export const addRing = (h, x, y, z, r, delay, dmg, o = {}) => h.rings.push({ x, y, z, r, t: delay, max: delay, dmg, jumpable: !!o.jumpable, color: o.color, onBoom: o.onBoom });
-export const addLine = (h, ax, ay, az, bx, by, bz, width, delay, dmg, o = {}) => h.lines.push({ ax, ay, az, bx, by, bz, width, t: delay, max: delay, dmg, color: o.color ?? 0xffe9a0 });
-export const addShock = (h, x, y, z, maxR, speed, dmg, o = {}) => h.shocks.push({ x, y, z, r: 0.5, maxR, speed, dmg, hit: false, color: o.color ?? 0xff7a30 });
-export const addSweep = (h, s) => h.sweeps.push({ t: 0, hitCd: 0, warn: 0.9, ...s });   // {x,y,z, yaw0, yaw1, len, dur, dmg, color, getOrigin?}
-export const addProj = (h, p) => h.projs.push({ life: 6, r: 0.6, homing: 0, gravity: 0, hp: 0, spin: 0, age: 0, ...p });
-export const addPool = (h, x, y, z, r, life, dps, o = {}) => h.pools.push({ x, y, z, r, t: life, max: life, dps, slow: o.slow ?? 0, tick: 0, color: o.color ?? 0x7dff4a });
+export const addRing = (h, x, y, z, r, delay, dmg, o = {}) => put(h, 'rings', { x, y, z, r, t: delay, max: delay, dmg, jumpable: !!o.jumpable, color: o.color, onBoom: o.onBoom });
+export const addLine = (h, ax, ay, az, bx, by, bz, width, delay, dmg, o = {}) => put(h, 'lines', { ax, ay, az, bx, by, bz, width, t: delay, max: delay, dmg, color: o.color ?? 0xffe9a0 });
+export const addShock = (h, x, y, z, maxR, speed, dmg, o = {}) => put(h, 'shocks', { x, y, z, r: 0.5, maxR, speed, dmg, hit: false, color: o.color ?? 0xff7a30 });
+export const addSweep = (h, s) => put(h, 'sweeps', { t: 0, hitCd: 0, warn: 0.9, ...s });   // {x,y,z, yaw0, yaw1, len, dur, dmg, color, getOrigin?}
+export const addProj = (h, p) => put(h, 'projs', { life: 6, r: 0.6, homing: 0, gravity: 0, hp: 0, spin: 0, age: 0, ...p });
+export const addPool = (h, x, y, z, r, life, dps, o = {}) => put(h, 'pools', { x, y, z, r, t: life, max: life, dps, slow: o.slow ?? 0, tick: 0, color: o.color ?? 0x7dff4a });
 
 function segDist(px, py, pz, ax, ay, az, bx, by, bz) {
   const abx = bx - ax, aby = by - ay, abz = bz - az, L2 = abx * abx + aby * aby + abz * abz || 1;
@@ -69,11 +79,17 @@ export function tickHazards(h, dt, ctx) {
   // projectiles
   for (let i = h.projs.length - 1; i >= 0; i--) {
     const p = h.projs[i]; p.age += dt; p.life -= dt;
-    if (p.path) {   // scripted path (boomerang): p.path(p, dt) moves it, returns true when finished
+    if (p.boom) {   // boomerang: out to (tx,tz) in 1.1 s, then back to its thrower (getHome) — data only, so co-op can mirror it
+      const B = p.boom, T = 1.1, t = p.age, H = p.getHome?.() ?? { x: B.ox, z: B.oz };
+      if (t < T) { const k = Math.sin((t / T) * Math.PI / 2); p.x = B.ox + (B.tx - B.ox) * k; p.z = B.oz + (B.tz - B.oz) * k; }
+      else { const k = Math.min(1, (t - T) / T), e = 1 - Math.cos(k * Math.PI / 2); p.x = B.tx + (H.x - B.tx) * e; p.z = B.tz + (H.z - B.tz) * e; if (k >= 1) { h.projs.splice(i, 1); continue; } }
+      p.y = 1.3;
+    } else if (p.path) {   // scripted path: p.path(p, dt) moves it, returns true when finished
       if (p.path(p, dt)) { h.projs.splice(i, 1); continue; }
     } else {
       if (p.homing) {
-        const tx = px - p.x, ty = py + 1.1 - p.y, tz = pz - p.z, L = Math.hypot(tx, ty, tz) || 1, sp = Math.hypot(p.vx, p.vy, p.vz);
+        let T = P; if (ctx.targets) { let bd = 1e18; for (const o of ctx.targets) { const d = (o.x - p.x) ** 2 + (o.z - p.z) ** 2; if (d < bd) { bd = d; T = o; } } }
+        const tx = T.x - p.x, ty = T.y + 1.1 - p.y, tz = T.z - p.z, L = Math.hypot(tx, ty, tz) || 1, sp = Math.hypot(p.vx, p.vy, p.vz);
         const k = Math.min(1, p.homing * dt);
         p.vx += (tx / L * sp - p.vx) * k; p.vy += (ty / L * sp - p.vy) * k; p.vz += (tz / L * sp - p.vz) * k;
       }
@@ -106,6 +122,6 @@ export function shootHazards(h, ox, oy, oz, dx, dy, dz, maxD, dmg, fx) {
     const d2 = lx * lx + ly * ly + lz * lz - t * t, rr = (p.r + 0.35) ** 2;
     if (d2 < rr && (best < 0 || t < best)) { best = t; bi = i; }
   }
-  if (bi >= 0) { const p = h.projs[bi]; p.hp -= dmg; if (p.hp <= 0) { h.projs.splice(bi, 1); fx?.puff(p.x, p.y - 0.3, p.z, 0.6, p.color ?? 0xc9a0ff); } }
+  if (bi >= 0) { const p = h.projs[bi]; p.hp -= dmg; if (p.hp <= 0) { h.projs.splice(bi, 1); h.onShot?.(p); fx?.puff(p.x, p.y - 0.3, p.z, 0.6, p.color ?? 0xc9a0ff); } }
   return best;
 }

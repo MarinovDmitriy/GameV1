@@ -1,0 +1,113 @@
+// Online co-op end-to-end: a local PeerJS signaling server and two browser contexts (host + client) on the real build.
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const { PeerServer } = require('peer');
+mkdirSync('tests/out', { recursive: true });
+
+const PORT = 9123;
+const server = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const fail = [], errors = [];
+const check = (c, msg) => { if (!c) fail.push(msg); console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); };
+async function open(name) {
+  const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|net::|favicon/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
+  await page.goto('file://' + resolve('docs/index.html') + `?peer=127.0.0.1:${PORT}`);
+  await page.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
+  return page;
+}
+const until = (page, fn, arg, ms = 10000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+const H = await open('host'), C = await open('client');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// lobby
+await H.evaluate(() => { window.__SAYO.coop.host(); });
+check(await until(H, () => window.__SAYO.coop.net?.status === 'hosting'), 'host opened a vigil');
+const code = await H.evaluate(() => window.__SAYO.coop.net.code);
+await C.evaluate((c) => { window.__SAYO.coop.join(c); }, code);
+check(await until(H, () => window.__SAYO.coop.connected) && await until(C, () => window.__SAYO.coop.connected), `connected via code ${code}`);
+await H.evaluate(() => window.__SAYO.coop.begin('requiem'));
+check(await until(C, () => window.__SAYO.fsm.state === 'playing' && window.__SAYO.coop.isClient), 'client started with the host');
+const seeds = await Promise.all([H, C].map((p) => p.evaluate(() => window.__SAYO.run.seed)));
+check(seeds[0] === seeds[1], 'shared seed');
+await H.evaluate(() => window.__SAYO.setGod(true)); await C.evaluate(() => window.__SAYO.setGod(true));
+
+// poses
+await C.evaluate(() => { window.__SAYO.player.x = 6; window.__SAYO.player.z = 3; });
+check(await until(H, () => Math.abs(window.__SAYO.coop.remote.x - 6) < 0.5 && window.__SAYO.coop.remote.present), 'host sees the partner move');
+
+// enemies replicate, client damage kills on the host, kill comes back
+const mi = await H.evaluate(() => { const S = window.__SAYO; const m = S.spawnMob('juggernaut', 10, 10); return m.i; });
+check(await until(C, (i) => window.__SAYO.mobs.list[i].active && Math.abs(window.__SAYO.mobs.list[i].x - 10) < 1, mi), 'enemy appears on the client');
+await H.evaluate((i) => { const m = window.__SAYO.mobs.list[i]; m.x = 14; }, mi);
+check(await until(C, (i) => Math.abs(window.__SAYO.mobs.list[i].x - 14) < 1.5, mi), 'enemy movement streams');
+const k0 = await C.evaluate(() => window.__SAYO.run.kills);
+await C.evaluate((i) => window.__SAYO.damage(i, 1e7), mi);
+check(await until(H, (i) => window.__SAYO.mobs.list[i].state === 'dead' || !window.__SAYO.mobs.list[i].active, mi), 'client hit killed the enemy on the host');
+check(await until(C, (k) => window.__SAYO.run.kills === k + 1, k0), 'client credited with its kill');
+check(await H.evaluate(() => window.__SAYO.run.kills) === 0, 'host not credited');
+
+// hits on the partner
+const hp0 = await C.evaluate(() => { window.__SAYO.setGod(false); return window.__SAYO.run.hp; });
+await H.evaluate(() => window.__SAYO.coop.send('hit', { dmg: 20, by: 'Test' }));
+check(await until(C, (h) => window.__SAYO.run.hp < h, hp0), 'enemy hit on the partner lands on their side');
+await C.evaluate(() => window.__SAYO.setGod(true));
+
+// shared pause
+await C.evaluate(() => window.__SAYO.fsm.go('pause'));
+check(await until(H, () => window.__SAYO.coop.partnerBusy), 'partner pause freezes the host');
+const t0 = await H.evaluate(() => window.__SAYO.t); await sleep(600);
+check(await H.evaluate((t) => window.__SAYO.t === t, t0), 'host world time stopped');
+await C.evaluate(() => window.__SAYO.fsm.go('playing'));
+check(await until(H, () => !window.__SAYO.coop.partnerBusy), 'resumes together');
+
+// reliquary: host spawns, client claims → client spins
+await H.evaluate(() => window.__SAYO.spawnChest(6, 6));
+check(await until(C, () => window.__SAYO.reliq.list.length === 1), 'chest appears on the client');
+await C.evaluate(() => window.__SAYO.coop.send('claim', window.__SAYO.reliq.list[0].netId));
+check(await until(C, () => window.__SAYO.fsm.state === 'spin'), 'client won the chest and spins');
+check(await until(H, () => window.__SAYO.reliq.list[0]?.state !== 'idle'), 'chest opened for the host too');
+await C.evaluate(() => { window.__SAYO.spinUi.hide(); window.__SAYO.fsm.go('playing'); });
+
+// boss: summoned on the host, mirrored on the client with hazards
+await H.evaluate(() => window.__SAYO.summonBoss(1));
+check(await until(C, () => !!window.__SAYO.bell.boss?.def), 'boss mirrored on the client');
+const names = await Promise.all([H, C].map((p) => p.evaluate(() => window.__SAYO.bell.boss?.def.name)));
+check(names[0] === names[1], `same boss (${names[0]})`);
+check(await until(C, () => window.__SAYO.hazards.rings.length + window.__SAYO.hazards.shocks.length + window.__SAYO.hazards.projs.length + window.__SAYO.hazards.sweeps.length + window.__SAYO.hazards.lines.length > 0, null, 20000), 'boss attacks mirrored to the client');
+await C.screenshot({ path: 'tests/out/coop-client.png' });
+await sleep(2200);
+console.log(`host upstream in a boss fight ≈ ${((await H.evaluate(() => window.__SAYO.coop.net.stats.upRate)) / 1024).toFixed(1)} KB/s`);
+// client dies, boss falls → client rises
+await C.evaluate(() => { window.__SAYO.setGod(false); window.__SAYO.run.hp = 0; });
+check(await until(H, () => window.__SAYO.coop.remote.alive === false), 'host sees partner fallen');
+check(await H.evaluate(() => window.__SAYO.fsm.state === 'playing'), 'one death is not a wipe');
+await C.evaluate(() => { const S = window.__SAYO; const b = S.bell.boss; S.damage(b.m.i, 1e12); });
+check(await until(C, () => !window.__SAYO.coop.localDead && window.__SAYO.run.hp > 0, null, 15000), 'boss kill revives the fallen partner');
+check(await until(H, () => window.__SAYO.run.stage === 1) && await until(C, () => window.__SAYO.run.stage === 1), 'stage advanced on both');
+
+// wipe: both fall → game over on both
+await C.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.fsm.go('playing'); S.run.hp = 0; });
+await until(H, () => window.__SAYO.coop.remote.alive === false);
+await H.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; if (S.fsm.state !== 'playing') S.fsm.go('playing'); S.setGod(false); S.run.hp = 0; });
+check(await until(H, () => window.__SAYO.fsm.state === 'gameover') && await until(C, () => window.__SAYO.fsm.state === 'gameover'), 'both fallen → game over for both');
+
+const rate = await H.evaluate(() => window.__SAYO.coop.net?.stats?.upRate ?? 0);
+console.log(`host upstream ≈ ${(rate / 1024).toFixed(1)} KB/s (after game over: idle)`);
+// partner leaves: the host keeps playing solo
+await H.evaluate(() => window.__SAYO.coop.begin('vigil'));
+check(await until(C, () => window.__SAYO.fsm.state === 'playing' && window.__SAYO.run.difficulty === 'vigil'), 'Ring Again restarts both');
+await C.evaluate(() => window.__SAYO.coop.leave());
+check(await until(H, () => !window.__SAYO.coop.active), 'host notices the partner left');
+await sleep(300);
+check(await H.evaluate(() => window.__SAYO.fsm.state === 'playing'), 'host continues alone');
+
+check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+await browser.close(); server.close?.();
+console.log(fail.length ? `COOP FAIL (${fail.length})` : 'COOP OK');
+process.exit(fail.length ? 1 : 0);

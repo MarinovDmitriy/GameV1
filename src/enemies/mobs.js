@@ -20,7 +20,7 @@ export function makeMobs() {
   const grid = new Map(); const CELL = 4;
   const key = (x, z) => ((Math.floor(x / CELL) + 64) << 8) | (Math.floor(z / CELL) + 64);
   const api = {
-    list, alive: 0,
+    list, alive: 0, gen: 0,
     spawn(type, x, z, run, rng, opts = {}) {
       const i = free.pop(); if (i === undefined) return null;
       const d = MOBS[type], m = list[i], lvl = run.mobLevel;
@@ -34,7 +34,7 @@ export function makeMobs() {
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
         custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0,
       });
-      m.hp = m.maxHp; api.alive++;
+      m.hp = m.maxHp; m.gen = ++api.gen; api.alive++;
       return m;
     },
     // Bosses and boss parts: AI is driven by bossAI.js; `linkTo` parts forward damage to their master.
@@ -44,7 +44,16 @@ export function makeMobs() {
       Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
         elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
         warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
-      m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; api.alive++;   // pooled objects keep stale fields
+      m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; m.gen = ++api.gen; api.alive++;   // pooled objects keep stale fields
+      return m;
+    },
+    // co-op client: the host owns the pool; mirror its entity at the same index.
+    setRemote(i, props) {
+      const m = list[i]; if (!m) return null;
+      if (!m.active) { const k = free.indexOf(i); if (k >= 0) free.splice(k, 1); api.alive++; }
+      Object.assign(m, { active: true, vx: 0, vy: 0, vz: 0, t: 0, spawnT: 0.6, hitFlash: 0, dieT: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
+        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn' }, props);
+      m.hp = props.hp ?? m.maxHp; m.tx = m.x; m.ty = m.y; m.tz = m.z; m.tyaw = m.yaw;
       return m;
     },
     kill(m) { m.state = 'dead'; m.dieT = m.custom ? 1.2 : 0.28; m.hp = 0; },
@@ -58,6 +67,24 @@ export function makeMobs() {
         }
       return out;
     },
+    // co-op client: no AI here — ease mirrored enemies toward the host's latest snapshot (tx/ty/tz/tyaw).
+    remoteTick(dt, ctx) {
+      grid.clear();
+      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); }
+      const k = Math.min(1, dt * 12);
+      for (const m of list) {
+        if (!m.active) continue;
+        m.hitFlash = Math.max(0, m.hitFlash - dt * 6); m.netAge = (m.netAge ?? 0) + dt;
+        if (m.state === 'dead') { m.dieT -= dt; if (m.dieT <= 0) api.release(m); continue; }
+        if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); }
+        const ox = m.x, oz = m.z;
+        if (Math.hypot(m.tx - m.x, m.tz - m.z) > 6) { m.x = m.tx; m.y = m.ty; m.z = m.tz; }
+        else { m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k; m.z += (m.tz - m.z) * k; }
+        m.vx = (m.x - ox) / Math.max(dt, 1e-4); m.vz = (m.z - oz) / Math.max(dt, 1e-4);
+        let dy = m.tyaw - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += dy * k;
+        m.t += dt; if (m.state === 'spawn') m.spawnT -= dt;
+      }
+    },
     // events: { onHitPlayer(m, dmg, kind), telegraphs: array filled each tick for rendering }
     update(dt, ctx) {
       const { player, world, events } = ctx;
@@ -70,8 +97,9 @@ export function makeMobs() {
         if (m.state === 'dead') { m.dieT -= dt; if (m.dieT <= 0) api.release(m); continue; }
         if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); if (m.state === 'dead') continue; }
         if (m.custom) continue;   // boss / boss part: moved by bossAI
+        const P = ctx.targetFor ? ctx.targetFor(m) : player;   // co-op: nearest living player
         if (m.state === 'spawn') { m.spawnT -= dt; if (m.spawnT <= 0) m.state = 'move'; continue; }
-        const ai = AI[m.type], dx = player.x - m.x, dz = player.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
+        const ai = AI[m.type], dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
         const nx = dx / dist, nz = dz / dist;
         m.cd -= dt; m.t += dt;
         let wantX = 0, wantZ = 0, face = Math.atan2(dx, dz);
@@ -81,17 +109,17 @@ export function makeMobs() {
             const radial = dist < ai.keepMin ? -1 : dist > ai.keepMax ? 1 : 0;
             if (m.t > 3) { m.t = 0; if (Math.random() < 0.35) m.strafe *= -1; }
             wantX = nx * radial + -nz * m.strafe * 0.7; wantZ = nz * radial + nx * m.strafe * 0.7;
-            if (m.cd <= 0 && dist < ai.range && rayBlocked(world, m.x, m.y + 2, m.z, dx, (player.y + 1.4) - (m.y + 2), dz, 1) >= 1) {
+            if (m.cd <= 0 && dist < ai.range && rayBlocked(world, m.x, m.y + 2, m.z, dx, (P.y + 1.4) - (m.y + 2), dz, 1) >= 1) {
               m.state = 'windup'; m.t = 0;
             }
           } else if (m.state === 'windup') {
-            if (m.t < ai.windup - ai.lock) { m.aimX = player.x; m.aimY = player.y + 1.1; m.aimZ = player.z; }   // tracks, then locks
+            if (m.t < ai.windup - ai.lock) { m.aimX = P.x; m.aimY = P.y + 1.1; m.aimZ = P.z; }   // tracks, then locks
             if (m.t >= ai.windup) { // fire along the locked line
               const sx = m.x, sy = m.y + 2, sz = m.z, ex = m.aimX - sx, ey = m.aimY - sy, ez = m.aimZ - sz, L = Math.hypot(ex, ey, ez) || 1;
               const len = Math.min(rayBlocked(world, sx, sy, sz, ex / L, ey / L, ez / L, 60), 60);
-              const d = distPointSeg(player.x, player.y + 1, player.z, sx, sy, sz, sx + ex / L * len, sy + ey / L * len, sz + ez / L * len);
+              const d = distPointSeg(P.x, P.y + 1, P.z, sx, sy, sz, sx + ex / L * len, sy + ey / L * len, sz + ez / L * len);
               events.beam?.(sx, sy, sz, sx + ex / L * len, sy + ey / L * len, sz + ez / L * len);
-              if (d < ai.beamWidth) events.onHitPlayer(m, m.dmg, 'beam');
+              if (d < ai.beamWidth) events.onHitPlayer(m, m.dmg, 'beam', P);
               m.state = 'recover'; m.t = 0; m.cd = ai.recover + Math.random();
             }
             face = Math.atan2(m.aimX - m.x, m.aimZ - m.z);
@@ -99,19 +127,19 @@ export function makeMobs() {
         } else {
           if (m.state === 'move') {
             wantX = nx; wantZ = nz;
-            const dy = player.y - m.y;
-            if (dist < ai.reach && Math.abs(dy) < 2.2 && m.cd <= 0) { m.state = 'windup'; m.t = 0; m.aimX = player.x; m.aimZ = player.z; }
+            const dy = P.y - m.y;
+            if (dist < ai.reach && Math.abs(dy) < 2.2 && m.cd <= 0) { m.state = 'windup'; m.t = 0; m.aimX = P.x; m.aimZ = P.z; }
             // stuck below a raised player → leap (RoR-style)
-            if (m.y < player.y - 0.8 && dist < 8 && m.stuck > 0.8 && m.vy === 0) { m.vy = ai.leap; m.vx = nx * 6; m.vz = nz * 6; m.stuck = 0; }
+            if (m.y < P.y - 0.8 && dist < 8 && m.stuck > 0.8 && m.vy === 0) { m.vy = ai.leap; m.vx = nx * 6; m.vz = nz * 6; m.stuck = 0; }
           } else if (m.state === 'windup') {
-            if (m.type === 'ghoul' && m.t < ai.windup * 0.6) { m.aimX = player.x; m.aimZ = player.z; }
+            if (m.type === 'ghoul' && m.t < ai.windup * 0.6) { m.aimX = P.x; m.aimZ = P.z; }
             if (m.t >= ai.windup) {
               if (m.type === 'ghoul') {
-                if (Math.hypot(player.x - m.x, player.z - m.z) < ai.hitRange && Math.abs(player.y - m.y) < 1.8) events.onHitPlayer(m, m.dmg, 'claw');
+                if (Math.hypot(P.x - m.x, P.z - m.z) < ai.hitRange && Math.abs(P.y - m.y) < 1.8) events.onHitPlayer(m, m.dmg, 'claw', P);
                 m.vx += nx * 5; m.vz += nz * 5;  // lunge
               } else {
                 events.slam?.(m.x, m.y, m.z, ai.slamR);
-                if (Math.hypot(player.x - m.x, player.z - m.z) < ai.slamR && player.y - m.y < 0.9) events.onHitPlayer(m, m.dmg, 'slam');
+                if (Math.hypot(P.x - m.x, P.z - m.z) < ai.slamR && P.y - m.y < 0.9) events.onHitPlayer(m, m.dmg, 'slam', P);
               }
               m.state = 'recover'; m.t = 0; m.cd = ai.recover;
             } else if (m.type !== 'ghoul') ctx.telegraph?.(m, m.t / ai.windup, ai.slamR);

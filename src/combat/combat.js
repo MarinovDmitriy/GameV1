@@ -129,6 +129,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   if (m.linkTo) m = m.linkTo;   // boss part (Choir head, Wyrm segment) → shared HP pool
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
+  const raw = dmg;
   dmg = absorb(m, dmg);   // Stormbound shield, Hallowed ward
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
@@ -143,20 +144,27 @@ export function damageMob(ctx, m, dmg, opts = {}) {
     if (s.hitBlast) splash(ctx, opts.x ?? m.x, opts.y ?? m.y + 1, opts.z ?? m.z, 4, dmg * s.hitBlast, m);
     if (s.spearChance && !opts.seeker && rng.next() < s.spearChance * proc) ctx.later?.(0.12, () => seeker(ctx, m, baseHit * 3, 0x7fe8ff));
   }
-  if (m.elite && s.execute && m.hp / m.maxHp < s.execute) m.hp = 0;
-  if (m.hp <= 0) {
-    ctx.mobs.kill(m);
-    run.kills++; run.killsByType[m.type] = (run.killsByType[m.type] ?? 0) + 1;
-    if (s.healOnKill) heal(run, s.healOnKill);
-    if (s.barrierOnKill) run.barrier = Math.min(maxHp(run), run.barrier + s.barrierOnKill);
-    if (s.killMaxHp && run.chaliceHp < s.killMaxHp) { run.chaliceHp++; run.hp++; }
-    if (s.killBlast) ctx.later?.(0, () => splash(ctx, m.x, m.y + 1, m.z, 4, (opts.weapon?.dmg ?? 20) * playerDmgMul(run.level) * s.killBlast, m));
-    const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
-    for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
-    if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
-    if (m.elite) { run.elites++; if (s.eliteNoCd) run.noCdT = Math.max(run.noCdT, s.eliteNoCd); }               // Unholy Frenzy
-    ctx.onKill(m);
-  }
+  let executed = false;
+  if (m.elite && s.execute && m.hp / m.maxHp < s.execute) { m.hp = 0; executed = true; }
+  // co-op client: the host owns enemy HP. Report the hit; the host answers with a kill event (→ killProcs).
+  if (ctx.remoteHit) { ctx.remoteHit(m, executed ? 1e12 : raw); if (m.hp <= 0) m.hp = 1e-3; return; }
+  if (m.hp <= 0) { ctx.mobs.kill(m); killProcs(ctx, m, opts); }
+}
+
+// Everything the killer's own run gets from a kill (stats, on-kill cards), then ctx.onKill for world effects.
+export function killProcs(ctx, m, opts = {}) {
+  const { run, rng } = ctx, s = run.stats;
+  run.kills++; run.killsByType[m.type] = (run.killsByType[m.type] ?? 0) + 1;
+  if (s.healOnKill) heal(run, s.healOnKill);
+  if (s.barrierOnKill) run.barrier = Math.min(maxHp(run), run.barrier + s.barrierOnKill);
+  if (s.killMaxHp && run.chaliceHp < s.killMaxHp) { run.chaliceHp++; run.hp++; }
+  const wd = (opts.weapon ?? weaponOf(run))?.dmg ?? 20;
+  if (s.killBlast) ctx.later?.(0, () => splash(ctx, m.x, m.y + 1, m.z, 4, wd * playerDmgMul(run.level) * s.killBlast, m));
+  const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
+  for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
+  if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
+  if (m.elite) { run.elites++; if (s.eliteNoCd) run.noCdT = Math.max(run.noCdT, s.eliteNoCd); }               // Unholy Frenzy
+  ctx.onKill(m);
 }
 
 // Homing projectile, resolved instantly as a hit on the nearest living enemy (no ballistics) + a visible streak.
