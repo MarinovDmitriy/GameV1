@@ -92,9 +92,9 @@ check(await until(C, () => !window.__SAYO.coop.localDead && window.__SAYO.run.hp
 check(await until(H, () => window.__SAYO.run.stage === 1) && await until(C, () => window.__SAYO.run.stage === 1), 'stage advanced on both');
 
 // wipe: both fall → game over on both
-await C.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.fsm.go('playing'); S.run.hp = 0; });
+await C.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.cards.hide(); S.fsm.go('playing'); S.run.hp = 0; });
 await until(H, () => window.__SAYO.coop.remote.alive === false);
-await H.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; if (S.fsm.state !== 'playing') S.fsm.go('playing'); S.setGod(false); S.run.hp = 0; });
+await H.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.cards.hide(); if (S.fsm.state !== 'playing') S.fsm.go('playing'); S.setGod(false); S.run.hp = 0; });
 check(await until(H, () => window.__SAYO.fsm.state === 'gameover') && await until(C, () => window.__SAYO.fsm.state === 'gameover'), 'both fallen → game over for both');
 
 const rate = await H.evaluate(() => window.__SAYO.coop.net?.stats?.upRate ?? 0);
