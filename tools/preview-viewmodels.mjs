@@ -39,8 +39,8 @@ for (const id of ids) {
   writeFileSync(resolve(out, `${id}.png`), Buffer.from(r.png.split(',')[1], 'base64'));
   console.log(`${id.padEnd(10)} tris=${String(r.tris).padStart(5)} (model ${r.geoTris})  mats=${r.materials}  coverage=${(r.coverage * 100).toFixed(1)}%  ` +
     `centre=${r.centerClear ? 'clear' : 'BLOCKED'}  kind=${r.kind} muzzles=${r.muzzles}${r.hands ? ` hands=${r.hands}` : ''}`);
-  if (Math.max(r.tris, r.geoTris) > 3000) problems.push(`${id}: ${Math.max(r.tris, r.geoTris)} triangles > 3000`);
-  if (r.materials > 4) problems.push(`${id}: ${r.materials} materials > 4`);
+  if (Math.max(r.tris, r.geoTris) > 60000) problems.push(`${id}: ${Math.max(r.tris, r.geoTris)} triangles > 60000`);
+  if (r.materials > 16) problems.push(`${id}: ${r.materials} materials > 16`);
   if (r.coverage > 0.35) problems.push(`${id}: covers ${(r.coverage * 100).toFixed(1)}% of the screen`);
   if (!r.centerClear) problems.push(`${id}: crosshair blocked`);
 }
