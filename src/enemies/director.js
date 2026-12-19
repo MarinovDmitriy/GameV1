@@ -5,6 +5,8 @@ import { MOBS } from '../data/enemies.js';
 import { groundAt, pushOut } from '../world/collision.js';
 
 export const MAX_ALIVE = 260;
+// Horde: every few minutes a ring of weak fodder pours in from all sides at once. Pure spectacle + XP piñata.
+export const HORDE = { first: 140, every: [150, 210], base: 22, perC: 3, max: 64, hpMul: 0.6, costMul: 0.6 };
 
 export function makeDirector() {
   return { credits: 0, next: null, spawned: 0, wait: 0 };
@@ -37,6 +39,11 @@ export function findSpawnPoint(rng, world, player, yaw, half) {
 // Advance the director; calls spawn(type, x, z, opts) for each spawn. Returns number spawned this tick.
 export function tickDirector(dir, dt, run, rng, ctx) {
   dir.credits += creditRate(run.C) * dt * (ctx.creditMul?.() ?? 1);
+  dir.hordeT = (dir.hordeT ?? HORDE.first) - dt;
+  if (dir.hordeT <= 0) {
+    if (ctx.hordeOk?.() ?? true) { dir.hordeT = rng.range(HORDE.every[0], HORDE.every[1]); spawnHorde(run, rng, ctx); }
+    else dir.hordeT = 10;   // boss up: try again a bit later
+  }
   // RoR2-style waves every 3-5 s: same total credits, but they pool, so elites (x6 cost) become affordable as C grows.
   if ((dir.wait -= dt) > 0) return 0;
   dir.wait = rng.range(3, 5);
@@ -57,4 +64,22 @@ export function tickDirector(dir, dt, run, rng, ctx) {
     ctx.spawn(dir.next, p.x, p.z, opts); dir.next = null; dir.spawned++; n++;
   }
   return n;
+}
+
+export function spawnHorde(run, rng, ctx) {
+  const n = Math.min(HORDE.max, Math.round(HORDE.base + HORDE.perC * run.C), MAX_ALIVE - ctx.alive());
+  if (n <= 0) return 0;
+  const P = ctx.player, H = ctx.half - 3, a0 = rng.next() * Math.PI * 2;
+  let made = 0;
+  for (let i = 0; i < n * 2 && made < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.1, 0.1), r = rng.range(20, 30);
+    const x = Math.max(-H, Math.min(H, P.x + Math.sin(a) * r)), z = Math.max(-H, Math.min(H, P.z + Math.cos(a) * r));
+    let blocked = false;
+    for (const c of ctx.world.near(x, z, 2)) if (c.top > 0.6 && pushOut(c, x, z, 1)) { blocked = true; break; }
+    if (blocked) continue;
+    const type = run.stage >= 2 && rng.next() < 0.08 ? 'juggernaut' : 'ghoul';
+    ctx.spawn(type, x, z, { hpMul: HORDE.hpMul, costMul: HORDE.costMul, horde: true }); made++;
+  }
+  ctx.onHorde?.(made);
+  return made;
 }

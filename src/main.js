@@ -280,7 +280,7 @@ events.on('state', ({ prev, next }) => {
     overMenu.sub = `<div style="line-height:1.9;letter-spacing:.18em">${r.cause ? `SLAIN BY ${r.cause.toUpperCase()}<br>` : ''}`
       + `${diffName(r.difficulty).toUpperCase()} · SURVIVED ${fmtT(r.time)}${best('longest')} · ${r.label.toUpperCase()}<br>`
       + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
-      + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)}<br>`
+      + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)} · BEST COMBO ×${r.combo ?? 0}${best('combo')}<br>`
       + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span></div>`;
     menus.open('gameover');
   }
@@ -335,7 +335,7 @@ function renderHistory() {
   histEl.innerHTML = `<h2>RUN HISTORY</h2>
     <table style="border-collapse:collapse;font-size:clamp(11px,2.2vh,15px);letter-spacing:.08em;margin-bottom:1.2vh"><tr>
       ${recRow('LONGEST', rec.longest, (r) => fmtT(r.time))}${recRow('MOST SLAIN', rec.kills, (r) => fmtN(r.kills))}${recRow('BOSSES', rec.bosses, (r) => r.bosses)}
-      ${recRow('TOP HIT', rec.topHit, (r) => fmtN(r.topHit))}${recRow('BEST SECOND', rec.burst, (r) => fmtN(r.topBurst))}</tr></table>
+      ${recRow('TOP HIT', rec.topHit, (r) => fmtN(r.topHit))}${recRow('BEST SECOND', rec.burst, (r) => fmtN(r.topBurst))}${recRow('COMBO', rec.combo, (r) => '×' + (r.combo ?? 0))}</tr></table>
     ${h.length ? `<table style="border-collapse:collapse;font-size:clamp(10px,2vh,14px);letter-spacing:.06em">
       <tr style="${dim}"><td style="${td}">DATE</td><td style="${td}">VIGIL</td><td style="${td}">TIME</td><td style="${td}">LEVEL</td><td style="${td}">BOSSES</td><td style="${td}">SLAIN</td><td style="${td}">TOP HIT</td><td style="${td}">ARMS</td><td style="${td}">END</td></tr>${rows}</table>`
       : '<div style="opacity:.5;letter-spacing:.3em;margin:4vh">NO RUNS YET — THE BELL WAITS</div>'}
@@ -368,7 +368,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
-  simTime = 0; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
+  simTime = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
   hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
   hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
   fsm.go(S.PLAYING);
@@ -450,16 +450,40 @@ const combatCtx = {
 };
 const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8);
 // World side of a kill (host / solo): elite death effects, reliquary roll, puff, XP orb (each player collects their own copy)
+// ---------- kill combo: chain kills within COMBO_WINDOW s; tiers flash a title
+const COMBO_WINDOW = 2.6, COMBO_TIERS = [[150, 'LAST RITES', '#ff3048'], [100, 'APOCALYPSE', '#ff5a3a'], [50, 'CARNAGE', '#ff8a3a'], [25, 'MASSACRE', '#ffc860'], [10, 'SLAUGHTER', '#e8d9b0']];
+let comboN = 0, comboT = 0, comboTier = 0;
+const comboEl = document.createElement('div');
+comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:italic 800 46px/1 Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 18px #ff304866;opacity:0;transition:opacity .25s;transform-origin:right center';
+comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:700 13px/1.6 system-ui;letter-spacing:.4em;font-style:normal"></div>';
+ui.appendChild(comboEl);
+const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
+function comboKill() {
+  comboN = comboT > 0 ? comboN + 1 : 1; comboT = COMBO_WINDOW; run.comboNow = comboN; if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN;
+  if (comboN < 5) return;
+  const tier = COMBO_TIERS.findIndex(([n]) => comboN >= n), t = tier >= 0 ? COMBO_TIERS[tier] : null;
+  comboN_el.textContent = `×${comboN}`; comboT_el.textContent = t ? t[1] : 'KILLS';
+  comboEl.style.color = t ? t[2] : '#e8d9b0'; comboEl.style.opacity = '1';
+  const big = t && COMBO_TIERS.length - tier > comboTier;
+  if (big) { comboTier = COMBO_TIERS.length - tier; player.fovKick = Math.max(player.fovKick, 4); }
+  comboEl.animate([{ transform: `scale(${big ? 1.6 : 1.18})` }, { transform: 'scale(1)' }], { duration: big ? 380 : 160, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+}
+function tickCombo(dt) {
+  if (comboT <= 0) return;
+  comboT -= dt; comboEl.style.opacity = comboN >= 5 ? String(Math.min(1, comboT / 0.6)) : '0';
+  if (comboT <= 0) { if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN; comboN = 0; comboTier = 0; }
+}
 function sharedKill(m) {
   if (m.affix) onEliteDeath(affixes, m);
   const pity = run.t - (run.lastChestT ?? 0) > CHEST.pity;
   if (pity || rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) spawnChest(m.x, m.z);
-  killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
+  killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C)); comboKill();
 }
 // Client: the host reported a kill. Orb for everyone; on-kill cards only if this player landed it.
 function clientKill(e, mine, cost) {
   killPuff(e); orbs.drop(e.x, e.y, e.z, killXp(cost, run.C));
   if (mine) killProcs(combatCtx, e, {});
+  comboKill();
 }
 const plainHazard = (o) => { const out = {}; for (const k in o) { const v = o[k]; if (typeof v === 'function') continue; out[k] = v && typeof v === 'object' ? { ...v } : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v; } return out; };
 function hurtPlayer(dmg, by) {
@@ -501,6 +525,8 @@ const dirCtx = {
     if (opts?.elite) assignAffix(m, opts.elite, rng);
     fx.puff(x, 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
   },
+  hordeOk: () => bell.phase !== 'tolling' && fsm.state === S.PLAYING,
+  onHorde: (n) => { if (n < 8) return; hud.banner('THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`, 3); player.fovKick = 6; if (coop.isHost) coop.send('fx', ['banner', 'THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`]); },
 };
 const skillCtx = {
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
@@ -778,7 +804,7 @@ function simulate(dt, wdt, inp) {
   }
   for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') fx.aimLine(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, Math.min(1, m.t / 0.95));
   tickHazards(hazards, wdt, hazardCtx);
-  tickGhosts(wdt);
+  tickGhosts(wdt); tickCombo(dt);
   reliq.update(dt);
   if (!coop.isClient) { const s = tickShrines(shrines, wdt, shrineCtx); if (s && coop.isHost) coop.send('sh+', s); tickShrinePacks(); }
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
@@ -962,4 +988,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
