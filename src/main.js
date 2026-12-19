@@ -42,9 +42,11 @@ import { spawnBoss, tickBoss, BOSS_CFG } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
 import { makeBell, tickBell, ringBell, bellCreditMul, canRing } from './world/bell.js';
 import { BOSSES } from './data/bosses.js';
+import { DIFFICULTIES } from './data/balance.js';
+import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.5.0 — stage 5';
+const VERSION = '0.6.0 — stage 6';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -74,7 +76,17 @@ const GPU = (() => { try { const gl = renderer.getContext(), ext = gl.getExtensi
   return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch { return 'unknown'; } })();
 const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|softpipe/i.test(GPU);
 const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
-const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (settings.renderScale ?? 1));
+// Dynamic resolution (phones): drops render scale in 10% steps while FPS < 40, recovers when it is comfortably above 57.
+let dynK = 1, dynLow = 0, dynHigh = 0;
+const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (settings.renderScale ?? 1) * dynK);
+function tickDynRes(dt, fps) {
+  if (settings.dynRes === false || navigator.webdriver) { if (dynK !== 1) { dynK = 1; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); } return; }
+  dynLow = fps < 40 ? dynLow + dt : 0; dynHigh = fps > 57 ? dynHigh + dt : 0;
+  const k0 = dynK;
+  if (dynLow > 1.5) { dynK = Math.max(0.5, +(dynK - 0.1).toFixed(2)); dynLow = 0; }
+  else if (dynHigh > 6 && dynK < 1) { dynK = Math.min(1, +(dynK + 0.1).toFixed(2)); dynHigh = 0; }
+  if (dynK !== k0) { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); }
+}
 applyRenderScale();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -127,11 +139,19 @@ const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLo
 const titleMenu = menus.define('title', {
   title: '<h1>LAST BELL</h1>', sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
   items: [
-    { label: 'Begin the Vigil', action: () => startRun() },
+    { label: 'Begin the Vigil', action: () => { diffMenu.sel = Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); menus.open('difficulty'); } },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
-    { label: 'Run History', disabled: true },
+    { label: 'Run History', action: () => showHistory(true) },
+  ],
+});
+const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED · TIME SCALES ×2', damnation: 'MERCILESS · TIME SCALES ×3' };
+const diffMenu = menus.define('difficulty', {
+  title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ○ / Esc — back',
+  items: [
+    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <span style="opacity:.45;font-size:.7em;letter-spacing:.2em">${DIFF_DESC[d.id]}</span>`, action: () => { settings.difficulty = d.id; saveSettings(); startRun(d.id); } })),
+    { label: 'Back', action: () => menus.open('title') },
   ],
 });
 menus.define('pause', {
@@ -141,7 +161,7 @@ menus.define('pause', {
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     { label: 'Trials (test)', action: () => menus.open('trials') },
-    { label: 'Abandon Run', action: () => fsm.go(S.TITLE) },
+    { label: 'Abandon Run', action: () => { endRun('abandoned'); fsm.go(S.TITLE); } },
   ],
 });
 let trialBoss = 0;
@@ -170,6 +190,7 @@ menus.define('settings', {
     { label: 'Crosshair Color', values: Object.keys(XH_COLORS), get: () => settings.xhColor, set: (v) => { settings.xhColor = v; applySettings(); saveSettings(); }, format: (v) => `<span style="color:${XH_COLORS[v]}">■</span> ${XH_COLOR_NAMES[v]}` },
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On (tap to restore)' : 'Off') }] : []),
+    { label: 'Dynamic Resolution', values: [true, false], get: () => settings.dynRes !== false, set: (v) => { settings.dynRes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Render Scale', values: [0.5, 0.67, 0.75, 0.85, 1], get: () => settings.renderScale ?? 1, set: (v) => { settings.renderScale = v; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; applySettings(); saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Back', action: () => fsm.go(settingsReturn) },
@@ -178,7 +199,7 @@ menus.define('settings', {
 
 const overMenu = menus.define('gameover', {
   title: 'YOU HAVE FALLEN', items: [
-    { label: 'Ring Again', action: () => startRun() },
+    { label: 'Ring Again', action: () => startRun(run.difficulty) },
     { label: 'Return to Title', action: () => fsm.go(S.TITLE) },
   ],
 });
@@ -189,10 +210,19 @@ events.on('state', ({ prev, next }) => {
   hud.show(next === S.PLAYING || next === S.LEVELUP || next === S.SPIN);
   if (next === S.LEVELUP || next === S.GAMEOVER || next === S.SPIN) document.exitPointerLock?.();
   if (next === S.GAMEOVER) {
-    overMenu.sub = `SURVIVED ${fmtT(run.t)} · LEVEL ${run.level} · ${run.kills} SLAIN · TOP HIT ${fmtN(run.topHit)} · ${label(run.C).toUpperCase()}`;
+    const r = endRun('fallen'), h = loadHistory(localStorage), rec = records(h);
+    const best = (k) => (rec[k] === r && h.length > 1 ? ' <b style="color:#ffd77a">★ RECORD</b>' : '');
+    overMenu.sub = `<div style="line-height:1.9;letter-spacing:.18em">${r.cause ? `SLAIN BY ${r.cause.toUpperCase()}<br>` : ''}`
+      + `${diffName(r.difficulty).toUpperCase()} · SURVIVED ${fmtT(r.time)}${best('longest')} · ${r.label.toUpperCase()}<br>`
+      + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
+      + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)}<br>`
+      + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span></div>`;
     menus.open('gameover');
   }
-  if (next === S.TITLE) { titleReady = false; titleMenu.sub = 'PRESS ANY BUTTON'; menus.open('title'); document.exitPointerLock?.(); }
+  if (next === S.TITLE) {
+    // back from Settings: stay ready. From a run: wait for a fresh press (a stale one must not re-pick the input mode)
+    if (prev !== S.SETTINGS) { titleReady = false; input.state.anyPressed = false; titleMenu.sub = 'PRESS ANY BUTTON'; }
+    menus.open('title'); document.exitPointerLock?.(); }
   else if (next === S.PAUSE) { menus.open('pause'); document.exitPointerLock?.(); }
   else if (next === S.SETTINGS) menus.open('settings');
   else if (next === S.PLAYING) { menus.close(); lockPointer(); }
@@ -222,10 +252,51 @@ function showControls(on) {
 }
 ctrlEl.onclick = () => showControls(false);
 
-function startRun() {
-  player = makePlayer(arena.spawnPoint); rig.reset();
+// Run History overlay: records + last runs. ◂ ▸ pages, back closes.
+const histEl = document.createElement('div'); histEl.className = 'menu'; histEl.id = 'menu-history';
+ui.appendChild(histEl);
+let historyOpen = false, histPage = 0;
+const HPAGE = 8;
+function renderHistory() {
+  const h = loadHistory(localStorage), rec = records(h), pages = Math.max(1, Math.ceil(h.length / HPAGE));
+  histPage = Math.max(0, Math.min(pages - 1, histPage));
+  const td = 'padding:clamp(2px,.7vh,5px) 14px', dim = 'opacity:.5';
+  const recRow = (name, r, val) => `<td style="${td};text-align:center"><div style="${dim};font-size:.75em">${name}</div><div style="color:#ffd77a">${r ? val(r) : '—'}</div></td>`;
+  const rows = h.slice(histPage * HPAGE, histPage * HPAGE + HPAGE).map((r) => `<tr style="border-top:1px solid rgba(255,255,255,.08)">
+    <td style="${td};${dim}">${new Date(r.date).toLocaleDateString()}</td><td style="${td}">${diffName(r.difficulty)}</td>
+    <td style="${td}">${fmtT(r.time)}</td><td style="${td}">LV ${r.level}</td><td style="${td}">${r.bosses} ⚔</td><td style="${td}">${fmtN(r.kills)}</td>
+    <td style="${td}">${fmtN(r.topHit)}</td><td style="${td};font-size:.8em;${dim}">${r.loadout.map(weaponName).join(' · ')}</td>
+    <td style="${td};font-size:.8em;color:${r.outcome === 'abandoned' ? '#9a8a78' : '#e2283c'}">${r.outcome === 'abandoned' ? 'ABANDONED' : (r.cause || 'FALLEN').toUpperCase()}</td></tr>`).join('');
+  histEl.innerHTML = `<h2>RUN HISTORY</h2>
+    <table style="border-collapse:collapse;font-size:clamp(11px,2.2vh,15px);letter-spacing:.08em;margin-bottom:1.2vh"><tr>
+      ${recRow('LONGEST', rec.longest, (r) => fmtT(r.time))}${recRow('MOST SLAIN', rec.kills, (r) => fmtN(r.kills))}${recRow('BOSSES', rec.bosses, (r) => r.bosses)}
+      ${recRow('TOP HIT', rec.topHit, (r) => fmtN(r.topHit))}${recRow('BEST SECOND', rec.burst, (r) => fmtN(r.topBurst))}</tr></table>
+    ${h.length ? `<table style="border-collapse:collapse;font-size:clamp(10px,2vh,14px);letter-spacing:.06em">
+      <tr style="${dim}"><td style="${td}">DATE</td><td style="${td}">VIGIL</td><td style="${td}">TIME</td><td style="${td}">LEVEL</td><td style="${td}">BOSSES</td><td style="${td}">SLAIN</td><td style="${td}">TOP HIT</td><td style="${td}">ARMS</td><td style="${td}">END</td></tr>${rows}</table>`
+      : '<div style="opacity:.5;letter-spacing:.3em;margin:4vh">NO RUNS YET — THE BELL WAITS</div>'}
+    <div class="hint">${pages > 1 ? `◂ ▸ — page ${histPage + 1} / ${pages} · ` : ''}○ / Esc — back</div>`;
+}
+function showHistory(on) {
+  historyOpen = on; histEl.classList.toggle('on', on);
+  if (!on) { menus.open('title'); return; }
+  menus.close(); histPage = 0; renderHistory();
+}
+histEl.onclick = () => showHistory(false);
+
+let runSaved = false;
+// Saves the run once (game over or abandon). Returns the record.
+function endRun(outcome) {
+  const rec = makeRecord(run, outcome, run.lastHitBy ?? '');
+  if (!runSaved && run.t > 5) saveRecord(localStorage, rec);
+  runSaved = true;
+  return rec;
+}
+function startRun(difficulty = settings.difficulty ?? 'requiem') {
+  player = makePlayer(arena.spawnPoint); rig.reset(); runSaved = false;
+  if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
+  if (controlsOpen) { controlsOpen = false; ctrlEl.classList.remove('on'); }
   for (const k in stats) delete stats[k];
-  run = makeRun(); rng = makeRng(run.seed); director = makeDirector(); combat = makeCombat(); later = [];
+  run = makeRun(difficulty); rng = makeRng(run.seed); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); vm.equip(run.loadout[run.slot]);
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
@@ -306,17 +377,19 @@ const combatCtx = {
     orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
   },
 };
-function hurtPlayer(dmg) {
+function hurtPlayer(dmg, by) {
   if (godMode) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
+  if (taken > 0) run.lastHitBy = by ?? (bell.boss ? bell.boss.def.name : 'the dark');
   if (taken > 0) hud.hurt(taken, maxHp(run));
   return taken;
 }
-const affixCtx = { get run() { return run; }, get player() { return player; }, mobs, fx, hurtPlayer };
+const AFFIX_CAUSE = { fire: 'Ashen fire', bolt: 'a Stormbound bolt', frost: 'a Rimebound burst' };
+const affixCtx = { get run() { return run; }, get player() { return player; }, mobs, fx, hurtPlayer: (d, kind) => hurtPlayer(d, AFFIX_CAUSE[kind]) };
 const mobEvents = {
   onHitPlayer(m, dmg) {
     if (player.dash.iframes > 0) return;
-    hurtPlayer(dmg);
+    hurtPlayer(dmg, m.custom ? bell.boss?.def.name : `${m.affix ? (AFFIXES[m.affix]?.name ?? '') + ' ' : ''}${MOBS[m.type]?.name ?? 'monster'}`);
     if (m.affix) onElitHitPlayer(affixes, m, affixCtx);
   },
   beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); },
@@ -324,7 +397,7 @@ const mobEvents = {
 };
 const hazardCtx = {
   get player() { return player; }, world: arena.world, fx,
-  hurt: (dmg) => { if (player.dash.iframes <= 0) hurtPlayer(dmg); },
+  hurt: (dmg) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, bell.boss?.def.name ?? 'a lingering curse'); },
   slow: (s) => { run.slowT = Math.max(run.slowT ?? 0, s); },
 };
 const mobCtx = {
@@ -478,6 +551,9 @@ function simulate(dt, wdt, inp) {
 }
 function resume() { fsm.go(S.PLAYING); }
 
+// auto-pause: tab hidden / app backgrounded, or the gamepad drops out mid-run
+document.addEventListener('visibilitychange', () => { if (document.hidden && fsm.state === S.PLAYING) fsm.go(S.PAUSE); });
+let padWas = false;
 document.addEventListener('pointerlockchange', () => {
   if (fsm.state === S.PLAYING && input.state.mode === 'kbm' && !document.pointerLockElement) fsm.go(S.PAUSE);
 });
@@ -492,6 +568,9 @@ const loop = makeLoop({
     const inp = input.state, pad = input.getPad();
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
+    // overlays first: they can be open while the title still waits for "press any button"
+    if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
+    if (historyOpen) { if (inp.back || inp.confirm) showHistory(false); else if (inp.nav[0]) { histPage += inp.nav[0]; renderHistory(); } return; }
     if (fsm.state === S.TITLE && !titleReady) {
       if (input.state.padBlocked && titleMenu.sub !== PAD_BLOCKED) { titleMenu.sub = PAD_BLOCKED; menus.open('title'); }
       if (inp.anyPressed) {
@@ -502,11 +581,13 @@ const loop = makeLoop({
       }
       inp.anyPressed = false; return;
     }
-    if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (fsm.state === S.LEVELUP) { cards.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (fsm.state === S.SPIN) { reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
+    const padNow = !!input.state.padConnected;
+    if (padWas && !padNow && inp.mode === 'gamepad' && fsm.state === S.PLAYING) { padWas = padNow; fsm.go(S.PAUSE); return; }
+    padWas = padNow;
     if (fsm.simulating) {
       if (inp.pause) { fsm.go(S.PAUSE); return; }
       if (settings.invertY) inp.look[1] = -inp.look[1];
@@ -518,6 +599,7 @@ const loop = makeLoop({
     if (fsm.state !== S.TITLE || titleReady) rig.update(player, dt);
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
+    if (fsm.simulating) tickDynRes(dt, loop.fps);
     const live = fsm.state !== S.TITLE;
     if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
@@ -535,7 +617,7 @@ const loop = makeLoop({
       project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; },
       debugText: () => {
       const i = renderer.info.render;
-      return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)}  ${renderer.domElement.width}x${renderer.domElement.height}`;
+      return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)} (dyn ${dynK.toFixed(1)})  ${renderer.domElement.width}x${renderer.domElement.height}`;
     } });
     renderer.info.reset(); renderer.clear();
     renderer.render(scene, camera);

@@ -73,11 +73,14 @@ textures with generated normal + roughness maps (floor, masonry), new fresco and
 muzzle flash, hammer/cylinder/pump, barrel heat, blade trails, swap/idle/walk/landing (weapon layer −8…25 draw calls);
 boss hit flash + enrage glow + death sequence; softer mob rim. Dist: docs/index.html 835 KB.
 
-## Stage 6 — Polish
+## Stage 6 — Polish ✅ (v0.6.0)
 - Run history (localStorage): kills by type, level, top hit / top aggregated, final slots, time, difficulty
 - Settings: input mode, stick sensitivity, damage numbers, FOV; title menu; pause menu
 - Perf pass, anti-softlock checklist, final review against DESIGN.md
 **Self-check:** full checklist in tests/CHECKLIST.md green.
+**Done:** run history + records (best second = rolling 1 s damage), difficulty menu, game over with cause of death and records,
+auto-pause (tab hidden, pad unplugged), dynamic resolution, tests/softlock.mjs (18 checks) in `npm run check`.
+Fixed: stale any-press flipped a gamepad player to KB+M when returning to the title.
 
 ---
 ## Conventions

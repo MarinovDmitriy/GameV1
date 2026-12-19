@@ -1,5 +1,6 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
+import { addBurst } from '../progression/history.js';
 import { MAG_RAMP } from '../data/weapons.js';
 import { rayBlocked } from '../world/collision.js';
 import { rayMob } from '../enemies/mobs.js';
@@ -129,7 +130,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
   dmg = absorb(m, dmg);   // Stormbound shield, Hallowed ward
-  m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t;
+  m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
   ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
   const s = run.stats, proc = opts.proc ?? 0;

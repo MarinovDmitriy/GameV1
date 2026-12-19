@@ -52,9 +52,9 @@ Spawn: outside min radius from player and outside the frontal view cone.
 - Every level → full pause, choose 1 of 3 cards
 
 ## 4. The Bell (boss event, RoR2 teleporter analog)
-- The Bell appears 4 min after the previous boss. Player rings it (□ / Square, interact).
+- The Bell appears 5:00 into the run and 4:30 after each boss, far from the player. Player rings it (□ / Square, interact).
 - Ringing = 60 s holdout with boosted spawns + boss appears.
-- If ignored for 12 min, the Bell rings itself (anti-stall).
+- If ignored for 5 min, the Bell rings itself (anti-stall) — keeps the sim's ≈7.5 min average between bosses.
 - Boss kill: stage +1 (C ×1.15), **guaranteed Reliquary spin (boss table)**, **boss card pick** (3 cards: Purple 80% / Gold 20%).
 - Boss HP: `2100 · 6 · HP-scaling` (sim avg time between bosses ≈ 7.5 min).
 

@@ -1,0 +1,97 @@
+// Anti-softlock checklist, played on the real build (see tests/CHECKLIST.md). Exit 1 on any failure.
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+const errs = [], fail = [], ok = [];
+p.on('pageerror', (e) => errs.push(String(e.stack ?? e)));
+await p.addInitScript(() => {
+  const pad = { id: 'Virtual DualSense', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+  window.__pad = pad; window.__padOn = true; window.__btn = (i, v) => { pad.buttons[i].pressed = v; pad.buttons[i].value = v ? 1 : 0; };
+  navigator.getGamepads = () => [window.__padOn ? pad : null, null, null, null];
+  let hidden = false; Object.defineProperty(document, 'hidden', { get: () => hidden }); window.__hide = (v) => { hidden = v; document.dispatchEvent(new Event('visibilitychange')); };
+});
+await p.goto('file://' + resolve('docs/index.html'));
+await p.waitForFunction(() => window.__SAYO);
+const G = (fn, arg) => p.evaluate(fn, arg);
+const st = () => G(() => window.__SAYO.fsm.state);
+const check = (cond, name, info = '') => (cond ? ok : fail).push(name + (cond ? '' : ' — ' + info));
+const wait = (ms) => p.waitForTimeout(ms);
+async function until(pred, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await G(pred)) return true; await wait(150); } return false; }
+async function confirmThrough(states, max = 30) {   // press ✕ until the state leaves `states`
+  for (let i = 0; i < max && states.includes(await st()); i++) { await G(() => window.__btn(0, true)); await wait(120); await G(() => window.__btn(0, false)); await wait(350); }
+}
+const fresh = (diff = 'requiem') => G((d) => { const S = window.__SAYO; S.startRun(d); S.setGod(true); S.director.credits = -1e12; S.input.state.mode = 'gamepad'; }, diff);
+const killBoss = () => G(() => { const S = window.__SAYO, m = S.bell.boss.m; m.invuln = false; S.mobs.kill(m); });
+
+await G(() => window.__btn(0, true)); await wait(150); await G(() => window.__btn(0, false)); await wait(300);
+
+// 1. difficulty menu starts the chosen difficulty
+await G(() => window.__SAYO.menus.open('difficulty')); await wait(200);
+await G(() => document.querySelectorAll('#menu-difficulty .item')[2].click()); await wait(400);
+check((await G(() => window.__SAYO.run.difficulty)) === 'damnation' && (await st()) === 'playing', 'difficulty select starts Damnation');
+
+// 2. boss dies during Sandevistan → spin → tribute → playing, world speed restored afterwards
+await fresh(); await G(() => { window.__SAYO.summonBoss(0); });
+await G(() => { window.__btn(4, true); window.__btn(5, true); }); await wait(250); await G(() => { window.__btn(4, false); window.__btn(5, false); });
+const sandeOn = await G(() => window.__SAYO.skills.sandeT > 0);
+await killBoss();
+check(await until(() => window.__SAYO.fsm.state === 'spin', 12000), 'boss kill during Sandevistan opens the spin', 'state ' + (await st()));
+await confirmThrough(['spin']); await confirmThrough(['levelup']);
+check((await st()) === 'playing', 'rewards chain returns to play', await st());
+await G(() => { window.__SAYO.skills.sandeT = 0.01; }); await wait(600);
+check(sandeOn && (await G(() => window.__SAYO.loop.worldScale)) === 1, 'world speed back to 1 after Sandevistan', JSON.stringify({ sandeOn }));
+check((await G(() => window.__SAYO.run.stage)) === 1 && (await G(() => window.__SAYO.rewards.length)) === 0, 'stage advanced, reward queue empty');
+
+// 3. boss dies while a level-up is pending → cards first, then spin, then tribute
+await fresh(); await G(() => { window.__SAYO.summonBoss(1); });
+await G(() => { const S = window.__SAYO; S.grantXp(5000); }); await killBoss();
+check(await until(() => window.__SAYO.fsm.state === 'levelup'), 'level-up opens first');
+await confirmThrough(['levelup']);
+check(await until(() => window.__SAYO.fsm.state === 'spin', 10000), 'then the boss spin', await st());
+await confirmThrough(['spin']); await confirmThrough(['levelup']);
+check((await st()) === 'playing' && (await G(() => window.__SAYO.rewards.length)) === 0, 'level-up + boss rewards resolve to play', await st());
+
+// 4. death with rewards queued and darkness on → game over → clean restart
+await fresh(); await G(() => { window.__SAYO.summonBoss(8); const b = window.__SAYO.bell.boss; b.darkT = 10; window.__SAYO.lighting.setDark(1); });
+await killBoss(); await G(() => { const S = window.__SAYO; S.run.t = 60; S.setGod(false); S.run.hp = 0; });
+check(await until(() => window.__SAYO.fsm.state === 'gameover'), 'death with rewards queued → game over', await st());
+const goText = await G(() => document.querySelector('#menu-gameover')?.innerText ?? '');
+check(/SURVIVED/.test(goText) && /TOP HIT/.test(goText), 'game over shows run stats', goText.slice(0, 80));
+await G(() => document.querySelectorAll('#menu-gameover .item')[0].click()); await wait(500);
+const clean = await G(() => { const S = window.__SAYO; return { st: S.fsm.state, rw: S.rewards.length, bell: S.bell.phase, boss: !!S.bell.boss, ws: S.loop.worldScale, haz: Object.values(S.hazards).reduce((a, v) => a + v.length, 0), t: S.run.t }; });
+await wait(1500); const dark = await G(() => window.__SAYO.lighting.dark);
+check(clean.st === 'playing' && clean.rw === 0 && clean.bell === 'idle' && !clean.boss && clean.ws === 1 && clean.haz === 0 && dark < 0.3, 'restart is clean', JSON.stringify({ ...clean, dark }));
+
+// 5. history saved (game over) and abandon also saves; overlay opens and closes
+const n1 = await G(() => JSON.parse(localStorage.getItem('lastbell.history.v1') || '[]').length);
+await G(() => { window.__SAYO.run.t = 30; window.__SAYO.fsm.go('pause'); }); await wait(200);
+await G(() => [...document.querySelectorAll('#menu-pause .item')].find((e) => /Abandon/.test(e.textContent)).click()); await wait(400);
+const hist = await G(() => JSON.parse(localStorage.getItem('lastbell.history.v1') || '[]'));
+check(n1 >= 1 && hist.length === n1 + 1 && hist[0].outcome === 'abandoned', 'history: game over + abandon saved', JSON.stringify({ n1, n: hist.length, o: hist[0]?.outcome }));
+check((await st()) === 'title', 'abandon returns to title');
+await G(() => [...document.querySelectorAll('#menu-title .item')].find((e) => /History/.test(e.textContent)).click()); await wait(300);
+check(await G(() => document.getElementById('menu-history').classList.contains('on') && /RUN HISTORY/.test(document.getElementById('menu-history').innerText)), 'history overlay opens');
+await p.screenshot({ path: 'tests/out/12-history.png' });
+await G(() => window.__btn(1, true)); await wait(350); await G(() => window.__btn(1, false)); await wait(400);
+check(!(await G(() => document.getElementById('menu-history').classList.contains('on'))), 'history overlay closes with ○', JSON.stringify(await G(() => [window.__SAYO.input.state.mode, window.__SAYO.input.state.padConnected, window.__SAYO.fsm.state, window.__padOn])));
+
+// 6. auto-pause: tab hidden, gamepad unplugged
+await fresh(); await wait(300);
+await G(() => window.__hide(true)); await wait(200);
+check((await st()) === 'pause', 'tab hidden → pause', await st());
+await G(() => { window.__hide(false); window.__SAYO.fsm.go('playing'); }); await wait(300);
+await G(() => { window.__padOn = false; }); await wait(600);
+check((await st()) === 'pause', 'gamepad unplugged → pause', await st());
+await G(() => { window.__padOn = true; });
+
+// 7. Trials summon while a boss lives replaces it without rewards
+await fresh(); await G(() => window.__SAYO.summonBoss(2)); await wait(300); await G(() => window.__SAYO.summonBoss(3)); await wait(1500);
+check((await G(() => [window.__SAYO.bell.boss?.def.id, window.__SAYO.rewards.length, window.__SAYO.run.stage].join())) === 'bellwarden,0,0', 'trials re-summon: no reward, no stage');
+
+await b.close();
+console.log(ok.map((x) => '  ✓ ' + x).join('\n'));
+if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));
+if (fail.length) { console.error('SOFTLOCK FAIL\n - ' + fail.join('\n - ')); process.exit(1); }
+console.log(`SOFTLOCK OK — ${ok.length} checks`);

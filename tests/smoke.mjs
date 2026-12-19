@@ -35,6 +35,8 @@ check((await P()).st === 'title', 'not on title');
 await press(B.CROSS);               // "press any button"
 await page.waitForTimeout(350);
 await press(B.CROSS);               // "Begin the Vigil"
+await page.waitForTimeout(350);
+await press(B.CROSS);               // difficulty: Requiem (default)
 await page.waitForTimeout(300);
 let s = await P();
 check(s.st === 'playing', 'did not start run: ' + s.st);
@@ -109,7 +111,7 @@ const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
 await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForTimeout(700);
-const clickItem = async (menu, text) => { const b = await mp.locator(`#menu-${menu} .item`, { hasText: text }).first().boundingBox(); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
+const clickItem = async (menu, text) => { const loc = mp.locator(`#menu-${menu} .item`, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
 await mp.mouse.click(640, 600); await mp.waitForTimeout(400);                  // "press any button"
 await clickItem('title', 'Settings');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'settings', 'mouse: settings did not open');
@@ -128,6 +130,7 @@ check(fovB === fovA - 10 && fovC === fovA - 5, `mouse arrows: fov ${fovA} -> ${f
 await clickItem('settings', 'Back');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'title', 'mouse: back failed');
 await clickItem('title', 'Begin');
+await clickItem('difficulty', 'Requiem');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'playing', 'mouse: start failed');
 check(!mErr.length, 'mouse page errors: ' + mErr.join(' | '));
 await mp.close();

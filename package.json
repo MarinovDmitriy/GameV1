@@ -1,13 +1,14 @@
 {
   "name": "last-bell",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/unit/*.test.js",
     "smoke": "NODE_PATH=$(npm root -g) node tests/smoke.mjs",
-    "check": "npm run build && npm test && npm run smoke"
+    "softlock": "NODE_PATH=$(npm root -g) node tests/softlock.mjs",
+    "check": "npm run build && npm test && npm run smoke && npm run softlock"
   },
   "dependencies": { "three": "^0.187.0" },
   "devDependencies": { "esbuild": "^0.28.2" }
