@@ -66,6 +66,11 @@ const yawAfter = (await P()).yaw; check(yawAfter < -0.3, `look right failed yaw=
 await press(B.OPTIONS); s = await P(); check(s.st === 'pause', 'pause failed: ' + s.st);
 await page.waitForTimeout(350); await press(B.CIRCLE); await page.waitForTimeout(300); s = await P(); check(s.st === 'playing', 'resume failed: ' + s.st);
 
+// Inventory on D-pad up (the DualSense touchpad isn't exposed by every browser), closes on ○
+await press(12, 150); await page.waitForTimeout(300);
+check(await page.evaluate(() => document.getElementById('inv')?.classList.contains('on')), 'inventory did not open on D-pad up');
+await press(B.CIRCLE, 150); await page.waitForTimeout(300);
+check(await page.evaluate(() => !document.getElementById('inv')?.classList.contains('on') && window.__SAYO.fsm.state === 'playing'), 'inventory did not close on circle');
 // Keyboard + mouse mode: W walks forward
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; const p = window.__SAYO.player; Object.assign(p, { x: 30, y: 0, z: 20, yaw: 0, vx: 0, vz: 0 }); });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(800); await page.keyboard.up('KeyW');

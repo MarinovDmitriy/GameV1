@@ -54,7 +54,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.8.0 — chaos';
+const VERSION = '0.8.1 — chaos';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -298,7 +298,7 @@ menus.open('title');
 // Controls overlay: both layouts, current device highlighted. Closed by back / confirm.
 const CTRL = [
   ['Move', 'Left Stick', 'W A S D'], ['Look', 'Right Stick', 'Mouse'], ['Jump', '✕', 'Space'],
-  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / R'], ['Inventory', 'Touchpad', 'Tab / I'],
+  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / R'], ['Inventory', 'D-pad ↑ / Touchpad', 'Tab / I'],
   ['Vampiric Wave', 'R1', 'E'], ['Sandevistan', 'L1 + R1', 'Q'], ['Interact (Bell, Reliquary)', '□', 'F'],
   ['Pause', 'Options', 'Esc'], ['Menu select / back', '✕ / ○', 'Enter / Esc'], ['Debug overlay', 'Create', 'F3'],
 ];
@@ -542,6 +542,7 @@ const dirCtx = {
     if (opts?.elite) assignAffix(m, opts.elite, rng);
     fx.puff(x, 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
   },
+  countType: (t) => { let n = 0; for (const m of mobs.list) if (m.active && m.type === t && m.state !== 'dead') n++; return n; },
   hordeOk: () => bell.phase !== 'tolling' && fsm.state === S.PLAYING,
   onHorde: (n) => { if (n < 8) return; hud.banner('THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`, 3); player.fovKick = 6; if (coop.isHost) coop.send('fx', ['banner', 'THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`]); },
 };
@@ -1001,6 +1002,7 @@ const loop = makeLoop({
     }
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
+    comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
     if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {

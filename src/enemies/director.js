@@ -5,6 +5,7 @@ import { MOBS } from '../data/enemies.js';
 import { groundAt, pushOut } from '../world/collision.js';
 
 export const MAX_ALIVE = 260;
+export const ACOLYTE_CAP = 8;   // mages alive at once; extra picks become ghouls
 // Horde: every few minutes a ring of weak fodder pours in from all sides at once. Pure spectacle + XP piñata.
 export const HORDE = { first: 140, every: [150, 210], base: 22, perC: 3, max: 64, hpMul: 0.6, costMul: 0.6 };
 
@@ -49,7 +50,7 @@ export function tickDirector(dir, dt, run, rng, ctx) {
   dir.wait = rng.range(3, 5);
   let n = 0;
   while (n < 30) {
-    if (!dir.next) dir.next = pickCard(rng, run.stage);
+    if (!dir.next) { dir.next = pickCard(rng, run.stage); if (dir.next === 'acolyte' && (ctx.countType?.('acolyte') ?? 0) >= ACOLYTE_CAP) dir.next = 'ghoul'; }
     const base = MOBS[dir.next].cost;
     if (dir.credits < base) break;
     if (ctx.alive() >= MAX_ALIVE) { dir.credits = Math.min(dir.credits, base * 40); break; }   // bank, but cap the bank

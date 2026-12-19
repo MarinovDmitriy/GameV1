@@ -25,7 +25,7 @@ export function makeInput(canvas) {
   canvas.addEventListener('mousedown', () => { mouseDown = true; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
   addEventListener('mouseup', () => { mouseDown = false; });
   addEventListener('wheel', (e) => { if (document.pointerLockElement === canvas) wheelDelta += e.deltaY; }, { passive: true });
-  addEventListener('keydown', (e) => { if (['Tab', 'Space'].includes(e.code) && document.pointerLockElement === canvas) e.preventDefault(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Tab' || (e.code === 'Space' && document.pointerLockElement === canvas)) e.preventDefault(); });   // Tab must never move focus out (blur would eat the key)
   addEventListener('mousedown', () => { st.anyPressed = true; });
   addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
   addEventListener('gamepadconnected', () => { st.padConnected = true; });
@@ -57,7 +57,7 @@ export function makeInput(canvas) {
       if (c.chord) st.sande = true;
       if (c.b) st.wave = true;
       if (edge(PAD.L1) && tapL1(true, t)) st.dash = true;   // double-tap L1, chord-safe: chord resets via timing
-      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.inventory = edge(PAD.PAD); st.relic = edge(PAD.L2);
+      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.inventory = edge(PAD.PAD) || edge(PAD.UP); st.relic = edge(PAD.L2);
       st.pause = edge(PAD.OPTIONS); st.confirm = edge(PAD.CROSS); st.back = edge(PAD.CIRCLE);
       const nx = (btn(PAD.RIGHT) ? 1 : 0) - (btn(PAD.LEFT) ? 1 : 0) || Math.round(st.move[0]);
       const ny = (btn(PAD.DOWN) ? 1 : 0) - (btn(PAD.UP) ? 1 : 0) || -Math.round(st.move[1]);

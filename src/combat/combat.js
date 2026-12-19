@@ -62,6 +62,7 @@ function fireOnce(cb, w, ctx) {
   ctx.fx?.shot?.(w, cb.shotCount);
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
+    const verdict = w.verdict && cb.shotCount % w.verdict.every === 0;   // Victoria: every Nth round is a golden lance through the whole line
     for (let p = 0; p < n; p++) {
       const dir = spreadDir(d, w.spread, rng);
       let wallD = rayBlocked(world, eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], 120);
@@ -72,15 +73,21 @@ function fireOnce(cb, w, ctx) {
         const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < wallD) hits.push([t, m]);
       }
       hits.sort((a, b) => a[0] - b[0]);
-      const pierce = 1 + (w.pierce ?? 0); let endD = wallD;
+      const pierce = verdict ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
         const { dmg, crit } = hitDamage(run, w, ramp, rng);
-        damageMob(ctx, m, dmg * targetMul(run, m, t), { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
+        damageMob(ctx, m, dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1), { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
-      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, w.tracer);
+      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict ? 0xffe08a : w.tracer);
+      if (verdict) {
+        const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
+        ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
+        const { dmg } = hitDamage(run, w, ramp, rng);
+        splash(ctx, bx, by, bz, w.verdict.r, dmg * w.verdict.mul, null, 0xffd060);
+      }
       if (w.blast && endD < 120) {   // Runebreaker: the shell detonates wherever it lands (enemy or wall)
         const bx = eye.x + dir[0] * (endD - 0.3), by = eye.y + dir[1] * (endD - 0.3), bz = eye.z + dir[2] * (endD - 0.3);
         const { dmg } = hitDamage(run, w, ramp, rng);

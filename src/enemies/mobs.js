@@ -8,7 +8,7 @@ import { groundAt, resolve, rayBlocked } from '../world/collision.js';
 export const MAX_MOBS = 400;
 const AI = {
   ghoul:      { reach: 1.7, windup: 0.38, recover: 0.7, hitRange: 2.3, leap: 9 },
-  acolyte:    { keepMin: 13, keepMax: 24, windup: 0.95, lock: 0.3, recover: 2.2, beamWidth: 0.85, range: 30 },
+  acolyte:    { keepMin: 13, keepMax: 24, windup: 1.0, lock: 0.55, maxShooters: 3, recover: 2.2, beamWidth: 0.85, range: 30 },
   juggernaut: { reach: 3.0, windup: 0.85, recover: 1.2, slamR: 3.6, leap: 7 },
   warden:     { reach: 3.6, windup: 1.0, recover: 1.0, slamR: 5.0, leap: 8 },
 };
@@ -89,7 +89,8 @@ export function makeMobs() {
     update(dt, ctx) {
       const { player, world, events } = ctx;
       grid.clear();
-      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); }
+      let shooters = 0;   // acolytes charging right now: volleys are capped so a crowd can't snipe you mid-air
+      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); if (m.type === 'acolyte' && m.state === 'windup') shooters++; }
       const tmp = [];
       for (const m of list) {
         if (!m.active) continue;
@@ -109,8 +110,8 @@ export function makeMobs() {
             const radial = dist < ai.keepMin ? -1 : dist > ai.keepMax ? 1 : 0;
             if (m.t > 3) { m.t = 0; if (Math.random() < 0.35) m.strafe *= -1; }
             wantX = nx * radial + -nz * m.strafe * 0.7; wantZ = nz * radial + nx * m.strafe * 0.7;
-            if (m.cd <= 0 && dist < ai.range && rayBlocked(world, m.x, m.y + 2, m.z, dx, (P.y + 1.4) - (m.y + 2), dz, 1) >= 1) {
-              m.state = 'windup'; m.t = 0;
+            if (m.cd <= 0 && shooters < ai.maxShooters && dist < ai.range && rayBlocked(world, m.x, m.y + 2, m.z, dx, (P.y + 1.4) - (m.y + 2), dz, 1) >= 1) {
+              m.state = 'windup'; m.t = 0; shooters++;
             }
           } else if (m.state === 'windup') {
             if (m.t < ai.windup - ai.lock) { m.aimX = P.x; m.aimY = P.y + 1.1; m.aimZ = P.z; }   // tracks, then locks
