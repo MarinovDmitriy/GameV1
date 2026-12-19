@@ -104,7 +104,7 @@ export function makeCoop(G) {
     }
   }
   function sendBell() {
-    const b = G.bell; net.send('bell', { phase: b.phase, x: r2(b.x), y: r2(b.y), z: r2(b.z), t: r2(b.t), holdT: r2(b.holdT), bossIndex: b.bossIndex, toll: r2(b.toll), rung: b.rung });
+    const b = G.bell; net.send('bell', { phase: b.phase, x: r2(b.x), y: r2(b.y), z: r2(b.z), t: r2(b.t), holdT: r2(b.holdT), bossIndex: b.bossIndex, toll: r2(b.toll), rung: b.rung, here: b.here, grand: b.grand });
   }
 
   // ---------- receiving
@@ -164,6 +164,8 @@ export function makeCoop(G) {
     on('sh+', (s) => { if (co.isClient) G.shrineAdd(s); });
     on('shs', (s) => { if (co.isClient) G.shrineState(s); });
     on('shu', (u) => { if (co.isHost) G.shrineUse(u); });
+    on('portal', () => { if (co.isHost) G.enterPortal(); });
+    on('loc', ({ i, seed }) => { if (co.isClient) G.switchLocation(i, seed); });
   }
 
   function applySnap(s) {

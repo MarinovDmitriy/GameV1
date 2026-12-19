@@ -4,7 +4,7 @@
 //   boss dead --> cleared: stage++, rewards queued (boss spin + boss card); after a pause the next Bell appears elsewhere.
 import { BELL } from '../data/balance.js';
 
-export function makeBell() { return { phase: 'idle', t: 0, x: 0, z: 0, y: 0, holdT: 0, bossIndex: 0, boss: null, rung: 0, toll: 0 }; }
+export function makeBell() { return { phase: 'idle', t: 0, x: 0, z: 0, y: 0, holdT: 0, bossIndex: 0, boss: null, rung: 0, toll: 0, here: 0, grand: false }; }
 
 const SPOTS = [[0, -30], [30, 0], [0, 30], [-30, 0], [26, -26], [-26, 26], [26, 26], [-26, -26]];
 
@@ -16,7 +16,7 @@ export function tickBell(b, dt, ctx) {
   else if (b.phase === 'tolling') {
     b.holdT = Math.max(0, b.holdT - dt);
     if (b.boss?.m && (b.boss.m.state === 'dead' || !b.boss.m.active)) {
-      const boss = b.boss; b.boss = null; b.phase = 'idle'; b.t = 0; b.bossIndex++; b.holdT = 0;
+      const boss = b.boss; b.boss = null; b.phase = 'idle'; b.t = 0; b.bossIndex++; b.holdT = 0; b.here++; b.grand = false;
       ctx.onClear?.(boss);
     }
   }
@@ -26,7 +26,8 @@ function placeBell(b, ctx) {
   // farthest of a few candidate spots from the player, so the Bell has to be reached
   const P = ctx.player; let best = null, bd = -1;
   for (let i = 0; i < 4; i++) {
-    const [x, z] = SPOTS[Math.floor(ctx.rng.next() * SPOTS.length)];
+    const S = ctx.spots?.length ? ctx.spots : SPOTS;
+    const [x, z] = S[Math.floor(ctx.rng.next() * S.length)];
     const d = Math.hypot(x - P.x, z - P.z); if (d > bd) { bd = d; best = [x, z]; }
   }
   [b.x, b.z] = best; b.y = ctx.groundY(b.x, b.z); b.phase = 'ready'; b.t = 0;
@@ -38,7 +39,8 @@ export function ringBell(b, ctx) {
   b.phase = 'tolling'; b.t = 0; b.rung++; b.toll = 2.5;
   b.holdT = BELL.holdout * (ctx.eclipse ? 0.5 : 1);
   const a = ctx.rng.next() * Math.PI * 2;
-  b.boss = ctx.spawnBoss(b.bossIndex, b.x + Math.sin(a) * 9, b.z + Math.cos(a) * 9);
+  b.grand = b.here + 1 === (ctx.grandAt ?? 0);   // the location's Grand boss: its death opens the portal onward
+  b.boss = ctx.spawnBoss(b.bossIndex, b.x + Math.sin(a) * 9, b.z + Math.cos(a) * 9, b.grand);
   ctx.onToll?.();
   return true;
 }
