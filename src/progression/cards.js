@@ -14,16 +14,17 @@ export function rollRarity(rng, { boss = false, luck = 0 } = {}) {
 // capStacks = max number of picks; cap = max total value
 const capped = (c, stats, stacks) =>
   (c.capStacks != null && (stacks[c.id] ?? 0) >= c.capStacks) || (c.cap != null && (stats[c.stat] ?? 0) >= c.cap);
-export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowed = null) {
+export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowed = null, bias = null) {
   let pool = CARDS.filter((c) => c.v[rarity] != null && !exclude.has(c.id) && !capped(c, stats, stacks) && (!allowed || allowed.has(c.id)));
   if (!pool.length) pool = CARDS.filter((c) => c.v[rarity] != null && (!allowed || allowed.has(c.id)));   // never empty
-  const card = rng.pick(pool);
+  // play-style bias: a blade main sees blade cards far more often (weight 1 + bias[style])
+  const card = bias ? pool[+rng.weighted(Object.fromEntries(pool.map((c, i) => [i, 1 + (c.style ? bias[c.style] ?? 0 : 0)])))] : rng.pick(pool);
   return { id: card.id, name: card.name, rarity, value: card.v[rarity], card };
 }
-export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3, allowed = null, cursed = true } = {}) {
+export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3, allowed = null, cursed = true, bias = null } = {}) {
   const offer = [], used = new Set();
   for (let i = 0; i < count; i++) {
-    const c = rollCard(rng, rollRarity(rng, { boss, luck }), stats, stacks, used, allowed);
+    const c = rollCard(rng, rollRarity(rng, { boss, luck }), stats, stacks, used, allowed, bias);
     used.add(c.id); offer.push(c);
   }
   if (cursed && !boss && rng.next() < RARITY.cursedChance) {

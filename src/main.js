@@ -379,8 +379,14 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
 const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => (id !== 'slot3' || run.loadout[3]) && ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
+// Play-style bias: the bigger the blade share of your damage, the more blade cards show up.
+function styleBias() {
+  const b = run.dmgBySlot ?? {}, tot = (b[1] ?? 0) + (b[2] ?? 0) + (b[3] ?? 0);
+  const share = tot > 0 ? (b[2] ?? 0) / tot : 0;
+  return { melee: share > 0.2 ? 8 * share : 0.15 };
+}
 function offerCard() {
-  const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true });
+  const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true, bias: styleBias() });
   cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     takeCard(pick); levelUp(run);
     if (run.pendingLevels > 0) offerCard(); else nextReward();
@@ -392,13 +398,19 @@ function nextReward() {
   if (step) step(); else fsm.go(S.PLAYING);
 }
 function bossCard() {
-  const offer = makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false });
+  const offer = makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false, bias: styleBias() });
   fsm.go(S.LEVELUP);
   cards.show(offer, run.stacks, 'BOSS TRIBUTE', (pick) => { takeCard(pick); nextReward(); });
 }
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
 const combatFx = {
+  finisher(x, y, z, fx0, fz0, range, fin) {
+    const col = fin.quake ? 0xff8a3a : fin.line ? 0xbfefff : fin.waves ? 0x7fd8ff : 0xffd77a;
+    if (fin.line) { for (let k = 1; k <= 8; k++) fx.emit(x + fx0 * k * fin.line / 8, y + 1.2, z + fz0 * k * fin.line / 8, 0, 0.5, 0, 0.3, col, 0.5, { a: 0.9 }); fx.line(x, y + 1.2, z, x + fx0 * fin.line, y + 1.2, z + fz0 * fin.line, col, 0.25); }
+    else fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
+    player.fovKick = Math.max(player.fovKick, 5); hud.hitmarker(true);
+  },
   shot(w) { vm.shot(w); },
   swap() { vm.swap(); },
   cycle() { vm.cycle(); },
@@ -457,6 +469,9 @@ const eyePos = { x: 0, y: 0, z: 0 };
 const combatCtx = {
   get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx, get groundY() { return player.y; },
   get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
+  // blade lunge: a short charge-free dash toward (dx,dz); blink adds i-frames (Katana Iaido)
+  lunge: (dx, dz, dist, blink) => { const L = Math.hypot(dx, dz) || 1, d = player.dash; if (dist <= 0.2 || d.t > 0) return; d.dx = dx / L; d.dz = dz / L; d.dy = 0; d.t = dist / (PLAYER.dash.dist / PLAYER.dash.time); if (blink) d.iframes = Math.max(d.iframes, 0.3); },
+  dashRefund: (sec) => { const d = player.dash; if (d.charges < d.max) d.cd = Math.max(0.01, d.cd - sec); },
   shootProj: (e, d, maxD) => shootHazards(hazards, e.x, e.y, e.z, d[0], d[1], d[2], maxD, 1, fx),
   later: (t, fn) => later.push({ t, fn }),
   firePool: (x, y, z, dps) => relicSt.zones.push({ x, y, z, r: 2.6, t: 3, dps, tick: 0 }),

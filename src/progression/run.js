@@ -1,6 +1,6 @@
 // Run state + all player-side combat math (pure, unit-tested).
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
-import { WEAPONS, START_LOADOUT, MAG_RAMP } from '../data/weapons.js';
+import { WEAPONS, START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
 import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
 import { hyperbolic, cooldown } from './cards.js';
@@ -14,7 +14,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     hp: PLAYER.baseHp, barrier: 0, chaliceHp: 0,
     loadout: { ...START_LOADOUT }, slot: 1, cardRar: {}, relic: null, relicCd: 0, buff: {}, kill1s: [],
     owned: Object.fromEntries([1, 2, 3].map((s) => [s, START_LOADOUT[s] ? [START_LOADOUT[s]] : []])),   // every weapon won, per slot (inventory)
-    kills: 0, killsByType: {}, topHit: 0, damageDealt: 0,
+    kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
     slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0,
   };
@@ -80,6 +80,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   const s = run.stats;
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
   let d = raw * 100 / (100 + (s.armor ?? 0));
+  if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;
   return d;
@@ -104,6 +105,6 @@ export function passives(run, dt, standingStill) {
   if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
 }
 export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
-export const moveBonus = (run) => (run.stats.movePct ?? 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0);
+export const moveBonus = (run) => (run.stats.movePct ?? 0) + (weaponOf(run)?.kind === 'melee' ? MELEE.baseMove + (run.stats.meleeMove ?? 0) : 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0);
 export const dashCooldownMul = (run) => cooldown(1, run.stats);
 export { xpToNext };

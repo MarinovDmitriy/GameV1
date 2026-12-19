@@ -42,6 +42,13 @@ export const CARDS = [
   { id: 'saintward',name: "Saint's Ward",       stat: 'block',    v: v(.02, .04, .06, .10), stack: 'hyper', fmt: 'Chance to block damage (hyperbolic)' },
   { id: 'moss',     name: 'Grave Moss',         stat: 'stillHeal', v: v(.02, .04, .06, .10), stack: 'add', fmt: 'Stand still: heal {p} max HP/s' },
   { id: 'whip',     name: "Hunter's Haste",     stat: 'oocMove',  v: v(.10, .20, .30, .50), stack: 'add', fmt: '+{p} move speed out of combat' },
+  // Blade style (slot II as a main weapon): offered more often the more of your damage comes from blades
+  { id: 'dancer',   name: 'Bladedancer',        stat: 'meleeMove',  style: 'melee', v: v(.12, .22, .32, .5),  stack: 'add', cap: 1, fmt: '+{p} move speed while wielding a blade' },
+  { id: 'bloodedge',name: 'Blooded Edge',       stat: 'meleeLeech', style: 'melee', v: v(.02, .035, .05, .1), stack: 'add', fmt: 'Blade hits heal {p} of damage dealt (max 5% HP per swing)' },
+  { id: 'riposte',  name: 'Riposte',            stat: 'meleeDashCdr', style: 'melee', v: v(.3, .5, .8, 1.5), stack: 'add', fmt: 'Blade kills cut {n} s off your dash cooldown' },
+  { id: 'cleave',   name: 'Wide Cleave',        stat: 'meleeReach', style: 'melee', v: v(.12, .2, .3, .5),  stack: 'add', cap: 1, fmt: '+{p} blade range and arc' },
+  { id: 'rite',     name: "Executioner's Rite", stat: 'finisherDmg', style: 'melee', v: v(.4, .8, 1.2, 2.5), stack: 'add', fmt: 'Third-strike finisher deals +{p} damage' },
+  { id: 'guard',    name: 'Iron Stance',        stat: 'meleeGuard', style: 'melee', v: v(.08, .14, .2, .32), stack: 'add', cap: .5, fmt: 'Take {p} less damage for 0.6 s after each swing' },
   { id: 'razor',    name: 'Razor Wake',         stat: 'dashBlade', v: v(1.5, 3, 5, 10),     stack: 'add', fmt: 'Dashing through enemies cuts them for {p} damage' },
   { id: 'skyfall',  name: 'Skyfall Hammer',     stat: 'slam',      v: v(3, 6, 10, 20),       stack: 'add', fmt: 'Landing from a height slams the ground for {p} damage' },
   { id: 'momentum', name: 'Wraith Momentum',    stat: 'dashDmg',   v: v(.2, .35, .5, 1),     stack: 'add', fmt: '+{p} damage for 2 s after dashing' },
