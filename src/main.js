@@ -44,7 +44,7 @@ import { makeBell, tickBell, ringBell, bellCreditMul, canRing } from './world/be
 import { BOSSES } from './data/bosses.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.4.0 — stage 4';
+const VERSION = '0.5.0 — stage 5';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -390,7 +390,12 @@ const bellCtx = {
   onToll: () => {},
   onClear: (boss) => {
     run.stage++; run.bossKills = (run.bossKills ?? 0) + 1;
-    resetHazards(hazards); lighting.setDark(0);
+    resetHazards(hazards); lighting.setDark(0); bell.toll = 3;
+    // death: staggered bursts up the body, a column of embers, then a gold shockwave
+    const m = boss.m, H = m.height;
+    for (let k = 0; k < 6; k++) later.push({ t: k * 0.16, fn: () => { fx.blast(m.x + (Math.random() - 0.5) * m.radius * 2, m.y + H * (0.2 + k * 0.13), m.z + (Math.random() - 0.5) * m.radius * 2, 2 + k * 0.4, k % 2 ? 0xffd77a : 0xff3048); } });
+    later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
+      for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
     hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
     rewards.push(() => doSpin(true, nextReward), () => bossCard()); rewardAt = simTime + 2.4;   // let the death + banner play first
   },

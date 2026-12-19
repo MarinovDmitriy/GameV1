@@ -63,11 +63,15 @@ Finding: a non-dodging stationary bot dies at ~4 min, a kiting bot survives 40+ 
 bell.js (appear 5:00, re-appear 4:30, auto-ring after 5:00, ×2 spawns for 60 s holdout), reward queue (boss spin → boss card, after level-ups),
 Trials pause menu, boss bar + Bell marker, Unlit darkness. Headless (kiting bot): boss TTK 30–100 s; fixed pooled-mob stale HP/affix bug.
 
-## Stage 5 — Assets (Blender agents)
+## Stage 5 — Assets polish ✅ (v0.5.0)
 - bpy procedural low-poly GLBs: 10 weapons (VICTORIA / SAYONARA engraved), 4 mobs + variations, 10 bosses, Bell, Reliquary, props
 - Preview renders → review → embed (draco/meshopt or plain GLB base64)
 - Procedural textures polish: floor, masonry, fresco ceiling, torch glow
 **Self-check:** every GLB < budget (weapon ≤ 3k tris, mob ≤ 1.5k, boss ≤ 8k); preview sheet approved by the user; total dist size reported.
+**Done (in-engine instead of Blender GLBs — every model was already procedural; GLBs would bloat the single file):**
+textures with generated normal + roughness maps (floor, masonry), new fresco and glow (118 ms gen); weapon feel: per-weapon recoil springs,
+muzzle flash, hammer/cylinder/pump, barrel heat, blade trails, swap/idle/walk/landing (weapon layer −8…25 draw calls);
+boss hit flash + enrage glow + death sequence; softer mob rim. Dist: docs/index.html 835 KB.
 
 ## Stage 6 — Polish
 - Run history (localStorage): kills by type, level, top hit / top aggregated, final slots, time, difficulty

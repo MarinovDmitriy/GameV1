@@ -3,6 +3,7 @@
 // Coordinates: models are authored in "gun space" — u = forward (maps to -Z),
 // y = up, x = width; origin = firing hand (top of the grip).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const VIEWMODEL_IDS = ['sayo', 'katana', 'shotgun', 'smg', 'rifle', 'waveblade', 'skullmg', 'flamer', 'victoria', 'sayonara'];
 
@@ -174,7 +175,9 @@ function revolverCore(root, o) {
   // frame with hammer spur
   add(root, prof([[-0.07, 0.012], [0.062, 0.012], [0.062, ax + 0.03], [0.035, ax + 0.034], [-0.048, ax + 0.034],
     [-0.074, ax + 0.022], [-0.082, 0.03]], 0.03, 0.004), frame);
-  add(root, prof([[-0.05, ax + 0.03], [-0.062, ax + 0.046], [-0.094, ax + 0.054], [-0.09, ax + 0.045], [-0.072, ax + 0.022]], 0.011, 0.002), dark); // hammer spur
+  // hammer spur on its own pivot (animated: falls on the shot, re-cocks)
+  const hammer = new THREE.Group(); hammer.position.set(0, ax + 0.026, 0.056); root.add(hammer);
+  add(hammer, prof([[-0.05, ax + 0.03], [-0.062, ax + 0.046], [-0.094, ax + 0.054], [-0.09, ax + 0.045], [-0.072, ax + 0.022]], 0.011, 0.002), dark, 0, -(ax + 0.026), -0.056);
   // barrel
   if (slab) {
     add(root, cbox(0.026, 0.044, 0.06, len, 0.004), frame, 0, ax);
@@ -189,33 +192,39 @@ function revolverCore(root, o) {
   add(root, cbox(0.03, 0.046 + (slab ? 0.008 : 0), len - 0.022, len + 0.008, 0.004), dark, 0, ax - 0.001);
   add(root, prof([[len - 0.05, ax + 0.02], [len - 0.012, ax + 0.02], [len - 0.012, ax + 0.038]], 0.005, 0.0015), dark, 0, slab ? 0.006 : 0);
   // heavy faceted cylinder
-  add(root, cyl(0.03, 0.03, -0.018, 0.05, 8), dark, 0, ax - 0.002);
-  add(root, cyl(0.024, 0.03, 0.05, 0.058, 8), dark, 0, ax - 0.002);
-  add(root, cyl(0.03, 0.024, -0.026, -0.018, 8), dark, 0, ax - 0.002);
+  const drum = new THREE.Group(); drum.position.set(0, ax - 0.002, 0); root.add(drum); // spins about the barrel axis
+  add(drum, cyl(0.03, 0.03, -0.018, 0.05, 8), dark);
+  add(drum, cyl(0.024, 0.03, 0.05, 0.058, 8), dark);
+  add(drum, cyl(0.03, 0.024, -0.026, -0.018, 8), dark);
+  for (let i = 0; i < 8; i++) { // chamber flutes so the spin reads
+    const a = (i + 0.5) / 8 * Math.PI * 2;
+    add(drum, cbox(0.006, 0.006, -0.012, 0.044, 0.001), frame, Math.cos(a) * 0.0285, Math.sin(a) * 0.0285).rotation.z = a;
+  }
   // grip (angled back)
   add(root, prof([[-0.075, 0.016], [-0.03, 0.016], [-0.042, -0.01], [-0.07, -0.1], [-0.078, -0.118],
     [-0.118, -0.112], [-0.11, -0.09], [-0.095, 0.0], [-0.09, 0.032], [-0.078, 0.034]], 0.034, 0.005), grip);
   add(root, cbox(0.04, 0.012, -0.124, -0.072, 0.003), dark, 0, -0.114).rotation.x = 0.14;
   guard(root, dark, -0.01, 0.012);
   add(root, prof([[-0.012, 0.012], [-0.004, 0.012], [-0.012, -0.012], [-0.018, -0.01]], 0.006, 0.001), dark);
+  return { hammer, drum };
 }
 
 function buildSayo() {
   const root = new THREE.Group();
   const ax = 0.045, len = 0.36;
-  revolverCore(root, { frame: 'blackSteel', dark: 'gunmetal', grip: 'bone', ax, len });
+  const parts = revolverCore(root, { frame: 'blackSteel', dark: 'gunmetal', grip: 'bone', ax, len });
   // thin crimson strip on both grip faces
   for (const s of [-1, 1]) {
     glow(root, prof([[-0.08, 0.006], [-0.074, 0.006], [-0.096, -0.096], [-0.102, -0.096]], 0.002, 0), CRIMSON, 2.2, s * 0.0195);
   }
-  return { root, muzzles: [marker(root, 0, ax, len + 0.01)] };
+  return { root, muzzles: [marker(root, 0, ax, len + 0.01)], hammers: [parts.hammer], drums: [parts.drum] };
 }
 
 // ---- SAYONARA: akimbo oversized revolvers with engraved barrels
 function buildSayonaraGun(side) {
   const root = new THREE.Group();
   const ax = 0.05, len = 0.41;
-  revolverCore(root, { frame: 'silver', dark: 'gunmetal', grip: 'gunmetal', ax, len, slab: true });
+  const parts = revolverCore(root, { frame: 'silver', dark: 'gunmetal', grip: 'gunmetal', ax, len, slab: true });
   // blood-red sightline on the top rib, red grip accents
   glow(root, cbox(0.004, 0.003, 0.07, len - 0.03, 0), CRIMSON, 2.6, 0, ax + 0.03);
   for (const s of [-1, 1]) {
@@ -227,7 +236,7 @@ function buildSayonaraGun(side) {
     engraveMat('SAYONARA', { bg: ['#2a2b31', '#3c3e46', '#18181d'], ink: '#ece6de', glow: 0xff2a3a, glowK: 0.4 }),
     side * 0.0162, ax, 0.08 + 0.15);
   plate.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2;
-  return { root, muzzle: marker(root, 0, ax, len + 0.01) };
+  return { root, muzzle: marker(root, 0, ax, len + 0.01), ...parts };
 }
 
 // ---- Katana
@@ -270,7 +279,7 @@ function buildKatana() {
     add(m, cbox(0.006, 0.033, u - 0.003, u + 0.003, 0.001), 'cord', 0, -0.013);
   }
   add(m, cyl(0.017, 0.016, -0.226, -0.208, 6, true), 'blackSteel', 0, -0.013); // kashira
-  return { root, tip: marker(m, 0, tip[1], tip[0] + 0.03) };
+  return { root, tip: marker(m, 0, tip[1], tip[0] + 0.03), base: marker(m, 0, -0.004, 0.5) };
 }
 
 // ---- Wave Blade: relic greatsword-katana
@@ -310,7 +319,7 @@ function buildWaveblade() {
   add(m, cyl(0.014, 0.016, -0.25, -0.01, 6, true), 'blackSteel', 0, -0.014);
   for (let i = 0; i < 4; i++) add(m, cyl(0.0175, 0.0175, -0.05 - i * 0.055, -0.042 - i * 0.055, 6, true), 'edge', 0, -0.014);
   add(m, lathe([[0.0, -0.31], [0.016, -0.27], [0.02, -0.255], [0.0, -0.245]], 6), 'edge', 0, -0.014);
-  return { root, tip: marker(m, 0, top(L), u0 + L) };
+  return { root, tip: marker(m, 0, top(L), u0 + L), base: marker(m, 0, -0.01, u0 + L * 0.68) };
 }
 
 // ---- Gravecaller: gothic trench shotgun
@@ -333,8 +342,9 @@ function buildShotgun() {
   }
   add(root, cyl(0.034, 0.03, 0.31, 0.345, 8, true), 'blackSteel', 0, ax); // muzzle ring
   add(root, cyl(0.016, 0.016, 0.085, 0.3, 6), 'blackSteel', 0, 0.022); // mag tube
-  add(root, cyl(0.024, 0.024, 0.13, 0.25, 8, true), 'wood', 0, 0.022); // pump
-  for (const u of [0.145, 0.235]) add(root, cyl(0.026, 0.026, u - 0.005, u + 0.005, 8, true), 'bronze', 0, 0.022);
+  const pump = new THREE.Group(); root.add(pump); // slides back on cycle
+  add(pump, cyl(0.024, 0.024, 0.13, 0.25, 8, true), 'wood', 0, 0.022); // pump
+  for (const u of [0.145, 0.235]) add(pump, cyl(0.026, 0.026, u - 0.005, u + 0.005, 8, true), 'bronze', 0, 0.022);
   // charred oak stock + pistol grip
   stock(add(root, prof([[-0.085, 0.074], [-0.3, 0.058], [-0.312, 0.05], [-0.312, -0.022], [-0.296, -0.028], [-0.13, 0.018], [-0.085, 0.022]], 0.034, 0.005), 'wood'));
   add(root, prof([[-0.088, 0.022], [-0.036, 0.022], [-0.046, -0.01], [-0.07, -0.096], [-0.106, -0.092], [-0.092, 0.0]], 0.034, 0.005), 'wood');
@@ -342,7 +352,7 @@ function buildShotgun() {
   stock(add(root, cbox(0.04, 0.084, -0.322, -0.306, 0.002), 'bronze', 0, 0.014));
   add(root, cbox(0.04, 0.012, -0.11, -0.066, 0.003), 'bronze', 0, -0.098).rotation.x = 0.2;
   guard(root, 'blackSteel', 0.0, 0.016);
-  return { root, muzzles: [marker(root, 0, ax, 0.35)] };
+  return { root, muzzles: [marker(root, 0, ax, 0.35)], pump };
 }
 
 // ---- Rattler: compact boxy SMG with side magazine
@@ -375,7 +385,9 @@ function buildSmg() {
   guard(root, 'blackSteel', 0.0, 0.018, 0.018);
   for (const s of [-1, 1]) seg(root, [s * 0.014, 0.06, -0.09], [s * 0.014, 0.05, -0.17], 0.006, 'blackSteel');
   add(root, cbox(0.036, 0.06, -0.182, -0.165, 0.003), 'blackSteel', 0, 0.035);
-  return { root, muzzles: [marker(root, 0, ax, 0.285)] };
+  // barrel-heat shell (mesh + material created by the viewmodel layer; slightly larger than the shroud)
+  const heatGeo = cyl(0.0232, 0.0232, 0.118, 0.282, 8, true); heatGeo.translate(0, ax, 0);
+  return { root, muzzles: [marker(root, 0, ax, 0.285)], heatGeo };
 }
 
 // ---- Iron Psalm: dark-fantasy assault rifle
@@ -455,7 +467,8 @@ function buildSkullMg() {
     const s = seg(root, v[i], v[i + 1], 0.0025, mat('glow'));
     tint(s.geometry, VIOLET, 2.0);
   }
-  return { root, muzzles: [marker(root, 0, ax, 0.465)] };
+  const heatGeo = mergeGeometries([-1, 1].map((s) => cyl(0.0165, 0.0165, 0.19, 0.465, 6, true).translate(s * 0.019, ax, 0)));
+  return { root, muzzles: [marker(root, 0, ax, 0.465)], heatGeo };
 }
 
 // ---- Dragonmaw: flamethrower
@@ -484,9 +497,11 @@ function buildFlamer() {
     glow(maw, cbox(0.004, 0.003, 0.425, 0.44, 0), FLAME, 2.4, s * 0.008, ax + 0.031); // nostrils
   }
   // molten pilot-flame core, visible between the jaws, tongue licking past the snout
-  glow(maw, new THREE.OctahedronGeometry(0.02, 0), FLAME, 2.2, 0, ax - 0.018, 0.39).scale.set(2.0, 1.1, 2.4);
-  glow(maw, new THREE.OctahedronGeometry(0.01, 0), 0xffe08a, 3.0, 0, ax - 0.018, 0.41).scale.set(1.7, 1.2, 2.6);
-  const tongue = glow(maw, new THREE.ConeGeometry(0.014, 0.06, 5), FLAME, 2.2, 0, ax - 0.02, 0.46);
+  // (kept as its own group: the viewmodel layer flickers it as a pilot light)
+  const pilot = new THREE.Group(); pilot.position.set(0, ax - 0.018, -0.39); maw.add(pilot);
+  glow(pilot, new THREE.OctahedronGeometry(0.02, 0), FLAME, 2.2).scale.set(2.0, 1.1, 2.4);
+  glow(pilot, new THREE.OctahedronGeometry(0.01, 0), 0xffe08a, 3.0, 0, 0, 0.02).scale.set(1.7, 1.2, 2.6);
+  const tongue = glow(pilot, new THREE.ConeGeometry(0.014, 0.06, 5), FLAME, 2.2, 0, -0.002, 0.07);
   tongue.rotation.x = -Math.PI / 2;
   for (let i = 0; i < 3; i++) glow(root, cbox(0.002, 0.026, 0.0 + i * 0.03, 0.012 + i * 0.03, 0), AMBER, 1.6, -0.0262, 0.05); // heat vents
   // corroded copper tank underneath
@@ -502,7 +517,9 @@ function buildFlamer() {
   add(root, prof([[-0.06, 0.02], [-0.024, 0.02], [-0.034, -0.01], [-0.054, -0.09], [-0.09, -0.088], [-0.072, 0.02]], 0.034, 0.004), 'blackSteel');
   stock(add(root, prof([[-0.1, 0.075], [-0.22, 0.062], [-0.23, 0.01], [-0.12, 0.03]], 0.026, 0.004), 'blackSteel'));
   guard(root, 'blackSteel', 0.0, 0.02, 0.018);
-  return { root, muzzles: [marker(maw, 0, ax - 0.02, 0.49)] };
+  // nozzle-glow shell over the dragon's snout ring (layer-owned material, lit while firing)
+  const heatGeo = lathe([[0.0205, 0.283], [0.0265, 0.305], [0.0315, 0.33], [0.0235, 0.338]], 8).translate(0, ax, 0);
+  return { root, muzzles: [marker(maw, 0, ax - 0.02, 0.49)], heatGeo, heatAt: maw, pilot, tongue };
 }
 
 // ---- Victoria: masterwork assault rifle with engraved receiver
@@ -572,38 +589,77 @@ function bladeHold(twist) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
 }
 
+// Merge every static mesh under `root` into one mesh per material (draw calls: ~30 -> ~5 per weapon).
+// Sub-trees in `keep` (animated parts) are skipped here and merged on their own.
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
+function mergeStatic(root, keep = []) {
+  root.updateMatrixWorld(true);
+  _inv.copy(root.matrixWorld).invert();
+  const byMat = new Map();
+  const walk = (node) => {
+    for (const c of node.children) {
+      if (keep.includes(c)) continue;
+      if (c.isMesh) { if (!byMat.has(c.material)) byMat.set(c.material, []); byMat.get(c.material).push(c); }
+      walk(c);
+    }
+  };
+  walk(root);
+  for (const [material, meshes] of byMat) {
+    if (meshes.length < 2) continue;
+    const geos = meshes.map((o) => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      if (!material.map) g.deleteAttribute('uv');
+      return g.applyMatrix4(_m.multiplyMatrices(_inv, o.matrixWorld));
+    });
+    const merged = mergeGeometries(geos);
+    if (!merged) continue;   // attribute mismatch: leave as-is
+    for (const o of meshes) o.removeFromParent();
+    root.add(new THREE.Mesh(merged, material));
+  }
+}
+/** Merge a weapon root, keeping the animated parts (arrays of Object3D) as separately merged groups. */
+function mergeWeapon(root, parts) {
+  const keep = parts.filter(Boolean);
+  mergeStatic(root, keep);
+  for (const k of keep) mergeStatic(k);
+}
+
 export function buildViewmodel(id) {
   const group = new THREE.Group();
   group.name = `vm-${id}`;
   if (id === 'sayonara') {
-    const hands = [], muzzles = [];
+    const hands = [], muzzles = [], hammers = [], drums = [];
     for (const side of [1, -1]) { // left gun shows its +X face, right gun its -X face
-      const { root, muzzle } = buildSayonaraGun(side);
+      const { root, muzzle, hammer, drum } = buildSayonaraGun(side);
+      mergeWeapon(root, [hammer, drum]); hammers.push(hammer); drums.push(drum);
       const h = new THREE.Group(); h.add(root);
       root.scale.setScalar(1.6 * HOLD.scaleK);
       h.position.set(-side * (0.31 + HOLD.dx), -0.33 + HOLD.dy, -0.6);
       h.rotation.set(0.1, -side * 0.26 * HOLD.yawK, side * 0.12);
       group.add(h); hands.push(h); muzzles.push(muzzle);
     }
-    return { group, muzzles, kind: 'gun', pivot: group, hands };
+    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums };
   }
   if (id === 'katana' || id === 'waveblade') {
-    const { root, tip } = id === 'katana' ? buildKatana() : buildWaveblade();
+    const { root, tip, base } = id === 'katana' ? buildKatana() : buildWaveblade();
+    mergeWeapon(root, []);
     const pivot = new THREE.Group(); pivot.add(root);
     // blade up-and-forward, leaning toward the centre, edge facing away
     root.scale.setScalar((id === 'katana' ? 1.3 : 1.1) * HOLD.scaleK);
     pivot.quaternion.copy(bladeHold(id === 'katana' ? 0.45 : 0.3));
     group.position.set(0.3 + HOLD.dx, -0.38 + HOLD.dy, -0.5);
     group.add(pivot);
-    return { group, muzzles: [tip], kind: 'blade', pivot };
+    return { group, muzzles: [tip], kind: 'blade', pivot, tip, base };
   }
   const b = BUILDERS[id];
   if (!b) throw new Error(`unknown viewmodel id: ${id}`);
-  const { root, muzzles } = b();
+  const built = b(), { root, muzzles } = built;
+  mergeWeapon(root, [...(built.hammers ?? []), ...(built.drums ?? []), built.pump, built.pilot]);
   const pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
   group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2]);
   pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
   group.add(pivot);
-  return { group, muzzles, kind: 'gun', pivot };
+  return { group, muzzles, kind: 'gun', pivot, hammers: built.hammers, drums: built.drums, pump: built.pump,
+    heatGeo: built.heatGeo, heatAt: built.heatAt ?? root, pilot: built.pilot, tongue: built.tongue };
 }

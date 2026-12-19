@@ -1,7 +1,7 @@
 // Renders the active boss (one THREE.Group, animated parts), hazard projectiles (moths, flasks, glaives, orbs),
 // hazard pools (ground discs) and the Bell shrine.
 import * as THREE from 'three';
-import { buildBoss, buildBell, buildGlaive, buildMoth, buildFlask, buildWyrmSegment, buildHeadOrb } from './bossMeshes.js';
+import { buildBoss, buildBell, buildGlaive, buildMoth, buildFlask, buildWyrmSegment, buildHeadOrb, bossLitMaterials } from './bossMeshes.js';
 
 const SEGS = 9;
 export const BOSS_SCALE = 1.25;   // bosses read small at 20 m; hit capsules use the same factor (bossAI)
@@ -34,8 +34,9 @@ export function makeBossRender(scene) {
     }
     return cache[id];
   }
-  function hide() { if (cur) { cur.group.visible = false; for (const g of cur.extra) g.visible = false; } cur = null; curId = null; }
+  function hide() { for (const mat of lit) mat.emissive.setRGB(0, 0, 0); if (cur) { cur.group.visible = false; for (const g of cur.extra) g.visible = false; } cur = null; curId = null; }
 
+  const lit = bossLitMaterials(), flashC = new THREE.Color(), enrage = new THREE.Color(0xff2040), hitC = new THREE.Color(1, 0.95, 0.9);
   let t = 0;
   return {
     prewarm(ids) { for (const id of ids) get(id); },
@@ -54,6 +55,12 @@ export function makeBossRender(scene) {
         if (id === 'choir') { g.position.set(boss.cx, m.y - boss.cfg.hover, boss.cz); g.rotation.y = 0; }
         else { g.position.set(m.x, m.y - (1 - dk) * 2, m.z); g.rotation.y = m.yaw; }
         const ph2 = boss.phase === 2, mv = boss.move, k = boss.mt;
+        // hit flash (white) + phase-2 ember pulse (red) on the shared lit materials
+        flashC.setRGB(0, 0, 0);
+        if (ph2) flashC.copy(enrage).multiplyScalar(0.08 + 0.06 * Math.sin(t * 5));
+        if (m.hitFlash > 0) flashC.lerp(hitC, Math.min(1, m.hitFlash) * 0.35);
+        if (dead) flashC.setRGB(1, 0.8, 0.6).multiplyScalar(1 - dk);
+        for (const mat of lit) mat.emissive.copy(flashC);
         // part animation (all optional; models may omit parts)
         const wob = Math.sin(t * 2);
         if (P.body) P.body.position.y = Math.sin(t * 1.6) * 0.06;

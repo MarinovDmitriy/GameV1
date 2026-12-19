@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { makeWorld } from './collision.js';
-import { floorTexture, masonryTexture, frescoTexture } from './textures.js';
+import { floorMaps, masonryMaps, frescoTexture } from './textures.js';
 import { buildDecor } from './decor.js';
 
 export const ARENA = { half: 60, wallH: 26, wallT: 2 };
@@ -13,15 +13,19 @@ export function buildArena(scene, seed = 1337) {
   const colliders = [], torchSpots = [], occupied = [], candleSpots = [];
   const H = ARENA.half, WH = ARENA.wallH;
 
-  const tex = { floor: floorTexture(), mason: masonryTexture(), fresco: frescoTexture() };
-  tex.floor.repeat.set(H / 4, H / 4);
-  const matStone = (rep = 1, tint = 0xffffff) => { const t = tex.mason.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); return new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.92, metalness: 0.02, flatShading: true }); };
+  const tex = { floor: floorMaps(), mason: masonryMaps(), fresco: frescoTexture() };
+  for (const t of Object.values(tex.floor)) t.repeat.set(H / 4, H / 4);
+  // albedo + normal + roughness share one repeat; clones share the canvas source (one GPU upload each)
+  const matStone = (rep = 1, tint = 0xffffff) => {
+    const m = {}; for (const [k, t0] of Object.entries(tex.mason)) { const t = t0.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); m[k] = t; }
+    return new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, normalScale: new THREE.Vector2(1, 1), roughnessMap: m.roughnessMap, color: tint, roughness: 1, metalness: 0.02, flatShading: true });
+  };
   const mStone = matStone(1), mDark = new THREE.MeshStandardMaterial({ color: 0x3a3542, roughness: 0.95, flatShading: true });
   const mSlab = matStone(0.5, 0xb8b0c4);
   const mBeam = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 1, flatShading: true });
 
   // ---- floor
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshStandardMaterial({ map: tex.floor, color: 0xd8d6e6, roughness: 0.82, metalness: 0.05 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshStandardMaterial({ map: tex.floor.map, normalMap: tex.floor.normalMap, roughnessMap: tex.floor.roughnessMap, color: 0xd8d6e6, roughness: 1, metalness: 0.05 }));
   floor.rotation.x = -Math.PI / 2; floor.name = 'floor'; scene.add(floor);
 
   // ---- walls (4 boxes) with world-space UVs

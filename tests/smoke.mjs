@@ -50,7 +50,12 @@ await page.evaluate(() => window.__btn(0, false)); await page.waitForTimeout(900
 s = await P(); check(maxY > 0.6 && s.g, `jump failed maxY=${maxY.toFixed(2)} ground=${s.g}`);
 
 const zd = s.z;
-await page.evaluate(() => window.__seq(4, [[0, true], [110, false], [200, true], [310, false]]));
+// double tap L1; a slow software-rendered frame (>110 ms) can swallow a tap, so retry (the game itself polls every frame)
+for (let k = 0; k < 4; k++) {
+  await page.evaluate(() => window.__seq(4, [[0, true], [110, false], [200, true], [310, false]]));
+  if ((await P()).ch === 0) break;
+  await page.waitForTimeout(400);
+}
 s = await P(); check(zd - s.z > 5, `dash failed dz=${(zd - s.z).toFixed(2)}`); check(s.ch === 0, 'dash charge not used');
 
 await axes([0, 0, 1, 0]); await page.waitForTimeout(400); await axes([0, 0, 0, 0]);
@@ -82,6 +87,7 @@ await page.evaluate(() => document.querySelectorAll('#menu-pause .item')[3].clic
 await page.evaluate(() => document.querySelectorAll('#menu-trials .item')[1].click()); await page.waitForTimeout(500);
 const tr = await page.evaluate(() => ({ st: window.__SAYO.fsm.state, boss: window.__SAYO.bell.boss?.def.id, phase: window.__SAYO.bell.phase }));
 check(tr.st === 'playing' && tr.boss === 'bishop' && tr.phase === 'tolling', 'trials summon failed: ' + JSON.stringify(tr));
+await page.evaluate(() => { const G = window.__SAYO; G.startRun(); G.setGod(true); G.director.credits = -1e12; G.input.state.mode = 'gamepad'; }); await page.waitForTimeout(300);   // clean arena for the scenic shots
 
 
 // Scenic shots for visual review + render budget (full size)

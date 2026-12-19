@@ -10,7 +10,7 @@ export function makeMobRender(scene) {
   // Readability on dark stone: cool fresnel rim so silhouettes pop at any distance (one shader line, no extra pass)
   bodyMat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
-      'float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);\n outgoingLight += vec3(0.62, 0.52, 0.85) * rim * 1.1 + diffuseColor.rgb * 0.08;\n#include <opaque_fragment>');
+      'float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);\n outgoingLight += vec3(0.62, 0.52, 0.85) * rim * 0.8 + diffuseColor.rgb * 0.08;\n#include <opaque_fragment>');
   };
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const sets = {};
