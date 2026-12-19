@@ -56,7 +56,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.10.1 — fixes';
+const VERSION = '0.10.2 — recoil';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)

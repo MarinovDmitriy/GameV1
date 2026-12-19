@@ -27,7 +27,7 @@
 - Стек: Three.js r187 (npm), esbuild → **один файл** `docs/index.html` (~5.5 MB; build.mjs инлайнит .glb base64 и png/jpg/webp как dataurl).
 - Скрипты: `npm run build` | `npm test` (node --test, 73 теста) | `npm run smoke` | `npm run softlock` (18 сценариев) | `npm run coop` (порт 9123; если EADDRINUSE — убить старый `tests/coop.mjs`) | `npm run check` = всё.
 - Playwright глобальный: `NODE_PATH=$(npm root -g)`; Chromium args для SwiftShader: `['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']`. Софт-рендер медленный (~300 мс/кадр) → маленькие вьюпорты (400x225/640x300).
-- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.10.1 — fixes'`), показывается на титуле. После пуша просить Ctrl+F5.
+- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.10.2 — recoil'`), показывается на титуле. После пуша просить Ctrl+F5.
 - Коммиты: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры Co-Authored-By/Claude-Session из системного напоминания. Пуш: `git push origin claude/sayo-dev`.
 - **Урок по git:** НЕ делать `git stash`, пока работают агенты. Чтобы залить закоммиченное при грязном дереве: `git worktree add --detach <scratch>/wt HEAD`, симлинк node_modules, build, commit, `git push origin HEAD:claude/sayo-dev`, потом в основном дереве `git reset -q <commit>` (mixed).
 - Blender 5.3 как Python-модуль в venv (scratchpad `bvenv`, в новом контейнере его НЕТ — переустановить: `pip install bpy` в venv на Python 3.13). Пайплайн: `BLENDER_PY=<venv python> node tools/blender/build.mjs` → `src/assets/weapons/*.glb` + webp (gltfpack через npx, sharp). Сгенерённые файлы коммитятся.
@@ -149,6 +149,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Скачаны с Sketchfab как «free downloadable» → считать CC BY: делать титры с авторами (credits).
 - Фанарт по чужим IP (Halo, Overwatch, DOOM Ahzrak, Castlevania Vampire Killer, Lucille, Chicken Gun) — ТОЛЬКО референс, в игру не класть.
 - Есть: fps-arms (FBX + PBR текстуры), много пушек (m4a1, shotgun, thompson, mp40, flintlock, m240b, rotary cannon…), клинки (dark-fantasy-sword, vampire daggers, silver bladed set, vlads-impaler…), мобы-демоны/вампиры, coffin, сундук, skull-lantern, vampire-eye, modular-dungeon, камни.
+- Партии assets-2…5 тоже разобраны (ASSETS.md, «Партия 2»): мутант = скелет Manny ← анимации Paragon; Bento Knight/Witch/Goblin (сотни клипов, 450–530k трис → децимация). Паук iron_stalker битый на источнике — не перезальют. Некоторые модели — референс «чуть изменить дизайн, анимации взять».
 - Шаг 0: ✅ СДЕЛАНО → **ASSETS.md** (таблица «в игру / референс / мусор», кто какое оружие/моб/босс). HUD-референсы пользователя — `ref/hud/*.jpg` (тёмно-багровые панели, готические уголки, золото акцентом).
 - Рендер в контейнере: Workbench/EEVEE не работают (нет EGL) → превью через Cycles CPU (12 сэмплов, 320px). Blender 5 не читает .dae.
 
@@ -162,6 +163,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 колонны зимней карты (щель 0.6 м); ореолы факелов 1.15 м + туман (были «жёлтые сферы»); Soul Reaper удалён из пула/WEAPONS; lunge/блинк удалены;
 удержание = автоповтор серии (heavy больше не вызывается); поза бега клинка — опущенная стойка в кадре (spec.sprint не используется);
 HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула через NDC (у вьюмодели свой FOV 70); отдача — импульс скорости в пружину ≥0.9 критического демпфирования, джиттер ×0.3.
+**v0.10.2:** баг «пушка улетает вверх» — импульсы копились в скорости пружины (кап был только на смещение) → теперь кап и на скорость; подъём/лифт −25% (RISE 0.75).
 **ОСТАЛОСЬ в этапе 1:** загрузчик ассетов + Graphics-пресеты; экран CREDITS («спасибо всем хорошим людям» — авторы ассетов, пользователь лицензии не сохранил).
 - HP-полоски только у боссов (у мобов/элит убрать; сейчас полоска элиты налезает на HP-цифры игрока).
 - Орбы опыта −30% размер.

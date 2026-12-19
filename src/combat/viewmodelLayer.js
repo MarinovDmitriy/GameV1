@@ -237,12 +237,16 @@ export function makeViewmodelLayer() {
   function kick(h, w) {
     const f = feel, p = rp[h], v = rv[h], j = (Math.random() - 0.5) * 2, om = Math.sqrt(f.k);
     const rateK = Math.min(1, 6 / Math.max(1, w?.rate ?? 4));  // fast guns: less per-shot displacement
-    const imp = (i, amt, cap) => { if (p[i] >= cap) return; v[i] += amt * om * E; };
+    // v0.11.1: impulses used to stack in VELOCITY during fast fire (only displacement was capped) → the gun flew up.
+    // Now velocity is capped too: from any state the spring can never overshoot `cap`. Rise/lift −25%.
+    const imp = (i, amt, cap) => { const vmax = Math.max(0, cap - p[i]) * om * E; v[i] = Math.min(Math.max(v[i], 0) + amt * om * E, vmax); };
+    const RISE = 0.75;
     imp(0, f.kick, f.kick * 2.2);
-    imp(1, f.up, f.up * 2.2);
-    imp(2, f.rise * (0.9 + Math.random() * 0.2), f.rise * (1.6 + rateK));
-    v[3] += (f.roll * 0.5 * (cur.hands ? (h === 0 ? -1 : 1) : 1) + f.jit * 0.3 * j) * om * E;
-    v[4] += f.jit * 0.3 * (Math.random() - 0.5) * 2 * om * E;
+    imp(1, f.up * RISE, f.up * RISE * 2.0);
+    imp(2, f.rise * RISE * (0.9 + Math.random() * 0.2), f.rise * RISE * (1.4 + rateK));
+    const lim = (x, m) => Math.max(-m, Math.min(m, x));
+    v[3] = lim(v[3] + (f.roll * 0.5 * (cur.hands ? (h === 0 ? -1 : 1) : 1) + f.jit * 0.3 * j) * om * E, (f.roll + f.jit) * om * E);
+    v[4] = lim(v[4] + f.jit * 0.3 * (Math.random() - 0.5) * 2 * om * E, f.jit * om * E);
   }
   function stepSprings(dt) {
     const k = feel.k, c = Math.max(feel.c, 1.8 * Math.sqrt(k));   // ≥0.9 of critical damping: no bounce
