@@ -28,6 +28,7 @@ import { NET_ERRORS } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
+import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
 import { makeSpinUi } from './ui/spinUi.js';
 import { makeInventoryUi } from './ui/inventoryUi.js';
@@ -55,7 +56,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.9.0 — worlds';
+const VERSION = '0.10.0 — blades';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -466,8 +467,12 @@ const skillFx = {
   sandeOff() {},
 };
 const eyePos = { x: 0, y: 0, z: 0 };
+// Blade style II: melee animation events, hit feedback, lifesteal wisps, hitstop clock
+Object.assign(combatFx, makeMeleeWorldFx({ fx, vm, hud, getPlayer: () => player, eye: eyePos,
+  project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 }; } }));
+let hitstopK = 1;
 const combatCtx = {
-  get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx, get groundY() { return player.y; },
+  get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx, get groundY() { return player.y; }, get player() { return player; },
   get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
   // blade lunge: a short charge-free dash toward (dx,dz); blink adds i-frames (Katana Iaido)
   lunge: (dx, dz, dist, blink) => { const L = Math.hypot(dx, dz) || 1, d = player.dash; if (dist <= 0.2 || d.t > 0) return; d.dx = dx / L; d.dz = dz / L; d.dy = 0; d.t = dist / (PLAYER.dash.dist / PLAYER.dash.time); if (blink) d.iframes = Math.max(d.iframes, 0.3); },
@@ -772,7 +777,7 @@ function checkWipe() {
   if (!coop.isHost || !coop.localDead) return;
   if (!coop.remote.present || !coop.remote.alive) { coop.send('over', 1); fsm.go(S.GAMEOVER); }
 }
-const applyScale = () => { loop.worldScale = Math.min(localScale, coop.active ? coop.remoteScale : 1); };
+const applyScale = () => { loop.worldScale = Math.min(localScale, coop.active ? coop.remoteScale : 1) * hitstopK; };
 // Trials: summon a given boss (index) or the next one (null) right in front of the player, via the real Bell flow.
 function summonBoss(index) {
   if (coop.isClient) { hud.banner('HOST ONLY', 'ONLY THE HOST CAN SUMMON', 2); return; }
@@ -965,6 +970,7 @@ let simTime = 0;
 const loop = makeLoop({
   update(dt, wdt) {
     input.poll(dt);
+    { const k = coop.active || !fsm.simulating ? 1 : combatFx.hitstopTick(dt); if (k !== hitstopK) { hitstopK = k; applyScale(); } }   // blade hitstop (local only)
     if (coop.active) coop.setBusy(invUi.open || fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
     const inp = input.state, pad = input.getPad();
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
@@ -1007,7 +1013,7 @@ const loop = makeLoop({
     }
   },
   render(dt) {
-    if (fsm.state !== S.TITLE || titleReady) rig.update(player, dt);
+    if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);

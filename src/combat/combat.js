@@ -143,6 +143,7 @@ function tickMelee(cb, dt, input, ctx, w) {
   const { run } = ctx, P = ctx.player, H = MELEE.heavy;
   const fire = !!input.fire, pressed = fire && !cb.fireHeld;
   cb.fireHeld = fire;
+  if (cb.charge !== cb.chargeSent) { cb.chargeSent = cb.charge; ctx.fx?.charge?.(cb.charge); }   // viewmodel charge pose (1 tick late)
   if (P) {   // dash tracking (real dashes only: lunges reuse dash.t but never change dash.id)
     const d = P.dash;
     if (d && d.t > 0 && d.id !== undefined && d.id !== cb.dashId) { cb.dashId = d.id; cb.dashX0 = P.x; cb.dashZ0 = P.z; cb.dashLive = true; cb.dashUsed = false; }

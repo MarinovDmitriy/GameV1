@@ -252,7 +252,7 @@ function drawRunes(g, x0, y0, w, h, seed) {
 }
 
 let ENV = null;
-function envTex() {
+export function envTex() {
   if (!HAS_DOM) return null;
   if (!ENV) { ENV = tx('env'); ENV.mapping = THREE.EquirectangularReflectionMapping; ENV.wrapS = ENV.wrapT = THREE.ClampToEdgeWrapping; }
   return ENV;
@@ -1353,6 +1353,37 @@ function mergeWeapon(root, parts) {
   const keep = parts.filter(Boolean);
   mergeStatic(root, keep);
   for (const k of keep) mergeStatic(k, keep.filter((o) => o !== k));
+}
+
+/**
+ * Viewmodel from a parsed Blender GLB (see vmGlb.js): same hold poses, muzzles and animated-part hooks as the
+ * procedural builders, plus `glb` ({ set: material set with update(t, heat), triggers, mag, magY }).
+ */
+export function buildGlbViewmodel(id, tpl) {
+  const group = new THREE.Group();
+  group.name = `vm-${id}`;
+  const node = (root, n) => root.getObjectByName(n);
+  if (id === 'sayonara') {
+    const hands = [], muzzles = [], hammers = [], drums = [], triggers = [];
+    for (const side of [1, -1]) {   // same placement as the procedural pair (left gun shows its +X face)
+      const root = tpl.scene.clone(true);
+      hammers.push(node(root, 'hammer')); drums.push(node(root, 'cylinder')); triggers.push(node(root, 'trigger')); muzzles.push(node(root, 'muzzle'));
+      const h = new THREE.Group(); h.add(root);
+      root.scale.setScalar(1.6 * HOLD.scaleK);
+      h.position.set(-side * (0.31 + HOLD.dx), -0.33 + HOLD.dy, -0.6);
+      h.rotation.set(0.1, -side * 0.26 * HOLD.yawK, side * 0.12);
+      group.add(h); hands.push(h);
+    }
+    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, glb: { set: tpl.set, triggers } };
+  }
+  const root = tpl.scene.clone(true), pose = GUN_POSE[id];
+  const pivot = new THREE.Group(); pivot.add(root);
+  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2]);
+  pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
+  group.add(pivot);
+  const mag = node(root, 'mag');
+  return { group, muzzles: [node(root, 'muzzle')], kind: 'gun', pivot, bolts: [node(root, 'bolt')], boltTravel: 0.03, eject: node(root, 'eject'),
+    glb: { set: tpl.set, triggers: [node(root, 'trigger')], mag, magY: mag?.position.y ?? 0 } };
 }
 
 export function buildViewmodel(id) {

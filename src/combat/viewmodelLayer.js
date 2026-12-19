@@ -7,7 +7,9 @@
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell or blade trail). No per-frame allocations.
 import * as THREE from 'three';
-import { buildViewmodel, mat } from './viewmodels.js';
+import { buildViewmodel, buildGlbViewmodel, mat, envTex } from './viewmodels.js';
+import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
+import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
 
 // kick = push back (z), rise = barrel pitch up (rad), up = lift (y), roll = rad (sign alternates/random),
 // jit = random yaw/roll jitter, k/c = spring stiffness/damping (lower k = heavier, slower recovery),
@@ -15,12 +17,12 @@ import { buildViewmodel, mat } from './viewmodels.js';
 // heat per shot, mass: idle/bob/sway weight (1 = pistol), casing: ejected casing scale (0 = none).
 const FEEL = {
   sayo:     { kick: 0.07,  rise: 0.2,   up: 0.014, roll: 0.06, jit: 0.01,  k: 150, c: 14, flash: 0xff2a36, burst: 0xff5a40, size: 0.2,  stretch: 1.7, light: 0.9, heat: 0, mass: 0.8 },
-  sayonara: { kick: 0.08,  rise: 0.24,  up: 0.016, roll: 0.08, jit: 0.01,  k: 170, c: 15, flash: 0xff2030, burst: 0xffc050, size: 0.24, stretch: 1.8, light: 0.8, heat: 0, mass: 0.9 },
+  sayonara: { kick: 0.08,  rise: 0.24,  up: 0.016, roll: 0.08, jit: 0.01,  k: 170, c: 15, flash: 0xff2030, burst: 0xffc050, size: 0.24, stretch: 1.8, light: 0.8, heat: 0.07, mass: 0.9 },
   shotgun:  { kick: 0.13,  rise: 0.36,  up: 0.022, roll: 0.07, jit: 0.02,  k: 95,  c: 11, flash: 0xff7a1e, burst: 0xffb050, size: 0.36, stretch: 1.35, light: 2.2, heat: 0, mass: 1.5, casing: 1.3 },
   smg:      { kick: 0.02,  rise: 0.035, up: 0.004, roll: 0.0,  jit: 0.035, k: 320, c: 24, flash: 0xffa040, burst: 0xffd080, size: 0.14, stretch: 1.6, light: 0.45, heat: 0.05, mass: 1.1, casing: 0.6 },
   rifle:    { kick: 0.034, rise: 0.08,  up: 0.006, roll: 0.02, jit: 0.015, k: 240, c: 21, flash: 0xdfeeff, burst: 0x9fd8ff, size: 0.17, stretch: 2.2, light: 0.55, heat: 0, mass: 1.3, casing: 0.75 },
   skullmg:  { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.04,  k: 290, c: 23, flash: 0xc070ff, burst: 0x8a3cff, size: 0.2,  stretch: 1.7, light: 0.55, heat: 0.045, mass: 1.6, casing: 0.8 },
-  victoria: { kick: 0.03,  rise: 0.09,  up: 0.006, roll: 0.035, jit: 0.012, k: 190, c: 17, flash: 0xffb048, burst: 0xff3040, size: 0.22, stretch: 2.0, light: 0.8, heat: 0, mass: 1.4, casing: 0.75 },
+  victoria: { kick: 0.03,  rise: 0.09,  up: 0.006, roll: 0.035, jit: 0.012, k: 190, c: 17, flash: 0xffb048, burst: 0xff3040, size: 0.22, stretch: 2.0, light: 0.8, heat: 0.035, mass: 1.4, casing: 0.75 },
   flamer:   { kick: 0.006, rise: 0.008, up: 0.002, roll: 0.0,  jit: 0.02,  k: 320, c: 22, flash: 0, size: 0, stretch: 1, light: 0, heat: 0.06, mass: 1.5 },
   crossbow: { kick: 0.05,  rise: 0.1,   up: 0.01,  roll: 0.03, jit: 0.01,  k: 170, c: 15, flash: 0, size: 0.12, stretch: 1, light: 0, heat: 0, mass: 1.2 },
   censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0x9fe0ff, burst: 0xe8f8ff, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
@@ -37,6 +39,8 @@ const TRAIL_N = 20;            // blade-trail samples
 const SWING_T = 0.34;          // blade swing duration (s)
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;
+const NWISP = 28;              // muzzle smoke wisps after a burst (one Points draw)
+const INSPECT_T = { victoria: 1.35, sayonara: 1.25 };   // first-draw-per-run flourish (Blender viewmodels)
 
 // Muzzle-flash tongue: white-hot core at 30% width, long forward tongue (+x), short back stub and side petals.
 // Greyscale so one SpriteMaterial can be tinted per weapon.
@@ -110,6 +114,7 @@ export function makeViewmodelLayer() {
   const warm = new THREE.PointLight(0xffa048, 1.6, 3, 1.5); warm.position.set(0.55, 0.05, -0.15); scene.add(warm);
   const flashLight = new THREE.PointLight(0xffc070, 0, 0.9, 2); scene.add(flashLight);
   const root = new THREE.Group(); scene.add(root);
+  const mel = makeMeleeAnim(scene);
   const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
 
   // muzzle flash: barrel tongue + front burst (additive), smoke puff (normal blend)
@@ -143,10 +148,32 @@ export function makeViewmodelLayer() {
     transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   trail.frustumCulled = false; trail.visible = false; trail.renderOrder = 1; scene.add(trail);
   const trailRGB = new THREE.Color();
+  // smoke wisps: soft curling puffs that leave the muzzle once a burst ends (vm-scene space, one draw)
+  const wispPos = new Float32Array(NWISP * 3), wispA = new Float32Array(NWISP), wispS = new Float32Array(NWISP);
+  const wv = Array.from({ length: NWISP }, () => ({ age: 1, life: 1, vx: 0, vy: 0, vz: 0, ph: 0 }));
+  const wispGeo = new THREE.BufferGeometry();
+  wispGeo.setAttribute('position', new THREE.BufferAttribute(wispPos, 3).setUsage(THREE.DynamicDrawUsage));
+  wispGeo.setAttribute('aA', new THREE.BufferAttribute(wispA, 1).setUsage(THREE.DynamicDrawUsage));
+  wispGeo.setAttribute('aS', new THREE.BufferAttribute(wispS, 1).setUsage(THREE.DynamicDrawUsage));
+  const wispMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: hasDom ? smokeMat.map : null }, uScale: { value: 600 } },
+    vertexShader: 'attribute float aA; attribute float aS; uniform float uScale; varying float vA;\n' +
+      'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aS * uScale / -mv.z; vA = aA; }',
+    fragmentShader: 'uniform sampler2D map; varying float vA;\n' +
+      'void main() { vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(t.rgb * vec3(0.95, 0.9, 0.88), t.a * vA * 2.6); }',
+    transparent: true, depthWrite: false,
+  });
+  const wisps = new THREE.Points(wispGeo, wispMat);
+  wisps.frustumCulled = false; wisps.visible = false; wisps.renderOrder = 2; scene.add(wisps);
+  const dbs = new THREE.Vector2();
+  wisps.onBeforeRender = (r) => { r.getDrawingBufferSize(dbs); wispMat.uniforms.uScale.value = dbs.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); };
+  let wispIdx = 0;
+  const inspected = new Set();
 
   const st = { swing: 0, swingDir: 1, cycle: 0, swap: 0, lower: 0, flashF: 0, hand: 0, swayX: 0, swayY: 0, rollV: 0, t: 0,
     heat: 0, firing: 0, pump: -1, pumpDelay: 0, airK: 0, bolt: 0, boltRate: 8, smokeT: 0, ejectDelay: -1,
-    reload: 0, reloadRate: 3, charge: 1, chargeRate: 1, rotV: 0, pend: [0, 0], pendV: [0, 0] };
+    reload: 0, reloadRate: 3, charge: 1, chargeRate: 1, rotV: 0, pend: [0, 0], pendV: [0, 0],
+    insT: -1, insW: 0, insSkip: false, burst: 0, lastShot: -9, wispT: 0, wispE: 0 };
   // recoil springs: one set per hand (dual revolvers kick independently)
   const rp = [new Float32Array(NCH), new Float32Array(NCH)], rv = [new Float32Array(NCH), new Float32Array(NCH)];
   const hammerT = [0, 0], drumA = [0, 0], drumTo = [0, 0];
@@ -157,13 +184,15 @@ export function makeViewmodelLayer() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
     st.heat = 0; st.firing = 0; st.flashF = 0; st.swing = 0; st.pump = -1; st.cycle = 0; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
     st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
+    st.insT = -1; st.insW = 0; st.burst = 0; st.wispT = 0;
     flash.visible = false; burst.visible = false; trail.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
     if (cur) root.remove(cur.group);
     cur = cache[id];
     if (!cur) {
-      cur = cache[id] = buildViewmodel(id);
+      const tpl = glbTemplate(id);
+      cur = cache[id] = isMeleeId(id) ? buildMeleeViewmodel(id) : tpl ? buildGlbViewmodel(id, tpl) : buildViewmodel(id);
       cur.basePos = cur.group.position.clone(); cur.baseRot = cur.group.rotation.clone();
       if (cur.hands) { cur.handPos = cur.hands.map((h) => h.position.clone()); cur.handRot = cur.hands.map((h) => h.rotation.clone()); }
       if (cur.heatGeo) { cur.heat = new THREE.Mesh(cur.heatGeo, heatMat); cur.heat.visible = false; cur.heat.renderOrder = 1; cur.heatAt.add(cur.heat); }
@@ -180,7 +209,21 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx();
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur);
+    if (cur.glb && !inspected.has(id)) startInspect(id);
+  }
+  function startInspect(id) {
+    inspected.add(id);
+    st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
+    if (id === 'sayonara') for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
+  }
+  // Blender models replace the procedural stand-in as soon as they are parsed (a few frames after startup)
+  if (hasDom) {
+    loadWeaponGlbs(envTex(), (id) => {
+      if (!cache[id]) return;
+      delete cache[id];
+      if (curId === id) { const sw = st.swap; doEquip(id); st.swap = sw; }
+    });
   }
   function equip(id) {
     if (id === (pendingId ?? curId)) return;
@@ -272,11 +315,20 @@ export function makeViewmodelLayer() {
     g.rotation.x -= (d > 0 ? 0.35 * f : -0.15 * f) + arc * 0.35;   // forehand chops down, backhand rises
   }
 
-  return {
-    scene, camera, equip,
+  const api = {
+    scene, camera, equip, melee: mel,
     get current() { return pendingId ?? curId; },
+    /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
+    newRun() {
+      inspected.clear();
+      if (cur?.glb && pendingId == null) startInspect(curId);
+    },
     shot(weapon) {
       if (!cur || pendingId != null) return;
+      if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
+      if (st.t - st.lastShot > 0.6) st.burst = 0;
+      st.burst++; st.lastShot = st.t;
+      if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
       if (cur.kind === 'blade') {
         st.swing = 1e-6; st.swingDir = -st.swingDir;
         return;
@@ -341,7 +393,27 @@ export function makeViewmodelLayer() {
         cur.baseRot.y + st.swayX * 0.15 + Math.sin(br * 0.5 + 1) * 0.004 * idle,
         cur.baseRot.z + Math.cos(bobT) * 0.024 * bk + raiseE * 0.3 + lowerE * 0.22 + st.rollV * 0.05);
 
-      if (cur.kind === 'blade') {
+      // gentle idle sway (Blender guns: slow weight shift on top of the breathing)
+      if (cur.glb) { g.rotation.z += Math.sin(br * 0.37) * 0.012 * idle; g.position.x += Math.sin(br * 0.29 + 1) * 0.004 * idle; g.rotation.y += Math.sin(br * 0.23) * 0.006 * idle; }
+      // inspect flourish
+      let insK = -1, insW = 0;
+      if (st.insT > -1) {
+        st.insT += dt;
+        if (st.insSkip) st.insW -= dt * 9;
+        const T = INSPECT_T[curId] ?? 1.2;
+        if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
+        else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
+      }
+      if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
+        const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
+        g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt;
+        g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt;
+        const tap = Math.max(0, Math.sin(clamp01((insK - 0.6) / 0.12) * Math.PI)) * insW;
+        g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
+        if (cur.glb.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
+      }
+      if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
+      else if (cur.kind === 'blade') {
         if (st.swing > 0) { st.swing += dt / (feel.swingT ?? SWING_T); if (st.swing >= 1) st.swing = 0; }
         if (st.swing > 0) {
           // Trail: re-pose the blade at past swing times (analytic, smooth at any frame rate),
@@ -375,6 +447,11 @@ export function makeViewmodelLayer() {
             applyRecoil(hd, h);
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             if (st.cycle > 0) { const c = Math.sin((1 - st.cycle) * Math.PI); hd.rotation.z += c * 0.5 * (h ? -1 : 1); hd.rotation.x += c * 0.25; }
+            if (insK >= 0) {   // SAYONARA: gunslinger roll, right hand leads, left follows
+              const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW;
+              hd.rotation.x -= Math.PI * 2 * e * insW; hd.position.y += lift * 0.05; hd.position.z += lift * 0.04;
+              hd.rotation.z += lift * 0.35 * (h ? -1 : 1); hd.position.x += lift * 0.03 * (h ? 1 : -1);
+            }
           }
         } else {
           applyRecoil(g, 0);
@@ -392,7 +469,9 @@ export function makeViewmodelLayer() {
         if (cur.bolts) {
           st.bolt = Math.max(0, st.bolt - dt * st.boltRate);
           const b = st.bolt, k = b > 0.7 ? (1 - b) / 0.3 : b / 0.7;   // 0 -> 1 fast, 1 -> 0 slower
-          for (let i = 0; i < cur.bolts.length; i++) cur.bolts[i].position.z = cur.boltZ[i] + (cur.boltTravel ?? 0.03) * smooth(clamp01(k));
+          let rack = 0;
+          if (insK >= 0 && cur.glb) rack = (insK < 0.32 ? 0 : insK < 0.42 ? smooth((insK - 0.32) / 0.1) : insK < 0.5 ? 1 : Math.max(0, 1 - (insK - 0.5) / 0.03)) * insW;
+          for (let i = 0; i < cur.bolts.length; i++) cur.bolts[i].position.z = cur.boltZ[i] + (cur.boltTravel ?? 0.03) * Math.max(smooth(clamp01(k)), rack);
         }
         // shotgun pump: slide back and forward after each shot (+ a small tilt of the whole gun), shell out at the back stroke
         if (cur.pump) {
@@ -455,7 +534,40 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
+      if (cur.glb) {
+        cur.glb.set.update(st.t, st.heat);
+        const tr = cur.glb.triggers;
+        for (let h = 0; h < tr.length; h++) if (tr[h]) tr[h].rotation.x = -0.42 * (cur.hands ? smooth(clamp01(hammerT[h] * 1.6)) : smooth(clamp01(st.firing / 0.08)));
+      }
       updateCases(dt);
+      // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl
+      if (st.burst >= 3 && st.t - st.lastShot > 0.14 && feel.flash) { st.wispT = 1.3; st.burst = 0; }
+      if (st.wispT > 0 && cur.muzzles?.length) {
+        st.wispT -= dt; st.wispE -= dt;
+        if (st.wispE <= 0) {
+          st.wispE = 0.055;
+          g.updateMatrixWorld(true);
+          const n = cur.muzzles.length;
+          for (let m = 0; m < n; m++) {
+            const w = wv[wispIdx], o = wispIdx * 3; wispIdx = (wispIdx + 1) % NWISP;
+            cur.muzzles[m].getWorldPosition(tmp);
+            wispPos[o] = tmp.x; wispPos[o + 1] = tmp.y; wispPos[o + 2] = tmp.z;
+            w.age = 0; w.life = 1.0 + Math.random() * 0.5; w.ph = Math.random() * 6.28;
+            w.vx = (Math.random() - 0.5) * 0.02; w.vy = 0.05 + Math.random() * 0.04; w.vz = -0.01 - Math.random() * 0.02;
+          }
+        }
+      }
+      let anyW = false;
+      for (let i = 0; i < NWISP; i++) {
+        const w = wv[i], o = i * 3;
+        if (w.age >= w.life) { wispA[i] = 0; continue; }
+        w.age += dt; anyW = true;
+        const a = w.age / w.life;
+        wispPos[o] += (w.vx + Math.sin(w.age * 5 + w.ph) * 0.025) * dt; wispPos[o + 1] += w.vy * dt; wispPos[o + 2] += w.vz * dt;
+        wispS[i] = 0.012 + a * 0.05; wispA[i] = Math.sin(Math.PI * a) * 0.2 * (1 - a * 0.4);
+      }
+      wisps.visible = anyW;
+      if (anyW) { wispGeo.attributes.position.needsUpdate = true; wispGeo.attributes.aA.needsUpdate = true; wispGeo.attributes.aS.needsUpdate = true; }
 
       // muzzle flash: frame 1 full (tongue + burst), frame 2 shrunk, then gone; smoke lingers
       const mz = cur.muzzles?.[st.hand];
@@ -490,4 +602,6 @@ export function makeViewmodelLayer() {
       } else smoke.visible = false;
     },
   };
+  if (hasDom) window.__VM = { api, st, get cur() { return cur; } };   // debug / screenshot tools
+  return api;
 }
