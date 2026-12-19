@@ -8,7 +8,7 @@ mkdirSync('tests/out', { recursive: true });
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // Input checks run at 640x360: CPU SwiftShader renders 1280x720 at ~8 FPS, which drops taps between frames.
-const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const page = await browser.newPage({ viewport: { width: 400, height: 225 } });
 const errors = [], fail = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -136,7 +136,7 @@ check(!mErr.length, 'mouse page errors: ' + mErr.join(' | '));
 await mp.close();
 
 // Sandboxed viewer: getGamepads() throws SecurityError -> game must survive and stay playable on keyboard
-const sb = await browser.newPage({ viewport: { width: 900, height: 420 } });
+const sb = await browser.newPage({ viewport: { width: 640, height: 300 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
 await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
 await sb.goto('file://' + resolve('docs/index.html')); await sb.waitForTimeout(600);
