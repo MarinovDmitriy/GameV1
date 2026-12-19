@@ -101,3 +101,58 @@ NC-лицензия для некоммерческой игры «для дво
 4. **Этап 6:** клинки: Vampire_Sword, Vampiric_Sword, ornate dagger, HolyAxe, sword-deceiver, dark-fantasy-sword.
 5. **Этап 7:** modular-dungeon для рельефа.
 6. Финал: `CREDITS` в меню.
+
+---
+# Партия 2 — релизы `assets-2…5` (2026-12-19, ~2.9 ГБ)
+
+Ключевая находка: **`sk_mutant` — ровно скелет UE5 Manny** (pelvis, spine_01…05, neck_01/02, metacarpals),
+а **Paragon Animations Retargeted to Manny** (5385 FBX-клипов, 32 героя) сделаны под тот же скелет → садятся на мутанта напрямую, без ретаргета.
+Bento-персонажи используют UE4-подобные имена (spine_01…03, clavicle_l, upperarm_l) → ретаргет Paragon/Manny на них — простой маппинг имён.
+⚠ Paragon по EULA Epic — «только для Unreal Engine». Пользователь в курсе, решение — его (игра для двоих, не продаётся).
+
+## Мобы / боссы
+| # | ассет | трисы | риг / анимации | вердикт | зачем |
+|---|---|---|---|---|---|
+| 19 | **sk_mutant** + mutant_textures (3 скина) | 12k | 88 костей = Manny, анимаций нет | ✅✅ | Основной гуманоид-моб: **ghoul** (скин 1), **juggernaut** (крупный, скин 2), **champion/элиты** (скин 3). Анимации — Paragon (Khaimera/Grux/Revenant: Jog, Melee attacks, Death_A/B, HitReact). Децимация → ~4k для орды, полный — для элит. |
+| — | **Paragon anims → Manny** | — | 5385 клипов | ✅ | Библиотека анимаций для мутанта и (через маппинг) Bento. Брать: Khaimera (звериные атаки/прыжки), Grux (тяжёлые удары → juggernaut), Revenant/Wraith (стрелки/маги), Kallari/Shinbi-подобные — быстрые. ~5–15 клипов на моба, не тащить всё. |
+| 04 | **Bento Knight** | 533k (тело 343k) | 70 костей, 313 клипов (km_attack_combo/overhead/slash/thrust, block, parry, death fwd/back, walk/run/sprint, hit react) | 🔧 децимация ×30–60 | **shieldbearer / warden**, босс **The Iron Penitent**. Длинный меч в комплекте. Текстуры 4K → 1K. |
+| 05 | **Bento Witch** | 441k | 78 костей, 667 клипов (cast_bolt, cast_beam_hold, circle_summon, ground_slam, shield_ward, levitate, 7 смертей…) | 🔧 децимация | **acolyte** (cast_bolt / beam_hold = наш луч с прицелом!) и **priest** (fling = колбы, circle_summon). Босс **The Choir**-ведьма. |
+| 03 | **Bento Goblin** | 480k | 78 костей, 282 клипа (leap_attack, stab_frenzy, roar, spear) | 🔧 децимация | **imp** (стаи, leap_attack), копейщик. |
+| 12 | Idle.fbx — крылатый жнец с косой | 21k | 160 костей (Bip001), 1 клип idle | 🔧 | Готовый вид босса **Herald of the Last Bell** / The Unlit King. Анимации атак — свои (процедурные/ключи в Blender). |
+| 14 | **Iron Stalker** (мех-паук со скорпионьим хвостом) | 322k, 97 мешей | 297 костей, IdleBreathing | 🔧 тяжело | Босс **Ossuary Wyrm**-замена / элита-паук. Ходьбу делать процедурно (IK ног). Архив был обрезан — FBX и 10 из 14 текстур спасены. |
+| 22-23 | Tomb Soul (призрак) | ? | 131 кость, Crawl + Idle | ✅ | Ползущий призрак → **wraith**/ползун. Меш — `TombSoul-TPose.glb`. |
+| 02 | Arachnid Alien Head (lite) | 28k | 36 костей, 9 FBX-анимаций (walk 4 стороны, attack, jump, dead, hit) | 🔧 ретекстур | Голова-паук → мелкий ползун/**imp**-вариант. Перекрасить в плоть/кость, иначе сай-фай. |
+| 09-10 | Free Zombies v0.98 (10 вариантов ♂♀) | ~2k | 31 кость (bip), 10 клипов (walk, run, attack L/R, idle…) | 👁/🔧 | Технически идеальны для орды (2k трис), но стиль «офисный зомби». Как запасной лоу-поли-слой/LOD. |
+
+## Оружие / вьюмодель
+| # | ассет | вердикт | зачем |
+|---|---|---|---|
+| 16 | m4_animations (FPS-руки + M4: Draw, Fire, Holster, Reload, Reload_Empty) | ✅ | **Готовые FPS-анимации рук** (43 кости) — база для вьюмодели в стиле Apex: доставание/убирание/выстрел. M4 выкинуть, руки+клипы оставить/ретаргетнуть на fps-arms. |
+| — | Modern Gun Shooting Mocap Pack | 👁 | Мокап от третьего лица — для кооп-аватара (напарник с пушкой), не для вьюмодели. |
+| 20 | Solitude Ember (молот-«движок», анимация Ember_Drive) | 🔧 | Чёрно-золотой механический молот → альтернатива **Gravemaul** (анимация поршня = финишер SUNDER). |
+
+## Карты / декор
+Пользователь: карты будут **больше 80 м** (этап 7 — переделка карт). Сканы по 1–2M трис — только после децимации + запекания, коллизия — простые прокси.
+| # | ассет | трисы | вердикт | зачем |
+|---|---|---|---|---|
+| 17 | **old church interior** (.blend) | 545k | ✅✅ | Готический интерьер с витражами — эталон стиля для Monastery/Cathedral. Разобрать на модули (окна, арки, своды). |
+| 21 | **St Pancras crypt** (скан) | 1.96M | 🔧 | Склеп с колоннами и арками → карта «Crypt» / Drowned Ossuary. Децимация + бейк. |
+| 13 | **Inquisitor's throne room** | 522k, 47 текстур | ✅ | Трон, хоругви, жаровни → **арена босса** / декор. |
+| 15 | Lincoln's Inn great hall (скан) | 981k | 🔧 | Большой зал с деревянной крышей → новая карта / Monastery. |
+| 08 | Genbaku dome ruins | 348k | 🔧 | Руины без крыши → открытая карта-руины. |
+| 11 | Hintze Hall (музей, скан) | 2M | 👁 | Архитектура музея — референс, не стиль (викторианский музей). |
+| 18 | postwar city exterior | 295k | 🗑 | Не стиль (и превью пустое). |
+| 07 | **Angel statue scan** | 25k | ✅ | Статуя ангела → декор всех карт (готика идеально). |
+| 06 | Dwarf statue | 2k | ✅ | Статуя воина на постаменте → декор/колонны зала. |
+| 01 | English oak set (3 дерева) | 28k | ✅ | Мёртвые/тёмные дубы → внешние карты, кладбище. |
+| — | free_texture.zip | — | ❓ | 3 текстуры, не разобраны. |
+
+## Итог: кто кем становится (план)
+- **ghoul / juggernaut / champion** — mutant (3 скина) + Paragon (Khaimera/Grux).
+- **imp** — Bento Goblin (leap_attack, stab_frenzy) или Arachnid head.
+- **acolyte / priest** — Bento Witch (cast_bolt, beam_hold, fling, circle_summon).
+- **shieldbearer / warden** — Bento Knight (block, parry, combo).
+- **wraith** — Tomb Soul (crawl) / DOE Ghost (партия 1).
+- **Боссы**: Iron Penitent = Knight, Carrion Matriarch = Blight Queen (п.1), Herald = крылатый жнец, Wyrm-замена = Iron Stalker, Choir = Witch.
+- **Вьюмодель** — fps-arms (п.1) + клипы m4_animations.
+- **Карты** — old church + crypt + throne room + modular dungeon (п.1) + статуи/дубы.
