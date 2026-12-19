@@ -29,7 +29,8 @@ const CSS = `
 #hud .bar .seg{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(0,0,0,.55) 14px 16px)}
 #hud .xp{height:4px;background:rgba(46,230,214,.12);border:1px solid rgba(46,230,214,.35);position:relative;width:calc(100% - 9px)}
 #hud .xp .f{height:100%;width:0;background:linear-gradient(90deg,#14a8a0,#2ee6d6);box-shadow:0 0 8px #2ee6d6}
-#hud .slots{position:absolute;left:50%;bottom:22px;transform:translateX(-62%);display:flex;gap:clamp(4px,.8vw,10px);align-items:flex-end}
+#hud .dock{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:clamp(10px,1.8vw,26px);align-items:flex-end}
+#hud .slots{display:flex;gap:clamp(4px,.8vw,10px);align-items:flex-end}
 #hud .sl{min-width:clamp(64px,9.5vw,118px);padding:clamp(3px,.8vh,6px) clamp(6px,1vw,12px) clamp(4px,1vh,8px);background:rgba(10,8,14,.6);border:1px solid rgba(255,255,255,.15);transform:skewX(-14deg);opacity:.55}
 #hud .sl.on{opacity:1;border-color:#e23a44;box-shadow:inset 0 -3px 0 #e23a44,0 0 14px rgba(226,58,68,.35)}
 #hud .sl.empty{opacity:.25}
@@ -37,7 +38,7 @@ const CSS = `
 #hud .sl .w{font-size:clamp(10px,1.15vw,14px);letter-spacing:.14em;transform:skewX(14deg);white-space:nowrap}
 #hud .sl .ramp{height:3px;margin-top:5px;background:rgba(255,255,255,.12)}
 #hud .sl .ramp i{display:block;height:100%;width:0;background:#ffb02e;box-shadow:0 0 6px #ffb02e}
-#hud .skills{position:absolute;right:clamp(10px,2.6vw,34px);bottom:clamp(14px,3.5vh,30px);display:flex;gap:clamp(5px,.8vw,10px)}
+#hud .skills{display:flex;gap:clamp(5px,.8vw,10px)}
 #hud .sk{width:clamp(40px,4.2vw,58px);height:clamp(40px,4.2vw,58px);border:1px solid rgba(255,255,255,.25);background:rgba(10,8,14,.55);position:relative;transform:skewX(-8deg);overflow:hidden}
 #hud .sk .fill{position:absolute;left:0;right:0;bottom:0;background:rgba(226,58,68,.35)}
 #hud .sk .lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font-size:clamp(9px,.85vw,11px);letter-spacing:.1em;transform:skewX(8deg)}
@@ -95,8 +96,8 @@ export function makeHud(root) {
   <div class="kills"></div>
   <div class="diff"><div class="time">00:00</div><div class="lab">DUSK</div><div class="track">${LABELS.map(() => '<i></i>').join('')}</div><div class="sub"></div></div>
   <div class="hp"><div class="lvp"><span class="lv">1</span><small>LV</small></div><div class="col"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
-  <div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
-  <div class="skills">${['dash', 'wave', 'sande', 'relic'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE', relic: 'RELIC' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div>
+  <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
+  <div class="skills">${['dash', 'wave', 'sande', 'relic'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE', relic: 'RELIC' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
   <div class="boss"><div class="bn"></div><div class="bs"></div><div class="bb"><u></u><i></i><b></b></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
