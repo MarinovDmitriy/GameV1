@@ -149,7 +149,8 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Скачаны с Sketchfab как «free downloadable» → считать CC BY: делать титры с авторами (credits).
 - Фанарт по чужим IP (Halo, Overwatch, DOOM Ahzrak, Castlevania Vampire Killer, Lucille, Chicken Gun) — ТОЛЬКО референс, в игру не класть.
 - Есть: fps-arms (FBX + PBR текстуры), много пушек (m4a1, shotgun, thompson, mp40, flintlock, m240b, rotary cannon…), клинки (dark-fantasy-sword, vampire daggers, silver bladed set, vlads-impaler…), мобы-демоны/вампиры, coffin, сундук, skull-lantern, vampire-eye, modular-dungeon, камни.
-- Шаг 0: разобрать всё → таблица «в игру / референс / мусор» + пара превью.
+- Шаг 0: ✅ СДЕЛАНО → **ASSETS.md** (таблица «в игру / референс / мусор», кто какое оружие/моб/босс). HUD-референсы пользователя — `ref/hud/*.jpg` (тёмно-багровые панели, готические уголки, золото акцентом).
+- Рендер в контейнере: Workbench/EEVEE не работают (нет EGL) → превью через Cycles CPU (12 сэмплов, 320px). Blender 5 не читает .dae.
 
 ### Сборка: загрузчик ресурсов + качество графики (в этап 1)
 - Уйти от «всё base64 в один HTML»: ассеты отдельными файлами в `docs/assets/`, загрузочный экран с прогрессом (кровавый стиль), кэш Cache API/Service Worker (качается один раз, при обновлении — только изменённое). Pages: ≤100 МБ/файл, ~1 ГБ сайт.
