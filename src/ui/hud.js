@@ -66,6 +66,20 @@ const CSS = `
 #hud .sande svg{position:absolute;right:3vw;top:16vh;width:16vh;height:16vh;opacity:.32;filter:drop-shadow(0 0 12px #5ad0ff)}
 #hud .sande .bar{position:absolute;left:50%;bottom:clamp(70px,15vh,110px);width:22vw;height:3px;transform:translateX(-50%);background:rgba(90,208,255,.2);border:none;clip-path:none;overflow:visible}
 #hud .sande .bar i{display:block;height:100%;background:#5ad0ff;box-shadow:0 0 10px #5ad0ff}
+#hud .boss{position:absolute;left:50%;top:4.5%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+#hud .boss.on{opacity:1}
+#hud .boss .bn{font-size:clamp(13px,2.6vh,20px);letter-spacing:.42em;color:#f2e6d0;text-shadow:0 0 12px rgba(255,60,70,.6),0 2px 0 #000}
+#hud .boss .bs{font-size:10px;letter-spacing:.35em;color:#c9a46a;margin-top:2px}
+#hud .boss .bb{position:relative;width:min(42vw,580px);height:11px;margin:6px auto 0;background:rgba(10,6,10,.75);border:1px solid rgba(230,190,120,.55);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+#hud .boss .bb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#7a0d1a,#e2283c);transition:width .08s}
+#hud .boss .bb u{position:absolute;left:0;top:0;bottom:0;background:#ffd0a0;opacity:.55;transition:width .6s ease-out .25s}
+#hud .boss .bb b{position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:#ffd77a;opacity:.7}
+#hud .bell{position:absolute;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.2em;color:#ffd77a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
+#hud .bell .bi{font-size:22px;line-height:1;filter:drop-shadow(0 0 6px #ffb040)}
+#hud .toll{position:absolute;left:50%;top:15%;transform:translateX(-50%);font-size:clamp(11px,2.1vh,15px);letter-spacing:.35em;color:#ffd77a;text-shadow:0 0 10px rgba(255,170,60,.7),0 2px 0 #000;opacity:0;transition:opacity .3s}
+#hud .banner{position:absolute;left:50%;top:20%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .6s;pointer-events:none}
+#hud .banner .b1{font-size:clamp(18px,4.6vh,40px);letter-spacing:.32em;color:#f2e6d0;text-shadow:0 0 24px rgba(255,40,60,.8),0 3px 0 #000}
+#hud .banner .b2{font-size:clamp(11px,2.2vh,16px);letter-spacing:.45em;color:#c9a46a;margin-top:8px}
 #hud .elite{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:12px;letter-spacing:.3em;opacity:0;transition:opacity .2s;text-align:center}
 #hud .elite .eb{width:26vw;height:5px;margin-top:5px;background:rgba(255,255,255,.12)}
 #hud .elite .eb i{display:block;height:100%}
@@ -83,7 +97,7 @@ export function makeHud(root) {
   <div class="hp"><div class="lvp"><span class="lv">1</span><small>LV</small></div><div class="col"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
   <div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
   <div class="skills">${['dash', 'wave', 'sande'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div>
-  <div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
+  <div class="boss"><div class="bn"></div><div class="bs"></div><div class="bb"><u></u><i></i><b></b></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
   root.appendChild(el);
@@ -92,6 +106,9 @@ export function makeHud(root) {
   const hpF = $('.hp .f'), hpLag = $('.hp .lag'), hpB = $('.hp .b'), hpV = $('.hp .v'), lvEl = $('.hp .lv'), xpF = $('.xp .f');
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .track i')], subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
+  const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
+  const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
+  let banT = 0, lastBoss = '';
   const eliteEl = $('.elite'), eliteName = $('.elite .en'), eliteBar = $('.elite .eb i');
   let lastPrompt = '', lastKeys = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills');
@@ -104,6 +121,7 @@ export function makeHud(root) {
     show(v) { el.classList.toggle('on', v); },
     setCrosshair(style, color, size) { $('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
+    banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     damage(m, dmg, crit) {
@@ -116,7 +134,7 @@ export function makeHud(root) {
       }
       d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
     },
-    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
       // dash
@@ -139,7 +157,23 @@ export function makeHud(root) {
       const pr = g.prompt ?? '';
       if (pr !== lastPrompt) { promptEl.textContent = pr; promptEl.classList.toggle('on', !!pr); lastPrompt = pr; }
       // nearest elite / boss bar under the timer area
-      if (g.elite) { eliteEl.style.opacity = 1; eliteName.textContent = g.elite.name; eliteName.style.color = g.elite.color; eliteBar.style.background = g.elite.color; eliteBar.style.width = `${Math.max(0, g.elite.k) * 100}%`; }
+      // boss bar (replaces the elite bar while a boss lives)
+      if (g.boss) {
+        if (g.boss.name !== lastBoss) { bossName.textContent = g.boss.name.toUpperCase(); lastBoss = g.boss.name; }
+        bossSub.textContent = g.boss.sub; bossEl.classList.add('on');
+        const w = `${Math.max(0, g.boss.k) * 100}%`; bossBar.style.width = w; bossLag.style.width = w;
+      } else { bossEl.classList.remove('on'); lastBoss = ''; }
+      // Bell marker: on screen → over the Bell; off screen → clamped to the edge
+      if (g.bell) {
+        const p = g.project(g.bell.x, g.bell.y + 7.6, g.bell.z);
+        let x = p.x, y = p.y;
+        if (!p.vis) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = p.behind ? cx - x : x - cx, dy = p.behind ? cy - y : y - cy; const k = Math.min((cx - 40) / Math.abs(dx || 1), (cy - 50) / Math.abs(dy || 1)); x = cx + dx * k; y = cy + dy * k; }
+        bellEl.style.left = `${x}px`; bellEl.style.top = `${y}px`; bellEl.style.opacity = 1; bellD.textContent = `${Math.round(g.bell.dist)} M`;
+      } else bellEl.style.opacity = 0;
+      tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
+      if (banT > 0) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
+      if (g.boss) eliteEl.style.opacity = 0;
+      else if (g.elite) { eliteEl.style.opacity = 1; eliteName.textContent = g.elite.name; eliteName.style.color = g.elite.color; eliteBar.style.background = g.elite.color; eliteBar.style.width = `${Math.max(0, g.elite.k) * 100}%`; }
       else eliteEl.style.opacity = 0;
       // hp / barrier
       const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);

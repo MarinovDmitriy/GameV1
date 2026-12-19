@@ -29,7 +29,7 @@ export const RARITY = {
   cursedChance: 0.04,             // chance that one offered slot is replaced by a Cursed card
   color: { white: '#d8d4cc', blue: '#4f8dff', purple: '#a24dff', gold: '#ffb52e', cursed: '#3fd8c8' },
 };
-export const BELL = { appearAfter: 240, holdout: 60, autoRingAfter: 720, bossHpBase: 2100, bossHpMul: 6 };
+export const BELL = { appearAfter: 300, reappear: 270, holdout: 60, autoRingAfter: 300, creditMul: 2, bossHpBase: 2100, bossHpMul: 6 };
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 8, time: 0.16, cd: 5, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },

@@ -76,13 +76,21 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 check(!(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on'))), 'controls screen did not close');
 await page.evaluate(() => window.__SAYO.fsm.go('playing'));
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; });
+// Trials menu (pause → Trials → Ring It Now) summons a boss through the real Bell flow
+await page.evaluate(() => { window.__SAYO.setGod(true); window.__SAYO.fsm.go('pause'); }); await page.waitForTimeout(350);
+await page.evaluate(() => document.querySelectorAll('#menu-pause .item')[3].click()); await page.waitForTimeout(350);
+await page.evaluate(() => document.querySelectorAll('#menu-trials .item')[1].click()); await page.waitForTimeout(500);
+const tr = await page.evaluate(() => ({ st: window.__SAYO.fsm.state, boss: window.__SAYO.bell.boss?.def.id, phase: window.__SAYO.bell.phase }));
+check(tr.st === 'playing' && tr.boss === 'bishop' && tr.phase === 'tolling', 'trials summon failed: ' + JSON.stringify(tr));
+
 
 // Scenic shots for visual review + render budget (full size)
 await page.setViewportSize({ width: 1280, height: 720 });
-const shots = [['03-center', 0, 1.65, 16, 0, 0.05], ['04-north', 0, 0, 40, 0, 0.25], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1], ['08-statues', 30, 0, 20, -Math.PI / 2, 0.1], ['09-dais', 18, 0, 18, Math.PI / 4, -0.15]];
+const shots = [['03-center', 0, 1.65, 16, 0, 0.05], ['04-north', 0, 0, 40, 0, 0.25], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1], ['08-statues', 30, 0, 20, -Math.PI / 2, 0.1], ['09-dais', 18, 0, 18, Math.PI / 4, -0.15], ['11-boss', 0, 0, 30, 0, 0.1]];
 let maxCalls = 0, maxTris = 0;
 for (const [name, x, y, z, yaw, pitch] of shots) {
   await page.evaluate(([x, y, z, yaw, pitch]) => { const p = window.__SAYO.player; Object.assign(p, { x, y: 0, z, yaw, pitch, vx: 0, vz: 0 }); }, [x, y, z, yaw, pitch]);
+  if (name === '11-boss') { await page.evaluate(() => { window.__SAYO.summonBoss(9); window.__SAYO.bell.boss.cd = 99; }); await page.waitForTimeout(1800); }
   await page.waitForTimeout(700);
   const i = await page.evaluate(() => window.__SAYO.renderer.info.render);
   maxCalls = Math.max(maxCalls, i.calls); maxTris = Math.max(maxTris, i.triangles);

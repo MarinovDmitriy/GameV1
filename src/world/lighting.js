@@ -8,7 +8,7 @@ const LIGHTS = 4;
 export function buildLighting(scene, torchSpots, candleSpots = []) {
   scene.background = new THREE.Color(0x0d0b12);
   scene.fog = new THREE.FogExp2(0x15111c, 0.012);              // violet haze: silhouettes stay readable
-  scene.add(new THREE.HemisphereLight(0x8a80b0, 0x2a2018, 1.5));
+  const hemi = new THREE.HemisphereLight(0x8a80b0, 0x2a2018, 1.5); scene.add(hemi);
   const moon = new THREE.DirectionalLight(0x9aa4d8, 0.9); moon.position.set(-25, 50, 15); scene.add(moon);   // cold key → facet shading
   const fill = new THREE.DirectionalLight(0x6a3a2a, 0.35); fill.position.set(30, 10, -20); scene.add(fill);
 
@@ -37,9 +37,14 @@ export function buildLighting(scene, torchSpots, candleSpots = []) {
 
   // dynamic light budget
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffa048, 0, 18, 1.6); scene.add(l); return { l, spot: -1, w: 0 }; });
-  let flick = 0;
+  let flick = 0, dark = 0, darkWant = 0;   // The Unlit King douses the torches: dark → 1
   function update(dt, px, pz) {
     flick += dt;
+    dark += (darkWant - dark) * Math.min(1, dt * (darkWant > dark ? 3 : 0.8));
+    const lit = 1 - 0.9 * dark;
+    hemi.intensity = 1.5 * (1 - 0.55 * dark); moon.intensity = 0.9 * (1 - 0.5 * dark);
+    halos.material.opacity = lit; candles.material.opacity = lit; flame.visible = dark < 0.6;
+    scene.fog.density = 0.012 + 0.03 * dark;
     const order = torchSpots.map((t, i) => [i, (t.x - px) ** 2 + (t.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, LIGHTS).map((a) => a[0]);
     for (const L of lights) if (!order.includes(L.spot)) L.target = -1; else L.target = L.spot;
     for (const idx of order) if (!lights.some((L) => L.spot === idx)) { const free = lights.find((L) => L.target === -1 && L.w <= 0.02) ?? null; if (free) { free.spot = idx; free.target = idx; } }
@@ -48,9 +53,9 @@ export function buildLighting(scene, torchSpots, candleSpots = []) {
       L.w += (want - L.w) * Math.min(1, dt * 4);
       if (L.spot >= 0) { const t = torchSpots[L.spot]; L.l.position.set(t.x + t.nx * 0.6, t.y + 0.4, t.z + t.nz * 0.6); }
       const f = 1 + 0.08 * Math.sin(flick * 13 + L.spot) + 0.05 * Math.sin(flick * 29 + L.spot * 3);
-      L.l.intensity = 38 * L.w * f;
+      L.l.intensity = 38 * L.w * f * lit;
     }
     halos.material.size = 3.2 * (1 + 0.04 * Math.sin(flick * 11));
   }
-  return { update, halos };
+  return { update, halos, setDark(k) { darkWant = k; }, get dark() { return dark; } };
 }

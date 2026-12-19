@@ -55,10 +55,13 @@ Checks: 35 unit tests, smoke, play bot (skills + chest flow), `node tools/headle
 kills/level at 5/10/15/20 min within 13% of tools/sim.py (re-tuned: K=10, elites 30%, Requiem median 99 min / 9.1k kills).
 Finding: a non-dodging stationary bot dies at ~4 min, a kiting bot survives 40+ min with little damage → pressure must come from bosses (stage 4).
 
-## Stage 4 — The Bell & 10 bosses
+## Stage 4 — The Bell & 10 bosses ✅ (v0.4.0)
 - Bell spawn/ring/holdout/auto-ring, boss rewards (spin + purple/gold pick), stage counter
 - 10 bosses with unique patterns + telegraphs, loop with affixes after #10
 **Self-check:** each boss spawn-able via debug menu; bot survives telegraph tests; no softlock when boss dies during Sandevistan / level-up / spin.
+**Done:** bossAI.js (10 move sets, shuffle bag, phase 2 at 50%, loop + affix), hazards.js (rings/lanes/shockwaves/sweeps/projectiles/pools),
+bell.js (appear 5:00, re-appear 4:30, auto-ring after 5:00, ×2 spawns for 60 s holdout), reward queue (boss spin → boss card, after level-ups),
+Trials pause menu, boss bar + Bell marker, Unlit darkness. Headless (kiting bot): boss TTK 30–100 s; fixed pooled-mob stale HP/affix bug.
 
 ## Stage 5 — Assets (Blender agents)
 - bpy procedural low-poly GLBs: 10 weapons (VICTORIA / SAYONARA engraved), 4 mobs + variations, 10 bosses, Bell, Reliquary, props

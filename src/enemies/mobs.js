@@ -32,11 +32,22 @@ export function makeMobs() {
         scale, variant: rng.int(0, 2), accent: rng.int(0, 2), tint: rng.range(0.75, 1.1), elite: opts.elite ?? null, boss: !!opts.boss,
         state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, lastD: 1e9,
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
+        custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0,
       });
       m.hp = m.maxHp; api.alive++;
       return m;
     },
-    kill(m) { m.state = 'dead'; m.dieT = 0.28; m.hp = 0; },
+    // Bosses and boss parts: AI is driven by bossAI.js; `linkTo` parts forward damage to their master.
+    spawnCustom(props) {
+      const i = free.pop(); if (i === undefined) return null;
+      const m = list[i];
+      Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
+        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
+        warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
+      m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; api.alive++;   // pooled objects keep stale fields
+      return m;
+    },
+    kill(m) { m.state = 'dead'; m.dieT = m.custom ? 1.2 : 0.28; m.hp = 0; },
     release(m) { m.active = false; free.push(m.i); api.alive--; },
     reset() { for (const m of list) m.active = false; free.length = 0; for (let i = MAX_MOBS - 1; i >= 0; i--) free.push(i); api.alive = 0; },
     near(x, z, r, out = []) {
@@ -51,13 +62,14 @@ export function makeMobs() {
     update(dt, ctx) {
       const { player, world, events } = ctx;
       grid.clear();
-      for (const m of list) if (m.active && m.state !== 'dead') { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); }
+      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); }
       const tmp = [];
       for (const m of list) {
         if (!m.active) continue;
         m.hitFlash = Math.max(0, m.hitFlash - dt * 6);
         if (m.state === 'dead') { m.dieT -= dt; if (m.dieT <= 0) api.release(m); continue; }
         if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); if (m.state === 'dead') continue; }
+        if (m.custom) continue;   // boss / boss part: moved by bossAI
         if (m.state === 'spawn') { m.spawnT -= dt; if (m.spawnT <= 0) m.state = 'move'; continue; }
         const ai = AI[m.type], dx = player.x - m.x, dz = player.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
         const nx = dx / dist, nz = dz / dist;

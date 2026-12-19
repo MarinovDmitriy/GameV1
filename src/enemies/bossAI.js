@@ -1,0 +1,343 @@
+// Boss brains. One boss alive at a time; it lives in the mob pool (mobs.spawnCustom) so every player weapon,
+// proc, DoT, aim assist and damage number works on it unchanged. Multi-part bosses (Choir heads, Wyrm body)
+// are extra pool entities with `linkTo` = master (shared HP).
+// Every attack is telegraphed through hazards.js. Phase 2 at 50% HP: cooldowns ×0.65, some moves double up.
+import { BOSSES } from '../data/bosses.js';
+import { BELL } from '../data/balance.js';
+import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
+import { groundAt, resolve } from '../world/collision.js';
+import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazards.js';
+
+// hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
+export const BOSS_CFG = {
+  bishop:     { height: 6.0, radius: 1.5, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs'] },
+  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [0, 3], moves: ['leapSlam', 'brood', 'swipe'] },
+  penitent:   { height: 8.0, radius: 2.4, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp'] },
+  bellwarden: { height: 5.5, radius: 1.4, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe'] },
+  moths:      { height: 5.0, radius: 1.8, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },
+  choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs'] },
+  wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'burrow'] },
+  verdigris:  { height: 5.0, radius: 1.4, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs'] },
+  unlit:      { height: 6.5, radius: 1.4, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe'] },
+  herald:     { height: 7.5, radius: 1.8, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
+    moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'acolyteRing', 'stomp'] },
+};
+const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in bossRender
+
+export function bossForIndex(i) { const b = BOSSES[i % BOSSES.length]; return { ...b, loop: Math.floor(i / BOSSES.length) }; }
+
+// ctx: { run, rng, player, world, mobs, hazards, half, spawnMob(type,x,z,opts), fx, setDark(k), eclipse }
+export function spawnBoss(ctx, index, x, z) {
+  const { run, mobs } = ctx, def = bossForIndex(index), cfg = BOSS_CFG[def.id];
+  const lvl = run.mobLevel, loopMul = 1 + 0.6 * def.loop;
+  const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * (ctx.eclipse ? 1.5 : 1);
+  const y = groundAt(ctx.world, x, z, cfg.radius, 30);
+  const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
+    cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });
+  const b = { def, cfg, m, parts: [], t: 0, cd: 2.2, move: null, mt: 0, mv: {}, phase: 1, intro: 1.6, cx: x, cz: z, trail: [], darkT: 0, glaiveOut: false, last: '' };
+  if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i }));
+  if (def.id === 'wyrm') for (let i = 0; i < WYRM_SEGMENTS; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'wyrm', linkTo: m, maxHp: 1, hp: 1, radius: 1.15 * SCALE, height: 2.3 * SCALE, x, y, z, segIndex: i }));
+  m.headIndex = 0;
+  return b;
+}
+
+const angTo = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+const clampArena = (b, ctx, p) => { const H = ctx.half - 4; p.x = Math.max(-H, Math.min(H, p.x)); p.z = Math.max(-H, Math.min(H, p.z)); };
+
+export function tickBoss(b, dt, ctx) {
+  const { m, cfg } = b, P = ctx.player, h = ctx.hazards;
+  if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
+  b.t += dt;
+  if (b.intro > 0) { b.intro -= dt; if (b.intro <= 0) m.invuln = false; }
+  if (b.phase === 1 && m.hp < m.maxHp * 0.5) { b.phase = 2; ctx.fx?.blast(m.x, m.y, m.z, 8, 0xff3048); b.cd = Math.min(b.cd, 0.8); }
+  if (b.darkT > 0) { b.darkT -= dt; ctx.setDark?.(b.darkT > 0 ? 1 : 0); }
+
+  // ---- locomotion (only when no move is controlling the body)
+  const dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
+  if (!b.move || b.mv.free) locomote(b, ctx, dt, dx / dist, dz / dist, dist);
+  if (!b.mv.noFace) m.yaw = turn(m.yaw, angTo(m.x, m.z, P.x, P.z), dt * 3);
+
+  // ---- move scheduler
+  if (!b.move && b.intro <= 0 && (b.cd -= dt) <= 0) {
+    // shuffle bag: every move shows up once per cycle (no 4× the same attack), melee swipe only when close
+    if (!b.bag?.length) { b.bag = [...cfg.moves]; for (let i = b.bag.length - 1; i > 0; i--) { const j = Math.floor(ctx.rng.next() * (i + 1)); [b.bag[i], b.bag[j]] = [b.bag[j], b.bag[i]]; } if (b.bag[b.bag.length - 1] === b.last) b.bag.unshift(b.bag.pop()); }
+    let k = b.bag.pop();
+    if (k === 'swipe' && dist > cfg.radius + 5) { k = b.bag.pop() ?? cfg.moves.find((x) => x !== 'swipe'); }
+    b.move = k; b.last = k; b.mt = 0; b.mv = {};
+  }
+  if (b.move) {
+    b.mt += dt;
+    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; b.cd = (1.9 + ctx.rng.next() * 1.4) * (b.phase === 2 ? 0.65 : 1) * (b.def.loop ? 0.85 : 1); }
+  }
+  syncParts(b, ctx, dt);
+  return 'alive';
+}
+
+function turn(a, target, k) { let d = target - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
+
+function locomote(b, ctx, dt, nx, nz, dist) {
+  const { m, cfg } = b, [kmin, kmax] = cfg.keep;
+  const radial = dist < kmin ? -1 : dist > kmax ? 1 : 0, strafe = Math.sin(b.t * 0.6) * 0.6;
+  let vx = (nx * radial - nz * strafe) * cfg.speed, vz = (nz * radial + nx * strafe) * cfg.speed;
+  if (cfg.loco === 'wyrm') { const a = Math.sin(b.t * 1.4) * 0.9; vx = (nx * Math.cos(a) - nz * Math.sin(a)) * cfg.speed * 0.7; vz = (nz * Math.cos(a) + nx * Math.sin(a)) * cfg.speed * 0.7; }
+  if (cfg.loco === 'heads') { b.cx += (nx * radial - nz * strafe) * cfg.speed * dt; b.cz += (nz * radial + nx * strafe) * cfg.speed * dt; const p = { x: b.cx, z: b.cz }; clampArena(b, ctx, p); b.cx = p.x; b.cz = p.z; return; }
+  const p = { x: m.x + vx * dt, y: m.y, z: m.z + vz * dt };
+  if (cfg.loco === 'walk' || cfg.loco === 'wyrm') resolve(ctx.world, p, Math.min(m.radius, 1.6), 2);
+  clampArena(b, ctx, p);
+  m.x = p.x; m.z = p.z;
+  const g = groundAt(ctx.world, m.x, m.z, Math.min(m.radius, 1.2), m.y + 1);
+  if (cfg.loco === 'float') m.y += (g + cfg.hover + Math.sin(b.t * 1.3) * 0.35 - m.y) * Math.min(1, dt * 3);
+  else if (cfg.loco === 'fly') m.y += (g + cfg.hover + Math.sin(b.t * 2.1) * 0.6 - m.y) * Math.min(1, dt * 2);
+  else m.y = g;
+}
+
+// Choir heads orbit their centre; Wyrm segments follow the head's trail.
+function syncParts(b, ctx, dt) {
+  const { m } = b;
+  if (b.cfg.loco === 'heads') {
+    const spin = b.mv.headSpin ?? (b.t * 0.5), R = b.mv.headR ?? 4.2, g = groundAt(ctx.world, b.cx, b.cz, 1, 20);
+    [m, ...b.parts].forEach((e, i) => {
+      if (b.mv.headPos?.[i]) { const q = b.mv.headPos[i]; e.x += (q.x - e.x) * Math.min(1, dt * 4); e.z += (q.z - e.z) * Math.min(1, dt * 4); }
+      else { const a = spin + i * 2.094; e.x = b.cx + Math.sin(a) * R; e.z = b.cz + Math.cos(a) * R; }
+      e.y = g + b.cfg.hover + Math.sin(b.t * 1.7 + i * 2) * 0.4;
+      e.yaw = angTo(e.x, e.z, ctx.player.x, ctx.player.z); e.hidden = false;
+    });
+  }
+  if (b.cfg.loco === 'wyrm') {
+    b.trail.unshift({ x: m.x, y: m.y, z: m.z }); if (b.trail.length > 600) b.trail.length = 600;
+    let acc = 0, ti = 0;
+    for (let i = 0; i < b.parts.length; i++) {
+      const want = SEG_GAP * (i + 1);
+      while (ti < b.trail.length - 1 && acc < want) { acc += Math.hypot(b.trail[ti + 1].x - b.trail[ti].x, b.trail[ti + 1].y - b.trail[ti].y, b.trail[ti + 1].z - b.trail[ti].z); ti++; }
+      const q = b.trail[ti] ?? m, s = b.parts[i], nq = b.trail[Math.max(0, ti - 1)] ?? m;
+      s.x = q.x; s.y = q.y; s.z = q.z; s.yaw = angTo(q.x, q.z, nq.x, nq.z); s.hidden = m.hidden || q.y < -1.5;
+    }
+  }
+}
+
+// ---- helpers used by moves
+const ground = (ctx, x, z) => groundAt(ctx.world, x, z, 0.5, 30);
+function lane(ctx, h, ox, oy, oz, ang, len, width, delay, dmg, color) {
+  addLine(h, ox, oy, oz, ox + Math.sin(ang) * len, 1.0, oz + Math.cos(ang) * len, width, delay, dmg, { color });
+}
+function spawnAround(ctx, type, cx, cz, n, r, opts = {}) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + ctx.rng.next() * 0.3, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
+    if (Math.abs(x) < ctx.half - 3 && Math.abs(z) < ctx.half - 3) ctx.spawnMob(type, x, z, opts);
+  }
+}
+function dash(b, ctx, dt, mv, speed) {   // straight dash toward mv.tx,mv.tz (used by glaiveDash / dive)
+  const { m } = b, dx = mv.tx - m.x, dz = mv.tz - m.z, d = Math.hypot(dx, dz);
+  if (d < 0.5) return true;
+  const s = Math.min(d, speed * dt), p = { x: m.x + dx / d * s, y: m.y, z: m.z + dz / d * s };
+  clampArena(b, ctx, p); m.x = p.x; m.z = p.z; m.y += ((mv.ty ?? ground(ctx, m.x, m.z)) - m.y) * Math.min(1, dt * 8);
+  ctx.fx?.emit(m.x, m.y + 1.5, m.z, 0, 0, 0, 1.2, 0xffffff, 0.2, { a: 0.4 });
+  return false;
+}
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Each move: (b, ctx, dt, h) → true when finished. b.mt = time in move, b.mv = scratch.
+const MOVES = {
+  swipe(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv;
+    if (!mv.set) { mv.set = 1; addRing(h, m.x, m.y, m.z, m.radius + 3.8, 0.75, m.dmg); }
+    return b.mt > 1.1;
+  },
+  stomp(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv;
+    if (!mv.set) { mv.set = 1; addRing(h, m.x, m.y, m.z, 8, 1.0, m.dmg * 1.2, { jumpable: true }); if (b.phase === 2) addShock(h, m.x, m.y, m.z, 22, 10, m.dmg * 0.8); }
+    return b.mt > 1.4;
+  },
+  acolyteRing(b, ctx) {
+    if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'acolyte', ctx.player.x, ctx.player.z, b.phase === 2 ? 8 : 6, 16); ctx.fx?.blast(b.m.x, b.m.y + 3, b.m.z, 3, 0xffe9a0); }
+    return b.mt > 1.0;
+  },
+  holyBeams(b, ctx, dt, h) {
+    const P = ctx.player, mv = b.mv, n = b.phase === 2 ? 6 : 4;
+    mv.n = mv.n ?? 0;
+    while (mv.n < n && b.mt > mv.n * 0.28) {
+      const a = ctx.rng.next() * Math.PI, off = (ctx.rng.next() - 0.5) * 3, cx = P.x + Math.cos(a) * off, cz = P.z - Math.sin(a) * off;
+      addLine(h, cx - Math.sin(a) * 30, 1.0, cz - Math.cos(a) * 30, cx + Math.sin(a) * 30, 1.0, cz + Math.cos(a) * 30, 1.2, 1.25, b.m.dmg, { color: 0xffe9a0 });
+      mv.n++;
+    }
+    return b.mt > n * 0.28 + 1.4;
+  },
+  orbs(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, n = b.phase === 2 ? 7 : 5;
+    mv.n = mv.n ?? 0;
+    const src = b.cfg.loco === 'heads' ? [m, ...b.parts] : [m];
+    while (mv.n < n && b.mt > mv.n * 0.15) {
+      const s = src[mv.n % src.length], a = ctx.rng.next() * 6.283;
+      addProj(h, { kind: 'orb', x: s.x, y: s.y + s.height * 0.7, z: s.z, vx: Math.sin(a) * 4, vy: 4, vz: Math.cos(a) * 4, homing: 1.1, r: 0.55, life: 6, hp: 1, dmg: m.dmg * 0.45, color: 0xffd27a });
+      mv.n++;
+    }
+    return b.mt > n * 0.15 + 0.6;
+  },
+  leapSlam(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) { mv.set = 1; mv.free = false; mv.sx = m.x; mv.sz = m.z; mv.sy = m.y; mv.tx = P.x; mv.tz = P.z; mv.ty = ground(ctx, P.x, P.z); addRing(h, mv.tx, mv.ty, mv.tz, 6, 1.5, m.dmg * 1.3, { jumpable: false }); }
+    if (b.mt < 0.4) return false;   // crouch
+    const k = Math.min(1, (b.mt - 0.4) / 1.1);
+    m.x = lerp(mv.sx, mv.tx, k); m.z = lerp(mv.sz, mv.tz, k); m.y = lerp(mv.sy, mv.ty, k) + Math.sin(k * Math.PI) * 9;
+    if (k >= 1 && !mv.landed) { mv.landed = 1; if (b.phase === 2) addShock(h, m.x, m.y, m.z, 18, 11, m.dmg * 0.7); }
+    return b.mt > 1.9;
+  },
+  brood(b, ctx) {
+    if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'ghoul', b.m.x, b.m.z, b.phase === 2 ? 7 : 5, 4); ctx.fx?.blast(b.m.x, b.m.y, b.m.z, 4, 0x7dff8a); }
+    return b.mt > 0.9;
+  },
+  shockwave(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv;
+    if (b.mt > 0.9 && !mv.a) { mv.a = 1; addShock(h, m.x, m.y, m.z, 34, 12, m.dmg); ctx.fx?.blast(m.x, m.y, m.z, 5, 0xff7a30); }
+    if (b.phase === 2 && b.mt > 1.6 && !mv.b) { mv.b = 1; addShock(h, m.x, m.y, m.z, 34, 14, m.dmg); }
+    if (b.mt < 0.9) ctx.fx?.telegraph(m.x, m.y, m.z, 4, b.mt / 0.9);
+    return b.mt > 2.0;
+  },
+  eyeLaser(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) {
+      mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z), dir = ctx.rng.next() < 0.5 ? 1 : -1, span = b.phase === 2 ? 1.5 : 1.0;
+      addSweep(h, { yaw0: a - span * dir, yaw1: a + span * dir, len: 45, dur: 2.6, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff2a2a,
+        getOrigin: () => ({ x: m.x + Math.sin(m.yaw) * 0.8, y: m.y + m.height * 0.86, z: m.z + Math.cos(m.yaw) * 0.8 }) });
+      mv.a0 = a - span * dir; mv.a1 = a + span * dir;
+    }
+    const k = Math.max(0, Math.min(1, (b.mt - 0.9) / 2.6)); m.yaw = mv.a0 + (mv.a1 - mv.a0) * k;
+    return b.mt > 3.6;
+  },
+  glaiveDash(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) {
+      mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z), L = Math.min(26, Math.hypot(P.x - m.x, P.z - m.z) + 6);
+      mv.tx = m.x + Math.sin(a) * L; mv.tz = m.z + Math.cos(a) * L; m.yaw = a;
+      addLine(h, m.x, 1.0, m.z, mv.tx, 1.0, mv.tz, 1.7, 0.85, m.dmg * 1.2, { color: 0xffd35a });
+    }
+    if (b.mt > 0.85 && !mv.done) mv.done = dash(b, ctx, dt, mv, 60);
+    if (mv.done && b.phase === 2 && !mv.second) { mv.second = 1; mv.done = false; mv.set = 0; b.mt = 0; return false; }
+    return !!mv.done && b.mt > 1.2;
+  },
+  boomerang(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) {
+      mv.set = 1; b.glaiveOut = true;
+      const throws = b.phase === 2 || b.def.id === 'herald' ? [-0.35, 0.35] : [0];
+      for (const off of throws) {
+        const a = angTo(m.x, m.z, P.x, P.z) + off, L = Math.hypot(P.x - m.x, P.z - m.z) + 8;
+        const ox = m.x, oz = m.z, tx = ox + Math.sin(a) * L, tz = oz + Math.cos(a) * L;
+        addProj(h, { kind: 'glaive', x: ox, y: 1.3, z: oz, r: 1.3, pierce: true, life: 9, dmg: m.dmg * 0.8, color: 0xffd35a, spin: 14,
+          path(p, dt2) { const T = 1.1, t = p.age; if (t < T) { const k = Math.sin((t / T) * Math.PI / 2); p.x = lerp(ox, tx, k); p.z = lerp(oz, tz, k); }
+            else { const k = Math.min(1, (t - T) / T); const e = 1 - Math.cos(k * Math.PI / 2); p.x = lerp(tx, m.x, e); p.z = lerp(tz, m.z, e); if (k >= 1) return true; } p.y = 1.3; return false; } });
+      }
+      addLine(h, m.x, 1.0, m.z, m.x + Math.sin(angTo(m.x, m.z, P.x, P.z)) * 30, 1.0, m.z + Math.cos(angTo(m.x, m.z, P.x, P.z)) * 30, 0.01, 0.4, 0);   // brief aim flash
+    }
+    if (b.mt > 2.3) b.glaiveOut = false;
+    return b.mt > 2.6;
+  },
+  mothSwarm(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, n = b.phase === 2 ? 10 : 7;
+    mv.n = mv.n ?? 0;
+    while (mv.n < n && b.mt > mv.n * 0.18) {
+      const a = (mv.n / n) * 6.283;
+      addProj(h, { kind: 'moth', x: m.x + Math.sin(a) * 2, y: m.y + 3, z: m.z + Math.cos(a) * 2, vx: Math.sin(a) * 5, vy: 1.5, vz: Math.cos(a) * 5, homing: 1.5, r: 0.45, life: 8, hp: 1, dmg: m.dmg * 0.4, color: 0xc9a0ff });
+      mv.n++;
+    }
+    return b.mt > n * 0.18 + 0.5;
+  },
+  darkPatches(b, ctx, dt, h) {
+    if (!b.mv.set) {
+      b.mv.set = 1; const P = ctx.player, n = b.phase === 2 ? 6 : 4;
+      for (let i = 0; i < n; i++) {
+        const a = ctx.rng.next() * 6.283, r = i === 0 ? 0 : 3 + ctx.rng.next() * 6, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, y = ground(ctx, x, z), dmg = b.m.dmg;
+        addRing(h, x, y, z, 3.2, 0.9, 0, { color: 0x6a2aa0, onBoom: () => addPool(h, x, y, z, 3.2, 8, dmg * 0.45, { slow: 0.8, color: 0x5a2a8a }) });
+      }
+    }
+    return b.mt > 1.0;
+  },
+  dive(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) { mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z), L = Math.hypot(P.x - m.x, P.z - m.z) + 6; mv.tx = m.x + Math.sin(a) * L; mv.tz = m.z + Math.cos(a) * L; mv.ty = 0.6; m.yaw = a;
+      addLine(h, m.x, 1.0, m.z, mv.tx, 1.0, mv.tz, 2.4, 1.0, m.dmg * 1.1, { color: 0xc9a0ff }); }
+    if (b.mt > 1.0 && !mv.done) mv.done = dash(b, ctx, dt, mv, 45);
+    return !!mv.done && b.mt > 1.6;
+  },
+  crossBeams(b, ctx, dt, h) {
+    const mv = b.mv, heads = [b.m, ...b.parts], P = ctx.player, rounds = b.phase === 2 ? 2 : 1;
+    mv.n = mv.n ?? 0;
+    while (mv.n < 3 * rounds && b.mt > mv.n * 0.4) {
+      const s = heads[mv.n % 3], a = angTo(s.x, s.z, P.x, P.z);
+      addLine(h, s.x, s.y + 1.2, s.z, s.x + Math.sin(a) * 45, 1.0, s.z + Math.cos(a) * 45, 1.1, 1.0, b.m.dmg * 0.8, { color: 0xfff3c0 });
+      mv.n++;
+    }
+    return b.mt > 3 * rounds * 0.4 + 1.2;
+  },
+  harmony(b, ctx, dt, h) {
+    const mv = b.mv;
+    if (!mv.set) {
+      mv.set = 1; mv.free = false; mv.headR = 2.2;
+      const span = b.phase === 2 ? 3.6 : 2.4, dir = ctx.rng.next() < 0.5 ? 1 : -1;
+      for (let i = 0; i < 3; i++) addSweep(h, { yaw0: i * 2.094, yaw1: i * 2.094 + span * dir, len: 34, dur: 4.0, warn: 1.1, dmg: b.m.dmg * 0.6, beamY: 1.0, color: 0xfff3c0,
+        getOrigin: () => ({ x: b.cx, y: b.m.y + 1.2, z: b.cz }) });
+    }
+    mv.headSpin = b.t * 0.5;
+    return b.mt > 5.3;
+  },
+  burrow(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) { mv.set = 1; m.hidden = true; m.invuln = true; mv.y0 = m.y; }
+    if (b.mt < 1.6) {   // travel underground toward the player, dust trail
+      const dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, 14 * dt);
+      m.x += dx / d * s; m.z += dz / d * s; m.y = lerp(m.y, -4, Math.min(1, dt * 5));
+      ctx.fx?.emit(m.x, 0.2, m.z, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 0.6, 0x8a7a6a, 0.5, { grow: 1.5, a: 0.6 });
+      return false;
+    }
+    if (!mv.ring) { mv.ring = 1; mv.tx = P.x; mv.tz = P.z; addRing(h, P.x, ground(ctx, P.x, P.z), P.z, 4.6, 1.0, m.dmg * 1.3); m.x = P.x; m.z = P.z; }
+    if (b.mt > 2.6) { m.hidden = false; m.invuln = false; const k = Math.min(1, (b.mt - 2.6) / 0.9); m.y = ground(ctx, m.x, m.z) + Math.sin(k * Math.PI) * 8 - 1 + k; }
+    if (b.mt > 3.5) { m.y = ground(ctx, m.x, m.z); return true; }
+    return false;
+  },
+  arcLeap(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) { mv.set = 1; mv.sx = m.x; mv.sz = m.z; mv.sy = m.y; mv.tx = P.x; mv.tz = P.z; mv.ty = ground(ctx, P.x, P.z); addRing(h, mv.tx, mv.ty, mv.tz, 5.2, 1.8, m.dmg * 1.3); }
+    const k = Math.min(1, b.mt / 1.8);
+    m.x = lerp(mv.sx, mv.tx, k); m.z = lerp(mv.sz, mv.tz, k); m.y = lerp(mv.sy, mv.ty, k) + Math.sin(k * Math.PI) * 12;
+    if (k >= 1 && !mv.landed) { mv.landed = 1; if (b.phase === 2) addShock(h, m.x, m.y, m.z, 20, 12, m.dmg * 0.7); }
+    return b.mt > 2.4;
+  },
+  flasks(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player, n = b.phase === 2 ? 5 : 3;
+    mv.n = mv.n ?? 0;
+    while (mv.n < n && b.mt > 0.3 + mv.n * 0.3) {
+      const T = 1.15, g = 16, spread = mv.n === 0 ? 0 : 2.8, a = ctx.rng.next() * 6.283;
+      const tx = P.x + Math.sin(a) * spread, tz = P.z + Math.cos(a) * spread, ty = ground(ctx, tx, tz), sy = m.y + m.height * 0.6, dmg = m.dmg;
+      addProj(h, { kind: 'flask', x: m.x, y: sy, z: m.z, vx: (tx - m.x) / T, vy: (ty - sy + 0.5 * g * T * T) / T, vz: (tz - m.z) / T, gravity: g, groundY: ty, r: 0.3, life: T + 0.3, dmg: 0, color: 0x7dff4a });
+      addRing(h, tx, ty, tz, 3.0, T, dmg * 0.6, { color: 0x7dff4a, onBoom: () => addPool(h, tx, ty, tz, 3.0, 6, dmg * 0.5) });
+      mv.n++;
+    }
+    return b.mt > 0.3 + n * 0.3 + 1.2;
+  },
+  poisonPools(b, ctx, dt, h) {
+    if (!b.mv.set) {
+      b.mv.set = 1; const { m } = b, n = b.phase === 2 ? 5 : 3;
+      for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + ctx.rng.next(), x = m.x + Math.sin(a) * 5, z = m.z + Math.cos(a) * 5, y = ground(ctx, x, z), dmg = m.dmg;
+        addRing(h, x, y, z, 4.2, 1.0, 0, { color: 0x7dff4a, onBoom: () => addPool(h, x, y, z, 4.2, 10, dmg * 0.4) }); }
+    }
+    return b.mt > 1.2;
+  },
+  douse(b, ctx) {
+    if (!b.mv.set) { b.mv.set = 1; b.darkT = 12; ctx.setDark?.(1); ctx.fx?.blast(b.m.x, b.m.y + 3, b.m.z, 6, 0x9fc0ff); }
+    return b.mt > 1.0;
+  },
+  teleportStrike(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player, reps = b.phase === 2 ? 2 : 1;
+    mv.i = mv.i ?? 0;
+    const t = b.mt - mv.i * 1.7;
+    if (t < 0.01 && !mv['v' + mv.i]) { mv['v' + mv.i] = 1; m.hidden = true; m.invuln = true; ctx.fx?.puff(m.x, m.y, m.z, m.height, 0x0a0a14); }
+    if (t > 0.6 && !mv['a' + mv.i]) {
+      mv['a' + mv.i] = 1; const back = Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + Math.PI;   // behind the player's view
+      m.x = P.x + Math.sin(back) * 3.2; m.z = P.z + Math.cos(back) * 3.2; m.y = ground(ctx, m.x, m.z); m.hidden = false; m.invuln = false;
+      addRing(h, m.x, m.y, m.z, 5.2, 0.85, m.dmg * 1.4);
+    }
+    if (t > 1.7) { mv.i++; if (mv.i >= reps) return true; }
+    return false;
+  },
+};
+export const MOVE_NAMES = Object.keys(MOVES);

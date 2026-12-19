@@ -36,7 +36,7 @@ export function findSpawnPoint(rng, world, player, yaw, half) {
 
 // Advance the director; calls spawn(type, x, z, opts) for each spawn. Returns number spawned this tick.
 export function tickDirector(dir, dt, run, rng, ctx) {
-  dir.credits += creditRate(run.C) * dt;
+  dir.credits += creditRate(run.C) * dt * (ctx.creditMul?.() ?? 1);
   // RoR2-style waves every 3-5 s: same total credits, but they pool, so elites (x6 cost) become affordable as C grows.
   if ((dir.wait -= dt) > 0) return 0;
   dir.wait = rng.range(3, 5);

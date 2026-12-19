@@ -31,7 +31,7 @@ export function makeMobRender(scene) {
       t += dt;
       for (const type in sets) for (const set of sets[type]) set.n = 0;
       for (const m of mobs.list) {
-        if (!m.active) continue;
+        if (!m.active || m.custom) continue;   // bosses have their own renderer
         const vs = sets[m.type]; const set = vs[m.variant % vs.length];
         let y = m.y, sc = m.scale, lean = 0, squash = 1;
         if (m.state === 'spawn') y -= m.height * Math.max(0, m.spawnT / 0.6);

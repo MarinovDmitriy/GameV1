@@ -60,9 +60,11 @@ function fireOnce(cb, w, ctx) {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
     for (let p = 0; p < n; p++) {
       const dir = spreadDir(d, w.spread, rng);
-      const wallD = rayBlocked(world, eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], 120);
+      let wallD = rayBlocked(world, eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], 120);
+      const pd = ctx.shootProj?.(eye, dir, wallD) ?? -1;   // shootable boss projectiles (moths, orbs) block the shot
+      if (pd >= 0) wallD = pd;
       const hits = [];
-      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
         const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < wallD) hits.push([t, m]);
       }
       hits.sort((a, b) => a[0] - b[0]);
@@ -79,7 +81,7 @@ function fireOnce(cb, w, ctx) {
   } else if (w.kind === 'cone') {
     const cos = Math.cos((w.coneDeg / 2) * DEG);
     ctx.fx?.flame?.(d, w.range, w.coneDeg);
-    for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+    for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
       const mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, L = Math.hypot(mx, my, mz);
       if (L > w.range + m.radius || (mx * d[0] + my * d[1] + mz * d[2]) / L < cos) continue;
       if (rayBlocked(world, eye.x, eye.y, eye.z, mx / L, my / L, mz / L, L) < L - m.radius) continue;
@@ -100,7 +102,7 @@ function fireOnce(cb, w, ctx) {
     ctx.fx?.slash?.(hitAny);
     if (w.wave) {   // Wave Blade: every swing also throws a hitscan crescent forward
       const W = w.wave, half = W.width / 2;
-      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn') {
+      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
         const mx = m.x - eye.x, mz = m.z - eye.z, along = mx * fx + mz * fz;
         if (along < 0 || along > W.range + m.radius) continue;
         if (Math.abs(mx * -fz + mz * fx) > half + m.radius || Math.abs(m.y + m.height * 0.5 - eye.y) > m.height * 0.5 + 1.5) continue;
@@ -123,7 +125,8 @@ function splash(ctx, x, y, z, r, dmg, except) {
 
 // Central damage entry point (weapon hits, procs, DoTs). opts: {crit, proc, weapon, dot, x,y,z}
 export function damageMob(ctx, m, dmg, opts = {}) {
-  if (!m.active || m.state === 'dead' || dmg <= 0) return;
+  if (m.linkTo) m = m.linkTo;   // boss part (Choir head, Wyrm segment) → shared HP pool
+  if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
   dmg = absorb(m, dmg);   // Stormbound shield, Hallowed ward
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t;
@@ -183,5 +186,5 @@ export const IMPLEMENTED_CARDS = new Set([
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
   'lantern', 'charm', 'boneward', 'saintward', 'moss', 'whip', 'feather', 'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
   'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
-  'halo', 'shroud', 'rot', 'heresy',   // cursed ('eclipse' needs the Bell — stage 4)
+  'halo', 'shroud', 'rot', 'heresy', 'eclipse',   // cursed
 ]);

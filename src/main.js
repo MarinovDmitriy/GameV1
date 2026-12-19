@@ -9,7 +9,8 @@ import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
-import { PLAYER } from './data/balance.js';
+import { PLAYER, BELL } from './data/balance.js';
+const BELL_WARN = BELL.autoRingAfter - 60;
 import { WEAPONS } from './data/weapons.js';
 import { makeRng } from './core/rng.js';
 import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
@@ -36,9 +37,14 @@ import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt } from './world/collision.js';
 import { playerDmgMul } from './progression/xp.js';
 import { ARENA } from './world/arena.js';
+import { makeHazards, tickHazards, shootHazards, resetHazards } from './enemies/hazards.js';
+import { spawnBoss, tickBoss, BOSS_CFG } from './enemies/bossAI.js';
+import { makeBossRender } from './enemies/bossRender.js';
+import { makeBell, tickBell, ringBell, bellCreditMul, canRing } from './world/bell.js';
+import { BOSSES } from './data/bosses.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.3.0 — stage 3';
+const VERSION = '0.4.0 — stage 4';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -96,6 +102,9 @@ let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat 
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], aimTarget = null;
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
+const hazards = makeHazards(), bossRender = makeBossRender(scene);
+let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
+const activeBoss = () => bell.boss;
 const tmpV = new THREE.Vector3();
 let hud = null;
 const applySettings = () => {
@@ -131,7 +140,21 @@ menus.define('pause', {
     { label: 'Resume', action: () => resume() },
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
+    { label: 'Trials (test)', action: () => menus.open('trials') },
     { label: 'Abandon Run', action: () => fsm.go(S.TITLE) },
+  ],
+});
+let trialBoss = 0;
+menus.define('trials', {
+  title: 'TRIALS', sub: 'TEST TOOLS — SUMMON ANY BOSS', onBack: () => menus.open('pause'), hint: '✕ — select · ○ / Esc — back',
+  items: [
+    { label: 'Summon Boss', values: BOSSES.map((b, i) => i), get: () => trialBoss, set: (v) => { trialBoss = v; }, format: (v) => BOSSES[v].name },
+    { label: '» Ring It Now', action: () => { summonBoss(trialBoss); resume(); } },
+    { label: 'Ring the Bell (next boss)', action: () => { summonBoss(null); resume(); } },
+    { label: 'Spawn Reliquary', action: () => { spawnChest(player.x - Math.sin(player.yaw) * 4, player.z - Math.cos(player.yaw) * 4); resume(); } },
+    { label: 'God Mode', values: [false, true], get: () => godMode, set: (v) => { godMode = v; }, format: (v) => (v ? 'On' : 'Off') },
+    { label: '+5 Levels', action: () => { for (let i = 0; i < 5; i++) addXp(run, xpToNext(run.level + i)); resume(); } },
+    { label: 'Back', action: () => menus.open('pause') },
   ],
 });
 menus.define('settings', {
@@ -205,6 +228,7 @@ function startRun() {
   run = makeRun(); rng = makeRng(run.seed); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); vm.equip(run.loadout[run.slot]);
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
+  resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; loop.worldScale = 1;
   fsm.go(S.PLAYING);
 }
@@ -215,8 +239,18 @@ function offerCard() {
   const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true });
   cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id); levelUp(run);
-    if (run.pendingLevels > 0) offerCard(); else fsm.go(S.PLAYING);
+    if (run.pendingLevels > 0) offerCard(); else nextReward();
   });
+}
+// After level-ups: queued boss rewards (spin, then a boss card). Each step returns to PLAYING (or the next step) itself.
+function nextReward() {
+  const step = rewards.shift();
+  if (step) step(); else fsm.go(S.PLAYING);
+}
+function bossCard() {
+  const offer = makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false });
+  fsm.go(S.LEVELUP);
+  cards.show(offer, run.stacks, 'BOSS TRIBUTE', (pick) => { applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id); nextReward(); });
 }
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
@@ -261,6 +295,7 @@ const skillFx = {
 const eyePos = { x: 0, y: 0, z: 0 };
 const combatCtx = {
   get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx,
+  shootProj: (e, d, maxD) => shootHazards(hazards, e.x, e.y, e.z, d[0], d[1], d[2], maxD, 1, fx),
   later: (t, fn) => later.push({ t, fn }),
   spawnGhost(x, y, z) { if (ghosts.length < 8) ghosts.push({ x, y, z, t: 15, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
@@ -272,6 +307,7 @@ const combatCtx = {
   },
 };
 function hurtPlayer(dmg) {
+  if (godMode) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
   if (taken > 0) hud.hurt(taken, maxHp(run));
   return taken;
@@ -286,16 +322,21 @@ const mobEvents = {
   beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); },
   slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); },
 };
+const hazardCtx = {
+  get player() { return player; }, world: arena.world, fx,
+  hurt: (dmg) => { if (player.dash.iframes <= 0) hurtPlayer(dmg); },
+  slow: (s) => { run.slowT = Math.max(run.slowT ?? 0, s); },
+};
 const mobCtx = {
   get player() { return player; }, world: arena.world, events: mobEvents,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),
 };
 const dirCtx = {
-  alive: () => mobs.alive, elitesEnabled: true, world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
+  alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell), world: arena.world, get player() { return player; }, yaw: 0, half: ARENA.half,
   spawn: (type, x, z, opts) => {
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
-    if (opts.elite) assignAffix(m, opts.elite, rng);
+    if (opts?.elite) assignAffix(m, opts.elite, rng);
     fx.puff(x, 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
   },
 };
@@ -312,7 +353,10 @@ function spawnChest(x, z) {
 }
 function openChest(chest) {
   reliq.open(chest); run.chests++;
-  const r = spin(rng, run.stage, false, run.loadout), w = WEAPONS[r.weapon];
+  doSpin(false, () => fsm.go(S.PLAYING));
+}
+function doSpin(boss, done) {
+  const r = spin(rng, run.stage, boss, run.loadout), w = WEAPONS[r.weapon];
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
   if (r.equip) {
     run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.equip(r.weapon);
@@ -322,7 +366,45 @@ function openChest(chest) {
     result.consolation = { name: c.name, rarity: c.rarity, desc: fmtVal(c.card, c.value) };
   }
   fsm.go(S.SPIN);
-  spinUi.show(result, () => fsm.go(S.PLAYING));
+  spinUi.show(result, done);
+}
+
+// ---------- the Bell and bosses
+const bossCtx = {
+  get run() { return run; }, get rng() { return rng; }, get player() { return player; }, world: arena.world, mobs, hazards, half: ARENA.half,
+  spawnMob: (type, x, z, opts = {}) => dirCtx.spawn(type, x, z, opts), fx, setDark: (k) => lighting.setDark(k),
+  get eclipse() { return !!run.stats.cursed_eclipse; },
+};
+const bellCtx = {
+  get rng() { return rng; }, get run() { return run; }, get player() { return player; },
+  groundY: (x, z) => groundAt(arena.world, x, z, 1.5, 30),
+  get eclipse() { return !!run.stats.cursed_eclipse; },
+  spawnBoss: (i, x, z) => {
+    const H = ARENA.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
+    const b = spawnBoss(bossCtx, i, x, z);
+    if (b.def.loop > 0) assignAffix(b.m, Math.min(2, b.def.loop), rng);
+    fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
+    hud.banner(b.def.name.toUpperCase(), b.def.loop ? `RETURNED · ${['', 'II', 'III', 'IV', 'V'][Math.min(4, b.def.loop)] || b.def.loop + 1}` : 'THE BELL HAS SUMMONED', 3.2);
+    return b;
+  },
+  onToll: () => {},
+  onClear: (boss) => {
+    run.stage++; run.bossKills = (run.bossKills ?? 0) + 1;
+    resetHazards(hazards); lighting.setDark(0);
+    hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
+    rewards.push(() => doSpin(true, nextReward), () => bossCard()); rewardAt = simTime + 2.4;   // let the death + banner play first
+  },
+};
+// Trials: summon a given boss (index) or the next one (null) right in front of the player, via the real Bell flow.
+function summonBoss(index) {
+  const old = bell.boss;
+  if (old) { for (const e of [old.m, ...old.parts]) if (e.active && e.state !== 'dead') mobs.kill(e); }
+  resetHazards(hazards); lighting.setDark(0);
+  const keep = bell.bossIndex; bell = makeBell(); bell.bossIndex = index ?? keep;
+  bell.x = player.x - Math.sin(player.yaw) * 14; bell.z = player.z - Math.cos(player.yaw) * 14;
+  const H = ARENA.half - 6; bell.x = Math.max(-H, Math.min(H, bell.x)); bell.z = Math.max(-H, Math.min(H, bell.z));
+  bell.y = bellCtx.groundY(bell.x, bell.z); bell.phase = 'ready';
+  ringBell(bell, bellCtx);
 }
 function tickGhosts(dt) {
   const base = 30 * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0));
@@ -373,16 +455,21 @@ function simulate(dt, wdt, inp) {
   mobs.update(wdt, mobCtx);
   for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') fx.aimLine(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, Math.min(1, m.t / 0.95));
   tickAffixes(affixes, wdt, affixCtx);
+  tickBell(bell, wdt, bellCtx);
+  if (bell.boss) tickBoss(bell.boss, wdt, bossCtx);
+  tickHazards(hazards, wdt, hazardCtx);
   tickGhosts(wdt);
   reliq.update(dt);
-  const chest = reliq.nearest(player.x, player.z, 2.6);
-  promptText = chest ? (inp.mode === 'gamepad' ? '□  OPEN RELIQUARY' : 'F  OPEN RELIQUARY') : '';
+  const chest = reliq.nearest(player.x, player.z, 2.6), ringable = canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
+  promptText = chest ? `${key}  OPEN RELIQUARY` : ringable ? `${key}  RING THE LAST BELL` : '';
   if (chest && inp.interact && fsm.state === S.PLAYING) { openChest(chest); return; }
+  if (ringable && inp.interact) ringBell(bell, bellCtx);
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= wdt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
   const xp = orbs.update(wdt, player, run.stats.magnet ?? 0);
   if (xp > 0) addXp(run, xp);
   if (run.hp <= 0) { run.hp = 0; fsm.go(S.GAMEOVER); return; }
   if (run.pendingLevels > 0) { fsm.go(S.LEVELUP); offerCard(); }
+  else if (rewards.length && simTime >= rewardAt) nextReward();
 }
 function resume() { fsm.go(S.PLAYING); }
 
@@ -427,7 +514,7 @@ const loop = makeLoop({
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
     const live = fsm.state !== S.TITLE;
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
@@ -436,8 +523,11 @@ const loop = makeLoop({
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
         sande: { cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
+      boss: (() => { const b = bell.boss; if (!b) return null; const m = b.m; return { name: b.def.name, sub: `${b.phase === 2 ? 'ENRAGED · ' : ''}STAGE ${run.stage + 1}${m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: (m.hp + (m.shield ?? 0)) / (m.maxHp + (m.shieldMax ?? 0)) }; })(),
+      bell: bell.phase === 'ready' ? { x: bell.x, y: bell.y, z: bell.z, dist: Math.hypot(bell.x - player.x, bell.z - player.z) } : null,
+      toll: bell.phase === 'tolling' && bell.holdT > 0 ? `THE BELL TOLLS · ${Math.ceil(bell.holdT)}` : bell.phase === 'ready' && bell.t > BELL_WARN ? `IT WILL TOLL ON ITS OWN · ${Math.ceil(BELL.autoRingAfter - bell.t)}` : '',
       elite: (() => { const e = eliteInView(); return e ? { name: `${AFFIXES[e.affix]?.name ?? 'Elite'} ${MOBS[e.type].name}`.toUpperCase(), color: e.eliteColor, k: (e.hp + (e.shield ?? 0)) / (e.maxHp + (e.shieldMax ?? 0)) } : null; })(), rampK: w ? combat.rampIdx / magSize(run, w) : 0, weapons: WEAPONS,
-      project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95 }; },
+      project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; },
       debugText: () => {
       const i = renderer.info.render;
       return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)}  ${renderer.domElement.width}x${renderer.domElement.height}`;
@@ -453,4 +543,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
