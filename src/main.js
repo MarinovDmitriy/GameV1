@@ -744,6 +744,31 @@ function summonBoss(index) {
   bell.y = bellCtx.groundY(bell.x, bell.z); bell.phase = 'ready';
   ringBell(bell, bellCtx);
 }
+// Dash/landing cards: Razor Wake cuts what the dash passes through, Skyfall slams on a hard landing, Momentum buffs after a dash.
+let razorId = -1; const razorHit = new Set();
+function movementProcs() {
+  const st = run.stats, B = 30 * playerDmgMul(run.level) * (1 + (st.dmgPct ?? 0));
+  if (player.dashStarted) { player.dashStarted = false; if (st.dashDmg) run.dashBuffT = run.t + 2; }
+  if (st.dashBlade && player.dash.t > 0) {
+    if (razorId !== player.dash.id) { razorId = player.dash.id; razorHit.clear(); }
+    for (const m of mobs.list) {
+      if (!m.active || m.state === 'dead' || m.state === 'spawn' || m.hidden || razorHit.has(m)) continue;
+      const dx = m.x - player.x, dz = m.z - player.z, r = 1.6 + m.radius;
+      if (dx * dx + dz * dz > r * r || Math.abs(m.y + m.height * 0.5 - player.y - 0.9) > m.height * 0.5 + 1.5) continue;
+      razorHit.add(m); fx.sparks(m.x, m.y + m.height * 0.6, m.z, 0xbfefff, 10, 7);
+      damageMob(combatCtx, m, B * st.dashBlade, { proc: 0, x: m.x, y: m.y + 1, z: m.z });
+    }
+  }
+  if (st.slam && player.landedV < -12) {
+    const k = Math.min(2, -player.landedV / 14), R = 4 + 3 * k;
+    fx.ring(player.x, player.y + 0.1, player.z, 1, 0x9fe8ff, 0.5, R * 1.6); fx.blast(player.x, player.y + 0.3, player.z, R * 0.6, 0x9fe8ff); player.fovKick = 6;
+    for (const m of mobs.list) {
+      if (!m.active || m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
+      if (Math.hypot(m.x - player.x, m.z - player.z) > R + m.radius || Math.abs(m.y - player.y) > 4) continue;
+      damageMob(combatCtx, m, B * st.slam * (0.6 + 0.4 * k), { proc: 0, x: m.x, y: m.y + 1, z: m.z });
+    }
+  }
+}
 function tickGhosts(dt) {
   const base = 30 * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0));
   for (let i = ghosts.length - 1; i >= 0; i--) {
@@ -775,6 +800,7 @@ function simulate(dt, wdt, inp) {
   stats.movePct = moveBonus(run); stats.dashCharges = run.stats.dashCharges ?? 0; stats.extraJumps = run.stats.extraJumps ?? 0;
   if ((run.noCdT ?? 0) > 0) player.dash.charges = player.dash.max;
   updatePlayer(player, inp, arena.world, dt, stats, dashCooldownMul(run));
+  movementProcs();
   const dead = coop.localDead;   // co-op: a fallen hunter drifts as a spectator until the boss falls
   if (!dead) passives(run, dt, standing);
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;

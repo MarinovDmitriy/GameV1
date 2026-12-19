@@ -57,6 +57,7 @@ export function hitDamage(run, w, rampIndex, rng) {
   let d = w.dmg * playerDmgMul(run.level) * (1 + (s['slotDmg' + w.slot] ?? 0)) * (1 + (s.dmgPct ?? 0));
   d *= 1 + MAG_RAMP.perShot * rampIndex;
   if (run.buff.opus > 0) d *= 1.4;
+  if (run.t < (run.dashBuffT ?? -1)) d *= 1 + (s.dashDmg ?? 0);
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
   const cc = critChance(run);

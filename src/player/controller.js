@@ -32,7 +32,7 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
     if (p.onGround && fy < 0) { const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; fy = 0; }
     d.dx = fx; d.dz = fz; d.dy = fy; d.t = PLAYER.dash.time; d.iframes = PLAYER.dash.iframes;
     if (d.charges === d.max) d.cd = PLAYER.dash.cd * cdMul;
-    d.charges--; p.fovKick = PLAYER.dash.fovKick;
+    d.charges--; p.fovKick = PLAYER.dash.fovKick; p.dashStarted = true; d.id = (d.id ?? 0) + 1;
   }
   d.iframes = Math.max(0, d.iframes - dt);
 
@@ -72,6 +72,7 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
       p.y = g; p.vy = 0; p.onGround = true; p.airJumps = 0;
     } else if (p.y > g + 0.05) p.onGround = false;
   }
+  p.landedV = p.onGround && !wasGround ? fallV : 0;
   if (p.onGround && !wasGround && fallV < -6) p.landKick = Math.min(0.12, -fallV * 0.012);
 
   p.speedNow = Math.hypot(p.vx, p.vz);

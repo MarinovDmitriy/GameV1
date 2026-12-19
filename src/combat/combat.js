@@ -210,6 +210,6 @@ export const IMPLEMENTED_CARDS = new Set([
   'lantern', 'charm', 'boneward', 'saintward', 'feather',   // removed from the pool: moss (stand still), whip (out of combat)
   'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
   'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
-  'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst',
+  'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst', 'razor', 'skyfall', 'momentum',
   'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture',   // cursed
 ]);
