@@ -13,7 +13,7 @@ import { PLAYER, BELL, CHEST } from './data/balance.js';
 const BELL_WARN = BELL.autoRingAfter - 60;
 import { WEAPONS } from './data/weapons.js';
 import { makeRng } from './core/rng.js';
-import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
+import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, heal, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
 import { killXp } from './progression/xp.js';
 import { label, labelIndex } from './progression/difficulty.js';
 import { makeOffer, applyCard } from './progression/cards.js';
@@ -30,6 +30,9 @@ import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
 import { makeSpinUi } from './ui/spinUi.js';
 import { makeInventoryUi } from './ui/inventoryUi.js';
+import { RELICS, RELIC_IDS, makeRelicState, useRelic, tickRelics, relicCooldown } from './progression/relics.js';
+import { makeShrines, tickShrines, spawnShrine, nearestShrine, makeShrineRender, SHRINE, SHRINE_TYPES } from './world/shrines.js';
+import { rollRarity } from './progression/cards.js';
 import { makeReliquaries } from './world/reliquary3d.js';
 import { chestChance, spin } from './progression/reliquary.js';
 import { rollCard } from './progression/cards.js';
@@ -121,7 +124,8 @@ const affixes = makeAffixes(), reliq = makeReliquaries(scene);
 const hazards = makeHazards(), bossRender = makeBossRender(scene);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
 const activeBoss = () => bell.boss;
-const avatar = makeAvatar(scene);
+const avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene);
+let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0;
 const tmpV = new THREE.Vector3();
 let hud = null;
@@ -357,6 +361,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.equip(run.loadout[run.slot]);
+  relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
@@ -366,7 +371,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
-const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => id !== 'slot3' || run.loadout[3]));
+const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => (id !== 'slot3' || run.loadout[3]) && ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
 function offerCard() {
   const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true });
   cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
@@ -430,6 +435,7 @@ const combatCtx = {
   get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
   shootProj: (e, d, maxD) => shootHazards(hazards, e.x, e.y, e.z, d[0], d[1], d[2], maxD, 1, fx),
   later: (t, fn) => later.push({ t, fn }),
+  firePool: (x, y, z, dps) => relicSt.zones.push({ x, y, z, r: 2.6, t: 3, dps, tick: 0 }),
   spawnGhost(x, y, z) { if (ghosts.length < 8) ghosts.push({ x, y, z, t: 15, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
     hud.hitmarker(true);
@@ -516,10 +522,19 @@ function takeCard(pick) {
   const r = (run.cardRar[pick.id] ??= {}); r[pick.rarity] = (r[pick.rarity] ?? 0) + 1;
 }
 function equipWeapon(slot, id) { run.loadout[slot] = id; run.slot = slot; combat.rampIdx = 0; vm.equip(id); }
+function giveRelic(id) {
+  const old = run.relic; run.relic = id; run.relicCd = 0;
+  hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
+  return old;
+}
 function doSpin(boss, done) {
+  if (!boss && rng.next() < 0.2) {   // one random reliquary in five holds a relic instead of a weapon
+    const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id; run.relicCd = 0;
+    fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, done); return;
+  }
   const r = spin(rng, run.stage, boss, run.loadout), w = WEAPONS[r.weapon];
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
-  const fresh = !run.owned[w.slot].includes(r.weapon);
+  const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
     run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.equip(r.weapon);
@@ -530,6 +545,68 @@ function doSpin(boss, done) {
   }
   fsm.go(S.SPIN);
   spinUi.show(result, done);
+}
+
+// ---------- relics and shrines
+const relicCtx = {
+  get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get yaw() { return player.yaw; }, mobs, world: arena.world, fx,
+  damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts), later: (t, fn) => later.push({ t, fn }),
+  seeker: (from, dmg, color) => seeker(combatCtx, from, dmg, color), iframes: (s) => { player.dash.iframes = Math.max(player.dash.iframes, s); },
+  heal: (n) => heal(run, n), maxHp: () => maxHp(run),
+};
+const shrineCtx = {
+  get rng() { return rng; }, get player() { return player; }, half: ARENA.half,
+  groundY: (x, z) => groundAt(arena.world, x, z, 1.6, 30),
+  blocked: (x, z) => groundAt(arena.world, x, z, 1.6, 30) > 0.6,   // keep shrines on the floor, off platforms
+};
+const shrineSync = (s) => { if (coop.isHost) coop.send('shs', { id: s.id, state: s.state, gifts: s.gifts, relic: s.relic }); };
+// Interact with a shrine. Per-player effects (HP price, card, relic) happen on the player's own side; world effects on the host.
+function useShrine(s, remote = null) {
+  const T = SHRINE_TYPES[s.type];
+  if (s.type === 'chance') {
+    if (remote) { s.gifts += remote.gift ? 1 : 0; if (s.gifts >= SHRINE.chanceGifts) s.state = 'dark'; shrineSync(s); return; }
+    const cost = maxHp(run) * SHRINE.chanceCost;
+    if (run.hp <= cost + 1) { hud.banner('', 'TOO WEAK TO PRAY', 1.2); return; }
+    run.hp -= cost; hud.hurt(cost, maxHp(run));
+    const gift = rng.next() < SHRINE.chanceP;
+    if (gift) {
+      const c = rollCard(rng, rollRarity(rng, { luck: run.stats.luck ?? 0 }), run.stats, run.stacks, new Set(), allowedCards());
+      takeCard(c); hud.banner('THE SHRINE ANSWERS', `${c.name.toUpperCase()} · ${fmtVal(c.card, c.value).toUpperCase()}`, 2.6);
+      fx.ring(s.x, s.y + 0.4, s.z, 0.8, 0xffc94a, 0.5, 3);
+    } else hud.banner('', 'THE SHRINE IS SILENT', 1.2);
+    if (coop.isClient) { coop.send('shu', { id: s.id, gift }); return; }
+    if (gift && ++s.gifts >= SHRINE.chanceGifts) s.state = 'dark';
+    shrineSync(s); return;
+  }
+  if (s.type === 'relic') {
+    const old = giveRelic(s.relic);
+    if (old) s.relic = old; else s.state = 'gone';   // swap: the altar keeps the relic you left
+    if (coop.isClient) { coop.send('shu', { id: s.id, relic: old }); return; }
+    shrineSync(s); return;
+  }
+  if (coop.isClient) { coop.send('shu', { id: s.id }); return; }
+  s.state = 'dark';
+  if (s.type === 'combat') {
+    const n = 3 + Math.min(5, run.stage), types = ['ghoul', 'juggernaut', 'acolyte'];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = s.x + Math.cos(a) * 7, z = s.z + Math.sin(a) * 7;
+      const m = mobs.spawn(rng.pick(types), x, z, run, rng, { elite: 1 }); if (!m) continue;
+      assignAffix(m, run.stage >= 3 ? 2 : 1, rng); s.pack.push([m, m.gen]); fx.puff(x, 0, z, 1.4, 0xff3048);
+    }
+    hud.banner(T.name.toUpperCase(), 'SLAY THE CHAMPIONS · A RELIQUARY AWAITS', 2.6);
+  } else if (s.type === 'mountain') {
+    bell.mountain = (bell.mountain ?? 0) + 1;
+    hud.banner(T.name.toUpperCase(), `THE NEXT BELL CALLS A MIGHTIER FOE · REWARDS ×${bell.mountain + 1}`, 3);
+    if (coop.isHost) coop.send('fx', ['banner', T.name.toUpperCase(), `THE NEXT BELL CALLS A MIGHTIER FOE · REWARDS ×${bell.mountain + 1}`]);
+  }
+  fx.blast(s.x, s.y + 1, s.z, 3, T.color);
+  shrineSync(s);
+}
+function tickShrinePacks() {
+  for (const s of shrines.list) {
+    if (s.type !== 'combat' || !s.pack.length) continue;
+    if (s.pack.every(([m, gen]) => !m.active || m.gen !== gen || m.state === 'dead')) { s.pack = []; s.state = 'gone'; spawnChest(s.x + 2, s.z); shrineSync(s); }
+  }
 }
 
 // ---------- the Bell and bosses
@@ -546,9 +623,10 @@ const bellCtx = {
   spawnBoss: (i, x, z) => {
     const H = ARENA.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
     const b = spawnBoss(bossCtx, i, x, z);
+    if (bell.mountain) { b.mountain = bell.mountain; b.m.maxHp *= 1 + bell.mountain; b.m.hp = b.m.maxHp; bell.mountain = 0; }
     if (b.def.loop > 0) assignAffix(b.m, Math.min(2, b.def.loop), rng);
     bossArrives(b);
-    if (coop.isHost) { coop.flushSpawns(); coop.send('boss', { index: i, m: b.m.i, parts: b.parts.map((p) => p.i) }); }
+    if (coop.isHost) { coop.flushSpawns(); coop.send('boss', { index: i, m: b.m.i, parts: b.parts.map((p) => p.i), mountain: b.mountain ?? 0 }); }
     return b;
   },
   onToll: () => {},
@@ -569,7 +647,8 @@ function bossFallen(boss) {
   later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
     for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
   hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
-  rewards.push(() => doSpin(true, nextReward), () => bossCard()); rewardAt = simTime + 2.4;   // let the death + banner play first
+  for (let k = 0; k <= (boss.mountain ?? 0); k++) rewards.push(() => doSpin(true, nextReward), () => bossCard());
+  rewardAt = simTime + 2.4;   // let the death + banner play first
   if (coop.localDead) revive();
 }
 function revive() {
@@ -636,6 +715,8 @@ function simulate(dt, wdt, inp) {
     ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire)
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
+  if (!dead && inp.relic && run.relic) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
+  tickRelics(relicSt, dt, relicCtx);
   // combat from the eye
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
@@ -658,13 +739,16 @@ function simulate(dt, wdt, inp) {
   tickHazards(hazards, wdt, hazardCtx);
   tickGhosts(wdt);
   reliq.update(dt);
+  if (!coop.isClient) { const s = tickShrines(shrines, wdt, shrineCtx); if (s && coop.isHost) coop.send('sh+', s); tickShrinePacks(); }
+  const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
   const chest = reliq.nearest(player.x, player.z, 2.6), ringable = canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
-  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : ringable ? `${key}  RING THE LAST BELL` : '';
+  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL` : '';
   if (!dead && chest && inp.interact && fsm.state === S.PLAYING) {
     if (!coop.isClient) { openChest(chest); return; }
     if (simTime > chestClaimT) { chestClaimT = simTime + 0.5; coop.send('claim', chest.netId); }   // host decides who gets it
   }
-  if (!dead && ringable && inp.interact) { if (coop.isClient) coop.send('ring', 1); else ringBell(bell, bellCtx); }
+  if (!dead && !chest && shrine && inp.interact) useShrine(shrine);
+  else if (!dead && ringable && inp.interact) { if (coop.isClient) coop.send('ring', 1); else ringBell(bell, bellCtx); }
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= wdt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
   const xp = orbs.update(wdt, player, run.stats.magnet ?? 0);
   if (xp > 0) addXp(run, xp);
@@ -702,7 +786,7 @@ const coop = makeCoop({
   applyScale, sharedKill, clientKill, checkWipe,
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
-  netFx: ([k, ...a]) => { if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); },
+  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
   clientClear: () => { const b = bell.boss; bell.boss = null; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
   claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); } },
@@ -714,7 +798,10 @@ const coop = makeCoop({
   spawnChestNet: ({ id, x, y, z, yaw }) => { const c = reliq.spawn(x, y, z, yaw); c.netId = id; },
   ringFromRemote: () => { if (bell.phase === 'ready') ringBell(bell, bellCtx); },
   applyBell: (b) => { Object.assign(bell, b); },
-  clientBoss: (b) => { bell.boss = shadowBoss(mobs, b); bossArrives(bell.boss); },
+  clientBoss: (b) => { bell.boss = shadowBoss(mobs, b); bell.boss.mountain = b.mountain ?? 0; bossArrives(bell.boss); },
+  shrineAdd: (s) => { shrines.list.push({ ...s, pack: [] }); },
+  shrineState: ({ id, state, gifts, relic }) => { const s = shrines.list.find((o) => o.id === id); if (s) Object.assign(s, { state, gifts, relic }); },
+  shrineUse: (u) => { const s = shrines.list.find((o) => o.id === u.id); if (!s || s.state !== 'idle') return; if (s.type === 'relic') { if (u.relic) s.relic = u.relic; else s.state = 'gone'; shrineSync(s); } else useShrine(s, u); },
   originOf: (tag) => {
     const b = bell.boss; if (!b) return { x: 0, y: 0, z: 0 };
     const m = b.m;
@@ -800,13 +887,14 @@ const loop = makeLoop({
     }
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: labelIndex(run.C), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '',
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
+        relic: run.relic ? { name: RELICS[run.relic].name, icon: RELICS[run.relic].icon, cd: run.relicCd, k: run.relicCd / relicCooldown(run, run.relic) } : null,
         sande: { cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
       boss: (() => { const b = bell.boss; if (!b) return null; const m = b.m; return { name: b.def.name, sub: `${b.phase === 2 ? 'ENRAGED · ' : ''}STAGE ${run.stage + 1}${m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: (m.hp + (m.shield ?? 0)) / (m.maxHp + (m.shieldMax ?? 0)) }; })(),
@@ -829,4 +917,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, arena, stats, menus, cards, mobs, orbs, director, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

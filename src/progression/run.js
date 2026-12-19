@@ -12,7 +12,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     level: 1, xp: 0, pendingLevels: 0,
     stats: {}, stacks: {}, picks: [],
     hp: PLAYER.baseHp, barrier: 0, chaliceHp: 0,
-    loadout: { ...START_LOADOUT }, slot: 1, cardRar: {},
+    loadout: { ...START_LOADOUT }, slot: 1, cardRar: {}, relic: null, relicCd: 0, buff: {}, kill1s: [],
     owned: Object.fromEntries([1, 2, 3].map((s) => [s, START_LOADOUT[s] ? [START_LOADOUT[s]] : []])),   // every weapon won, per slot (inventory)
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0,
     lastCombat: -99, lastHurt: -99,
@@ -24,6 +24,8 @@ export function tickRun(run, dt) {
   run.t += dt;
   run.C = coeff(run.t, run.stage, run.D);
   run.mobLevel = mobLevel(run.C);
+  for (const k in run.buff) run.buff[k] = Math.max(0, run.buff[k] - dt);
+  if (!(run.buff.pred > 0)) run.predator = 0;   // timed buffs (relics, Berserker's Mantle, Predator)
 }
 
 export const maxHp = (run) =>
@@ -45,15 +47,16 @@ export function levelUp(run) {
 
 // ---------- weapons
 export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? WEAPONS[run.loadout[slot]] : null);
-export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0)));
+export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0) + (run.buff.opus > 0 ? 0.3 : 0) + (run.buff.mantle > 0 ? 0.3 : 0) + (run.predator ?? 0) * 0.08));
 export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
-export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0); }
+export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (run.buff.censer > 0 ? 1 : 0); }
 
 // Damage for one hit (before enemy-specific conditionals). rampIndex = shots already fired in this magazine.
 export function hitDamage(run, w, rampIndex, rng) {
   const s = run.stats;
   let d = w.dmg * playerDmgMul(run.level) * (1 + (s['slotDmg' + w.slot] ?? 0)) * (1 + (s.dmgPct ?? 0));
   d *= 1 + MAG_RAMP.perShot * rampIndex;
+  if (run.buff.opus > 0) d *= 1.4;
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
   const cc = critChance(run);
@@ -100,6 +103,6 @@ export function passives(run, dt, standingStill) {
   if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
 }
 export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
-export const moveBonus = (run) => (run.stats.movePct ?? 0) + (outOfCombat(run) ? (run.stats.oocMove ?? 0) : 0) - (run.slowT > 0 ? 0.5 : 0);
+export const moveBonus = (run) => (run.stats.movePct ?? 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0);
 export const dashCooldownMul = (run) => cooldown(1, run.stats);
 export { xpToNext };

@@ -161,6 +161,9 @@ export function makeCoop(G) {
     on('c-', ({ id, by }) => G.chestOpened(id, by === (n.role === 'host' ? 'h' : 'c')));
     on('bell', (b) => { if (co.isClient) G.applyBell(b); });
     on('boss', (b) => { if (co.isClient) G.clientBoss(b); });
+    on('sh+', (s) => { if (co.isClient) G.shrineAdd(s); });
+    on('shs', (s) => { if (co.isClient) G.shrineState(s); });
+    on('shu', (u) => { if (co.isHost) G.shrineUse(u); });
   }
 
   function applySnap(s) {

@@ -121,11 +121,13 @@ export function makeSpinUi(root) {
     const r = result, tier = r.tier;
     sub.textContent = TIER_NAME[tier]; sub.classList.add('tier');
     let h = tier === 4 ? '<div class="jack">JACKPOT</div>' : '';
-    if (r.equip) {
+    if (r.relic) {
+      h += `<div class="l1">RELIC — <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
+    } else if (r.equip) {
       h += `<div class="l1">NEW WEAPON — <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}</div>`;
     } else {
       const cs = r.consolation, k = cs ? RARITY.color[cs.rarity] ?? RARITY.color.white : RARITY.color.white;
-      h += `<div class="l1">ALREADY OWNED — <span>CONSOLATION</span></div><div class="l2">${esc(r.weaponName)}</div>`;
+      h += `<div class="l1">${r.stored ? 'STORED IN INVENTORY' : 'ALREADY OWNED'} — <span>CONSOLATION</span></div><div class="l2">${esc(r.weaponName)}</div>`;
       if (cs) h += `<div class="cons" style="--k:${k}"><div class="band"></div><div class="rar">${esc(cs.rarity).toUpperCase()}</div><div class="nm">${esc(cs.name)}</div><div class="ds">${esc(cs.desc)}</div></div>`;
     }
     res.innerHTML = h; res.classList.add('on');

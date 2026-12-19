@@ -142,6 +142,14 @@ export function damageMob(ctx, m, dmg, opts = {}) {
     if (s.chainChance && rng.next() < s.chainChance * proc) chain(ctx, m, dmg * 0.8);
     if (s.bombChance && rng.next() < s.bombChance * proc) ctx.later?.(1.4, () => { if (m.active && m.state !== 'dead') splash(ctx, m.x, m.y + 1, m.z, 3, baseHit * 1.8, null); });
     if (s.hitBlast) splash(ctx, opts.x ?? m.x, opts.y ?? m.y + 1, opts.z ?? m.z, 4, dmg * s.hitBlast, m);
+    if (opts.crit) {
+      if (s.critHeal) heal(run, s.critHeal);
+      if (s.predator) { run.predator = Math.min(s.predator, (run.predator ?? 0) + 1); run.buff.pred = 3; }
+    }
+    if (s.bands && dmg >= baseHit * 4 && run.t >= (run.bandsT ?? 0)) {   // Twin Bands
+      run.bandsT = run.t + 10;
+      splash(ctx, m.x, m.y + 1, m.z, 4.5, baseHit * 3 * s.bands, null); ctx.fx?.blast?.(m.x, m.y + 1, m.z, 4.5, 0x8fd8ff);
+    }
     if (s.spearChance && !opts.seeker && rng.next() < s.spearChance * proc) ctx.later?.(0.12, () => seeker(ctx, m, baseHit * 3, 0x7fe8ff));
   }
   let executed = false;
@@ -163,6 +171,9 @@ export function killProcs(ctx, m, opts = {}) {
   const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
   for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
   if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
+  if (s.mantle) { const k = run.kill1s; k.push(run.t); while (k.length && k[0] < run.t - 1) k.shift(); if (k.length >= 4) run.buff.mantle = s.mantle; }   // Berserker's Mantle
+  if (s.killCdr) run.relicCd = Math.max(0, run.relicCd - s.killCdr);                                         // Soul Catalyst
+  if (s.killPool && rng.next() < s.killPool) ctx.firePool?.(m.x, m.y, m.z, base * 3);                         // Pyre Oil
   if (m.elite) {   // Unholy Frenzy: elite kill resets every cooldown, at most once per 8 s (each extra stack: 8 / (1 + 0.5·n))
     run.elites++;
     if (s.eliteNoCd && run.t >= (run.frenzyReadyT ?? 0)) { run.frenzyReadyT = run.t + 8 / (1 + 0.5 * ((run.stacks.unholy ?? 1) - 1)); run.noCdT = Math.max(run.noCdT, 0.05); }
@@ -196,7 +207,9 @@ function chain(ctx, from, dmg) {
 export const IMPLEMENTED_CARDS = new Set([
   'slot1', 'slot2', 'slot3', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
-  'lantern', 'charm', 'boneward', 'saintward', 'moss', 'whip', 'feather', 'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
+  'lantern', 'charm', 'boneward', 'saintward', 'feather',   // removed from the pool: moss (stand still), whip (out of combat)
+  'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
   'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
-  'halo', 'shroud', 'rot', 'heresy', 'eclipse',   // cursed
+  'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst',
+  'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture',   // cursed
 ]);

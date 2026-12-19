@@ -96,7 +96,7 @@ export function makeHud(root) {
   <div class="diff"><div class="time">00:00</div><div class="lab">DUSK</div><div class="track">${LABELS.map(() => '<i></i>').join('')}</div><div class="sub"></div></div>
   <div class="hp"><div class="lvp"><span class="lv">1</span><small>LV</small></div><div class="col"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
   <div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
-  <div class="skills">${['dash', 'wave', 'sande'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div>
+  <div class="skills">${['dash', 'wave', 'sande', 'relic'].map((k) => `<div class="sk" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${{ dash: 'DASH', wave: 'WAVE', sande: 'SANDE', relic: 'RELIC' }[k]}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div>
   <div class="boss"><div class="bn"></div><div class="bs"></div><div class="bb"><u></u><i></i><b></b></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
@@ -105,12 +105,12 @@ export function makeHud(root) {
   const dash = $('#sk-dash'), dfill = dash.querySelector('.fill'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
   const hpF = $('.hp .f'), hpLag = $('.hp .lag'), hpB = $('.hp .b'), hpV = $('.hp .v'), lvEl = $('.hp .lv'), xpF = $('.xp .f');
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .track i')], subEl = $('.diff .sub');
-  const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
+  const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
   let banT = 0, lastBoss = '';
   const eliteEl = $('.elite'), eliteName = $('.elite .en'), eliteBar = $('.elite .eb i');
-  let lastPrompt = '', lastKeys = '';
+  let lastPrompt = '', lastKeys = '', lastRelic = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills');
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
@@ -143,14 +143,16 @@ export function makeHud(root) {
       dfill.style.height = d.charges < d.max ? `${100 * Math.max(0, d.cd) / g.dashCd}%` : '0%';
       // wave / sandevistan
       if (g.skills) {
-        for (const k of ['wave', 'sande']) {
-          const sk = g.skills[k], e = skEl[k];
+        const rl = g.skills.relic; skEl.relic.style.display = rl ? '' : 'none';
+        if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').textContent = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
+        for (const k of ['wave', 'sande', 'relic']) {
+          const sk = g.skills[k], e = skEl[k]; if (!sk) continue;
           e.querySelector('.fill').style.height = `${Math.min(1, sk.k) * 100}%`;
           e.querySelector('.cdn').textContent = sk.cd > 0.05 ? sk.cd.toFixed(sk.cd < 3 ? 1 : 0) : '';
           e.classList.toggle('ready', sk.cd <= 0 && !sk.live); e.classList.toggle('live', !!sk.live);
         }
-        const keys = g.pad ? 'L1×2|R1|L1+R1' : 'SHIFT|E|Q';
-        if (keys !== lastKeys) { const ks = keys.split('|'); ['dash', 'wave', 'sande'].forEach((k, i) => { $('#sk-' + k + ' .key').textContent = ks[i]; }); lastKeys = keys; }
+        const keys = g.pad ? 'L1×2|R1|L1+R1|L2' : 'SHIFT|E|Q|G';
+        if (keys !== lastKeys) { const ks = keys.split('|'); ['dash', 'wave', 'sande', 'relic'].forEach((k, i) => { $('#sk-' + k + ' .key').textContent = ks[i]; }); lastKeys = keys; }
         sandeEl.style.opacity = g.skills.sande.live ? 1 : 0;
         if (g.skills.sande.live) sandeBar.style.width = `${g.skills.sande.left * 100}%`;
       }

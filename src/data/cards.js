@@ -46,6 +46,14 @@ export const CARDS = [
   { id: 'chalice',  name: 'Blood Chalice',      stat: 'killMaxHp', v: v(null, 50, 100, 250), stack: 'add', fmt: 'Kills permanently add +1 max HP (up to {n})' },
   { id: 'writ',     name: "Executioner's Writ", stat: 'execute',  v: v(null, null, .13, .25), stack: 'hyper', fmt: 'Execute elites below {p} HP' },
   { id: 'aegis',    name: "Saint's Aegis",      stat: 'overheal', v: v(null, null, .5, 1.0), stack: 'add', fmt: 'Overhealing becomes barrier ({p})' },
+  // --- v0.8: horde & relic cards ---
+  { id: 'mantle',   name: "Berserker's Mantle", stat: 'mantle',   v: v(2, 3, 4, 6),         stack: 'add', fmt: 'Kill 4 within 1 s: +30% fire rate & move speed for {n}s' },
+  { id: 'scythe',   name: "Harvester's Scythe", stat: 'critHeal', v: v(2, 4, 6, 10),        stack: 'add', fmt: 'Crits heal {n} HP' },
+  { id: 'predator', name: 'Predatory Instinct', stat: 'predator', v: v(null, 2, 3, 5),       stack: 'add', fmt: 'Crits stack +8% fire rate (max {n} stacks, 3 s)' },
+  { id: 'pyre',     name: 'Pyre Oil',           stat: 'killPool', v: v(.04, .08, .12, .2),  stack: 'add', fmt: '{p} chance: kills leave burning oil (3 s, 300%/s)' },
+  { id: 'bands',    name: 'Twin Bands',         stat: 'bands',    v: v(null, null, 1, 2),   stack: 'add', fmt: 'Hits over 400%: fire & frost burst, 300% × {n} (10 s cooldown)' },
+  { id: 'fuel',     name: 'Fuel Cell',          stat: 'relicCdr', v: v(.08, .12, .15, .25), stack: 'add', cap: 0.7, fmt: '-{p} relic cooldown' },
+  { id: 'catalyst', name: 'Soul Catalyst',      stat: 'killCdr',  v: v(.15, .3, .45, .8),   stack: 'add', fmt: 'Kills take {n}s off the relic cooldown' },
   // --- gold-only legendaries ---
   { id: 'burstheart',name: 'Burst Heart',       stat: 'burstHeart', v: v(null, null, null, 1), stack: 'add', fmt: 'Crits Bleed. Bleeding enemies explode on death' },
   { id: 'daggers',  name: 'Funeral Daggers',    stat: 'daggers',  v: v(null, null, null, 3), stack: 'add', fmt: 'Kills launch {n} homing daggers (150%)' },
@@ -62,5 +70,6 @@ export const CURSED = [
   { id: 'shroud',  name: "Penitent's Shroud",fmt: 'All HP becomes a fast-regenerating shield. +50% max HP. No healing.' },
   { id: 'rot',     name: 'Rotting Chalice',  fmt: 'Healing x2, but applied over time (max 10% HP/s).' },
   { id: 'heresy',  name: "Heretic's Pact",   fmt: 'Cooldowns -50%. Skills auto-cast the moment they are ready.' },
+  { id: 'gesture', name: 'Gesture of the Drowned', fmt: 'Relic cooldown -40%. Your relic fires itself the moment it is ready.' },
   { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'Bell holdout is twice as fast. Boss has +50% HP.' },
 ];
