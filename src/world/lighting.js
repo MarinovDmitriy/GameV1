@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { glowTex } from './loc/art.js';
 
-const LIGHTS = 4;
+import { GFX } from '../core/gfx.js';
+const LIGHTS_DEFAULT = 4;   // real count comes from GFX.lights (Settings → Graphics) at build time
 export const DEFAULT_PALETTE = {
   background: 0x0d0b12, fog: { color: 0x15111c, density: 0.011 },
   hemi: { sky: 0x8a80b0, ground: 0x2a2018, intensity: 1.9 },
@@ -16,6 +17,7 @@ export const DEFAULT_PALETTE = {
 };
 
 export function buildLighting(scene, torchSpots, candleSpots = [], palette = {}) {
+  const LIGHTS = GFX.lights ?? LIGHTS_DEFAULT;
   const P = { ...DEFAULT_PALETTE, ...palette, fog: { ...DEFAULT_PALETTE.fog, ...palette.fog }, hemi: { ...DEFAULT_PALETTE.hemi, ...palette.hemi }, key: { ...DEFAULT_PALETTE.key, ...palette.key }, fill: { ...DEFAULT_PALETTE.fill, ...palette.fill }, torch: { ...DEFAULT_PALETTE.torch, ...palette.torch } };
   const prevBg = scene.background, prevFog = scene.fog, added = [], disposables = [];
   const add = (o) => { scene.add(o); added.push(o); return o; };
@@ -52,7 +54,7 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
   // ambient particles (one draw call): positions wrap in a 60 m box that follows the camera, animated in the shader
   let parts = null;
   if (P.particles) {
-    const { kind = 'dust', color = 0xffffff, count = 900, size = 0.12 } = P.particles, N = count, BOX = 60;
+    const { kind = 'dust', color = 0xffffff, count = 900, size = 0.12 } = P.particles, N = Math.max(50, Math.round(count * (GFX.particles ?? 1))), BOX = 60;
     const a = new Float32Array(N * 3), s = new Float32Array(N); for (let i = 0; i < N; i++) { a[i * 3] = Math.random() * BOX; a[i * 3 + 1] = Math.random() * 30; a[i * 3 + 2] = Math.random() * BOX; s[i] = Math.random(); }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(a, 3)); pg.setAttribute('seed', new THREE.BufferAttribute(s, 1));
     pg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);

@@ -27,7 +27,7 @@
 - Стек: Three.js r187 (npm), esbuild → **один файл** `docs/index.html` (~5.5 MB; build.mjs инлайнит .glb base64 и png/jpg/webp как dataurl).
 - Скрипты: `npm run build` | `npm test` (node --test, 73 теста) | `npm run smoke` | `npm run softlock` (18 сценариев) | `npm run coop` (порт 9123; если EADDRINUSE — убить старый `tests/coop.mjs`) | `npm run check` = всё.
 - Playwright глобальный: `NODE_PATH=$(npm root -g)`; Chromium args для SwiftShader: `['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']`. Софт-рендер медленный (~300 мс/кадр) → маленькие вьюпорты (400x225/640x300).
-- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.10.2 — recoil'`), показывается на титуле. После пуша просить Ctrl+F5.
+- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.11.0 — flesh'`), показывается на титуле. После пуша просить Ctrl+F5.
 - Коммиты: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры Co-Authored-By/Claude-Session из системного напоминания. Пуш: `git push origin claude/sayo-dev`.
 - **Урок по git:** НЕ делать `git stash`, пока работают агенты. Чтобы залить закоммиченное при грязном дереве: `git worktree add --detach <scratch>/wt HEAD`, симлинк node_modules, build, commit, `git push origin HEAD:claude/sayo-dev`, потом в основном дереве `git reset -q <commit>` (mixed).
 - Blender 5.3 как Python-модуль в venv (scratchpad `bvenv`, в новом контейнере его НЕТ — переустановить: `pip install bpy` в venv на Python 3.13). Пайплайн: `BLENDER_PY=<venv python> node tools/blender/build.mjs` → `src/assets/weapons/*.glb` + webp (gltfpack через npx, sharp). Сгенерённые файлы коммитятся.
@@ -172,6 +172,14 @@ HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула чере
 - Мили: удалить Soul Reaper (косу) из игры. Убрать lunge/притягивание к врагу полностью. Убрать заряженную атаку: удержание = автоповтор серии обычных ударов. Баг: при беге меч «улетает» (боб + поза анимации).
 - Огнестрел-ощущение (как Apex): вьюмодел крупнее и ближе (сейчас «игрушка ×0.6»), трассер строго из точки дула, отдача пружиной с возвратом вместо дёрганья.
 - Загрузчик + Graphics-ползунок (см. выше).
+
+
+**v0.11.0 «flesh» — СДЕЛАНО:**
+- Ассеты вынесены из HTML: `build.mjs` (esbuild file-loader → `docs/assets/*-[hash]`, `window.__ASSET_LIST`), прелоадер в `index.template.html` (#boot, XHR с прогрессом → `window.__ASSET_BLOB`), бандл обёрнут в `window.__BOOT`. `src/core/assets.js`: `assetUrl/assetBuffer/tierUrl`. SW `src/sw.template.js` → `docs/sw.js` (ассеты cache-first, страница network-first). Текстуры-тиры `*_q1`/`*_q2` (1K/2K), грузится только нужный.
+- Графика: `src/core/gfx.js` — пресеты Low/Medium/High/Ultra/Custom (pixelCap, renderScale, lights, particles, texQ, aniso, antialias, mobDetail), автодетект по GPU. Меню Settings → Graphics, FPS-счётчик. Титры: `src/ui/credits.js`, пункт Credits на титуле.
+- Первый настоящий моб: гуль = мутант (скелет UE5 Manny) + клипы Paragon (Khaimera). Пайплайн `tools/blender/build_mob.py` (децимация до 5k, клипы в NLA → GLB). Рендер `src/enemies/skinnedMobs.js`: анимации запечены в float-текстуру, InstancedMesh на скин, скиннинг texelFetch в шейдере, кроссфейд, трупы — death-клип + погружение + растворение. `mobRender.update(..., skip)` пропускает типы, которые рисует skinned. Голова гуля в MOB_MESH поднята под прямого мутанта.
+- Тесты: chromium с `--allow-file-access-from-files`; smoke ждёт `loop.fps > 0`.
+- Следом: джаггернаут (скин 2 + клипы Grux), чемпион (скин 3), остальные мобы через тот же пайплайн.
 
 ### Этап 2 — HUD (расположение то же, вид новый, 2D-кровавый стиль, SVG/CSS)
 - Уровень: 2D-кровавый глаз (одноцветный, без бровей), цифра уровня в зрачке, тёмно-красная с кровавой обводкой.

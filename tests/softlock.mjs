@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
 const errs = [], fail = [], ok = [];
 p.on('pageerror', (e) => errs.push(String(e.stack ?? e)));

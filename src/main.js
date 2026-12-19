@@ -21,6 +21,7 @@ import { makeOffer, applyCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
 import { makeMobs } from './enemies/mobs.js';
 import { makeMobRender } from './enemies/mobRender.js';
+import { makeSkinnedMobs } from './enemies/skinnedMobs.js';
 import { makeDirector, tickDirector } from './enemies/director.js';
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, TURN_KEY } from './net/coop.js';
@@ -55,8 +56,10 @@ import { BOSSES } from './data/bosses.js';
 import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
+import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
+import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.10.2 — recoil';
+const VERSION = '0.11.0 — flesh';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -80,15 +83,16 @@ function setFs(on) {
 for (const ev of ['pointerup', 'touchend']) addEventListener(ev, () => { if (settings.fullscreen) enterFs(); }, { passive: true });
 
 // ---------- renderer / scene
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: settings.gfx?.antialias ?? (settings.gfx?.preset ? settings.gfx.preset !== 'low' : true), powerPreference: 'high-performance' });
 // Which GPU actually renders? Software rasterizers (SwiftShader / llvmpipe / Microsoft Basic Render) = hardware acceleration is off.
 const GPU = (() => { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
   return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch { return 'unknown'; } })();
 const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|softpipe/i.test(GPU);
+initGfx(settings, GPU); saveSettings();
 const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
 // Dynamic resolution (phones): drops render scale in 10% steps while FPS < 40, recovers when it is comfortably above 57.
 let dynK = 1, dynLow = 0, dynHigh = 0;
-const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (settings.renderScale ?? 1) * dynK);
+const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.pixelCap) * GFX.renderScale * dynK);
 function tickDynRes(dt, fps) {
   if (settings.dynRes === false || navigator.webdriver) { if (dynK !== 1) { dynK = 1; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); } return; }
   dynLow = fps < 40 ? dynLow + dt : 0; dynHigh = fps > 57 ? dynHigh + dt : 0;
@@ -122,7 +126,7 @@ const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
-const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
+const mobs = makeMobs(), mobRender = makeMobRender(scene), skinned = makeSkinnedMobs(scene), fx = makeFx(scene), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], aimTarget = null;
@@ -145,6 +149,11 @@ applySettings();
 
 // ---------- UI
 const ui = document.getElementById('ui');
+// FPS counter (Settings → Graphics): tiny, bottom-right, above everything
+const fpsEl = Object.assign(document.createElement('div'), { id: 'fps' });
+fpsEl.style.cssText = 'position:fixed;right:10px;bottom:8px;z-index:40;font:600 12px ui-monospace,monospace;color:#c9a27a;text-shadow:0 0 4px #000,0 1px 0 #000;letter-spacing:.08em;pointer-events:none';
+fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChild(fpsEl);
+let fpsT = 0;
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
 const cards = makeCardsUi(ui);
@@ -162,6 +171,7 @@ const titleMenu = menus.define('title', {
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
     { label: 'Run History', action: () => showHistory(true) },
+    { label: 'Credits', action: () => menus.open('credits') },
   ],
 });
 const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED · TIME SCALES ×2', damnation: 'MERCILESS · TIME SCALES ×3' };
@@ -210,10 +220,25 @@ menus.define('settings', {
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On (tap to restore)' : 'Off') }] : []),
     { label: 'Dynamic Resolution', values: [true, false], get: () => settings.dynRes !== false, set: (v) => { settings.dynRes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
-    { label: 'Render Scale', values: [0.5, 0.67, 0.75, 0.85, 1], get: () => settings.renderScale ?? 1, set: (v) => { settings.renderScale = v; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
+    { label: 'Graphics »', action: () => menus.open('graphics') },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; applySettings(); saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Back', action: () => fsm.go(settingsReturn) },
   ],
+});
+
+const gfxApply = () => { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
+menus.define('graphics', {
+  title: 'GRAPHICS', sub: 'LIGHTS · PARTICLES · MONSTER DETAIL APPLY FROM THE NEXT AREA', onBack: () => menus.open('settings'), hint: '◂ ▸ — change · ○ / Esc — back',
+  items: [
+    { label: 'Quality Preset', values: [...PRESET_IDS, 'custom'], get: () => GFX.preset, set: (v) => { if (v !== 'custom') { setPreset(settings, v); gfxApply(); } }, format: (v) => PRESET_NAMES[v] },
+    { label: 'FPS Counter', values: [false, true], get: () => !!GFX.fpsCounter, set: (v) => { setGfx(settings, 'fpsCounter', v); gfxApply(); }, format: (v) => (v ? 'On' : 'Off') },
+    ...ADVANCED.map(([key, label, values, fmt]) => ({ label, values, get: () => GFX[key], set: (v) => { setGfx(settings, key, v); gfxApply(); }, format: fmt })),
+    { label: 'Back', action: () => menus.open('settings') },
+  ],
+});
+menus.define('credits', {
+  title: 'CREDITS', sub: CREDITS_HTML, onBack: () => menus.open('title'), hint: '○ / Esc — back',
+  items: [{ label: 'Back', action: () => menus.open('title') }],
 });
 
 const overMenu = menus.define('gameover', {
@@ -1017,6 +1042,7 @@ const loop = makeLoop({
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
+    if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
     const live = fsm.state !== S.TITLE;
     avatar.update(dt, coop.active ? coop.remote : null);
     partnerEl.style.display = coop.active && live && fsm.state !== S.GAMEOVER ? 'block' : 'none';
@@ -1032,7 +1058,7 @@ const loop = makeLoop({
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); skinned.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
@@ -1062,4 +1088,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { skinned, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

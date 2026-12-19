@@ -54,7 +54,7 @@ const res = await build({
 const html = `${OUT}/swatch.html`;
 writeFileSync(html, `<!doctype html><html><body style="margin:0;background:#000"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const errors = [];
 {
   const p = await browser.newPage({ viewport: { width: 1500, height: 1000 } });

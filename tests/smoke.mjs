@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 mkdirSync('tests/out', { recursive: true });
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 // Input checks run at 640x360: CPU SwiftShader renders 1280x720 at ~8 FPS, which drops taps between frames.
 const page = await browser.newPage({ viewport: { width: 400, height: 225 } });
 const errors = [], fail = [];
@@ -28,8 +28,9 @@ const P = () => page.evaluate(() => { const p = window.__SAYO.player; return { x
 const check = (cond, msg) => { if (!cond) fail.push(msg); };
 
 await page.goto('file://' + resolve('docs/index.html'));
-await page.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
-await page.waitForTimeout(500);
+await page.waitForFunction(() => window.__SAYO, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__SAYO.loop.fps > 0, null, { timeout: 60000 });   // boot preloader → game init → first frames
+await page.waitForTimeout(800);
 check((await P()).st === 'title', 'not on title');
 
 await press(B.CROSS);               // "press any button"
@@ -145,7 +146,7 @@ const sb = await browser.newPage({ viewport: { width: 640, height: 300 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
 await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
 await sb.goto('file://' + resolve('docs/index.html')); await sb.waitForTimeout(600);
-await sb.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
+await sb.waitForFunction(() => window.__SAYO, null, { timeout: 60000 });
 // keyboard only: "press any key", then "Begin the Vigil". Retry until the run starts (slow CPU rendering drops key edges).
 for (let i = 0; i < 12 && (await sb.evaluate(() => window.__SAYO.fsm.state)) !== 'playing'; i++) { await sb.keyboard.press('Enter'); await sb.waitForTimeout(500); }
 const sbState = await sb.evaluate(() => ({ st: window.__SAYO.fsm.state, blocked: window.__SAYO.input.state.padBlocked }));

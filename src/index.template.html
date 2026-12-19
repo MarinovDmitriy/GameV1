@@ -16,10 +16,70 @@
   canvas{display:block}
   #ui{position:fixed;inset:0;pointer-events:none}
   #ui .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto}
+  #boot{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 45%,#1a0408 0%,#07020a 55%,#020103 100%);transition:opacity .6s}
+  #boot.done{opacity:0;pointer-events:none}
+  #boot h1{font:700 clamp(28px,6vw,64px)/1 Georgia,'Times New Roman',serif;letter-spacing:.32em;margin:0 0 .2em .32em;color:#d9c9b0;
+    text-shadow:0 0 18px rgba(160,10,20,.55),0 2px 0 #3a0008}
+  #boot .sub{font:italic 13px Georgia,serif;letter-spacing:.3em;color:#8a6f68;margin-bottom:34px}
+  #boot .bar{position:relative;width:min(520px,70vw);height:14px;border:1px solid #5a3b2a;background:#0b0306;
+    box-shadow:0 0 0 3px #160509,0 0 0 4px #3d2a1c,inset 0 0 8px #000}
+  #boot .bar::before,#boot .bar::after{content:'';position:absolute;top:50%;width:12px;height:12px;border:1px solid #a8823e;background:#1a0a06;transform:translateY(-50%) rotate(45deg)}
+  #boot .bar::before{left:-14px}#boot .bar::after{right:-14px}
+  #boot .fill{height:100%;width:0;background:linear-gradient(180deg,#c0182a 0%,#7a0614 55%,#3c0209 100%);box-shadow:0 0 12px rgba(200,20,40,.6);transition:width .15s}
+  #boot .drip{position:absolute;left:0;top:13px;height:9px;width:0;background:repeating-linear-gradient(90deg,transparent 0 9px,#6a0412 9px 11px,transparent 11px 23px,#4d020c 23px 24px,transparent 24px 37px);
+    -webkit-mask:linear-gradient(180deg,#000,transparent);mask:linear-gradient(180deg,#000,transparent);transition:width .15s}
+  #boot .pct{margin-top:18px;font:12px Georgia,serif;letter-spacing:.35em;color:#a08a74}
+  #boot .err{margin-top:10px;font:11px system-ui;color:#c46;letter-spacing:.1em}
 </style>
 </head>
 <body>
 <div id="ui"></div>
-<script>/*__BUNDLE__*/</script>
+<div id="boot"><h1>LAST BELL</h1><div class="sub">the bell is being cast</div><div class="bar"><div class="fill"></div><div class="drip"></div></div><div class="pct">0%</div><div class="err"></div></div>
+<script>
+/*__ASSETS__*/
+// Boot preloader: every hashed asset once (4 at a time, byte progress), kept as Blobs for the game (src/core/assets.js).
+// The service worker caches them across visits; file:// (tests) skips it.
+(function () {
+  var L = window.__ASSET_LIST || [], total = 0, got = {}, done = 0, el = document.getElementById('boot');
+  var fill = el.querySelector('.fill'), drip = el.querySelector('.drip'), pct = el.querySelector('.pct'), err = el.querySelector('.err');
+  window.__ASSET_BLOB = {};
+  // texture tier (Settings → Graphics → Texture Quality): only *_q1 or *_q2 files of the chosen tier are preloaded
+  var g = {}; try { g = (JSON.parse(localStorage.getItem('lastbell.settings.v1') || '{}').gfx) || {}; } catch (e) {}
+  var tq = g.texQ || ({ low: 1, medium: 1, high: 2, ultra: 2 })[g.preset] || (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1 : 2);
+  L = L.filter(function (a) { return tq >= 2 ? !/_q1-/.test(a.u) : !/_q2-/.test(a.u); });
+  L.forEach(function (a) { total += a.s; });
+  if (location.protocol.indexOf('http') === 0 && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  function show() {
+    var b = 0; for (var k in got) b += got[k];
+    var k2 = total ? Math.min(1, b / total) : 1;
+    fill.style.width = drip.style.width = (k2 * 100).toFixed(1) + '%';
+    pct.textContent = Math.floor(k2 * 100) + '%  ·  ' + (b / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB';
+  }
+  function one(a, tries) {
+    return new Promise(function (res) {
+      var x = new XMLHttpRequest(); x.open('GET', a.u); x.responseType = 'blob';
+      x.onprogress = function (e) { got[a.u] = e.loaded; show(); };
+      x.onload = function () {
+        if (x.status === 200 || (x.status === 0 && x.response && x.response.size)) { window.__ASSET_BLOB[a.u] = x.response; got[a.u] = a.s; show(); res(); }
+        else x.onerror();
+      };
+      x.onerror = function () { if (tries > 0) setTimeout(function () { one(a, tries - 1).then(res); }, 600); else { err.textContent = 'could not load ' + a.u.split('/').pop() + ' — continuing'; res(); } };
+      x.send();
+    });
+  }
+  var q = L.slice(), N = 4;
+  function worker() { var a = q.shift(); return a ? one(a, 2).then(worker) : Promise.resolve(); }
+  var ws = []; for (var i = 0; i < N; i++) ws.push(worker());
+  show();
+  Promise.all(ws).then(function () {
+    (function go() { if (window.__BOOT) window.__BOOT(); else setTimeout(go, 0); })();
+    setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 700); }, 120);
+  });
+})();
+</script>
+<script>window.__BOOT = function () {
+/*__BUNDLE__*/
+};</script>
 </body>
 </html>

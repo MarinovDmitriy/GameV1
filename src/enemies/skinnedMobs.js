@@ -1,0 +1,254 @@
+// Real skinned monsters (Blender-built GLB: decimated character + Paragon clips, see tools/blender/build_mob.py).
+// Rendering cost stays flat for hundreds of mobs: every clip is BAKED once at load into a float texture of bone
+// matrices (one row per frame, 4 texels per bone), and each type × skin draws as ONE InstancedMesh whose vertex
+// shader skins from that texture. Per instance the CPU only writes: two clip rows + fraction (current clip and
+// the one it is cross-fading from), the fade weight, and a few FX scalars (hit flash, spawn reveal, death dissolve).
+// Sim → animation: move = idle/run/sprint by speed (playback rate follows speed), windup = attack clip up to its
+// impact frame, recover = the rest of the swing, death = a death clip on a renderer-owned corpse, then sink + dissolve.
+// Until a GLB is parsed, mobRender's procedural model keeps drawing that type (has(type) is false).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { assetBuffer, assetUrl } from '../core/assets.js';
+import { GFX } from '../core/gfx.js';
+import { MAX_MOBS } from './mobs.js';
+import { ANIM } from './mobRender.js';
+import mutantGlb from '../assets/mobs/mutant.glb';
+import m1d1 from '../assets/mobs/mutant_s1_d_q1.webp'; import m1d2 from '../assets/mobs/mutant_s1_d_q2.webp';
+import m1n1 from '../assets/mobs/mutant_s1_n_q1.webp'; import m1n2 from '../assets/mobs/mutant_s1_n_q2.webp';
+import m1o from '../assets/mobs/mutant_s1_orm.webp';
+import m2d1 from '../assets/mobs/mutant_s2_d_q1.webp'; import m2d2 from '../assets/mobs/mutant_s2_d_q2.webp';
+import m2n1 from '../assets/mobs/mutant_s2_n_q1.webp'; import m2n2 from '../assets/mobs/mutant_s2_n_q2.webp';
+import m2o from '../assets/mobs/mutant_s2_orm.webp';
+import m3d1 from '../assets/mobs/mutant_s3_d_q1.webp'; import m3d2 from '../assets/mobs/mutant_s3_d_q2.webp';
+import m3n1 from '../assets/mobs/mutant_s3_n_q1.webp'; import m3n2 from '../assets/mobs/mutant_s3_n_q2.webp';
+import m3o from '../assets/mobs/mutant_s3_orm.webp';
+
+const FPS = 30;
+const MUTANT_SKINS = [[m1d1, m1d2, m1n1, m1n2, m1o], [m2d1, m2d2, m2n1, m2n2, m2o], [m3d1, m3d2, m3n1, m3n2, m3o]];
+// type → model. height: target standing height (m) at scale 1. yaw: model forward correction (rad).
+// move: [clip, native ground speed m/s] by speed band. atk: attack clips + impact fraction. die: death clips.
+export const SKINNED = {
+  ghoul: { glb: mutantGlb, skins: MUTANT_SKINS, height: 1.75, yaw: 0, tint: [1, 1, 1],
+    move: { idle: 'idle', run: ['run', 3.6], sprint: ['sprint', 6.5] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.42, die: ['dieA', 'dieB'], hit: 'hit' },
+};
+const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16;
+
+const VERT_HEAD = `
+uniform sampler2D uBones; uniform float uNow;
+attribute vec4 skinIndex; attribute vec4 skinWeight;
+attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iRim;
+varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH;
+mat4 bAt(float row, int b) { int x = b * 4, y = int(row);
+  return mat4(texelFetch(uBones, ivec2(x, y), 0), texelFetch(uBones, ivec2(x + 1, y), 0), texelFetch(uBones, ivec2(x + 2, y), 0), texelFetch(uBones, ivec2(x + 3, y), 0)); }
+mat4 mixM(mat4 a, mat4 b, float t) { return mat4(mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)); }
+mat4 boneM(int b) {
+  mat4 a = mixM(bAt(iA.x, b), bAt(iA.y, b), iA.z);
+  if (iA.w > 0.002) a = mixM(a, mixM(bAt(iB.x, b), bAt(iB.y, b), iB.z), iA.w);
+  return a;
+}
+mat4 skinM() {
+  return skinWeight.x * boneM(int(skinIndex.x)) + skinWeight.y * boneM(int(skinIndex.y))
+       + skinWeight.z * boneM(int(skinIndex.z)) + skinWeight.w * boneM(int(skinIndex.w));
+}
+`;
+const FRAG_HEAD = `
+varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH;
+float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`;
+
+/** Bake every clip of a parsed glTF into one RGBA float texture. Returns { tex, clips: {name: {row, n, dur}}, bones, norm }. */
+function bake(gltf, cfg) {
+  const root = gltf.scene;
+  let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  const sk = mesh.skeleton, nb = sk.bones.length;
+  // normalisation: feet on y=0, centred, scaled to cfg.height, facing +Z (+ cfg.yaw)
+  root.updateMatrixWorld(true);
+  const mixer = new THREE.AnimationMixer(root);
+  const idle = gltf.animations.find((a) => a.name === cfg.move.idle) ?? gltf.animations[0];
+  mixer.clipAction(idle).play(); mixer.setTime(0); root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), v = new THREE.Vector3(), pos = mesh.geometry.attributes.position;
+  sk.update();
+  const tmpM = new THREE.Matrix4();
+  for (let i = 0; i < pos.count; i += 7) { mesh.getVertexPosition(i, v); box.expandByPoint(v.applyMatrix4(mesh.matrixWorld)); }
+  const h = box.max.y - box.min.y, k = cfg.height / h;
+  const norm = new THREE.Matrix4().makeRotationY(cfg.yaw ?? 0)
+    .multiply(new THREE.Matrix4().makeScale(k, k, k))
+    .multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
+  mixer.stopAllAction();
+  const clips = {}; let rows = 0;
+  for (const a of gltf.animations) { const n = Math.max(2, Math.ceil(a.duration * FPS) + 1); clips[a.name] = { row: rows, n, dur: a.duration }; rows += n; }
+  const W = nb * 4, data = new Float32Array(W * rows * 4);
+  const pre = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
+  const m = new THREE.Matrix4();
+  for (const a of gltf.animations) {
+    const c = clips[a.name], act = mixer.clipAction(a); act.play();
+    for (let f = 0; f < c.n; f++) {
+      mixer.setTime(Math.min(a.duration, f / FPS)); root.updateMatrixWorld(true); sk.update();
+      for (let b = 0; b < nb; b++) {
+        m.fromArray(sk.boneMatrices, b * 16); tmpM.multiplyMatrices(pre, m).multiply(mesh.bindMatrix);
+        data.set(tmpM.elements, ((c.row + f) * W + b * 4) * 4);
+      }
+    }
+    act.stop();
+  }
+  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAFormat, THREE.FloatType);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
+  return { tex, clips, mesh, bones: nb };
+}
+
+function loadTex(u, srgb) {
+  const t = new THREE.TextureLoader().load(assetUrl(u)); t.flipY = false; t.anisotropy = Math.min(4, GFX.aniso ?? 4);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export function makeSkinnedMobs(scene) {
+  const types = {};            // type → { cfg, baked, sets: [{ im, at, n }] (per skin) }
+  const uNow = { value: 0 };
+  const CAP = MAX_MOBS + 160;
+  const loader = new GLTFLoader();
+  const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, pclip: '', pt: 0, fade: 0, atk: 0, dead: false, last: '' }));
+  const corpses = [];
+
+  function buildType(type, cfg, gltf) {
+    const baked = bake(gltf, cfg);
+    const sets = cfg.skins.map((sk) => {
+      const [d1, d2, n1, n2, orm] = sk, q = GFX.texQ ?? 2;
+      const ormT = loadTex(orm, false);
+      const mat = new THREE.MeshStandardMaterial({ map: loadTex(q >= 2 ? d2 : d1, true), normalMap: loadTex(q >= 2 ? n2 : n1, false),
+        roughnessMap: ormT, metalnessMap: ormT, aoMap: ormT, roughness: 1, metalness: 1, aoMapIntensity: 0.9 });
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
+          .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
+          .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = transformed; vH = iC.z;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_HEAD)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  float nz = vnoise(vObj * 13.0), n2 = vnoise(vObj * 34.0 + 3.7), burn = 0.0;
+  if (vFx.z > 0.0) { float d = (nz * 0.65 + n2 * 0.35) - (vFx.z * 1.2 - 0.15 + (vObj.y / vH - 0.5) * 0.25 * vFx.z); if (d < 0.0) discard; burn = 1.0 - smoothstep(0.0, 0.09, d); }
+  if (vFx.y > 0.0) { float d = (1.0 - vFx.y) * vH * 1.15 + (nz - 0.5) * 0.3 - vObj.y; if (d < 0.0) discard; burn = max(burn, 1.0 - smoothstep(0.0, 0.14, d)); }`)
+          .replace('#include <opaque_fragment>', `
+  vec3 Vd = normalize(vViewPosition);
+  float rim = pow(1.0 - abs(dot(normal, Vd)), 3.0);
+  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.35 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
+#include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => 'skinned-mob-' + type;
+      const g = baked.mesh.geometry.clone();
+      g.deleteAttribute('color');
+      const mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+      const at = { iA: mk(4), iB: mk(4), iC: mk(4), iRim: mk(4) };
+      for (const key in at) g.setAttribute(key, at[key]);
+      const im = new THREE.InstancedMesh(g, mat, CAP);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.visible = false;
+      scene.add(im);
+      return { im, at, n: 0 };
+    });
+    types[type] = { cfg, baked, sets };
+  }
+
+  for (const [type, cfg] of Object.entries(SKINNED)) {
+    if (typeof document === 'undefined') break;
+    assetBuffer(cfg.glb).then((buf) => loader.parse(buf, '', (gltf) => { try { buildType(type, cfg, gltf); } catch (e) { console.warn('skinned mob', type, e); } },
+      (e) => console.warn('skinned mob glb', type, e))).catch((e) => console.warn('skinned mob', type, e));
+  }
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), rimC = new THREE.Color();
+  const COOL = new THREE.Color(0x30283a);
+  let time = 0;
+  // clip sample → [row, nextRow, frac]
+  function rowsOf(baked, name, t, loop, out, o) {
+    const c = baked.clips[name] ?? baked.clips[Object.keys(baked.clips)[0]];
+    let f = t * FPS; const last = c.n - 1;
+    if (loop) { const L = c.dur * FPS; f = L > 0 ? ((f % L) + L) % L : 0; } else f = Math.max(0, Math.min(last, f));
+    const i0 = Math.min(last, Math.floor(f)), i1 = loop ? (i0 + 1 > last ? 0 : i0 + 1) : Math.min(last, i0 + 1);
+    out[o] = c.row + i0; out[o + 1] = c.row + i1; out[o + 2] = f - Math.floor(f);
+  }
+  const RA = [0, 0, 0], RB = [0, 0, 0];
+  function emit(T, skin, x, y, z, yaw, sc, A, B, C, rim) {
+    const set = T.sets[skin % T.sets.length]; if (set.n >= CAP) return;
+    const i = set.n++, at = set.at;
+    q.setFromEuler(eu.set(0, yaw, 0, 'YXZ')); m4.compose(p.set(x, y, z), q, s.set(sc, sc, sc)); set.im.setMatrixAt(i, m4);
+    at.iA.setXYZW(i, A[0], A[1], A[2], A[3]); at.iB.setXYZW(i, B[0], B[1], B[2], B[3]); at.iC.setXYZW(i, C[0], C[1], C[2], C[3]);
+    at.iRim.setXYZW(i, rim[0], rim[1], rim[2], rim[3]);
+  }
+  const A4 = [0, 0, 0, 0], B4 = [0, 0, 0, 0], C4 = [0, 0, 0, 0], R4 = [0, 0, 0, 0];
+
+  function setClip(S, name) { if (S.clip === name) return; S.pclip = S.clip; S.pt = S.t; S.clip = name; S.t = 0; S.fade = S.pclip ? 1 : 0; }
+
+  return {
+    has: (type) => !!types[type],
+    update(dt, mobs) {
+      time += dt; uNow.value = time;
+      for (const k in types) for (const set of types[k].sets) set.n = 0;
+      const xfade = (GFX.mobDetail ?? 1) > 0;
+      for (const m of mobs.list) {
+        if (!m.active || m.custom) continue;
+        const T = types[m.type]; if (!T) continue;
+        const { cfg, baked } = T, S = st[m.i], an = ANIM[m.type] ?? ANIM.ghoul, seed = (m.i * 0.6180339) % 1;
+        if (m.state === 'dead') {
+          if (!S.dead) {
+            S.dead = true;
+            corpses.push({ type: m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)], from: S.clip, ft: S.t,
+              rim: m.elite ? (m.eliteColor ?? 0xffffff) : null });
+            if (corpses.length > 160) corpses.shift();
+          }
+          continue;
+        }
+        if (S.dead) { S.dead = false; S.clip = ''; S.pclip = ''; S.last = ''; }
+        if (m.hidden) continue;
+        const spd = Math.hypot(m.vx, m.vz);
+        let rate = 1, loop = true, spawnK = 0, y = m.y;
+        if (m.state === 'windup' || m.state === 'recover') {
+          if (m.state === 'windup' && S.last !== 'windup') S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length;
+          setClip(S, cfg.atk[S.atk % cfg.atk.length]);
+          const c = baked.clips[S.clip], imp = c.dur * cfg.impact;
+          // drive the swing from the sim timers: windup → 0..impact, recover → impact..end
+          S.t = m.state === 'windup' ? imp * Math.min(1, m.t / Math.max(0.05, an.windup)) : imp + (c.dur - imp) * Math.min(1, m.t / Math.max(0.1, an.sOut));
+          loop = false; rate = 0;
+        } else {
+          const ws = spd / Math.max(0.1, an.speed);
+          if (m.state === 'spawn') { setClip(S, cfg.move.idle); spawnK = Math.min(1, Math.max(0, m.spawnT / 0.6)); y -= 0.25 * spawnK; }
+          else if (ws < 0.12) setClip(S, cfg.move.idle);
+          else if (spd > (cfg.move.run[1] + cfg.move.sprint[1]) / 2) { setClip(S, cfg.move.sprint[0]); rate = spd / cfg.move.sprint[1]; }
+          else { setClip(S, cfg.move.run[0]); rate = Math.max(0.6, spd / cfg.move.run[1]); }
+        }
+        S.last = m.state;
+        S.t += dt * rate; S.pt += dt; S.fade = xfade ? Math.max(0, S.fade - dt / FADE) : 0;
+        rowsOf(baked, S.clip, S.t, loop, RA, 0);
+        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = S.fade > 0 ? S.fade : 0;
+        if (S.fade > 0) { rowsOf(baked, S.pclip, S.pt, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
+        B4[3] = 0;
+        C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.height * 1.05; C4[3] = seed;
+        if (m.elite) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
+        else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.5; }
+        emit(T, m.variant ?? 0, m.x, y, m.z, m.yaw, m.scale, A4, B4, C4, R4);
+      }
+      // corpses: death clip (cross-faded from what it was doing) → hold → sink + ember dissolve
+      for (let k = corpses.length - 1; k >= 0; k--) {
+        const o = corpses[k], T = types[o.type]; o.t += dt;
+        const c = T.baked.clips[o.clip], end = c.dur + CORPSE_HOLD + CORPSE_SINK;
+        if (o.t >= end) { corpses.splice(k, 1); continue; }
+        rowsOf(T.baked, o.clip, o.t, false, RA, 0);
+        const fade = Math.max(0, 1 - o.t / FADE);
+        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = fade;
+        if (fade > 0 && o.from) { rowsOf(T.baked, o.from, o.ft, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
+        const sinkK = Math.max(0, (o.t - c.dur - CORPSE_HOLD) / CORPSE_SINK);
+        B4[3] = Math.max(1e-4, sinkK);   // dissolve
+        C4[0] = Math.max(0, 1 - o.t * 6); C4[1] = 0; C4[2] = T.cfg.height * 1.05; C4[3] = 0;
+        if (o.rim != null) { rimC.set(o.rim); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.2 * (1 - sinkK); } else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.4; }
+        emit(T, o.skin, o.x, o.y - 0.35 * sinkK * o.sc, o.z, o.yaw, o.sc, A4, B4, C4, R4);
+      }
+      for (const k in types) for (const set of types[k].sets) {
+        const im = set.im; im.count = set.n; im.visible = set.n > 0;
+        if (!set.n) continue;
+        im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, set.n * 16); im.instanceMatrix.needsUpdate = true;
+        for (const key in set.at) { const a = set.at[key]; a.clearUpdateRanges(); a.addUpdateRange(0, set.n * a.itemSize); a.needsUpdate = true; }
+      }
+    },
+  };
+}

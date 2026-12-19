@@ -20,7 +20,7 @@ writeFileSync(resolve(out, 'index.html'),
   `<body><script>window.VM_FOV=${Number(process.env.VM_FOV) || 80}</script><script src="bundle.js"></script></body></html>`);
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

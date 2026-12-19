@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright'); const { PeerServer } = require('peer');
 const server = PeerServer({ port: 9124, path: '/', host: '127.0.0.1' });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const open = async () => { const c = await browser.newContext({ viewport: { width: 960, height: 540 } }); const p = await c.newPage(); await p.goto('file://' + resolve('docs/index.html') + '?peer=127.0.0.1:9124'); await p.waitForFunction(() => window.__SAYO); return p; };
 const H = await open(), C = await open();
 await H.keyboard.press('Enter'); await H.waitForTimeout(400);

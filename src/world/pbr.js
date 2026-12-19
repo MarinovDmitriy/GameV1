@@ -3,6 +3,8 @@
 // of a set (one GPU upload each) and tile in WORLD METRES: texture.repeat = 1 / metres-per-tile, so geometry UVs
 // must be in metres too — or let the material project them from world space (worldUV, see below).
 import * as THREE from 'three';
+import { assetUrl } from '../core/assets.js';
+import { GFX } from '../core/gfx.js';
 import floorAlb from '../assets/tex/floor_alb.webp';
 import floorNrm from '../assets/tex/floor_nrm.webp';
 import floorArm from '../assets/tex/floor_arm.webp';
@@ -47,9 +49,9 @@ const SETS = {
 const cache = {};
 const loader = new THREE.TextureLoader();
 function load(url, srgb, metres) {
-  const t = loader.load(url);
+  const t = loader.load(assetUrl(url));
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres);
-  t.anisotropy = 16;   // clamped to the GPU maximum by three.js
+  t.anisotropy = GFX.aniso ?? 8;   // Settings → Graphics; clamped to the GPU maximum by three.js
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

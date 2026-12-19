@@ -321,11 +321,12 @@ export function makeMobRender(scene) {
 
   return {
     _debug: { phase, corpses },
-    update(dt, mobs) {
+    update(dt, mobs, skip = null) {   // skip(type): drawn by skinnedMobs instead
       t += dt; uTime.value = t;
       for (const type in sets) for (const set of sets[type]) set.n = 0;
       for (const m of mobs.list) {
         if (!m.active || m.custom) continue;   // bosses have their own renderer
+        if (skip && skip(m.type)) continue;
         const vs = sets[m.type]; if (!vs) continue;
         const set = vs[m.variant % vs.length], cfg = ANIM[m.type], i = m.i;
         const pal = MOB_MESH[m.type].accents, accHex = pal[m.accent % pal.length];

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['sayo', 'katana', 'victoria', 'sayonara'];
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
 await p.goto('file://' + resolve('docs/index.html'));

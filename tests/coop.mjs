@@ -9,7 +9,7 @@ mkdirSync('tests/out', { recursive: true });
 
 const PORT = 9123;
 const server = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const fail = [], errors = [];
 const check = (c, msg) => { if (!c) fail.push(msg); console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); };
 async function open(name) {

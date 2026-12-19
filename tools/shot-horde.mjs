@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 mkdirSync('tests/out/horde', { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto('file://' + resolve('docs/index.html')); await page.waitForFunction(() => window.__SAYO);

@@ -14,7 +14,7 @@ const args = process.argv.slice(2), only = args.find((a) => !a.startsWith('--'))
 const res = await build({ entryPoints: ['tools/preview-locations.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.png': 'dataurl' } });
 writeFileSync(`${OUT}/index.html`, `<!doctype html><html><body style="margin:0;background:#000"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));

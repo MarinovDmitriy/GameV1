@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const html = resolve(process.argv[2] ?? 'docs/index.html'), prefix = process.argv[3] ?? '';
 const out = resolve('tests/out/vm-glb'); mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
 await p.goto('file://' + html);

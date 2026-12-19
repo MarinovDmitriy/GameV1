@@ -15,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith('--')));
 const ids = args.filter((a) => !a.startsWith('--'));
 const IDS = ids.length ? ids : ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'reaper', 'nocturne'];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const result = {};
 
 if (!flags.has('--no-strips')) {

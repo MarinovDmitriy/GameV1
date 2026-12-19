@@ -11,7 +11,7 @@ mkdirSync(out, { recursive: true });
 await build({ entryPoints: [resolve(root, 'tools/preview-vm-feel.entry.js')], bundle: true, format: 'iife', outfile: resolve(out, 'bundle.js'), target: 'es2022', logLevel: 'warning' });
 writeFileSync(resolve(out, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"><script src="bundle.js"></script></body></html>');
 const { chromium } = createRequire(import.meta.url)('playwright');
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
 const errs = []; p.on('pageerror', (e) => errs.push(String(e.stack ?? e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto(pathToFileURL(resolve(out, 'index.html')).href);

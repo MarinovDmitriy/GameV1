@@ -5,6 +5,7 @@
 // chrome and silver, polished gold, candy crimson, a heat-tinted iridescent barrel steel, and
 // "ember" for the faint glow at the bottom of engraved recesses and runes (a slow pulse travels along it).
 import * as THREE from 'three';
+import { assetUrl, assetBuffer } from '../core/assets.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import victoriaGlb from '../assets/weapons/victoria.glb';
@@ -36,13 +37,8 @@ const DEFS = {
   glass:   { c: 0x5a0a14, m: 0, r: 0.04, cc: 1, ccr: 0, ei: 2.4, op: 0.72 },
 };
 
-function b64buf(s) {
-  const bin = atob(s), n = bin.length, a = new Uint8Array(n);
-  for (let i = 0; i < n; i++) a[i] = bin.charCodeAt(i);
-  return a.buffer;
-}
 function tex(url, srgb) {
-  const t = new THREE.TextureLoader().load(url);
+  const t = new THREE.TextureLoader().load(assetUrl(url));
   t.flipY = false; t.anisotropy = 4;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -101,7 +97,7 @@ export function loadWeaponGlbs(env, onReady) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   MeshoptDecoder.ready.then(() => {
     for (const id of GLB_IDS) {
-      loader.parse(b64buf(SRC[id].glb), '', (gltf) => {
+      assetBuffer(SRC[id].glb).then((buf) => loader.parse(buf, '', (gltf) => {
         const set = makeMats(SRC[id], env);
         let tris = 0;
         gltf.scene.traverse((o) => {
@@ -115,7 +111,7 @@ export function loadWeaponGlbs(env, onReady) {
         });
         READY[id] = { scene: gltf.scene, set, tris };
         onReady?.(id);
-      }, (e) => console.warn('weapon glb', id, e));
+      }, (e) => console.warn('weapon glb', id, e))).catch((e) => console.warn('weapon glb', id, e));
     }
   });
 }
