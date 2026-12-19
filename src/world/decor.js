@@ -123,7 +123,7 @@ export function buildDecor(scene, { H, WH, stoneMat, darkMat, colliders, torchSp
     colliders.push({ type: 'cyl', x, z, r: 1.6, top: h }); occupied.push([x, z, 4]);
     for (let k = 0; k < 7; k++) { const a = rng.range(0, Math.PI * 2), r = rng.range(1.8, 3.6), s = rng.range(0.15, 0.45); rubble.push(M(V3(x + Math.cos(a) * r, s * 0.6, z + Math.sin(a) * r), Q(rng.next() * 3, rng.next() * 3, 0), V3(s, s, s))); }
   }
-  const colGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const colGeo = new THREE.CylinderGeometry(1, 1, 1, 8).toNonIndexed(); colGeo.computeVertexNormals();   // flat face normals → clean world-projected UVs
   instanced(scene, colGeo, stoneMat, [...fallen, ...stumps]);
   instanced(scene, new THREE.DodecahedronGeometry(1, 0), darkMat, rubble);
 

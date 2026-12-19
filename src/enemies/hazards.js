@@ -49,8 +49,12 @@ export function tickHazards(h, dt, ctx) {
     const l = h.lines[i]; l.t -= dt;
     if (l.t > 0) { fx?.aimLine(l.ax, l.ay, l.az, l.bx, l.by, l.bz, 1 - l.t / l.max); continue; }
     h.lines.splice(i, 1);
-    fx?.line(l.ax, l.ay, l.az, l.bx, l.by, l.bz, l.color, 0.3); fx?.line(l.ax, l.ay + 0.15, l.az, l.bx, l.by + 0.15, l.bz, l.color, 0.3);
-    if (segDist(px, py + 1, pz, l.ax, l.ay, l.az, l.bx, l.by, l.bz) < l.width) ctx.hurt(l.dmg, 'beam');
+    // cover stops beam lanes: cut the lane at the first wall / pillar
+    const lx = l.bx - l.ax, ly = l.by - l.ay, lz = l.bz - l.az, LL = Math.hypot(lx, ly, lz) || 1;
+    const cut = ctx.world ? rayBlocked(ctx.world, l.ax, l.ay, l.az, lx / LL, ly / LL, lz / LL, LL) / LL : 1;
+    const ex = l.ax + lx * cut, ey = l.ay + ly * cut, ez = l.az + lz * cut;
+    fx?.line(l.ax, l.ay, l.az, ex, ey, ez, l.color, 0.3); fx?.line(l.ax, l.ay + 0.15, l.az, ex, ey + 0.15, ez, l.color, 0.3);
+    if (segDist(px, py + 1, pz, l.ax, l.ay, l.az, ex, ey, ez) < l.width && ((px - l.ax) * lx + (py + 1 - l.ay) * ly + (pz - l.az) * lz) / LL < cut * LL - 0.3) ctx.hurt(l.dmg, 'beam');
   }
   // shockwaves
   for (let i = h.shocks.length - 1; i >= 0; i--) {
@@ -93,7 +97,13 @@ export function tickHazards(h, dt, ctx) {
         const k = Math.min(1, p.homing * dt);
         p.vx += (tx / L * sp - p.vx) * k; p.vy += (ty / L * sp - p.vy) * k; p.vz += (tz / L * sp - p.vz) * k;
       }
+      const ox = p.x, oy = p.y, oz = p.z;
       p.vy -= p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      // projectiles break on walls and pillars (cover works)
+      const mx = p.x - ox, my = p.y - oy, mz = p.z - oz, md = Math.hypot(mx, my, mz);
+      if (ctx.world && md > 1e-4 && rayBlocked(ctx.world, ox, oy, oz, mx / md, my / md, mz / md, md + p.r * 0.5) < md + p.r * 0.5) {
+        h.projs.splice(i, 1); p.onImpact?.(p); fx?.sparks(p.x, p.y, p.z, p.color ?? 0xffffff, 8, 4); continue;
+      }
     }
     const hitP = Math.hypot(px - p.x, py + 1 - p.y, pz - p.z) < p.r + 0.5;
     const ground = p.gravity && p.y <= (p.groundY ?? 0) + 0.1;

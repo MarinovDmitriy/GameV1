@@ -59,3 +59,33 @@ test('mirrored hazards: sweep origin and boomerang home rebuilt from tags; homin
   tickHazards(cli, 0.2, { player: far, targets: [far, near], world: { colliders: [] }, hurt: () => {} });
   assert.ok(cli.projs.find((p) => p.kind === 'orb').vx > 0, 'homes toward the nearer target');
 });
+
+test('acolyte beam: cover blocks it even when hugging the wall', async () => {
+  const { makeMobs } = await import('../../src/enemies/mobs.js');
+  const { makeRun } = await import('../../src/progression/run.js');
+  const { makeRng } = await import('../../src/core/rng.js');
+  const world = { half: 60, colliders: [{ type: 'box', minX: -3, maxX: 3, minZ: -0.5, maxZ: 0.5, top: 6 }], near: () => [] };
+  for (const [pz, expect] of [[1.0, false], [-6, true]]) {
+    const mobs = makeMobs(), run = makeRun('requiem', 3), rng = makeRng(3);
+    const m = mobs.spawn('acolyte', 0, -15, run, rng); m.state = 'windup'; m.t = 0.95; m.aimX = 0; m.aimY = 1.1; m.aimZ = pz; m.cd = 0;
+    const P = { x: 0, y: 0, z: pz, onGround: true }; let hit = false;
+    mobs.update(0.016, { player: P, world, events: { onHitPlayer: () => { hit = true; }, beam: () => {} }, damageMob: () => {}, telegraph: () => {} });
+    assert.equal(hit, expect, `player at z=${pz}`);
+  }
+});
+
+test('boss beam lanes and projectiles are stopped by cover', async () => {
+  const { makeHazards, addLine, addProj, tickHazards } = await import('../../src/enemies/hazards.js');
+  const world = { half: 60, colliders: [{ type: 'box', minX: -3, maxX: 3, minZ: -0.5, maxZ: 0.5, top: 6 }] };
+  let hits = 0; const ctx = (P) => ({ player: P, world, hurt: () => hits++ });
+  const h = makeHazards();
+  addLine(h, 0, 1, -15, 0, 1, 15, 0.8, 0.01, 10);
+  tickHazards(h, 0.05, ctx({ x: 0, y: 0, z: 1.2 }));
+  assert.equal(hits, 0, 'lane blocked by the wall');
+  addLine(h, 0, 1, -15, 0, 1, 15, 0.8, 0.01, 10);
+  tickHazards(h, 0.05, ctx({ x: 0, y: 0, z: -6 }));
+  assert.equal(hits, 1, 'lane hits in the open');
+  addProj(h, { kind: 'orb', x: 0, y: 1, z: -3, vx: 0, vy: 0, vz: 20, dmg: 5 });
+  for (let i = 0; i < 30; i++) tickHazards(h, 0.016, ctx({ x: 0, y: 0, z: 3 }));
+  assert.equal(h.projs.length, 0); assert.equal(hits, 1, 'orb broke on the wall');
+});

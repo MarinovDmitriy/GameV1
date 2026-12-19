@@ -119,7 +119,9 @@ export function makeMobs() {
               const len = Math.min(rayBlocked(world, sx, sy, sz, ex / L, ey / L, ez / L, 60), 60);
               const d = distPointSeg(P.x, P.y + 1, P.z, sx, sy, sz, sx + ex / L * len, sy + ey / L * len, sz + ez / L * len);
               events.beam?.(sx, sy, sz, sx + ex / L * len, sy + ey / L * len, sz + ez / L * len);
-              if (d < ai.beamWidth) events.onHitPlayer(m, m.dmg, 'beam', P);
+              // only if the player is on the beam before it hits cover (hugging the far side of a wall is safe)
+              const along = ((P.x - sx) * ex + (P.y + 1 - sy) * ey + (P.z - sz) * ez) / L;
+              if (d < ai.beamWidth && along < len - 0.3) events.onHitPlayer(m, m.dmg, 'beam', P);
               m.state = 'recover'; m.t = 0; m.cd = ai.recover + Math.random();
             }
             face = Math.atan2(m.aimX - m.x, m.aimZ - m.z);

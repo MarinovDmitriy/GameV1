@@ -75,7 +75,7 @@ await page.keyboard.down('ShiftLeft'); await page.waitForTimeout(150); await pag
 s = await P(); check(20 - s.z > 6, `kbm dash failed dz=${(20 - s.z).toFixed(2)}`);
 // controls screen opens from pause and closes with Esc
 await page.evaluate(() => window.__SAYO.fsm.go('pause')); await page.waitForTimeout(350);
-await page.evaluate(() => document.querySelectorAll('#menu-pause .item')[2].click()); await page.waitForTimeout(300);
+await page.evaluate(() => [...document.querySelectorAll('#menu-pause .item')].find((n) => n.textContent.trim() === 'Controls').click()); await page.waitForTimeout(300);
 await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
 await page.screenshot({ path: 'tests/out/10-controls.png' });
 check(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on')), 'controls screen did not open');

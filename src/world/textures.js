@@ -1,6 +1,5 @@
-// Procedural canvas textures (no external assets). Generated once at boot.
-// Floor and masonry are built per-pixel from a height field: albedo + tangent-space normal map
-// (Sobel of the height) + roughness map, all seamless so they can tile on any surface.
+// Procedural canvas textures for the unique surfaces (ceiling fresco, glass, banners, rune ring, glow).
+// Generated once at boot. Floor / masonry / wood are photo-scanned PBR sets, see pbr.js.
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 
@@ -52,52 +51,7 @@ function fbm(S, cells, octaves, rng, gain = 0.5) {
   for (let i = 0; i < out.length; i++) out[i] /= tot;
   return out;
 }
-// Low-frequency fbm computed on a small R×R grid and bilinearly upsampled (wrapping) to S×S: same look, ~1/16 the cost.
-function fbmLow(S, cells, octaves, rng, R = 128, gain = 0.5) {
-  const lo = fbm(R, cells, octaves, rng, gain), out = new Float32Array(S * S), k = R / S;
-  const xi0 = new Int32Array(S), xi1 = new Int32Array(S), xt = new Float32Array(S);
-  for (let x = 0; x < S; x++) { const f = x * k, i = Math.floor(f); xi0[x] = i % R; xi1[x] = (i + 1) % R; xt[x] = f - i; }
-  for (let y = 0; y < S; y++) {
-    const r0 = xi0[y] * R, r1 = xi1[y] * R, ty = xt[y], row = y * S;
-    for (let x = 0; x < S; x++) {
-      const t = xt[x], a = lo[r0 + xi0[x]], b = lo[r0 + xi1[x]], c = lo[r1 + xi0[x]], d = lo[r1 + xi1[x]];
-      const top = a + (b - a) * t; out[row + x] = top + (c + (d - c) * t - top) * ty;
-    }
-  }
-  return out;
-}
 const hash = (i) => { i = Math.imul(i ^ (i >>> 16), 0x45d9f3b); i = Math.imul(i ^ (i >>> 16), 0x45d9f3b); return ((i ^ (i >>> 16)) >>> 0) / 4294967296; };
-// Tangent-space normal map from a wrapped height field (Sobel). Green = +V (three.js / OpenGL, flipY canvas).
-function normalCanvas(S, h, strength) {
-  const [c, x] = canvas(S), img = x.createImageData(S, S), d = img.data;
-  for (let y = 0; y < S; y++) {
-    const ym = ((y - 1 + S) % S) * S, y0 = y * S, yp = ((y + 1) % S) * S;
-    for (let xx = 0; xx < S; xx++) {
-      const xm = (xx - 1 + S) % S, xp = (xx + 1) % S;
-      const dx = (h[ym + xp] + 2 * h[y0 + xp] + h[yp + xp]) - (h[ym + xm] + 2 * h[y0 + xm] + h[yp + xm]);
-      const dy = (h[yp + xm] + 2 * h[yp + xx] + h[yp + xp]) - (h[ym + xm] + 2 * h[ym + xx] + h[ym + xp]);
-      let nx = -dx * strength, ny = dy * strength; const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
-      const k = (y0 + xx) * 4;
-      d[k] = (nx * inv * 0.5 + 0.5) * 255; d[k + 1] = (ny * inv * 0.5 + 0.5) * 255; d[k + 2] = (inv * 0.5 + 0.5) * 255; d[k + 3] = 255;
-    }
-  }
-  x.putImageData(img, 0, 0); return c;
-}
-// Albedo (Float32 rgb 0..255, rescaled to a target mean luminance so overall scene brightness stays put) + roughness.
-function albedoCanvas(S, rgb, targetMean) {
-  let sum = 0; for (let i = 0; i < S * S; i++) sum += 0.2126 * rgb[i * 3] + 0.7152 * rgb[i * 3 + 1] + 0.0722 * rgb[i * 3 + 2];
-  const k = targetMean / (sum / (S * S));
-  const [c, x] = canvas(S), img = x.createImageData(S, S), d = img.data;
-  for (let i = 0; i < S * S; i++) { d[i * 4] = rgb[i * 3] * k; d[i * 4 + 1] = rgb[i * 3 + 1] * k; d[i * 4 + 2] = rgb[i * 3 + 2] * k; d[i * 4 + 3] = 255; }
-  x.putImageData(img, 0, 0); return c;
-}
-function greyCanvas(S, v) {   // v: 0..1 → all channels (roughnessMap reads G)
-  const [c, x] = canvas(S), img = x.createImageData(S, S), d = img.data;
-  for (let i = 0; i < S * S; i++) { const g = clamp01(v[i]) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g; d[i * 4 + 3] = 255; }
-  x.putImageData(img, 0, 0); return c;
-}
-// Draw a path at the 9 wrap offsets so strokes crossing the border stay seamless.
-function wrapDraw(x, S, fn) { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.save(); x.translate(ox, oy); fn(); x.restore(); } }
 function crackPath(x, rng, px, py, len, steps, branch) {
   x.beginPath(); x.moveTo(px, py); let a = rng.next() * Math.PI * 2;
   for (let s = 0; s < steps; s++) {
@@ -106,130 +60,6 @@ function crackPath(x, rng, px, py, len, steps, branch) {
   }
   x.stroke();
 }
-function maskData(S, draw) { const [c, x] = canvas(S); x.fillStyle = '#000'; x.fillRect(0, 0, S, S); draw(x); return x.getImageData(0, 0, S, S).data; }
-
-// ---------------------------------------------------------------- floor
-// Octagon-and-dot basalt pavement (3×3 octagons per repeat with small diamond keystones at the corners),
-// worn bevels, chipped edges, a few cracked slabs, a couple with faint carved runes, damp mortar sheen.
-export function floorMaps(seed = 11) {
-  const S = 512, N = 3, C = S / N, h2 = C / 2, cut = C * 0.72, rng = makeRng(seed);
-  const grunge = fbmLow(S, 3, 4, rng), fine = fbm(S, 24, 2, rng), wob = fbmLow(S, 12, 2, rng, 256), damp = fbmLow(S, 3, 3, rng, 64, 0.55), chipN = fbm(S, 48, 1, rng);
-  // per-stone params: 9 octagons + 9 diamonds
-  const stone = []; for (let k = 0; k < N * N * 2; k++) stone.push({ shade: rng.range(0.82, 1.14), warm: rng.range(-1, 1), tx: rng.range(-1, 1) * 0.06, ty: rng.range(-1, 1) * 0.06, wear: rng.next() });
-  const cracked = [rng.int(0, 8), rng.int(0, 8)], runed = (cracked[0] + 4) % 9;
-  // masks: R = cracks, G = carved runes
-  const mask = maskData(S, (x) => {
-    x.lineCap = 'round'; x.lineJoin = 'round';
-    for (const id of cracked) {
-      const cx = (id % N) * C + h2 + rng.range(-20, 20), cy = Math.floor(id / N) * C + h2 + rng.range(-20, 20);
-      x.strokeStyle = 'rgb(90,0,0)'; x.lineWidth = 4.5; wrapDraw(x, S, () => crackPath(x, makeRng(seed * 31 + id), cx, cy, 13, 7, true));
-      x.strokeStyle = 'rgb(255,0,0)'; x.lineWidth = 1.6; wrapDraw(x, S, () => crackPath(x, makeRng(seed * 31 + id), cx, cy, 13, 7, true));
-    }
-    for (let k = 0; k < 3; k++) { x.strokeStyle = 'rgb(160,0,0)'; x.lineWidth = 1; const px = rng.next() * S, py = rng.next() * S; wrapDraw(x, S, () => crackPath(x, makeRng(seed + k * 7), px, py, 9, 4, false)); }
-    // carved rune seal: double ring with angular glyph strokes
-    const cx = (runed % N) * C + h2, cy = Math.floor(runed / N) * C + h2;
-    x.strokeStyle = 'rgb(0,255,0)'; x.lineWidth = 2.5;
-    x.beginPath(); x.arc(cx, cy, C * 0.3, 0, Math.PI * 2); x.stroke();
-    x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, C * 0.24, 0, Math.PI * 2); x.stroke();
-    x.lineWidth = 2;
-    for (let g = 0; g < 8; g++) {
-      const a = (g / 8) * Math.PI * 2, gx = cx + Math.cos(a) * C * 0.27, gy = cy + Math.sin(a) * C * 0.27;
-      x.save(); x.translate(gx, gy); x.rotate(a + Math.PI / 2); x.beginPath();
-      const pts = [[-3, -5], [3, -5], [-3, 0], [3, 0], [-3, 5], [3, 5], [0, -5], [0, 5]];
-      for (let s = 0; s < 3; s++) { const p = pts[rng.int(0, 7)], q = pts[rng.int(0, 7)]; x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); }
-      x.moveTo(0, -5); x.lineTo(0, 5); x.stroke(); x.restore();
-    }
-    x.lineWidth = 2.5; x.beginPath();   // central bell sigil
-    x.moveTo(cx, cy - 14); x.quadraticCurveTo(cx + 11, cy - 12, cx + 12, cy + 9); x.lineTo(cx - 12, cy + 9); x.quadraticCurveTo(cx - 11, cy - 12, cx, cy - 14); x.stroke();
-  });
-
-  const H = new Float32Array(S * S), rgb = new Float32Array(S * S * 3), R = new Float32Array(S * S);
-  const g = 4.2, bev = 7;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = y * S + x, ci = Math.floor(x / C), cj = Math.floor(y / C);
-    const du = x + 0.5 - (ci * C + h2), dv = y + 0.5 - (cj * C + h2), au = Math.abs(du), av = Math.abs(dv);
-    let d, id, diamond = au + av > cut;
-    if (diamond) { d = (au + av - cut) * Math.SQRT1_2; id = N * N + ((cj + (dv > 0 ? 1 : 0)) % N) * N + ((ci + (du > 0 ? 1 : 0)) % N); }
-    else { d = Math.min(h2 - au, h2 - av, (cut - au - av) * Math.SQRT1_2); id = cj * N + ci; }
-    d += (wob[i] - 0.5) * 4 - g / 2;                     // ragged, worn joints
-    const st = stone[id], crack = mask[i * 4] / 255, rune = mask[i * 4 + 1] / 255;
-    const wet = sstep(0.52, 0.72, damp[i]);
-    let h, L, r;
-    if (d < 0) {                                         // mortar / grit, damp
-      h = 0.1 + fine[i] * 0.06 + sstep(-g, 0, d) * 0.06;
-      L = 30 + fine[i] * 14 - wet * 6; r = 0.7 - wet * 0.2 + fine[i] * 0.1;
-    } else {
-      const b = 1 - (1 - clamp01(d / bev)) ** 2;         // rounded worn bevel
-      const ldu = diamond ? 0 : du / C, ldv = diamond ? 0 : dv / C;
-      const chip = d < 10 && chipN[i] > 0.62 ? (1 - d / 10) * sstep(0.62, 0.75, chipN[i]) : 0;
-      h = 0.32 + 0.4 * b + ldu * st.tx * 4 + ldv * st.ty * 4 + (grunge[i] - 0.5) * 0.12 + fine[i] * 0.04 - crack * 0.3 - rune * 0.1 - chip * 0.3;
-      const center = 1 - clamp01(Math.max(au, av) / h2);
-      L = (diamond ? 44 : 60) * st.shade + (grunge[i] - 0.5) * 30 + (fine[i] - 0.5) * 12 + st.wear * center * 10;
-      L *= 0.62 + 0.38 * b; L *= 1 - crack * 0.55 - rune * 0.16 - chip * 0.25; L *= 1 - wet * 0.14;
-      r = 0.86 - st.wear * center * 0.16 + (grunge[i] - 0.5) * 0.12 - wet * 0.3 - crack * 0.25 - rune * 0.1;
-    }
-    H[i] = h; R[i] = r;
-    const w = diamond ? -0.6 : st.warm;
-    rgb[i * 3] = L * (1 + w * 0.035); rgb[i * 3 + 1] = L * 0.985; rgb[i * 3 + 2] = L * (1.06 - w * 0.03);
-  }
-  const map = finish(albedoCanvas(S, rgb, 61));
-  const normalMap = finish(normalCanvas(S, H, 1.9), 1, false), roughnessMap = finish(greyCanvas(S, R), 1, false);
-  return { map, normalMap, roughnessMap };
-}
-export function floorTexture(seed = 11) { return floorMaps(seed).map; }
-
-// ---------------------------------------------------------------- masonry
-// Rough dark granite ashlar, 8 courses per repeat; crisp bevels, pillowed faces, chipped arrises,
-// granite flecks, vertical soot / moisture streaks (seamless), damp streaks are smoother.
-export function masonryMaps(seed = 23) {
-  const S = 512, rows = 8, rh = S / rows, rng = makeRng(seed);
-  const grain = fbm(S, 32, 3, rng), lowN = fbmLow(S, 4, 3, rng, 64), wob = fbmLow(S, 16, 2, rng, 256), chipN = fbm(S, 64, 1, rng);
-  const streak = new Float32Array(S * S); valueNoise(S, 24, 2, rng, streak, 0.55); valueNoise(S, 48, 3, rng, streak, 0.3); valueNoise(S, 96, 5, rng, streak, 0.15);
-  // course layout: per row, brick start positions (wrapping) + per-brick params
-  const course = [];
-  for (let r = 0; r < rows; r++) {
-    const off = rng.int(0, S - 1), starts = [0]; let cx = 0;
-    while (S - cx > 124) { cx += rng.int(72, Math.min(124, S - cx - 72)); starts.push(cx); }
-    course.push({ off, starts, b: starts.map(() => ({ g: rng.range(0.78, 1.2), warm: rng.range(-1, 1), pil: rng.range(0.04, 0.12), tilt: rng.range(-0.05, 0.05) })) });
-  }
-  const H = new Float32Array(S * S), rgb = new Float32Array(S * S * 3), R = new Float32Array(S * S);
-  const g = 5, bev = 3.5, rad = 6;
-  for (let y = 0; y < S; y++) {
-    const row = Math.floor(y / rh), co = course[row], ly = y + 0.5 - row * rh;
-    for (let x = 0; x < S; x++) {
-      const i = y * S + x, xx = (x + co.off) % S; let k = co.starts.length - 1;
-      while (k > 0 && co.starts[k] > xx) k--;
-      const x0 = co.starts[k], x1 = k + 1 < co.starts.length ? co.starts[k + 1] : S, bw = x1 - x0, lx = xx + 0.5 - x0;
-      const dx = Math.min(lx, bw - lx), dy = Math.min(ly, rh - ly);
-      let d = dx < rad && dy < rad ? rad - Math.hypot(rad - dx, rad - dy) : Math.min(dx, dy);
-      d += (wob[i] - 0.5) * 5 - g / 2;
-      const bp = co.b[k], st = sstep(0.58, 0.82, streak[i]), soot = st * (0.6 + 0.4 * lowN[i]);
-      const moist = sstep(0.62, 0.8, streak[(i + 97 * S + 211) % (S * S)]);
-      let h, L, r;
-      if (d < 0) {
-        h = 0.08 + grain[i] * 0.06; L = 24 + grain[i] * 10; r = 0.95 - moist * 0.25;
-      } else {
-        const b = clamp01(d / bev), ux = lx / bw - 0.5, uy = ly / rh - 0.5;
-        const pillow = (1 - 4 * ux * ux) * (1 - 4 * uy * uy);
-        const chip = d < 8 && chipN[i] > 0.6 ? (1 - d / 8) * sstep(0.6, 0.72, chipN[i]) : 0;
-        h = 0.3 + 0.35 * b + pillow * bp.pil * 2 + uy * bp.tilt * 2 + (grain[i] - 0.5) * 0.22 - chip * 0.35;
-        const fl = hash(i + seed * 7919);
-        L = 60 * bp.g + (grain[i] - 0.5) * 26 + (lowN[i] - 0.5) * 18 + (fl > 0.985 ? 22 : fl < 0.02 ? -14 : 0);
-        L *= 0.7 + 0.3 * b; L *= 1 - chip * 0.3;
-        L += (uy < -0.4 ? 5 : 0) * b - (uy > 0.4 ? 8 : 0);  // baked top-lit arris / soot-dark lower lip
-        r = 0.9 + (grain[i] - 0.5) * 0.1 - moist * 0.35;
-      }
-      L *= 1 - soot * 0.36; L *= 1 - moist * 0.12;
-      H[i] = h; R[i] = r;
-      const w = d < 0 ? 0 : bp.warm;
-      rgb[i * 3] = L * (1 + w * 0.03); rgb[i * 3 + 1] = L * (0.975 + w * 0.005); rgb[i * 3 + 2] = L * (1.04 - w * 0.03);
-    }
-  }
-  const map = finish(albedoCanvas(S, rgb, 69));
-  const normalMap = finish(normalCanvas(S, H, 1.8), 1, false), roughnessMap = finish(greyCanvas(S, R), 1, false);
-  return { map, normalMap, roughnessMap };
-}
-export function masonryTexture(seed = 23) { return masonryMaps(seed).map; }
 
 // ---------------------------------------------------------------- ceiling fresco
 // 1024² over the whole 120 m vault: 8×8 bays (one per 15 m beam grid, 128 px each). Central 4×4 bays carry a

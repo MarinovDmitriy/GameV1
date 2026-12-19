@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = 'tests/out/reliquary';
 const BUDGET = 1500, MAX_MATS = 5;
 mkdirSync(OUT, { recursive: true });
-const res = await build({ entryPoints: ['tools/preview-reliquary.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022' });
+const res = await build({ entryPoints: ['tools/preview-reliquary.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.webp': 'dataurl' } });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 writeFileSync(`${OUT}/index.html`, `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000;overflow:hidden">\n<script>${js}</script></body></html>`);
 

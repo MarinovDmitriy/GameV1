@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { makeWorld } from './collision.js';
-import { floorMaps, masonryMaps, frescoTexture } from './textures.js';
+import { frescoTexture } from './textures.js';
+import { pbrMaterial, scaleUV } from './pbr.js';
 import { buildDecor } from './decor.js';
 
 export const ARENA = { half: 60, wallH: 26, wallT: 2 };
@@ -13,26 +14,23 @@ export function buildArena(scene, seed = 1337) {
   const colliders = [], torchSpots = [], occupied = [], candleSpots = [];
   const H = ARENA.half, WH = ARENA.wallH;
 
-  const tex = { floor: floorMaps(), mason: masonryMaps(), fresco: frescoTexture() };
-  for (const t of Object.values(tex.floor)) t.repeat.set(H / 4, H / 4);
-  // albedo + normal + roughness share one repeat; clones share the canvas source (one GPU upload each)
-  const matStone = (rep = 1, tint = 0xffffff) => {
-    const m = {}; for (const [k, t0] of Object.entries(tex.mason)) { const t = t0.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); m[k] = t; }
-    return new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, normalScale: new THREE.Vector2(1, 1), roughnessMap: m.roughnessMap, color: tint, roughness: 1, metalness: 0.02, flatShading: true });
-  };
-  const mStone = matStone(1), mDark = new THREE.MeshStandardMaterial({ color: 0x3a3542, roughness: 0.95, flatShading: true });
-  const mSlab = matStone(0.5, 0xb8b0c4);
-  const mBeam = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 1, flatShading: true });
+  // Photo-scanned CC0 sets (pbr.js). Box-ish meshes get world-projected UVs so instance scaling never stretches
+  // the texture; tints keep everything dark and cold so enemies, telegraphs and orbs stay the brightest things.
+  const WALL_TINT = 0xe0dce8, SLAB_TINT = 0x86828f, DARK_TINT = 0x8a8694;
+  const mStone = pbrMaterial('wall', { color: WALL_TINT, worldUV: true, breakup: 0.18, normalScale: 1.2 });
+  const mCol = pbrMaterial('wall', { color: WALL_TINT, normalScale: 1.2, flatShading: true });          // octagonal shafts: own metre UVs
+  const mDark = pbrMaterial('slab', { color: DARK_TINT, worldUV: true, normalScale: 1.1 });              // plinths, lids, frames, rubble
+  const mSlab = pbrMaterial('slab', { color: SLAB_TINT, worldUV: true, breakup: 0.15 });
+  const mBeam = pbrMaterial('wood', { color: 0xa48c78, normalScale: 1.4 });
+  const fresco = frescoTexture();
 
   // ---- floor
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshStandardMaterial({ map: tex.floor.map, normalMap: tex.floor.normalMap, roughnessMap: tex.floor.roughnessMap, color: 0xd8d6e6, roughness: 1, metalness: 0.05 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), pbrMaterial('floor', { color: 0x7c7a86, worldUV: true, breakup: 0.25, normalScale: 1.3 }));
   floor.rotation.x = -Math.PI / 2; floor.name = 'floor'; scene.add(floor);
 
   // ---- walls (4 boxes) with world-space UVs
-  const wallMat = matStone(1);
   for (const [w, d, x, z] of [[H * 2, ARENA.wallT, 0, -H - 1], [H * 2, ARENA.wallT, 0, H + 1], [ARENA.wallT, H * 2, -H - 1, 0], [ARENA.wallT, H * 2, H + 1, 0]]) {
-    const g = new THREE.BoxGeometry(w, WH, d); scaleUV(g, Math.max(w, d) / 8, WH / 8);
-    const m = new THREE.Mesh(g, wallMat); m.position.set(x, WH / 2, z); scene.add(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, WH, d), mStone); m.position.set(x, WH / 2, z); scene.add(m);
   }
 
   // ---- pilasters along walls (instanced) + torch spots on them
@@ -40,8 +38,7 @@ export function buildArena(scene, seed = 1337) {
   for (let k = -H + 10; k <= H - 10; k += 10) {
     pil.push([k, -H + 0.6, 0, 1], [k, H - 0.6, 0, -1], [-H + 0.6, k, 1, 0], [H - 0.6, k, -1, 0]);
   }
-  const pilGeo = new THREE.BoxGeometry(1.8, WH, 1.2); scaleUV(pilGeo, 0.5, WH / 8);
-  const pilMesh = new THREE.InstancedMesh(pilGeo, mStone, pil.length);
+  const pilMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, WH, 1.2), mStone, pil.length);
   pil.forEach(([x, z, nx, nz], i) => {
     const m4 = new THREE.Matrix4().makeRotationY(nx !== 0 ? Math.PI / 2 : 0).setPosition(x, WH / 2, z);
     pilMesh.setMatrixAt(i, m4);
@@ -53,8 +50,8 @@ export function buildArena(scene, seed = 1337) {
   const cols = [];
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; cols.push([Math.cos(a) * 22, Math.sin(a) * 22, 1.5]); }
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; cols.push([Math.cos(a) * 44, Math.sin(a) * 44, 1.7]); }
-  const colGeo = new THREE.CylinderGeometry(1, 1, 1, 8); scaleUV(colGeo, 2, 4);
-  const shaft = new THREE.InstancedMesh(colGeo, matStone(1), cols.length);
+  const colGeo = scaleUV(new THREE.CylinderGeometry(1, 1, 1, 8), Math.PI * 2 * 1.6, WH);   // UVs in metres (instance scale r≈1.6, WH)
+  const shaft = new THREE.InstancedMesh(colGeo, mCol, cols.length);
   const plinth = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mDark, cols.length * 2);
   cols.forEach(([x, z, r], i) => {
     shaft.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, WH / 2, z), new THREE.Quaternion(), new THREE.Vector3(r, WH, r)));
@@ -103,16 +100,14 @@ export function buildArena(scene, seed = 1337) {
   }
 
   // ---- ceiling: fresco vault + heavy beams + stone ribs
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshBasicMaterial({ map: tex.fresco, color: 0xc8b6a4, fog: false }));
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2), new THREE.MeshBasicMaterial({ map: fresco, color: 0xc8b6a4, fog: false }));
   ceil.rotation.x = Math.PI / 2; ceil.position.y = WH; scene.add(ceil);
+  // beams: one long box along X (UVs in metres, wood grain along the length), rotated for the Z run
   const beams = [];
-  for (let k = -H + 15; k < H; k += 15) beams.push([k, 0, 1.2, H * 2], [0, k, H * 2, 1.2]);
-  const beamMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mBeam, beams.length);
-  beams.forEach(([x, z, w, d], i) => beamMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, WH - 0.6, z), new THREE.Quaternion(), new THREE.Vector3(w, 1.2, d))));
+  for (let k = -H + 15; k < H; k += 15) beams.push([k, 0, Math.PI / 2], [0, k, 0]);
+  const beamMesh = new THREE.InstancedMesh(scaleUV(new THREE.BoxGeometry(H * 2, 1.2, 1.2), H * 2, 1.2), mBeam, beams.length);
+  beams.forEach(([x, z, yaw], i) => beamMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, WH - 0.6, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(1, 1, 1))));
   scene.add(beamMesh);
   return { world: makeWorld(colliders, H), colliders, torchSpots, candleSpots, spawnPoint: { x: 4, y: 0, z: 20 } };
 }
 
-function scaleUV(geo, su, sv) {
-  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-}

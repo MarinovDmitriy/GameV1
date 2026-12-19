@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeReliquaries } from '../src/world/reliquary3d.js';
 import { makeSpinUi } from '../src/ui/spinUi.js';
-import { floorTexture } from '../src/world/textures.js';
+import { pbrMaterial } from '../src/world/pbr.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -18,8 +18,7 @@ scene.background = new THREE.Color(0x0d0b12);
 scene.fog = new THREE.FogExp2(0x15111c, 0.012);
 scene.add(new THREE.HemisphereLight(0x6a5a9a, 0x1a1418, 0.9));
 const warm = new THREE.PointLight(0xffa048, 30, 16); warm.position.set(-2.5, 2.8, 2.5); scene.add(warm);
-const ft = floorTexture(); ft.repeat.set(60, 60);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.95 }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), pbrMaterial('floor', { color: 0x7c7a86, worldUV: true }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 500);
 

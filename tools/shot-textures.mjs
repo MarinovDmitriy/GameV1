@@ -18,7 +18,7 @@ const ROOT = resolve('.');
 
 const entry = `
 import * as T from ${JSON.stringify(src)};
-const names = ['floorTexture','masonryTexture','frescoTexture','glowTexture','stainedGlassTexture','roseWindowTexture','bannerTexture','runeRingTexture'];
+const names = ['frescoTexture','glowTexture','stainedGlassTexture','roseWindowTexture','bannerTexture','runeRingTexture'];
 const times = {}; const out = {};
 // force the (possibly deferred) canvas raster so timings are honest
 function flush(v) { const ts = v.isTexture ? [v] : Object.values(v); for (const t of ts) if (t?.image?.getContext) t.image.getContext('2d').getImageData(0, 0, 1, 1); }
@@ -28,8 +28,6 @@ for (const n of names) {
   for (let r = 0; r < 7; r++) { const t0 = performance.now(); out[n] = T[n](); flush(out[n]); ts.push(performance.now() - t0); }
   ts.sort((a, b) => a - b); times[n] = +ts[0].toFixed(1);
 }
-// arena-relevant extra maps (if present)
-for (const n of ['floorMaps','masonryMaps']) if (T[n]) { const ts = []; for (let r = 0; r < 7; r++) { const t0 = performance.now(); out[n] = T[n](); flush(out[n]); ts.push(performance.now() - t0); } ts.sort((a,b)=>a-b); times[n] = +ts[0].toFixed(1); }
 window.__times = times;
 const imgs = [];
 for (const [n, v] of Object.entries(out)) {
@@ -64,7 +62,7 @@ const errors = [];
   await p.goto('file://' + resolve(html));
   await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   const times = await p.evaluate(() => window.__times);
-  const arena = (times.floorMaps ?? times.floorTexture) + (times.masonryMaps ?? times.masonryTexture) + times.frescoTexture;   // what buildArena() generates
+  const arena = times.frescoTexture;   // what buildArena() still generates procedurally (floor/walls/wood are PBR images, pbr.js)
   console.log('mean sRGB luminance:', JSON.stringify(await p.evaluate(() => window.__means)));
   console.log('texture ms (min of 7):', JSON.stringify(times), ' arena total:', arena.toFixed(1), 'ms');
   if (process.env.TEX_FULL) for (const [n, url] of await p.evaluate(() => [...document.querySelectorAll('canvas')].slice(1).map((c) => [c.dataset.n, c.toDataURL()]))) writeFileSync(`${OUT}/full-${n}.png`, Buffer.from(url.split(',')[1], 'base64'));
