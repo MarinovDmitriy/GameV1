@@ -149,7 +149,7 @@ const MOVES = {
     return b.mt > 1.4;
   },
   acolyteRing(b, ctx) {
-    if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'acolyte', ctx.player.x, ctx.player.z, b.phase === 2 ? 8 : 6, 16); ctx.fx?.blast(b.m.x, b.m.y + 3, b.m.z, 3, 0xffe9a0); }
+    if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'acolyte', ctx.player.x, ctx.player.z, b.phase === 2 ? 5 : 4, 16); ctx.fx?.blast(b.m.x, b.m.y + 3, b.m.z, 3, 0xffe9a0); }
     return b.mt > 1.0;
   },
   holyBeams(b, ctx, dt, h) {

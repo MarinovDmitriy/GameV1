@@ -29,6 +29,7 @@ import { makeFx } from './combat/fx.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
 import { makeSpinUi } from './ui/spinUi.js';
+import { makeInventoryUi } from './ui/inventoryUi.js';
 import { makeReliquaries } from './world/reliquary3d.js';
 import { chestChance, spin } from './progression/reliquary.js';
 import { rollCard } from './progression/cards.js';
@@ -138,6 +139,7 @@ hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
 const cards = makeCardsUi(ui);
 const spinUi = makeSpinUi(ui);
+const invUi = makeInventoryUi(ui);
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
@@ -165,6 +167,7 @@ menus.define('pause', {
   items: [
     { label: 'Resume', action: () => resume() },
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
+    { label: 'Inventory', action: () => { resume(); invUi.show(run, WEAPONS, equipWeapon); } },
     { label: 'Controls', action: () => showControls(true) },
     { label: 'Trials (test)', action: () => menus.open('trials') },
     { label: 'Abandon Run', action: () => { endRun('abandoned'); coop.leave(); fsm.go(S.TITLE); } },
@@ -289,7 +292,7 @@ menus.open('title');
 // Controls overlay: both layouts, current device highlighted. Closed by back / confirm.
 const CTRL = [
   ['Move', 'Left Stick', 'W A S D'], ['Look', 'Right Stick', 'Mouse'], ['Jump', '✕', 'Space'],
-  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / Tab / R'],
+  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / R'], ['Inventory', 'Touchpad', 'Tab / I'],
   ['Vampiric Wave', 'R1', 'E'], ['Sandevistan', 'L1 + R1', 'Q'], ['Interact (Bell, Reliquary)', '□', 'F'],
   ['Pause', 'Options', 'Esc'], ['Menu select / back', '✕ / ○', 'Enter / Esc'], ['Debug overlay', 'Create', 'F3'],
 ];
@@ -353,7 +356,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   if (controlsOpen) { controlsOpen = false; ctrlEl.classList.remove('on'); }
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = [];
-  mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); vm.equip(run.loadout[run.slot]);
+  mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.equip(run.loadout[run.slot]);
   skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
@@ -367,7 +370,7 @@ const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => id !== 
 function offerCard() {
   const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true });
   cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
-    applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id); levelUp(run);
+    takeCard(pick); levelUp(run);
     if (run.pendingLevels > 0) offerCard(); else nextReward();
   });
 }
@@ -379,7 +382,7 @@ function nextReward() {
 function bossCard() {
   const offer = makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false });
   fsm.go(S.LEVELUP);
-  cards.show(offer, run.stacks, 'BOSS TRIBUTE', (pick) => { applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id); nextReward(); });
+  cards.show(offer, run.stacks, 'BOSS TRIBUTE', (pick) => { takeCard(pick); nextReward(); });
 }
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
@@ -508,15 +511,22 @@ function openChest(chest) {
   reliq.open(chest); run.chests++;
   doSpin(false, () => fsm.go(S.PLAYING));
 }
+function takeCard(pick) {
+  applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id);
+  const r = (run.cardRar[pick.id] ??= {}); r[pick.rarity] = (r[pick.rarity] ?? 0) + 1;
+}
+function equipWeapon(slot, id) { run.loadout[slot] = id; run.slot = slot; combat.rampIdx = 0; vm.equip(id); }
 function doSpin(boss, done) {
   const r = spin(rng, run.stage, boss, run.loadout), w = WEAPONS[r.weapon];
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
+  const fresh = !run.owned[w.slot].includes(r.weapon);
+  if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
     run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.equip(r.weapon);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
-    applyCard(run.stats, run.stacks, c); run.picks.push(c.id);
-    result.consolation = { name: c.name, rarity: c.rarity, desc: fmtVal(c.card, c.value) };
+    takeCard(c);
+    result.consolation = { name: c.name, rarity: c.rarity, desc: fmtVal(c.card, c.value) + (fresh ? ` · ${w.name.toUpperCase()} ADDED TO INVENTORY` : '') };
   }
   fsm.go(S.SPIN);
   spinUi.show(result, done);
@@ -671,7 +681,7 @@ function resume() { fsm.go(S.PLAYING); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && fsm.state === S.PLAYING) fsm.go(S.PAUSE); });
 let padWas = false;
 document.addEventListener('pointerlockchange', () => {
-  if (fsm.state === S.PLAYING && input.state.mode === 'kbm' && !document.pointerLockElement) fsm.go(S.PAUSE);
+  if (fsm.state === S.PLAYING && !invUi.open && input.state.mode === 'kbm' && !document.pointerLockElement) fsm.go(S.PAUSE);
 });
 addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.toggleDebug(); } });
 let shareWas = false;
@@ -730,7 +740,7 @@ let simTime = 0;
 const loop = makeLoop({
   update(dt, wdt) {
     input.poll(dt);
-    if (coop.active) coop.setBusy(fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
+    if (coop.active) coop.setBusy(invUi.open || fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
     const inp = input.state, pad = input.getPad();
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
@@ -754,6 +764,12 @@ const loop = makeLoop({
     const padNow = !!input.state.padConnected;
     if (padWas && !padNow && inp.mode === 'gamepad' && fsm.state === S.PLAYING) { padWas = padNow; fsm.go(S.PAUSE); return; }
     padWas = padNow;
+    if (invUi.open) {   // inventory: the world waits (shared pause in co-op)
+      if (fsm.state !== S.PLAYING) invUi.hide();
+      else if (invUi.update(inp)) { invUi.hide(); lockPointer(); }
+      return;
+    }
+    if (fsm.simulating && inp.inventory) { invUi.show(run, WEAPONS, equipWeapon); document.exitPointerLock?.(); return; }
     if (fsm.simulating && coop.active && coop.partnerBusy) {   // shared pause: the partner is choosing a card / spinning / paused
       if (inp.pause) { fsm.go(S.PAUSE); return; }
       promptText = 'YOUR PARTNER IS CHOOSING…'; coop.tick(dt); return;

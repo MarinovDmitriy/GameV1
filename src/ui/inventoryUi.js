@@ -1,0 +1,129 @@
+// Inventory (RoR2-style): every weapon you have won, grouped by slot (pick one to equip it), and every card you hold
+// with its stack count and total effect. Opened with the DualSense touchpad / Tab / I. Pauses the world.
+import { RARITY } from '../data/balance.js';
+import { CARDS, CURSED } from '../data/cards.js';
+import { ICON, fmtVal } from './cardsUi.js';
+
+const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
+const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
+const SLOT_NAME = { 1: 'I · REVOLVERS', 2: 'II · BLADES', 3: 'III · HEAVY' };
+const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE' };
+const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
+const CSS = `
+#inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;
+  background:radial-gradient(ellipse at center,rgba(20,6,14,.8),rgba(0,0,0,.95));font-family:'Trebuchet MS',system-ui,sans-serif;color:#efe6d6;padding:3vh 3vw;box-sizing:border-box}
+#inv.on{display:flex}
+#inv h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,3.6vh,26px);margin:0 0 .4vh}
+#inv .sub{opacity:.5;letter-spacing:.25em;font-size:11px;margin-bottom:2.2vh}
+#inv .sec{width:min(1100px,94vw);letter-spacing:.3em;font-size:11px;opacity:.6;margin:1.2vh 0 .8vh;border-bottom:1px solid #ffffff1a;padding-bottom:4px}
+#inv .slots{display:flex;gap:1.2vw;width:min(1100px,94vw)}
+#inv .col{flex:1;display:flex;flex-direction:column;gap:6px}
+#inv .col .h{font-size:10px;letter-spacing:.3em;opacity:.55}
+#inv .w{border:1px solid #ffffff22;border-left:3px solid var(--c);padding:7px 10px;cursor:pointer;background:#0d0a10cc;opacity:.78;position:relative}
+#inv .w .n{font-size:clamp(12px,2.1vh,15px);letter-spacing:.12em;text-transform:uppercase}
+#inv .w .d{font-size:10px;letter-spacing:.14em;opacity:.65;margin-top:3px}
+#inv .w.eq{background:linear-gradient(90deg,#3a0d16cc,#0d0a10cc)}
+#inv .w.eq:after{content:'EQUIPPED';position:absolute;right:8px;top:8px;font-size:9px;letter-spacing:.25em;color:#ff5a6a}
+#inv .w.empty{opacity:.3;cursor:default;border-left-color:#555}
+#inv .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;width:min(1100px,94vw)}
+#inv .c{border:1px solid var(--c);background:#0d0a10cc;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;opacity:.75;position:relative}
+#inv .c .i{font-size:clamp(18px,4vh,30px);color:var(--c);text-shadow:0 0 12px var(--c)}
+#inv .c .x{position:absolute;right:4px;bottom:2px;font-size:11px;letter-spacing:.05em}
+#inv .sel{opacity:1;box-shadow:0 0 22px var(--c);outline:1px solid #fff8}
+#inv .info{width:min(1100px,94vw);min-height:7vh;margin-top:1.6vh;padding:10px 14px;border:1px solid #ffffff1a;background:#0008;font-size:clamp(11px,1.9vh,13px);line-height:1.5}
+#inv .info b{letter-spacing:.15em;text-transform:uppercase}
+#inv .none{opacity:.4;letter-spacing:.2em;font-size:11px;width:min(1100px,94vw)}
+#inv .hint{opacity:.45;font-size:11px;letter-spacing:.2em;margin-top:1.6vh}
+`;
+const CARD_BY_ID = Object.fromEntries([...CARDS, ...CURSED.map((c) => ({ ...c, cursed: true }))].map((c) => [c.id, c]));
+
+export function makeInventoryUi(root) {
+  const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
+  const el = document.createElement('div'); el.id = 'inv'; root.appendChild(el);
+  let run = null, WEAPONS = null, onEquip = null, items = [], sel = 0, openedAt = 0;
+  const api = { open: false };
+
+  function build() {
+    items = [];
+    for (const slot of [1, 2, 3]) {
+      const owned = (run.owned?.[slot] ?? []).slice().sort((a, b) => WEAPONS[b].tier - WEAPONS[a].tier);
+      owned.forEach((id, row) => items.push({ kind: 'w', slot, id, row }));
+    }
+    const cards = Object.keys(run.stacks).filter((id) => run.stacks[id] > 0 && CARD_BY_ID[id])
+      .sort((a, b) => (RANK[best(b)] - RANK[best(a)]) || run.stacks[b] - run.stacks[a]);
+    for (const id of cards) items.push({ kind: 'c', id });
+    sel = Math.max(0, Math.min(sel, items.length - 1));
+  }
+  const best = (id) => { const r = run.cardRar?.[id]; if (CARD_BY_ID[id]?.cursed) return 'cursed'; if (!r) return 'white'; return ['gold', 'purple', 'blue', 'white'].find((k) => r[k]) ?? 'white'; };
+  function info(it) {
+    if (!it) return '<span style="opacity:.5">Nothing here yet.</span>';
+    if (it.kind === 'w') {
+      const w = WEAPONS[it.id], dps = Math.round(w.dmg * w.rate * (w.pellets ?? 1));
+      return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II', 'III'][w.slot]}<br>`
+        + `${KIND[w.kind]} · ${w.dmg}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
+        + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
+        + `<br><span style="opacity:.6">${run.loadout[w.slot] === it.id ? 'Equipped.' : '✕ / Enter / click — equip'}</span>`;
+    }
+    const c = CARD_BY_ID[it.id], n = run.stacks[it.id], r = best(it.id), col = RARITY.color[r];
+    const total = c.cursed ? c.fmt : c.stat && run.stats[c.stat] != null ? fmtVal(c, typeof run.stats[c.stat] === 'number' ? +run.stats[c.stat].toFixed(3) : run.stats[c.stat]) : c.fmt;
+    const rar = run.cardRar?.[it.id] ? Object.entries(run.cardRar[it.id]).map(([k, v]) => `<span style="color:${RARITY.color[k]}">${v}× ${k.toUpperCase()}</span>`).join(' · ') : '';
+    return `<b style="color:${col}">${c.name}</b> ×${n}${rar ? ` · ${rar}` : ''}<br>TOTAL: ${total}`;
+  }
+  function render() {
+    build();
+    const col = (slot) => {
+      const ws = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'w' && it.slot === slot);
+      return `<div class="col"><div class="h">${SLOT_NAME[slot]}</div>${ws.length ? ws.map(([it, i]) => {
+        const w = WEAPONS[it.id];
+        return `<div class="w ${run.loadout[slot] === it.id ? 'eq' : ''} ${i === sel ? 'sel' : ''}" style="--c:${TIER_COL[w.tier]}" data-i="${i}"><div class="n">${w.name}</div><div class="d" style="color:${TIER_COL[w.tier]}">${TIER_NAME[w.tier]}</div></div>`;
+      }).join('') : '<div class="w empty"><div class="n">—</div><div class="d">EMPTY</div></div>'}</div>`;
+    };
+    const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');
+    el.innerHTML = `<h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
+      + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}${col(3)}</div>`
+      + `<div class="sec">CARDS</div>${cards.length ? `<div class="grid">${cards.map(([it, i]) => {
+        const c = CARD_BY_ID[it.id], r = best(it.id);
+        return `<div class="c ${i === sel ? 'sel' : ''}" style="--c:${RARITY.color[r]}" data-i="${i}" title="${c.name}"><div class="i">${ICON[c.stat] ?? (c.cursed ? '☾' : '✦')}</div><div class="x">×${run.stacks[it.id]}</div></div>`;
+      }).join('')}</div>` : '<div class="none">NO CARDS YET</div>'}`
+      + `<div class="info">${info(items[sel])}</div><div class="hint">D-PAD / STICK / MOUSE — browse · ✕ — equip · TOUCHPAD / TAB / ○ — close</div>`;
+    el.querySelectorAll('[data-i]').forEach((n) => {
+      n.onmouseenter = () => { sel = +n.dataset.i; render(); };
+      n.onclick = () => { sel = +n.dataset.i; activate(); };
+    });
+    el.querySelector('.sel')?.scrollIntoView?.({ block: 'nearest' });
+  }
+  function activate() {
+    const it = items[sel]; if (!it || it.kind !== 'w' || performance.now() - openedAt < 250) return;
+    if (run.loadout[it.slot] !== it.id || run.slot !== it.slot) { onEquip?.(it.slot, it.id); render(); }
+  }
+  // Grid navigation: weapons are 3 columns (slots) of rows; cards are a 12-wide grid below.
+  function move(dx, dy) {
+    const it = items[sel]; if (!it) return;
+    if (it.kind === 'w') {
+      if (dx) {
+        for (let s = it.slot + dx; s >= 1 && s <= 3; s += dx) {
+          const col = items.map((o, i) => [o, i]).filter(([o]) => o.kind === 'w' && o.slot === s);
+          if (col.length) { sel = col[Math.min(it.row, col.length - 1)][1]; return; }
+        }
+        return;
+      }
+      const col = items.map((o, i) => [o, i]).filter(([o]) => o.kind === 'w' && o.slot === it.slot), k = col.findIndex(([, i]) => i === sel) + dy;
+      if (k >= 0 && k < col.length) sel = col[k][1];
+      else if (dy > 0) { const c0 = items.findIndex((o) => o.kind === 'c'); if (c0 >= 0) sel = c0; }
+      return;
+    }
+    const c0 = items.findIndex((o) => o.kind === 'c'), k = sel - c0, n = items.length - c0;
+    if (dx) sel = c0 + Math.max(0, Math.min(n - 1, k + dx));
+    else if (dy) { const nk = k + dy * 12; if (nk < 0) { const w = items.findIndex((o) => o.kind === 'w'); if (w >= 0) sel = w; } else if (nk < n) sel = c0 + nk; }
+  }
+  api.show = (r, weapons, equip) => { run = r; WEAPONS = weapons; onEquip = equip; api.open = true; openedAt = performance.now(); el.classList.add('on'); render(); };
+  api.hide = () => { api.open = false; el.classList.remove('on'); };
+  // returns true when it wants to close
+  api.update = (inp) => {
+    if (inp.back || inp.inventory) return true;
+    if (inp.nav[0] || inp.nav[1]) { move(Math.sign(inp.nav[0]), Math.sign(inp.nav[1])); render(); }
+    if (inp.confirm) activate();
+    return false;
+  };
+  return api;
+}
