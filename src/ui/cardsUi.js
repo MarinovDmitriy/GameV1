@@ -5,22 +5,57 @@ import { RARITY } from '../data/balance.js';
 
 const CSS = `
 #cards{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
-  background:radial-gradient(ellipse at center,rgba(20,6,14,.72),rgba(0,0,0,.93));font-family:'Trebuchet MS',system-ui,sans-serif}
-#cards.on{display:flex}
-#cards h2{font-weight:200;letter-spacing:.4em;font-size:clamp(18px,4.5vh,30px);margin:0 0 .6vh;color:#efe6d6}
-#cards .sub{opacity:.55;letter-spacing:.25em;font-size:clamp(10px,1.8vh,12px);margin-bottom:4vh}
-#cards .row{display:flex;gap:clamp(10px,2vw,28px)}
-#cards .card{width:clamp(150px,19vw,230px);height:clamp(220px,46vh,330px);position:relative;background:linear-gradient(170deg,#1b1620,#0b090e);
-  border:1px solid var(--c);clip-path:polygon(0 0,88% 0,100% 7%,100% 100%,12% 100%,0 93%);cursor:pointer;transition:transform .12s;
-  display:flex;flex-direction:column;align-items:center;padding:0 14px;box-sizing:border-box;opacity:.72}
-#cards .card.sel{transform:translateY(-12px) scale(1.04);opacity:1;box-shadow:0 0 40px var(--c)}
-#cards .card .band{position:absolute;left:0;right:0;top:0;height:5px;background:var(--c);box-shadow:0 0 14px var(--c)}
-#cards .card .rar{margin-top:16px;font-size:10px;letter-spacing:.35em;color:var(--c)}
-#cards .card .ico{font-size:clamp(30px,7vh,52px);margin:2.2vh 0 1.4vh;color:var(--c);text-shadow:0 0 18px var(--c)}
-#cards .card .name{font-size:clamp(13px,2.4vh,17px);letter-spacing:.12em;text-align:center;color:#fff;text-transform:uppercase}
-#cards .card .desc{font-size:clamp(11px,1.9vh,13px);line-height:1.45;text-align:center;color:#c9bfb2;margin-top:1.6vh}
-#cards .card .own{position:absolute;bottom:12px;font-size:10px;letter-spacing:.2em;opacity:.6}
-#cards .hint{position:absolute;bottom:3vh;opacity:.45;font-size:12px;letter-spacing:.2em}
+  background:radial-gradient(ellipse at 50% 55%,rgba(40,8,20,.55),rgba(0,0,0,.94) 75%);font-family:'Trebuchet MS',system-ui,sans-serif;perspective:1200px}
+#cards.on{display:flex;animation:cdFade .25s ease-out}
+#cards::before{content:'';position:absolute;left:50%;top:55%;width:90vh;height:90vh;margin:-45vh 0 0 -45vh;border-radius:50%;pointer-events:none;opacity:.16;
+  background:repeating-conic-gradient(from 0deg,#e8b75a 0 1deg,transparent 1deg 15deg);mask:radial-gradient(circle,transparent 52%,#000 53%,#000 55%,transparent 56%,transparent 66%,#000 67%,transparent 68%);
+  -webkit-mask:radial-gradient(circle,transparent 52%,#000 53%,#000 55%,transparent 56%,transparent 66%,#000 67%,transparent 68%);animation:cdSpin 60s linear infinite}
+#cards h2{font:italic 400 clamp(22px,5.4vh,38px) Georgia,serif;letter-spacing:.32em;margin:0;color:#f1e3c4;text-shadow:0 0 24px #e8b75a55,0 2px 0 #000;animation:cdDrop .45s cubic-bezier(.2,1.4,.4,1)}
+#cards .sub{color:#e8b75a;letter-spacing:.5em;font-size:clamp(10px,1.7vh,12px);margin:.8vh 0 4.2vh;display:flex;align-items:center;gap:14px;opacity:.8}
+#cards .sub::before,#cards .sub::after{content:'';width:9vw;height:1px;background:linear-gradient(90deg,transparent,#e8b75a)}
+#cards .sub::after{transform:scaleX(-1)}
+#cards .row{display:flex;gap:clamp(12px,2.4vw,34px)}
+#cards .card{--g:color-mix(in srgb,var(--c) 22%,#0d0a10);width:clamp(155px,19vw,235px);height:clamp(230px,48vh,340px);position:relative;cursor:pointer;
+  background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--c) 30%,transparent),transparent 62%),linear-gradient(175deg,var(--g),#09070b 70%);
+  clip-path:polygon(0 4%,4% 0,96% 0,100% 4%,100% 96%,96% 100%,4% 100%,0 96%);
+  display:flex;flex-direction:column;align-items:center;padding:0 16px;box-sizing:border-box;filter:brightness(.72) saturate(.8);
+  transition:transform .18s cubic-bezier(.2,1.5,.4,1),filter .18s;animation:cdIn .5s cubic-bezier(.2,1.2,.35,1) backwards}
+#cards .card:nth-child(2){animation-delay:.08s}#cards .card:nth-child(3){animation-delay:.16s}
+#cards .card::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(var(--c),var(--c)) top/100% 2px no-repeat,linear-gradient(var(--c),var(--c)) bottom/100% 2px no-repeat,
+  linear-gradient(var(--c),var(--c)) left/2px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/2px 100% no-repeat;opacity:.55}
+#cards .card::after{content:'';position:absolute;inset:7px;pointer-events:none;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);
+  clip-path:polygon(0 3%,3% 0,97% 0,100% 3%,100% 97%,97% 100%,3% 100%,0 97%)}
+#cards .card.sel{transform:translateY(-14px) scale(1.06);filter:none;z-index:2}
+#cards .card.sel::before{opacity:1;animation:cdPulse 1.2s ease-in-out infinite}
+#cards .card .rar{margin-top:18px;font-size:10px;letter-spacing:.45em;color:var(--c);display:flex;align-items:center;gap:6px}
+#cards .card .pips{display:flex;gap:4px;margin-top:6px}
+#cards .card .pips i{width:6px;height:6px;transform:rotate(45deg);background:var(--c);box-shadow:0 0 6px var(--c)}
+#cards .card .med{position:relative;width:clamp(64px,13vh,92px);height:clamp(64px,13vh,92px);margin:2vh 0 1.6vh;display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c) 30%,#000) 0,#0006 62%,transparent 64%)}
+#cards .card .med::before{content:'';position:absolute;inset:0;border-radius:50%;border:1px dashed color-mix(in srgb,var(--c) 70%,transparent);animation:cdSpin 14s linear infinite}
+#cards .card .med::after{content:'';position:absolute;inset:7px;border-radius:50%;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+#cards .card .ico{font-size:clamp(28px,6.4vh,46px);color:#fff;text-shadow:0 0 10px var(--c),0 0 26px var(--c)}
+#cards .card.sel .ico{animation:cdBob 1.6s ease-in-out infinite}
+#cards .card .name{font:700 clamp(13px,2.4vh,17px) Georgia,serif;letter-spacing:.1em;text-align:center;color:#fff;text-transform:uppercase;text-shadow:0 2px 0 #000}
+#cards .card .desc{font-size:clamp(11px,1.9vh,13px);line-height:1.5;text-align:center;color:#d4c9ba;margin-top:1.4vh}
+#cards .card .desc b{color:var(--c);font-weight:700}
+#cards .card .own{position:absolute;bottom:14px;font-size:10px;letter-spacing:.25em;color:var(--c);opacity:.8}
+#cards .card.gold .shine,#cards .card.cursed .shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#fff6 48%,transparent 60%);
+  background-size:250% 100%;animation:cdShine 2.4s ease-in-out infinite}
+#cards .card.cursed{animation:cdIn .5s cubic-bezier(.2,1.2,.35,1) backwards,cdCurse 2s ease-in-out infinite}
+#cards .card.cursed .shine{background:linear-gradient(105deg,transparent 35%,#3fd8c855 48%,transparent 60%);background-size:250% 100%}
+#cards .card.picked{animation:cdPick .3s ease-out forwards}
+#cards .hint{position:absolute;bottom:3vh;opacity:.5;font-size:12px;letter-spacing:.25em;color:#d8cbb4}
+@keyframes cdIn{from{opacity:0;transform:translateY(40px) rotateY(80deg) scale(.9)}}
+@keyframes cdFade{from{opacity:0}}
+@keyframes cdDrop{from{opacity:0;transform:translateY(-16px);letter-spacing:.8em}}
+@keyframes cdSpin{to{transform:rotate(360deg)}}
+@keyframes cdPulse{50%{opacity:.6;filter:drop-shadow(0 0 6px var(--c))}}
+@keyframes cdBob{50%{transform:translateY(-4px) scale(1.06)}}
+@keyframes cdShine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+@keyframes cdCurse{50%{filter:brightness(1.05) hue-rotate(-12deg)}}
+@keyframes cdPick{to{transform:translateY(-30px) scale(1.15);opacity:0;filter:brightness(2)}}
 `;
 export const ICON = { slotDmg1: 'Ⅰ', slotDmg2: 'Ⅱ', slotDmg3: 'Ⅲ', cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', magPct: '⦿', critChance: '◎',
   critDmg: '✠', dmgPct: '✶', leech: '♆', armor: '⛨', regen: '✚', movePct: '➶', magnet: '◈', xpPct: '✧', healOnKill: '☠', lowHpDmg: '⚸',
@@ -36,9 +71,12 @@ export function makeCardsUi(root) {
   function render(stacks, title) {
     el.innerHTML = `<h2>${title}</h2><div class="sub">CHOOSE ONE</div><div class="row">${offer.map((o, i) => {
       const c = RARITY.color[o.rarity];
-      return `<div class="card ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${c}"><div class="band"></div><div class="rar">${o.rarity.toUpperCase()}</div>
-      <div class="ico">${ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div><div class="name">${o.name}</div>
-      <div class="desc">${o.rarity === 'cursed' ? o.card.fmt : fmtVal(o.card, o.value)}</div>
+      const pips = o.rarity === 'cursed' ? 0 : RARITY.order.indexOf(o.rarity) + 1;
+      const desc = (o.rarity === 'cursed' ? o.card.fmt : fmtVal(o.card, o.value)).replace(/([+-]?\d+(?:\.\d+)?%?)/g, '<b>$1</b>');
+      return `<div class="card ${o.rarity} ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${c}"><div class="shine"></div><div class="rar">${o.rarity.toUpperCase()}</div>
+      <div class="pips">${'<i></i>'.repeat(pips)}</div>
+      <div class="med"><div class="ico">${ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
+      <div class="desc">${desc}</div>
       ${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
     }).join('')}</div><div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
     const nodes = el.querySelectorAll('.card');
