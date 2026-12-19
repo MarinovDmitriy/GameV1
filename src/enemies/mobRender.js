@@ -9,11 +9,17 @@ import { MAX_MOBS } from './mobs.js';
 
 const CORPSES = 160, CAP = MAX_MOBS + CORPSES, CORPSE_T = 1.1;
 // sim timings (mobs.js AI table) needed to normalise poses
-const ANIM = {
+export const ANIM = {
   ghoul:      { windup: 0.38, speed: 6.5, sIn: 0.05, sHold: 0.12, sOut: 0.34, topple: 0.9, sink: 0.12 },
-  acolyte:    { windup: 0.95, speed: 3.5, sIn: 0.05, sHold: 0.12, sOut: 0.5, topple: 0.35, sink: 0.25 },
+  acolyte:    { float: true, windup: 0.95, speed: 3.5, sIn: 0.05, sHold: 0.12, sOut: 0.5, topple: 0.35, sink: 0.25 },
   juggernaut: { windup: 0.85, speed: 2.6, sIn: 0.08, sHold: 0.26, sOut: 0.6, topple: 0.55, sink: 0.1 },
   warden:     { windup: 1.0, speed: 3.2, sIn: 0.09, sHold: 0.26, sOut: 0.6, topple: 0.45, sink: 0.1 },
+  imp:        { windup: 0.28, speed: 7.6, sIn: 0.04, sHold: 0.1, sOut: 0.28, topple: 0.9, sink: 0.1 },
+  bloater:    { windup: 0.95, speed: 2.3, sIn: 0.05, sHold: 0.1, sOut: 0.3, topple: 0.2, sink: 0.15 },
+  wraith:     { windup: 0.6, speed: 5.4, sIn: 0.05, sHold: 0.5, sOut: 1.1, topple: 0.3, sink: 0.3, float: true },
+  shieldbearer: { windup: 0.62, speed: 2.7, sIn: 0.06, sHold: 0.22, sOut: 0.48, topple: 0.5, sink: 0.1 },
+  priest:     { windup: 0.85, speed: 2.8, sIn: 0.05, sHold: 0.15, sOut: 0.48, topple: 0.5, sink: 0.15 },
+  champion:   { windup: 0.8, speed: 6.0, sIn: 0.07, sHold: 0.25, sOut: 0.53, topple: 0.8, sink: 0.1 },
 };
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -66,6 +72,95 @@ vec4 pose(int p) {
   return vec4(e, 1.0);
 }
 vec3 rootOff() { float c = cos(2.0 * ph); return vec3(0.0, 0.11 * w * pow(0.5 + 0.5 * c, 2.0) - 0.05 * w + 0.1 * rz - 0.32 * st - 0.6 * dk, 0.15 * st); }`,
+  imp: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p);
+  if (p == 0) e = vec3(0.0, 0.12 * sn * w, 0.08 * sn * w);
+  else if (p == 1) e = vec3(0.25 * w + 0.35 * rz + 0.5 * st - 0.5 * fl + 0.5 * dk, -0.15 * sn * w, 0.0);
+  else if (p == 2) e = vec3(-0.25 * w - 0.4 * rz - 0.2 * st + 0.4 * fl + 0.4 * dk, 0.35 * sin(T * 1.1 + sd * 9.0) * (1.0 - min(w, 1.0)), 0.25 * sin(T * 1.7 + sd * 4.0) * (1.0 - min(w, 1.0)));
+  else if (p == 14) e = vec3(0.15 + 0.15 * sin(T * 4.0 + sd * 7.0) + 0.7 * rz + 0.3 * st, 0.0, 0.0);
+  else if (p == 3 || p == 5) { float q = legPh(p) + 3.14159; e = vec3(0.7 * sin(q) * w - 0.3 * w + 1.2 * rz - 1.6 * st + 0.3 * fl - 0.5 * dk, 0.0, s * (0.4 * rz - 0.3 * st + 0.4 * fl + 0.5 * dk)); }
+  else if (p == 4 || p == 6) { float q = legPh(p) + 3.14159; e = vec3(-0.4 * max(0.0, cos(q)) * w - 0.9 * rz + 0.5 * st, 0.0, 0.0); }
+  else if (p == 7 || p == 9) { float q = legPh(p); e = vec3(-0.9 * sin(q) * w - 0.4 * rz - 0.3 * st - 0.9 * dk, 0.0, 0.0); }
+  else if (p == 8 || p == 10) { float q = legPh(p); e = vec3(1.1 * max(0.0, cos(q - 0.5)) * w + 0.6 * rz + 0.3 * st + 1.2 * dk, 0.0, 0.0); }
+  else if (p == 11) e = vec3(0.2 * sin(T * 5.0 + sd * 6.0) - 0.3 * w, 0.5 * sin(T * 3.3 + sd * 5.0), 0.0);
+  else if (p == 13 || p == 15) { float fl8 = sin(T * 15.0 + sd * 6.0) * (0.25 + 0.55 * min(w, 1.0)); e = vec3(0.0, -s * 0.2 * dk, s * (0.35 * fl8 + 0.6 * rz - 0.8 * dk)); }
+  return vec4(e, 1.0);
+}
+vec3 rootOff() { return vec3(0.0, 0.07 * w * (0.5 - 0.5 * cos(2.0 * ph)) - 0.03 * w - 0.1 * rz - 0.05 * st - 0.15 * dk, 0.2 * st); }`,
+  bloater: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p); float sc = 1.0;
+  if (p == 0) e = vec3(0.0, 0.06 * sn * w, 0.09 * sn * w + 0.03 * sin(T * 1.3 + sd * 5.0));
+  else if (p == 1) { e = vec3(0.05 * w - 0.15 * rz - 0.3 * fl + 0.3 * dk, 0.12 * sn * w, -0.1 * sn * w); sc = 1.0 + 0.04 * sin(T * 2.0 + sd * 6.0) + rz * (0.22 + 0.05 * sin(T * 32.0)) - 0.35 * dk; }
+  else if (p == 2) e = vec3(0.1 * sin(T * 0.9 + sd) - 0.35 * rz + 0.3 * fl + 0.4 * dk, 0.2 * sin(T * 0.6 + sd * 9.0), 0.15 * sin(T * 0.8 + sd * 3.0));
+  else if (p == 14) e = vec3(0.3 + 0.2 * sin(T * 2.0 + sd) + 0.5 * rz, 0.0, 0.0);
+  else if (p == 3 || p == 5) { float q = legPh(p) + 3.14159; e = vec3(0.35 * sin(q) * w - 0.6 * rz + 0.3 * fl - 0.4 * dk, 0.0, s * (0.12 + 0.6 * rz + 0.3 * fl + 0.5 * dk)); }
+  else if (p == 4 || p == 6) e = vec3(-0.2 * w - 0.5 * rz, 0.0, 0.0);
+  else if (p == 7 || p == 9) { float q = legPh(p); e = vec3(-0.45 * sin(q) * w - 0.9 * dk, 0.0, 0.0); }
+  else if (p == 8 || p == 10) { float q = legPh(p); e = vec3(0.55 * max(0.0, cos(q - 0.4)) * w + 1.2 * dk, 0.0, 0.0); }
+  return vec4(e, sc);
+}
+vec3 rootOff() { return vec3(0.04 * rz * sin(T * 41.0), 0.06 * w * (0.5 + 0.5 * cos(2.0 * ph)) - 0.03 * w - 0.35 * dk, 0.04 * rz * sin(T * 37.0)); }`,
+  wraith: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p);
+  if (p == 0) e = vec3(0.05 * sin(T * 1.1 + sd * 5.0) - 0.3 * rz + 0.75 * st + 0.4 * dk, 0.0, 0.06 * sin(T * 1.4 + sd * 3.0));
+  else if (p == 1) e = vec3(-0.2 * rz + 0.2 * st - 0.4 * fl + 0.5 * dk, 0.1 * sin(T * 0.9 + sd * 8.0), 0.0);
+  else if (p == 2) e = vec3(0.15 * sin(T * 0.7 + sd * 4.0) - 0.3 * rz + 0.1 * st + 0.3 * fl + 0.4 * dk, 0.25 * sin(T * 0.5 + sd * 9.0) * (1.0 - rz), 0.1 * sin(T * 0.8 + sd * 2.0));
+  else if (p == 14) e = vec3(0.2 + 0.15 * sin(T * 3.0 + sd * 7.0) + 0.7 * rz + 0.5 * st, 0.0, 0.0);
+  else if (p == 3 || p == 5) e = vec3(0.2 * sin(T * 1.6 + sd * 6.0 + s) - 1.7 * rz - 1.5 * st + 0.3 * fl - 0.4 * dk, 0.0, s * (0.15 + 0.8 * rz - 0.25 * st + 0.4 * fl + 0.6 * dk));
+  else if (p == 4 || p == 6) e = vec3(-0.15 * sin(T * 1.9 + sd * 4.0 + s) - 0.7 * rz + 0.2 * st, 0.0, 0.0);
+  else if (p == 11) e = vec3(-0.1 - 0.3 * st + 0.08 * sin(T * 2.1 + sd * 5.0), 0.0, 0.08 * sin(T * 1.7 + sd * 3.0));
+  return vec4(e, 1.0);
+}
+vec3 rootOff() { return vec3(0.0, 0.08 * sin(T * 2.0 + sd * 6.0) + 0.25 * rz - 0.6 * dk, 0.0); }`,
+  shieldbearer: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p);
+  if (p == 0) e = vec3(0.0, 0.08 * sn * w, 0.04 * sn * w);
+  else if (p == 1) e = vec3(0.08 * w - 0.15 * rz + 0.3 * st - 0.2 * fl + 0.3 * dk, 0.08 * sn * w + 0.3 * rz - 0.35 * st, 0.0);
+  else if (p == 2) e = vec3(0.1 * rz - 0.1 * st + 0.25 * fl + 0.4 * dk, 0.12 * sin(T * 0.6 + sd * 9.0) * (1.0 - rz), 0.0);
+  else if (p == 3) { float q = legPh(p) + 3.14159; e = vec3(0.06 * sin(q) * w + 0.25 * rz - 0.55 * st + 0.15 * fl + 0.3 * dk, -0.25 * rz, 0.0); }
+  else if (p == 4) e = vec3(-0.15 * st, 0.0, 0.0);
+  else if (p == 5) { float q = legPh(p) + 3.14159; e = vec3(0.35 * sin(q) * w - 2.5 * rz - 0.9 * st + 0.3 * fl - 0.3 * dk, 0.0, -(0.1 * w + 0.2 * rz + 0.3 * fl + 0.4 * dk)); }
+  else if (p == 6) e = vec3(-0.2 * w - 0.5 * rz + 0.5 * st, 0.0, 0.0);
+  else if (p == 7 || p == 9) { float q = legPh(p); e = vec3(-0.5 * sin(q) * w - 0.3 * st - 1.2 * dk, 0.0, 0.0); }
+  else if (p == 8 || p == 10) { float q = legPh(p); e = vec3(0.7 * max(0.0, cos(q - 0.4)) * w + 0.5 * st + 1.5 * dk, 0.0, 0.0); }
+  return vec4(e, 1.0);
+}
+vec3 rootOff() { float c = cos(2.0 * ph); return vec3(0.0, 0.06 * w * pow(0.5 + 0.5 * c, 2.0) - 0.03 * w - 0.15 * st - 0.7 * dk, 0.2 * st); }`,
+  priest: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p);
+  if (p == 0) e = vec3(0.04 * sin(T * 1.2 + sd * 5.0), 0.06 * sn * w, 0.05 * sn * w);
+  else if (p == 1) e = vec3(0.06 * w - 0.3 * rz + 0.45 * st - 0.3 * fl + 0.5 * dk + 0.03 * sin(T * 1.9 + sd * 6.0), 0.08 * sn * w - 0.35 * rz + 0.4 * st, 0.0);
+  else if (p == 2) e = vec3(0.1 * sin(T * 0.8 + sd * 4.0) - 0.2 * rz + 0.2 * st + 0.3 * fl + 0.4 * dk, 0.3 * sin(T * 0.5 + sd * 9.0) * (1.0 - rz), 0.12 * sin(T * 0.7 + sd * 2.0));
+  else if (p == 3) { float q = legPh(p) + 3.14159; e = vec3(0.25 * sin(q) * w - 0.9 * rz - 0.3 * st + 0.3 * fl - 0.3 * dk, 0.0, 0.3 * rz + 0.4 * fl + 0.4 * dk); }
+  else if (p == 4) e = vec3(-0.5 * rz, 0.0, 0.0);
+  else if (p == 5) { float q = legPh(p) + 3.14159; e = vec3(0.25 * sin(q) * w - 2.6 * rz - 1.3 * st + 0.3 * fl - 0.3 * dk, 0.0, -(0.1 + 0.2 * rz + 0.3 * fl + 0.4 * dk)); }
+  else if (p == 6) e = vec3(-0.3 * rz - 0.2 * st, 0.0, 0.0);
+  else if (p == 12) { float sw = T * 2.6 + sd * 6.0, wh = T * 9.0; e = vec3(0.35 * sin(sw) * (1.0 - rz) + 0.25 * sn * w + 0.9 * rz * sin(wh) - 1.2 * st, 0.0, 0.25 * cos(sw) * (1.0 - rz) + 0.9 * rz * cos(wh)); }
+  return vec4(e, 1.0);
+}
+vec3 rootOff() { return vec3(0.0, 0.04 * w * (0.5 - 0.5 * cos(2.0 * ph)) - 0.6 * dk, -0.1 * st); }`,
+  champion: `
+vec4 pose(int p) {
+  vec3 e = vec3(0.0); float s = side(p);
+  if (p == 0) e = vec3(0.0, 0.1 * sn * w, 0.06 * sn * w);
+  else if (p == 1) e = vec3(0.15 * w + 0.1 * rz + 0.45 * st - 0.35 * fl + 0.4 * dk + 0.03 * sin(T * 1.8 + sd * 6.0), -0.12 * sn * w - 0.55 * rz + 0.8 * st, 0.0);
+  else if (p == 2) e = vec3(-0.15 * w - 0.3 * rz - 0.1 * st + 0.35 * fl + 0.4 * dk, 0.4 * rz - 0.5 * st, 0.0);
+  else if (p == 14) e = vec3(0.15 + 0.1 * sin(T * 3.0 + sd * 7.0) + 0.6 * rz + 0.3 * st, 0.0, 0.0);
+  else if (p == 3) { float q = legPh(p) + 3.14159; e = vec3(0.5 * sin(q) * w - 0.2 * w + 0.4 * rz - 0.6 * st + 0.3 * fl - 0.4 * dk, 0.0, 0.3 * rz + 0.4 * fl + 0.4 * dk); }
+  else if (p == 4) { float q = legPh(p) + 3.14159; e = vec3(-0.4 * max(0.0, cos(q)) * w - 0.4 * rz, 0.0, 0.0); }
+  else if (p == 5) { float q = legPh(p) + 3.14159; e = vec3(0.4 * sin(q) * w - 0.1 * w - 2.5 * rz - 0.8 * st + 0.3 * fl - 0.3 * dk, 0.0, -0.35 * rz + 0.5 * st - 0.3 * fl - 0.4 * dk); }
+  else if (p == 6) e = vec3(-0.3 * w - 0.6 * rz - 0.3 * st, 0.0, 0.0);
+  else if (p == 7 || p == 9) { float q = legPh(p); e = vec3(-0.75 * sin(q) * w - 0.3 * rz - 0.35 * st - 0.9 * dk, 0.0, 0.0); }
+  else if (p == 8 || p == 10) { float q = legPh(p); e = vec3(0.95 * max(0.0, cos(q - 0.5)) * w + 0.5 * rz + 0.4 * st + 1.3 * dk, 0.0, 0.0); }
+  else if (p == 11) e = vec3(-0.25 * w, 0.0, 0.08 * sn * w);
+  return vec4(e, 1.0);
+}
+vec3 rootOff() { return vec3(0.0, 0.1 * w * (0.5 - 0.5 * cos(2.0 * ph)) - 0.05 * w - 0.15 * rz - 0.15 * st - 0.4 * dk, 0.3 * st); }`,
   warden: `
 vec4 pose(int p) {
   vec3 e = vec3(0.0); float s = side(p);
@@ -93,7 +188,7 @@ varying vec3 vObj; varying vec4 vMatV; varying vec4 vRimC; varying vec3 vAcc; va
 uniform float uH;
 const int PAR[${NPARTS}] = int[${NPARTS}](${MOB_MESH[type].rig.par.join(', ')});
 float ph, w, fl, sd, rz, st, dk, T, sn, cs;
-float side(int p) { return (p == 3 || p == 4 || p == 7 || p == 8) ? 1.0 : -1.0; }
+float side(int p) { return (p == 3 || p == 4 || p == 7 || p == 8 || p == 13) ? 1.0 : -1.0; }
 float legPh(int p) { return (p == 3 || p == 4 || p == 7 || p == 8) ? ph : ph + 3.14159; }
 mat3 rotE(vec3 e) {
   float cx = cos(e.x), sx = sin(e.x), cy = cos(e.y), sy = sin(e.y), cz = cos(e.z), sz = sin(e.z);
@@ -197,7 +292,7 @@ export function makeMobRender(scene) {
 
   // per-slot animation memory (indexed by mob pool index)
   const phase = new Float32Array(MAX_MOBS).map((_, i) => (i * 2.399) % 6.283), wS = new Float32Array(MAX_MOBS);
-  const fwdS = new Float32Array(MAX_MOBS), latS = new Float32Array(MAX_MOBS), deadSeen = new Uint8Array(MAX_MOBS);
+  const phS = new Float32Array(MAX_MOBS), fwdS = new Float32Array(MAX_MOBS), latS = new Float32Array(MAX_MOBS), deadSeen = new Uint8Array(MAX_MOBS);
   const corpses = []; // { type, variant, x,y,z,yaw,scale,tint,accent,eliteColor, ph, w, rz, st, t, seed }
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -235,7 +330,8 @@ export function makeMobRender(scene) {
         const set = vs[m.variant % vs.length], cfg = ANIM[m.type], i = m.i;
         const pal = MOB_MESH[m.type].accents, accHex = pal[m.accent % pal.length];
         const seed = ((i * 0.6180339) % 1);
-        if (m.state === 'dead') {
+        const fuse = m.state === 'dead' && m.type === 'bloater' && m.dieT > 0.06;   // killed bloater: swells on its fuse, then bursts
+        if (m.state === 'dead' && !fuse) {
           if (!deadSeen[i]) {   // hand the body over to a corpse that outlives the sim slot
             deadSeen[i] = 1;
             if (corpses.length >= CORPSES) corpses.shift();
@@ -244,13 +340,14 @@ export function makeMobRender(scene) {
           }
           continue;
         }
-        deadSeen[i] = 0;
-        if (m.hidden) continue;
+        if (!fuse) deadSeen[i] = 0;
+        phS[i] += ((m.hidden ? 1 : 0) - phS[i]) * Math.min(1, dt * 7);
+        if (m.hidden && m.type !== 'wraith') continue;
         // locomotion
         const spd = Math.hypot(m.vx, m.vz), sy = Math.sin(m.yaw), cy = Math.cos(m.yaw);
         const ws = m.state === 'spawn' ? 0 : Math.min(1.2, spd / cfg.speed);
         wS[i] += (ws - wS[i]) * Math.min(1, dt * 8);
-        phase[i] = (phase[i] + dt * (m.type === 'acolyte' ? 2 : (spd / (MOB_MESH[m.type].stride * m.scale)) * 6.2832)) % 62.832;
+        phase[i] = (phase[i] + dt * (cfg.float ? 2 : (spd / (MOB_MESH[m.type].stride * m.scale)) * 6.2832)) % 62.832;
         const fw = (m.vx * sy + m.vz * cy) / cfg.speed, lt = (m.vx * cy - m.vz * sy) / cfg.speed;
         fwdS[i] += (fw - fwdS[i]) * Math.min(1, dt * 5); latS[i] += (lt - latS[i]) * Math.min(1, dt * 5);
         // telegraphs: raise (windup pose) → strike (recover)
@@ -262,14 +359,16 @@ export function makeMobRender(scene) {
         } else if (m.state === 'recover') {
           rz = 1 - sstep(0, cfg.sIn, m.t); st = sstep(0, cfg.sIn, m.t) * (1 - sstep(cfg.sHold, cfg.sOut, m.t));
           flare = 1 + 1.2 * (1 - sstep(0, 0.3, m.t));
+        } else if (fuse) {
+          rz = 1; flare = 2.2 + Math.sin(t * 40) * 0.8;
         } else if (m.state === 'spawn') {
           spawnK = Math.min(1, Math.max(0, m.spawnT / 0.6)); y -= m.height * 0.5 * spawnK * spawnK; flare = 1.6;
         }
-        flare += m.hitFlash * 0.6;
-        // acolytes bank into their strafe; everyone else leans via the pose shader
-        const pitch = m.type === 'acolyte' ? 0.12 * fwdS[i] : 0, roll = m.type === 'acolyte' ? -0.14 * latS[i] : 0;
+        flare += m.hitFlash * 0.6 + (m.blockT ?? 0) * 2.5;   // shieldbearer: sigil flares when the shield eats a hit
+        // floaters bank into their strafe; everyone else leans via the pose shader
+        const pitch = cfg.float ? 0.12 * fwdS[i] : 0, roll = cfg.float ? -0.14 * latS[i] : 0;
         A[0] = phase[i]; A[1] = wS[i]; A[2] = m.hitFlash; B[0] = rz; B[1] = st; B[2] = 0;
-        C[0] = fwdS[i]; C[1] = latS[i]; C[2] = spawnK; C[3] = 0;
+        C[0] = fwdS[i]; C[1] = latS[i]; C[2] = spawnK; C[3] = phS[i] * (0.55 + 0.08 * Math.sin(t * 9 + i));   // wraith phased out: ghostly dissolve
         emit(set, m.x, y, m.z, m.yaw, pitch, roll, m.scale, m.tint, m.elite ? (m.eliteColor ?? 0xffffff) : null, accHex, flare, A, B, C, seed);
       }
       // corpses: collapse (pose), topple + sink (matrix), ember dissolve (fragment)

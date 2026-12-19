@@ -20,7 +20,7 @@ await page.goto('file://' + resolve(`${OUT}/index.html`));
 await page.waitForFunction(() => window.__ready || false, null, { timeout: 30000 }).catch(() => {});
 if (errors.length) { console.error('PAGE ERRORS:\n' + errors.join('\n')); await browser.close(); process.exit(1); }
 
-const BUDGET = { ghoul: 1300, acolyte: 1400, juggernaut: 2400, warden: 3000 };
+const BUDGET = { ghoul: 1300, acolyte: 1400, juggernaut: 2400, warden: 3000, imp: 900, bloater: 2000, wraith: 1600, shieldbearer: 2600, priest: 1800, champion: 2400 };
 const tris = await page.evaluate(() => window.__tris);
 let over = [];
 for (const [t, list] of Object.entries(tris)) {

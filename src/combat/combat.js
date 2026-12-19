@@ -2,7 +2,7 @@
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
 import { addBurst } from '../progression/history.js';
 import { MAG_RAMP, MELEE } from '../data/weapons.js';
-import { rayBlocked } from '../world/collision.js';
+import { rayBlocked, groundAt } from '../world/collision.js';
 import { rayMob } from '../enemies/mobs.js';
 import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
@@ -11,7 +11,7 @@ import { absorb } from '../enemies/affixes.js';
 const DEG = Math.PI / 180;
 
 export function makeCombat() {
-  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9 };
+  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true };
 }
 
 export function viewDir(yaw, pitch) {
@@ -42,6 +42,8 @@ export function tickCombat(cb, dt, input, ctx) {
   // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
   if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 ? dt / w.spin.t : -dt / (w.spin.t * 0.6))));
   else cb.spin = 0;
+  if (w.kind === 'melee') { tickMelee(cb, dt, input, ctx, w); return; }
+  cb.fireHeld = !!input.fire;
   if (!input.fire || cb.cool > 0 || cb.swap > 0) return;
 
   const interval = fireInterval(run, w) / (w.spin ? w.spin.min + (1 - w.spin.min) * cb.spin : 1);
@@ -130,76 +132,242 @@ function fireOnce(cb, w, ctx) {
       const { dmg, crit } = hitDamage(run, w, ramp, rng);
       damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 0.3, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
     }
-  } else if (w.kind === 'melee') {
-    // Blade style: 3-strike combo (3rd = weapon finisher), a short lunge onto the target, a guard window after each swing.
-    const st = run.stats, reach = 1 + (st.meleeReach ?? 0);
-    cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t;
-    const fin = cb.combo === 2 ? (w.finisher ?? MELEE.finisher) : null;
-    const arc = fin?.arc ?? Math.min(360, w.arc * reach), range = (w.range + (fin?.range ?? 0)) * reach;
-    const cos = Math.cos((arc / 2) * DEG), fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
-    run.guardT = run.t + MELEE.guardT;
-    if (ctx.lunge) {   // close the gap: nearest enemy in a 70° cone just beyond reach
-      let best = null, bd = range + MELEE.lungeReach;
-      for (const m of mobs.near(eye.x, eye.z, bd + 2)) {
-        if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
-        const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz) - m.radius;
-        if (L < bd && L > range * 0.55 && (mx * fx + mz * fz) / (L + m.radius) > 0.57 && Math.abs(m.y - (eye.y - 1.6)) < 2.5) { bd = L; best = m; }
-      }
-      if (best) ctx.lunge(best.x - eye.x, best.z - eye.z, Math.min(MELEE.lungeReach, bd - range * 0.5));
+  } else if (w.kind === 'melee') meleeStrike(cb, w, ctx, 'strike');
+}
+
+// ---------------------------------------------------------------- Blade style
+// Input: a press strikes at once (buffered 0.22 s through the cooldown, so mashing chains the combo);
+// holding on past MELEE.heavy.tap charges a heavy, released when full. A press in the air (high enough)
+// is a plunge; a press during / just after a dash is a dash-strike along the whole dash path.
+function tickMelee(cb, dt, input, ctx, w) {
+  const { run } = ctx, P = ctx.player, H = MELEE.heavy;
+  const fire = !!input.fire, pressed = fire && !cb.fireHeld;
+  cb.fireHeld = fire;
+  if (P) {   // dash tracking (real dashes only: lunges reuse dash.t but never change dash.id)
+    const d = P.dash;
+    if (d && d.t > 0 && d.id !== undefined && d.id !== cb.dashId) { cb.dashId = d.id; cb.dashX0 = P.x; cb.dashZ0 = P.z; cb.dashLive = true; cb.dashUsed = false; }
+    if (cb.dashLive && !(d?.t > 0)) { cb.dashLive = false; cb.dashEndT = run.t; }
+    if (cb.plunge) {
+      if (P.onGround || run.t - cb.plunge.t0 > 2.5) { plungeLand(cb, w, ctx); cb.plunge = null; }
+      else P.vy = Math.min(P.vy, MELEE.plunge.vy);
     }
-    if (fin?.dash) ctx.lunge?.(fx, fz, fin.dash, true);   // Katana Iaido: blink forward through the line
-    let hitAny = false, dealt = 0; const reaped = [], cut = [];
-    const finMul = fin ? fin.mul + (st.finisherDmg ?? 0) : 1;
-    const lineHit = (m) => { if (!fin?.line) return false; const mx = m.x - eye.x, mz = m.z - eye.z, al = mx * fx + mz * fz; return al > -1 && al < fin.line && Math.abs(mx * fz - mz * fx) < 1.4 + m.radius; };
-    for (const m of mobs.near(eye.x, eye.z, Math.max(range, fin?.line ?? 0) + 2)) {
-      if (m.state === 'dead' || m.state === 'spawn') continue;
-      const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
-      if (Math.abs(m.y + m.height * 0.5 - eye.y) > m.height * 0.5 + 1.2) continue;
-      const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= cos);
-      if (!inArc && !lineHit(m)) continue;
-      const { dmg, crit } = hitDamage(run, w, ramp, rng);
-      const dd = dmg * targetMul(run, m, L) * finMul;
-      damageMob(ctx, m, dd, { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true; dealt += dd;
-      cut.push(m); if (w.reap) reaped.push(m);
-    }
-    ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
-    if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w);
-    // blades always drink: innate lifesteal (Blooded Edge stacks on top), capped per swing so crowds can't make you immortal
-    if (dealt > 0) heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)), maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0))));
-    if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }
-    if (fin?.quake && w.quake) w._finQuake = true;
-    if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim
-      heal(run, Math.min(w.reap.healCap, reaped.length * w.reap.heal));
-      const wd = hitDamage(run, w, ramp, rng).dmg * w.reap.wisp;
-      reaped.forEach((m, i) => { if (m.state === 'dead' || m.hp <= 0) ctx.later?.(0.1 + i * 0.05, () => seeker(ctx, m, wd, 0xc08aff)); });
-    }
-    if (w.quake) {   // Gravemaul: the slam lands a beat later and rolls a shockwave out in front of you
-      const big = w._finQuake; w._finQuake = false;
-      const Q = big ? { ...w.quake, r: w.quake.r * 1.8, dmg: w.quake.dmg * 2.5 } : w.quake, qx = eye.x + fx * Q.ahead, qz = eye.z + fz * Q.ahead, gy = ctx.groundY ?? eye.y - 1.6, qd = hitDamage(run, w, ramp, rng).dmg * Q.dmg;
-      const go = () => {
-        for (const m of mobs.near(qx, qz, Q.r + 1)) {
-          if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
-          if (Math.hypot(m.x - qx, m.z - qz) > Q.r + m.radius || m.y > gy + 2.5) continue;
-          damageMob(ctx, m, qd, { proc: 0.4, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z });
-        }
-        ctx.fx?.quake?.(qx, gy, qz, Q.r);
-      };
-      if (ctx.later) ctx.later(Q.delay, go); else go();
-    }
-    if (w.wave) for (const ang of fin?.waves ? [-0.38, 0, 0.38] : [0]) {   // Wave Blade: a hitscan crescent forward (finisher: a fan of three)
-      const W = w.wave, half = W.width / 2, ca = Math.cos(ang), sa = Math.sin(ang), ofx = fx, fx2 = fx * ca - fz * sa, fz2 = ofx * sa + fz * ca;
-      { const fx = fx2, fz = fz2;
-      for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
-        const mx = m.x - eye.x, mz = m.z - eye.z, along = mx * fx + mz * fz;
-        if (along < 0 || along > W.range + m.radius) continue;
-        if (Math.abs(mx * -fz + mz * fx) > half + m.radius || Math.abs(m.y + m.height * 0.5 - eye.y) > m.height * 0.5 + 1.5) continue;
-        if (rayBlocked(world, eye.x, eye.y, eye.z, fx, 0, fz, along) < along - m.radius) continue;
-        const { dmg, crit } = hitDamage(run, w, ramp, rng);
-        damageMob(ctx, m, dmg * W.dmg * targetMul(run, m, along), { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
-      }
-      ctx.fx?.crescent?.(fx, fz, W.range, W.width);
-    } }
   }
+  if (pressed) { cb.buffer = 0.22; cb.holdT = 0; } else cb.buffer = Math.max(0, cb.buffer - dt);
+  if (fire) cb.holdT += dt;
+  if (cb.swap > 0) { cb.charge = 0; return; }
+  if (fire) {
+    if (cb.holdT > H.tap && !cb.plunge) { const k = Math.min(1, (cb.holdT - H.tap) / H.t); if (k >= 1 && cb.charge < 1) ctx.fx?.melee?.({ mode: 'charged' }); cb.charge = k; }
+  } else {
+    if (cb.charge >= 1 && cb.cool <= 0.12 && !cb.plunge) { cb.charge = 0; cb.buffer = 0; meleeStrike(cb, w, ctx, 'heavy'); cb.cool = Math.max(cb.cool, 0) + fireInterval(run, w) * H.cdK; return; }
+    if (cb.charge > 0) ctx.fx?.melee?.({ mode: 'uncharge' });
+    cb.charge = 0;
+  }
+  if (cb.buffer > 0 && cb.cool <= 0 && !cb.plunge) {
+    cb.buffer = 0;
+    let mode = 'strike';
+    if (P && !P.onGround && ctx.world) {
+      const g = groundAt(ctx.world, P.x, P.z, 0.4, P.y);
+      if (P.y - g > MELEE.plunge.minH) mode = 'plunge';
+    }
+    if (mode === 'strike' && P && !cb.dashUsed && (cb.dashLive || run.t - cb.dashEndT < MELEE.dashStrike.window)) mode = 'dash';
+    cb.cool = Math.max(cb.cool, 0) + fireInterval(run, w);
+    meleeStrike(cb, w, ctx, mode);
+    cb.sinceShot = 0; cb.shotCount++;
+    if (++cb.rampIdx >= magSize(run, w)) cb.rampIdx = 0;
+  }
+}
+
+const alive = (m) => m.active !== false && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden;
+const vertOk = (m, ey, pad = 1.2) => Math.abs(m.y + m.height * 0.5 - ey) <= m.height * 0.5 + pad;
+
+// One blade action. mode: 'strike' (combo step) | 'heavy' | 'dash' | 'plunge' (start; damage lands in plungeLand)
+export function meleeStrike(cb, w, ctx, mode = 'strike') {
+  const { run, rng, mobs, eye, yaw, pitch } = ctx;
+  const d = viewDir(yaw, pitch), ramp = cb.rampIdx;
+  const st = run.stats, reach = 1 + (st.meleeReach ?? 0), HS = MELEE.hitstop;
+  const fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
+  if (w.dual) cb.hand = (cb.hand ?? 0) ^ 1;
+  run.guardT = run.t + MELEE.guardT;
+  if (mode === 'plunge') {
+    const P = ctx.player;
+    cb.plunge = { t0: run.t, y0: P?.y ?? eye.y };
+    if (P) { P.vy = MELEE.plunge.vy; if (P.dash) P.dash.iframes = Math.max(P.dash.iframes ?? 0, 0.25); }
+    ctx.fx?.melee?.({ mode: 'plunge', hand: cb.hand, hit: false, hits: [] });
+    return;
+  }
+  let fin = null, heavy = null, arc, range;
+  if (mode === 'strike') {
+    cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t;
+    fin = cb.combo === 2 ? (w.finisher ?? MELEE.finisher) : null;
+    arc = fin?.arc ?? Math.min(360, w.arc * reach); range = (w.range + (fin?.range ?? 0)) * reach;
+  } else if (mode === 'heavy') {
+    heavy = { ...MELEE.heavy, kind: 'spin', ...(w.heavy ?? {}) };
+    if (heavy.kind === 'spin') { arc = 360; range = (w.range + heavy.spinRange) * reach; }
+    else { arc = Math.min(360, heavy.cleaveArc * reach); range = (w.range + heavy.cleaveRange) * reach; }
+    cb.combo = 0; cb.lastSwingT = -9;
+  } else { arc = Math.min(360, w.arc * reach); range = w.range * reach; }
+  const cos = Math.cos((arc / 2) * DEG);
+  if (ctx.lunge && mode !== 'dash') {   // close the gap: nearest enemy in a 70° cone just beyond reach
+    let best = null, bd = range + MELEE.lungeReach;
+    for (const m of mobs.near(eye.x, eye.z, bd + 2)) {
+      if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
+      const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz) - m.radius;
+      if (L < bd && L > range * 0.55 && (mx * fx + mz * fz) / (L + m.radius) > 0.57 && Math.abs(m.y - (eye.y - 1.6)) < 2.5) { bd = L; best = m; }
+    }
+    if (best) ctx.lunge(best.x - eye.x, best.z - eye.z, Math.min(MELEE.lungeReach, bd - range * 0.5));
+  }
+  if (fin?.dash) ctx.lunge?.(fx, fz, fin.dash, true);   // Iaido / Cross Requiem: blink forward through the line
+  let mul = fin ? fin.mul + (st.finisherDmg ?? 0) : heavy ? heavy.mul : mode === 'dash' ? MELEE.dashStrike.mul : 1;
+  // dash path segment (start of the dash -> a little past where you are now)
+  let seg = null;
+  if (mode === 'dash') {
+    cb.dashUsed = true;
+    const P = ctx.player, x0 = cb.dashX0 ?? eye.x, z0 = cb.dashZ0 ?? eye.z, px = P?.x ?? eye.x, pz = P?.z ?? eye.z;
+    let sx = px - x0, sz = pz - z0, sl = Math.hypot(sx, sz);
+    if (sl < 0.5) { sx = fx; sz = fz; sl = 1; }
+    sx /= sl; sz /= sl;
+    const E = MELEE.dashStrike.extend;
+    seg = { x0, z0, x1: px + sx * E, z1: pz + sz * E, w: MELEE.dashStrike.width };
+  }
+  const lineLen = fin?.line ?? (heavy?.kind === 'cleave' ? heavy.line ?? 0 : 0), lineW = fin?.lineW ?? (heavy ? heavy.lineW : 1.4);
+  const lineHit = (m) => { if (!lineLen) return false; const mx = m.x - eye.x, mz = m.z - eye.z, al = mx * fx + mz * fz; return al > -1 && al < lineLen && Math.abs(mx * fz - mz * fx) < lineW + m.radius; };
+  const segHit = (m) => {
+    if (!seg) return false;
+    const vx = seg.x1 - seg.x0, vz = seg.z1 - seg.z0, L2 = vx * vx + vz * vz || 1;
+    const t = Math.max(0, Math.min(1, ((m.x - seg.x0) * vx + (m.z - seg.z0) * vz) / L2));
+    return Math.hypot(m.x - (seg.x0 + vx * t), m.z - (seg.z0 + vz * t)) < seg.w + m.radius;
+  };
+  let hitAny = false, dealt = 0; const reaped = [], cut = [];
+  const R = Math.max(range, lineLen) + 2 + (seg ? Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0) : 0);
+  for (const m of mobs.near(eye.x, eye.z, R)) {
+    if (m.state === 'dead' || m.state === 'spawn') continue;
+    const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
+    if (!vertOk(m, eye.y, seg ? 1.6 : 1.2)) continue;
+    const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= cos);
+    const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
+    if (!inArc && !onLine && !onSeg) continue;
+    const { dmg, crit } = hitDamage(run, w, ramp, rng);
+    const dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1);
+    damageMob(ctx, m, dd, { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true; dealt += dd;
+    cut.push(m); if (w.reap) reaped.push(m);
+  }
+  const big = !!fin || !!heavy;
+  const hs = !hitAny ? 0 : heavy ? HS.heavy : fin ? HS.finisher : mode === 'dash' ? HS.dash : w.rate >= 5 ? HS.fast : HS.strike;
+  ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
+  ctx.fx?.melee?.({ mode, combo: cb.combo, fin: !!fin, heavy: heavy?.kind ?? null, hand: cb.hand, hit: hitAny, hits: cut, seg, weapon: w });
+  if (hs) ctx.fx?.hitstop?.(hs);
+  if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w);
+  if (heavy) ctx.fx?.heavy?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, heavy, w);
+  leech(ctx, dealt, cut);
+  if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }
+  // ---- weapon specials
+  if (fin?.flurry) {   // Twin Fangs: a flurry of extra cuts on everything in front
+    const fArc = Math.cos(((fin.arc ?? 110) / 2) * DEG);
+    for (let k = 0; k < fin.flurry; k++) {
+      const go = () => {
+        for (const m of mobs.near(eye.x, eye.z, range + 2)) {
+          if (!alive(m) || !vertOk(m, eye.y)) continue;
+          const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
+          if (L > range + 0.6 + m.radius || (L > 0.3 && (mx * fx + mz * fz) / L < fArc)) continue;
+          const { dmg, crit } = hitDamage(run, w, ramp, rng), dd = dmg * fin.flurryMul * targetMul(run, m, L);
+          damageMob(ctx, m, dd, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+          leech(ctx, dd, [m]);
+        }
+        ctx.fx?.melee?.({ mode: 'flurry', k });
+      };
+      if (ctx.later) ctx.later(0.06 + k * 0.055, go); else go();
+    }
+  }
+  if (fin?.xcut) {   // Gemini Edge: an X-cut detonates along the blinked line
+    const ox = eye.x, oz = eye.z, L0 = fin.line;
+    const go = () => {
+      for (const m of mobs.near(ox + fx * L0 / 2, oz + fz * L0 / 2, L0 / 2 + 3)) {
+        if (!alive(m)) continue;
+        const mx = m.x - ox, mz = m.z - oz, al = mx * fx + mz * fz;
+        if (al < -1 || al > L0 + 1 || Math.abs(mx * fz - mz * fx) > 1.8 + m.radius) continue;
+        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        damageMob(ctx, m, dmg * fin.xcut, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+      }
+      ctx.fx?.xcut?.(ox, eye.y - 0.4, oz, fx, fz, L0);
+    };
+    if (ctx.later) ctx.later(0.2, go); else go();
+  }
+  if (fin?.rift) {   // Nocturne: the rift erupts where the cleave landed
+    const Rf = fin.rift, cx = eye.x + fx * Math.min(5, fin.line * 0.35), cz = eye.z + fz * Math.min(5, fin.line * 0.35), gy = ctx.groundY ?? eye.y - 1.6;
+    const ox = eye.x, oz = eye.z;
+    const go = () => {
+      for (const m of mobs.near(ox + fx * fin.line / 2, oz + fz * fin.line / 2, fin.line / 2 + Rf.r + 1)) {
+        if (!alive(m) || m.y > gy + 3) continue;
+        const mx = m.x - ox, mz = m.z - oz, al = mx * fx + mz * fz;
+        const near = Math.hypot(m.x - cx, m.z - cz) < Rf.r + m.radius, line = al > -1 && al < fin.line && Math.abs(mx * fz - mz * fx) < (fin.lineW ?? 1.4) + 0.6 + m.radius;
+        if (!near && !line) continue;
+        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        damageMob(ctx, m, dmg * Rf.mul, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z });
+      }
+      ctx.fx?.rift?.(ox, gy, oz, fx, fz, fin.line, cx, cz, Rf.r);
+      ctx.fx?.hitstop?.(80);
+    };
+    if (ctx.later) ctx.later(Rf.delay, go); else go();
+  }
+  if (fin?.quake && w.quake) w._finQuake = true;
+  if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim
+    heal(run, Math.min(w.reap.healCap, reaped.length * w.reap.heal));
+    const wd = hitDamage(run, w, ramp, rng).dmg * w.reap.wisp;
+    reaped.forEach((m, i) => { if (m.state === 'dead' || m.hp <= 0) ctx.later?.(0.1 + i * 0.05, () => seeker(ctx, m, wd, 0xc08aff)); });
+  }
+  if (w.quake) {   // Gravemaul: the slam lands a beat later and rolls a shockwave out in front of you
+    const bigQ = w._finQuake || heavy; w._finQuake = false;
+    const Q = bigQ ? { ...w.quake, r: w.quake.r * 1.8, dmg: w.quake.dmg * 2.5 } : w.quake, qx = eye.x + fx * Q.ahead, qz = eye.z + fz * Q.ahead, gy = ctx.groundY ?? eye.y - 1.6, qd = hitDamage(run, w, ramp, rng).dmg * Q.dmg;
+    const go = () => {
+      for (const m of mobs.near(qx, qz, Q.r + 1)) {
+        if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
+        if (Math.hypot(m.x - qx, m.z - qz) > Q.r + m.radius || m.y > gy + 2.5) continue;
+        damageMob(ctx, m, qd, { proc: 0.4, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z });
+      }
+      ctx.fx?.quake?.(qx, gy, qz, Q.r);
+    };
+    if (ctx.later) ctx.later(Q.delay, go); else go();
+  }
+  if (w.wave) for (const ang of fin?.waves || heavy ? [-0.38, 0, 0.38] : [0]) {   // Wave Blade: a hitscan crescent forward (finisher / heavy: a fan of three)
+    const W = w.wave, half = W.width / 2, ca = Math.cos(ang), sa = Math.sin(ang), gx = fx * ca - fz * sa, gz = fx * sa + fz * ca;
+    for (const m of mobs.list) if (alive(m)) {
+      const mx = m.x - eye.x, mz = m.z - eye.z, along = mx * gx + mz * gz;
+      if (along < 0 || along > W.range + m.radius) continue;
+      if (Math.abs(mx * -gz + mz * gx) > half + m.radius || !vertOk(m, eye.y, 1.5)) continue;
+      if (rayBlocked(ctx.world, eye.x, eye.y, eye.z, gx, 0, gz, along) < along - m.radius) continue;
+      const { dmg, crit } = hitDamage(run, w, ramp, rng);
+      damageMob(ctx, m, dmg * W.dmg * targetMul(run, m, along), { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+    }
+    ctx.fx?.crescent?.(gx, gz, W.range, W.width);
+  }
+  void big;
+}
+
+// Plunge landing: AoE around the impact, stronger the further you fell.
+function plungeLand(cb, w, ctx) {
+  const { run, rng, mobs } = ctx, P = ctx.player, PL = MELEE.plunge;
+  const x = P?.x ?? ctx.eye.x, z = P?.z ?? ctx.eye.z, y = P?.y ?? ctx.eye.y - 1.6;
+  const fall = Math.max(0, (cb.plunge?.y0 ?? y) - y), k = Math.min(PL.maxBonus, fall * PL.perM), r = (PL.r + Math.min(3, fall * PL.rPerM)) * (1 + (run.stats.meleeReach ?? 0) * 0.5);
+  let dealt = 0; const cut = [];
+  for (const m of mobs.near(x, z, r + 1.5)) {
+    if (!alive(m) || Math.hypot(m.x - x, m.z - z) > r + m.radius || Math.abs(m.y - y) > 3) continue;
+    const { dmg, crit } = hitDamage(run, w, cb.rampIdx, rng), dd = dmg * PL.mul * (1 + k);
+    damageMob(ctx, m, dd, { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z }); dealt += dd; cut.push(m);
+  }
+  run.guardT = run.t + MELEE.guardT;
+  ctx.fx?.melee?.({ mode: 'plungeLand', hit: cut.length > 0, hits: cut, r, weapon: w });
+  ctx.fx?.plunge?.(x, y, z, r, w);
+  ctx.fx?.hitstop?.(cut.length ? MELEE.hitstop.plunge : 40);
+  leech(ctx, dealt, cut);
+}
+
+// Blades always drink: innate lifesteal (Blooded Edge stacks on top), capped per swing so crowds can't make you immortal.
+function leech(ctx, dealt, cut) {
+  if (dealt <= 0) return;
+  const { run } = ctx, st = run.stats, h0 = run.hp;
+  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)), maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0))));
+  const got = run.hp - h0;
+  if (got > 0.05) { const m = cut[0]; ctx.fx?.leech?.(got, m?.x ?? ctx.eye.x, (m ? m.y + m.height * 0.6 : ctx.eye.y), m?.z ?? ctx.eye.z); }
 }
 
 function splash(ctx, x, y, z, r, dmg, except, color = 0xffc36a) {

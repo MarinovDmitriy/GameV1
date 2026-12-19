@@ -5,6 +5,7 @@
 //  Blighted   — (tier 2) its hits halve your healing for 4 s
 //  Hallowed   — (tier 2) nearby monsters take 50% less damage while it lives
 import { AFFIXES } from '../data/enemies.js';
+import { guardMul } from './mobs.js';
 
 const T1 = Object.keys(AFFIXES).filter((k) => AFFIXES[k].tier === 1), T2 = Object.keys(AFFIXES).filter((k) => AFFIXES[k].tier === 2);
 
@@ -20,7 +21,9 @@ export function assignAffix(m, tier, rng) {
 }
 
 // Called by damageMob before HP is touched. Returns the damage that reaches HP.
-export function absorb(m, dmg) {
+// src: attacker position {x, z} (omit for DoTs): a shieldbearer's tower shield blocks most damage from its front arc.
+export function absorb(m, dmg, src) {
+  if (src) dmg *= guardMul(m, src.x, src.z);
   if (m.warded > 0) dmg *= 0.5;
   if (m.shield > 0) { const a = Math.min(m.shield, dmg); m.shield -= a; dmg -= a; m.shieldT = 0; }
   return dmg;
