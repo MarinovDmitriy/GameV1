@@ -24,7 +24,7 @@ const player = { x: 4, y: 0, z: 20, yaw: 0, pitch: 0, dash: { iframes: 0 }, onGr
 const hz = makeHazards(), bell = makeBell(), bossLog = []; let bossStart = 0, bossHp0 = 0, bossDmg = 0;
 let later = [], hpLost = 0, deathAt = null;
 const ctx = { run, rng, mobs, world, eye: { x: 0, y: 1.65, z: 0 }, yaw: 0, pitch: 0, later: (t, fn) => later.push({ t, fn }),
-  onKill(m) { if (m.affix) onEliteDeath(af, m); orbsXp += killXp(m.cost, run.C); if (rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0)) openChest(); } };
+  onKill(m) { if (m.affix) onEliteDeath(af, m); orbsXp += killXp(m.cost, run.C); if (run.t - (run.lastChestT ?? 0) > 600 || rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? 0.01 : 0)) { run.lastChestT = run.t; openChest(); } } };
 let orbsXp = 0;
 const allowed = new Set(IMPLEMENTED_CARDS);
 function openChest() {

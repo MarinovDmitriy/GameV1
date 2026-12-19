@@ -163,7 +163,10 @@ export function killProcs(ctx, m, opts = {}) {
   const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
   for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
   if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
-  if (m.elite) { run.elites++; if (s.eliteNoCd) run.noCdT = Math.max(run.noCdT, s.eliteNoCd); }               // Unholy Frenzy
+  if (m.elite) {   // Unholy Frenzy: elite kill resets every cooldown, at most once per 8 s (each extra stack: 8 / (1 + 0.5·n))
+    run.elites++;
+    if (s.eliteNoCd && run.t >= (run.frenzyReadyT ?? 0)) { run.frenzyReadyT = run.t + 8 / (1 + 0.5 * ((run.stacks.unholy ?? 1) - 1)); run.noCdT = Math.max(run.noCdT, 0.05); }
+  }
   ctx.onKill(m);
 }
 

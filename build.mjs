@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 const res = await build({
   entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true,
   target: 'es2022', write: false, legalComments: 'none',
-  loader: { '.glb': 'base64', '.png': 'dataurl' },
+  loader: { '.glb': 'base64', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' },
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const html = readFileSync('src/index.template.html', 'utf8').replace('/*__BUNDLE__*/', () => js);

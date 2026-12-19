@@ -86,7 +86,7 @@ Sim DPS ref (single target / AoE factor): Revolver 120/1.0, Katana 112/1.6, Shot
 ```
 p = monster_cost / (9600 · (1 + 0.4·C))
 ```
-→ chance falls as the hordes grow, so it's about **1 random chest per ~20 min** whatever the kill rate.
+→ chance falls as the hordes grow, so it's about **1 random chest per ~6-8 min** whatever the kill rate (v0.7.1: X 6500). Elites +1%. Pity: 10 min without a chest → the next kill drops one.
 Examples: Ghoul at start 0.06%, late game ~0.01%; Warden ~0.4–1.5%.
 
 **Spin tier table**

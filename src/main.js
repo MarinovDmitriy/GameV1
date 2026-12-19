@@ -9,7 +9,7 @@ import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
-import { PLAYER, BELL } from './data/balance.js';
+import { PLAYER, BELL, CHEST } from './data/balance.js';
 const BELL_WARN = BELL.autoRingAfter - 60;
 import { WEAPONS } from './data/weapons.js';
 import { makeRng } from './core/rng.js';
@@ -49,7 +49,7 @@ import { DIFFICULTIES } from './data/balance.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 
-const VERSION = '0.7.0 — co-op';
+const VERSION = '0.7.1 — co-op';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -439,7 +439,8 @@ const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acol
 // World side of a kill (host / solo): elite death effects, reliquary roll, puff, XP orb (each player collects their own copy)
 function sharedKill(m) {
   if (m.affix) onEliteDeath(affixes, m);
-  if (rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0)) spawnChest(m.x, m.z);
+  const pity = run.t - (run.lastChestT ?? 0) > CHEST.pity;
+  if (pity || rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) spawnChest(m.x, m.z);
   killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C));
 }
 // Client: the host reported a kill. Orb for everyone; on-kill cards only if this player landed it.
@@ -497,6 +498,7 @@ const skillCtx = {
 // ---------- Reliquary 777
 function spawnChest(x, z) {
   const c = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, x)), d = Math.max(-ARENA.half + 3, Math.min(ARENA.half - 3, z));
+  run.lastChestT = run.t;
   const y = groundAt(arena.world, c, d, 0.7, 20), yaw = rng.range(0, Math.PI * 2), ch = reliq.spawn(c, y, d, yaw);
   ch.netId = ++coop.chestSeq;
   if (coop.isHost) coop.send('c+', { id: ch.netId, x: c, y, z: d, yaw });
