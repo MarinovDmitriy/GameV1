@@ -2,7 +2,8 @@
 // lit like src/world/lighting.js. Shots: line-up, far, and per-type animation strips (walk / telegraph / strike / fx).
 import * as THREE from 'three';
 import { MOB_MESH, buildMobGeometry } from '../src/enemies/meshes.js';
-import { makeMobRender } from '../src/enemies/mobRender.js';
+import { makeMobRender, ANIM } from '../src/enemies/mobRender.js';
+import { HEIGHT } from '../src/enemies/mobs.js';
 
 const W = 1280, H = 720;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -27,8 +28,8 @@ const camera = new THREE.PerspectiveCamera(80, W / H, 0.05, 500);
 const render = makeMobRender(scene);
 const list = Array.from({ length: 400 }, (_, i) => ({ i, active: false }));
 const mobs = { list };
-const H8 = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6 };
-const SPEED = { ghoul: 6.5, acolyte: 3.5, juggernaut: 2.6, warden: 3.2 };
+const H8 = HEIGHT;
+const SPEED = Object.fromEntries(Object.entries(ANIM).map(([k, a]) => [k, a.speed]));
 const tris = {};
 for (const t of Object.keys(MOB_MESH)) { tris[t] = []; for (let v = 0; v < MOB_MESH[t].variants; v++) tris[t].push(buildMobGeometry(t, v).triangles); }
 
@@ -50,7 +51,7 @@ function settle(post) {
 // per-type strip: frames along x; each frame { pose fn }
 function strip(type, frames, view = 'side') {
   clear();
-  const w = { ghoul: 2.0, acolyte: 1.7, juggernaut: 3.4, warden: 3.6 }[type];
+  const w = { ghoul: 2.0, acolyte: 1.7, juggernaut: 3.4, warden: 3.6, imp: 1.1, bloater: 2.4, wraith: 2.0, shieldbearer: 2.6, priest: 2.0, champion: 2.8 }[type];
   const yaw = view === 'side' ? Math.PI / 2 - 0.35 : 0.5;
   const ms = frames.map((f, k) => { const m = mob(type, f.v ?? 0, (k - (frames.length - 1) / 2) * w, 0, yaw); f.set?.(m); return m; });
   settle(() => frames.forEach((f, k) => {
@@ -91,7 +92,7 @@ for (const type of Object.keys(MOB_MESH)) {
     { set: (m) => { m.elite = 'x'; m.eliteColor = '#57b8ff'; } },
   ], 'front');
 }
-function ANIMW(type) { return { ghoul: 0.38, acolyte: 0.95, juggernaut: 0.85, warden: 1.0 }[type]; }
+function ANIMW(type) { return ANIM[type].windup; }
 
 function lineup(mode) {
   clear();
@@ -112,13 +113,13 @@ function lineup(mode) {
     let x = -total / 2;
     for (const it of items) { const m = mob(it.t, it.v, x + it.w / 2, 0, (it.v - 1) * 0.3); x += it.w; walking(m, 0.8); }
     settle();
-    camera.position.set(0, 1.65, 35); camera.lookAt(0, 1.6, 0);
+    camera.position.set(0, 1.65, Math.max(35, total * 0.62)); camera.lookAt(0, 1.6, 0);
   }
 }
 // crowd: many mobs at game distances, first-person eye height
 function crowd() {
   clear();
-  const types = ['ghoul', 'ghoul', 'ghoul', 'acolyte', 'acolyte', 'juggernaut', 'warden'];
+  const types = ['ghoul', 'imp', 'imp', 'ghoul', 'acolyte', 'bloater', 'juggernaut', 'wraith', 'shieldbearer', 'imp', 'priest', 'ghoul', 'warden', 'champion'];
   for (let k = 0; k < 60; k++) {
     const a = k * 2.399, r = 5 + (k % 12) * 1.6, t = types[k % types.length];
     const m = mob(t, k % 3, Math.sin(a) * r * 1.4, -Math.abs(Math.cos(a)) * r - 2, Math.PI + Math.sin(a) * 0.4);
@@ -143,8 +144,8 @@ window.__ready = true;
 // CPU cost of mobRender.update with 300 animated mobs (ms per call)
 window.__bench = () => {
   clear();
-  const types = ['ghoul', 'acolyte', 'juggernaut', 'warden'];
-  for (let k = 0; k < 300; k++) { const m = mob(types[k % 4], k % 3, (k % 20) * 3, -(k / 20 | 0) * 3, k); walking(m, 0.8); if (k % 7 === 0) { m.state = 'windup'; m.t = 0.2; } }
+  const types = Object.keys(MOB_MESH);
+  for (let k = 0; k < 300; k++) { const m = mob(types[k % types.length], k % 3, (k % 20) * 3, -(k / 20 | 0) * 3, k); walking(m, 0.8); if (k % 7 === 0) { m.state = 'windup'; m.t = 0.2; } }
   for (let k = 0; k < 30; k++) render.update(1 / 60, mobs);
   const t0 = performance.now(); for (let k = 0; k < 300; k++) render.update(1 / 60, mobs);
   return ((performance.now() - t0) / 300).toFixed(3);

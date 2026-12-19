@@ -20,7 +20,7 @@ export function mirrorHazard(h, kind, o, originOf) {
   h[kind].push(o);
 }
 
-export const addRing = (h, x, y, z, r, delay, dmg, o = {}) => put(h, 'rings', { x, y, z, r, t: delay, max: delay, dmg, jumpable: !!o.jumpable, color: o.color, onBoom: o.onBoom });
+export const addRing = (h, x, y, z, r, delay, dmg, o = {}) => put(h, 'rings', { x, y, z, r, t: delay, max: delay, dmg, jumpable: !!o.jumpable, cover: !!o.cover, color: o.color, onBoom: o.onBoom });
 export const addLine = (h, ax, ay, az, bx, by, bz, width, delay, dmg, o = {}) => put(h, 'lines', { ax, ay, az, bx, by, bz, width, t: delay, max: delay, dmg, color: o.color ?? 0xffe9a0 });
 export const addShock = (h, x, y, z, maxR, speed, dmg, o = {}) => put(h, 'shocks', { x, y, z, r: 0.5, maxR, speed, dmg, hit: false, color: o.color ?? 0xff7a30 });
 export const addSweep = (h, s) => put(h, 'sweeps', { t: 0, hitCd: 0, warn: 0.9, ...s });   // {x,y,z, yaw0, yaw1, len, dur, dmg, color, getOrigin?}
@@ -34,6 +34,12 @@ function segDist(px, py, pz, ax, ay, az, bx, by, bz) {
 }
 
 // ctx: { player, world, hurt(dmg, kind), fx, slow(seconds) }
+// cover-respecting splash (plague flasks): a wall between the burst point and the player's chest stops it
+function ringCovered(world, r, px, py, pz) {
+  if (!world) return false;
+  const ox = r.x, oy = r.y + 0.6, oz = r.z, dx = px - ox, dy = py + 1 - oy, dz = pz - oz, d = Math.hypot(dx, dy, dz);
+  return d > 0.3 && rayBlocked(world, ox, oy, oz, dx / d, dy / d, dz / d, d) < d - 0.05;
+}
 export function tickHazards(h, dt, ctx) {
   const { player: P, fx } = ctx, px = P.x, py = P.y, pz = P.z, onGround = P.onGround !== false && py < 0.05 + (P.groundY ?? 0) + 0.35;
   // rings
@@ -42,7 +48,7 @@ export function tickHazards(h, dt, ctx) {
     fx?.telegraph(r.x, r.y, r.z, r.r, 1 - Math.max(0, r.t) / r.max);
     if (r.t > 0) continue;
     h.rings.splice(i, 1); fx?.blast(r.x, r.y, r.z, r.r, r.color ?? 0xff6a30); r.onBoom?.();
-    if (Math.hypot(px - r.x, pz - r.z) < r.r && (!r.jumpable || py - r.y < 0.9) && py - r.y < 4) ctx.hurt(r.dmg, 'ring');
+    if (r.dmg > 0 && Math.hypot(px - r.x, pz - r.z) < r.r && (!r.jumpable || py - r.y < 0.9) && py - r.y < 4 && !(r.cover && ringCovered(ctx.world, r, px, py, pz))) ctx.hurt(r.dmg, 'ring');
   }
   // beam lanes
   for (let i = h.lines.length - 1; i >= 0; i--) {

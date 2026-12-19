@@ -1,0 +1,56 @@
+// Location screenshots + budgets: NODE_PATH=$(npm root -g) node tools/shot-locations.mjs [locId|all] [--mem]
+// Bundles tools/preview-locations.entry.js, renders several views per location into tests/out/locations/,
+// prints build time, draw calls / triangles per view, and (with --mem, or by default for "all") runs a
+// build → dispose → rebuild cycle checking renderer.info.memory stays flat.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const OUT = 'tests/out/locations';
+mkdirSync(OUT, { recursive: true });
+const args = process.argv.slice(2), only = args.find((a) => !a.startsWith('--')) || 'all', memCheck = args.includes('--mem') || only === 'all';
+const res = await build({ entryPoints: ['tools/preview-locations.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.png': 'dataurl' } });
+writeFileSync(`${OUT}/index.html`, `<!doctype html><html><body style="margin:0;background:#000"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message|GPU stall|Automatic fallback/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
+await page.goto('file://' + resolve(`${OUT}/index.html`));
+await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+
+// [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
+const VIEWS = {
+  default: [
+    ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
+    ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
+  ],
+};
+const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
+for (const id of ids) {
+  const info = await page.evaluate((id) => window.__build(id), id);
+  await page.waitForTimeout(1500);   // PBR image decode
+  const reach = await page.evaluate(() => window.__reach());
+  console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
+  let maxCalls = 0, maxTris = 0;
+  for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
+    const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);
+    maxCalls = Math.max(maxCalls, r.calls); maxTris = Math.max(maxTris, r.tris);
+    await page.screenshot({ path: `${OUT}/${id}-${name}.png` });
+  }
+  console.log(`  max draw calls ${maxCalls}, max tris ${(maxTris / 1000).toFixed(1)}k, memory ${JSON.stringify(await page.evaluate(() => window.__mem()))}`);
+}
+if (memCheck) {
+  const seq = [];
+  for (let c = 0; c < 3; c++) for (const id of ['monastery', 'ossuary', 'cathedral', 'cloister']) { await page.evaluate((id) => window.__build(id), id); await page.evaluate(() => window.__view(0, 1.65, 40, 0, 0.1)); seq.push([id, await page.evaluate(() => window.__mem())]); }
+  await page.evaluate(() => window.__dispose()); await page.evaluate(() => window.__view(0, 1.65, 40, 0, 0.1));
+  seq.push(['(empty)', await page.evaluate(() => window.__mem())]);
+  for (const [id, m] of seq) console.log(`  mem after ${id.padEnd(10)} geometries ${m.geometries} textures ${m.textures} programs ${m.programs}`);
+  const a = seq.slice(0, 4).map(([, m]) => m.geometries + '/' + m.textures).join(' '), b = seq.slice(8, 12).map(([, m]) => m.geometries + '/' + m.textures).join(' ');
+  console.log(a === b ? `MEMORY FLAT (cycle 1 == cycle 3: ${a})` : `MEMORY GROWS: ${a}  vs  ${b}`);
+}
+await browser.close();
+if (errors.length) { console.error('PAGE ERRORS:\n' + [...new Set(errors)].slice(0, 20).join('\n')); process.exit(1); }

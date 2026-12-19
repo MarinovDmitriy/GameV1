@@ -15,7 +15,7 @@ export function makeDirector() {
 export function creditRate(C) { return DIRECTOR.creditK * (1 + DIRECTOR.creditPerC * C); }
 
 export function pickCard(rng, stage) {
-  const w = {}; for (const [k, d] of Object.entries(MOBS)) if (stage >= d.fromStage) w[k] = d.weight;
+  const w = {}; for (const [k, d] of Object.entries(MOBS)) if (stage >= d.fromStage && !d.eliteOnly && d.weight > 0) w[k] = d.weight;
   return rng.weighted(w);
 }
 
@@ -77,8 +77,8 @@ export function spawnHorde(run, rng, ctx) {
     let blocked = false;
     for (const c of ctx.world.near(x, z, 2)) if (c.top > 0.6 && pushOut(c, x, z, 1)) { blocked = true; break; }
     if (blocked) continue;
-    const type = run.stage >= 2 && rng.next() < 0.08 ? 'juggernaut' : 'ghoul';
-    ctx.spawn(type, x, z, { hpMul: HORDE.hpMul, costMul: HORDE.costMul, horde: true }); made++;
+    const roll = rng.next(), type = run.stage >= 2 && roll < 0.08 ? 'juggernaut' : roll < 0.3 ? 'imp' : roll < 0.36 ? 'bloater' : 'ghoul';
+    ctx.spawn(type, x, z, { hpMul: HORDE.hpMul, costMul: HORDE.costMul, horde: true, ...(type === 'imp' ? { packMember: true, packN: 6 } : {}) }); made++;
   }
   ctx.onHorde?.(made);
   return made;

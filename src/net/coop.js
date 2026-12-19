@@ -132,7 +132,7 @@ export function makeCoop(G) {
         let m = G.mobs.list[i]; if (!m || m.gen !== gen) continue;
         if (m.linkTo) m = m.linkTo;
         if (!m.active || m.state === 'dead' || m.invuln || !(dmg > 0)) continue;
-        const d = absorb(m, dmg); m.hp -= d; m.hitFlash = 1; G.run.lastCombat = G.run.t;
+        const d = absorb(m, dmg, remote); m.hp -= d; m.hitFlash = 1; G.run.lastCombat = G.run.t;
         if (m.hp <= 0) { G.mobs.kill(m); G.sharedKill(m); n.send('k', killMsg(m, 'c')); }
       }
     });
