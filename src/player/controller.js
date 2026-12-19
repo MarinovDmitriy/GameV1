@@ -7,7 +7,7 @@ export function makePlayer(spawn) {
   return {
     x: spawn.x, y: spawn.y, z: spawn.z, vx: 0, vy: 0, vz: 0,
     yaw: 0, pitch: 0, onGround: false, coyote: 0, jumpBuf: 0, airJumps: 0,
-    dash: { charges: 1, max: 1, cd: 0, t: 0, dx: 0, dz: 0, iframes: 0 },
+    dash: { charges: 1, max: 1, cd: 0, t: 0, dx: 0, dz: 0, dy: 0, iframes: 0 },
     hp: PLAYER.baseHp, maxHp: PLAYER.baseHp,
     speedNow: 0, fovKick: 0, bobT: 0, landKick: 0,
   };
@@ -23,11 +23,14 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
   const d = p.dash; d.max = 1 + (stats.dashCharges ?? 0);
   if (d.charges < d.max) { d.cd -= dt; if (d.cd <= 0) { d.charges++; d.cd = d.charges < d.max ? PLAYER.dash.cd * cdMul : 0; } }
   if (input.dash && d.charges > 0 && d.t <= 0) {
-    // camera direction projected on the horizontal plane (never dig into the floor)
-    let fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    const [mx, my] = input.move;
-    if (Math.hypot(mx, my) > 0.5 && my < -0.3) { fx = -fx; fz = -fz; } // pulling back = backdash
-    d.dx = fx; d.dz = fz; d.t = PLAYER.dash.time; d.iframes = PLAYER.dash.iframes;
+    // full 3D look direction: look up = sky dash (climb ledges), look down in the air = dive; on the ground never dig in.
+    const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), [mx, my] = input.move;
+    let fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), fy = sp;
+    if (Math.abs(mx) > 0.5 && Math.abs(my) < 0.5) { const k = Math.sign(mx); [fx, fz] = [-fz * k, fx * k]; fy = 0; }   // strafe = side dash
+    else if (Math.hypot(mx, my) > 0.5 && my < -0.3) { fx = -fx; fz = -fz; fy = 0; }                               // pulling back = backdash
+    else { fx *= cp; fz *= cp; }
+    if (p.onGround && fy < 0) { const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; fy = 0; }
+    d.dx = fx; d.dz = fz; d.dy = fy; d.t = PLAYER.dash.time; d.iframes = PLAYER.dash.iframes;
     if (d.charges === d.max) d.cd = PLAYER.dash.cd * cdMul;
     d.charges--; p.fovKick = PLAYER.dash.fovKick;
   }
@@ -40,8 +43,8 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
 
   if (d.t > 0) {
     const v = PLAYER.dash.dist / PLAYER.dash.time;
-    p.vx = d.dx * v; p.vz = d.dz * v; p.vy = Math.max(p.vy, 0) * 0.2; d.t -= dt;
-    if (d.t <= 0) { p.vx = d.dx * speed; p.vz = d.dz * speed; }
+    p.vx = d.dx * v; p.vz = d.dz * v; p.vy = d.dy * v; d.t -= dt;
+    if (d.t <= 0) { p.vx = d.dx * speed * 1.25; p.vz = d.dz * speed * 1.25; p.vy = d.dy > 0 ? d.dy * PLAYER.jumpVel * 0.9 : 0; }   // carry momentum out
   } else {
     const acc = p.onGround ? ACC_GROUND : ACC_AIR;
     p.vx += clampMag(wx - p.vx, acc * dt); p.vz += clampMag(wz - p.vz, acc * dt);
