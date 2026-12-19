@@ -10,8 +10,21 @@ export const WEAPONS = {
   flamer:    { name: 'Dragonmaw',  slot: 3, tier: 3, kind: 'cone',   dmg: 25, rate: 12,  mag: 60, coneDeg: 28, range: 9 },
   victoria:  { name: 'Victoria',   slot: 3, tier: 4, kind: 'ray',    dmg: 55, rate: 10,  mag: 45, spread: 0.5, splash: { r: 3, mul: 0.4 } },
   sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1 },
+  // ---- v0.8 arsenal
+  // Gravemaul: slow overhead slam; the head hits the arc, then a ground shockwave rolls out in front of you
+  maul:      { name: 'Gravemaul',  slot: 2, tier: 1, kind: 'melee',  dmg: 95, rate: 1.15, mag: 4, arc: 130, range: 3.8, quake: { dmg: 0.55, r: 5.5, ahead: 2.6, delay: 0.16 } },
+  // Bolt Thrower: heavy crossbow quarrels that punch through a line of enemies
+  crossbow:  { name: 'Bolt Thrower', slot: 3, tier: 1, kind: 'ray',  dmg: 44, rate: 3.2, mag: 8,  spread: 0.25, pierce: 2, tracer: 0xd8c8a0 },
+  // Censer Arc: a lightning beam that leaps from enemy to enemy (falloff per jump)
+  censer:    { name: 'Censer Arc', slot: 3, tier: 2, kind: 'chain',  dmg: 24, rate: 8,   mag: 32, range: 34, chain: { jumps: 4, range: 7.5, falloff: 0.72 }, tracer: 0x9fe0ff },
+  // Runebreaker: rune-shell hand cannon; every shot detonates where it lands (enemy or wall)
+  runecannon:{ name: 'Runebreaker', slot: 3, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xc090ff },
+  // Soul Reaper: a wide reaping arc; each soul cut mends you, each kill sends a wisp after the next victim
+  reaper:    { name: 'Soul Reaper', slot: 2, tier: 3, kind: 'melee', dmg: 130, rate: 2.0, mag: 4, arc: 170, range: 4.6, reap: { heal: 1.2, healCap: 8, wisp: 0.6 } },
+  // Requiem: organ-pipe gatling; the rotor spins up while you hold the trigger (rate ×0.3 -> ×1 over spinT s)
+  organ:     { name: 'Requiem',    slot: 3, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg'], 2: ['rifle', 'waveblade'], 3: ['skullmg', 'flamer'], 4: ['victoria', 'sayonara'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul'], 2: ['rifle', 'waveblade', 'censer'], 3: ['skullmg', 'flamer', 'runecannon', 'reaper'], 4: ['victoria', 'sayonara', 'organ'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };

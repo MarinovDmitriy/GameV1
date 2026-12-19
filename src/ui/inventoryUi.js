@@ -7,7 +7,7 @@ import { ICON, fmtVal } from './cardsUi.js';
 const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
 const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
 const SLOT_NAME = { 1: 'I · REVOLVERS', 2: 'II · BLADES', 3: 'III · HEAVY' };
-const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE' };
+const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING' };
 const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
 const CSS = `
 #inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;

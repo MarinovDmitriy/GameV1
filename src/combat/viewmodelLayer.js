@@ -22,10 +22,16 @@ const FEEL = {
   skullmg:  { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.04,  k: 290, c: 23, flash: 0xc070ff, burst: 0x8a3cff, size: 0.2,  stretch: 1.7, light: 0.55, heat: 0.045, mass: 1.6, casing: 0.8 },
   victoria: { kick: 0.03,  rise: 0.09,  up: 0.006, roll: 0.035, jit: 0.012, k: 190, c: 17, flash: 0xffb048, burst: 0xff3040, size: 0.22, stretch: 2.0, light: 0.8, heat: 0, mass: 1.4, casing: 0.75 },
   flamer:   { kick: 0.006, rise: 0.008, up: 0.002, roll: 0.0,  jit: 0.02,  k: 320, c: 22, flash: 0, size: 0, stretch: 1, light: 0, heat: 0.06, mass: 1.5 },
+  crossbow: { kick: 0.05,  rise: 0.1,   up: 0.01,  roll: 0.03, jit: 0.01,  k: 170, c: 15, flash: 0, size: 0.12, stretch: 1, light: 0, heat: 0, mass: 1.2 },
+  censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0x9fe0ff, burst: 0xe8f8ff, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
+  runecannon:{ kick: 0.16, rise: 0.48,  up: 0.03,  roll: 0.09, jit: 0.02,  k: 80,  c: 10, flash: 0xb060ff, burst: 0xff80ff, size: 0.44, stretch: 1.4, light: 2.6, heat: 0, mass: 1.6 },
+  organ:    { kick: 0.016, rise: 0.028, up: 0.003, roll: 0.0,  jit: 0.035, k: 330, c: 24, flash: 0xff5030, burst: 0xffc050, size: 0.17, stretch: 1.6, light: 0.5, heat: 0.025, mass: 2.0, casing: 0.6 },
+  maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xff9a50, mass: 1.8, swing: 'slam', swingT: 0.62 },
+  reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xb070ff, mass: 1.4, big: 1.25, swingT: 0.4 },
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xffd0d4, mass: 0.9 },
   waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0x6cd8ff, mass: 1.3 },
 };
-const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [0.62, 0.3, 1.0], flamer: [1.0, 0.45, 0.08] };
+const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [0.62, 0.3, 1.0], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
 const TRAIL_N = 20;            // blade-trail samples
 const SWING_T = 0.34;          // blade swing duration (s)
@@ -139,7 +145,8 @@ export function makeViewmodelLayer() {
   const trailRGB = new THREE.Color();
 
   const st = { swing: 0, swingDir: 1, cycle: 0, swap: 0, lower: 0, flashF: 0, hand: 0, swayX: 0, swayY: 0, rollV: 0, t: 0,
-    heat: 0, firing: 0, pump: -1, pumpDelay: 0, airK: 0, bolt: 0, boltRate: 8, smokeT: 0, ejectDelay: -1 };
+    heat: 0, firing: 0, pump: -1, pumpDelay: 0, airK: 0, bolt: 0, boltRate: 8, smokeT: 0, ejectDelay: -1,
+    reload: 0, reloadRate: 3, charge: 1, chargeRate: 1, rotV: 0, pend: [0, 0], pendV: [0, 0] };
   // recoil springs: one set per hand (dual revolvers kick independently)
   const rp = [new Float32Array(NCH), new Float32Array(NCH)], rv = [new Float32Array(NCH), new Float32Array(NCH)];
   const hammerT = [0, 0], drumA = [0, 0], drumTo = [0, 0];
@@ -149,6 +156,7 @@ export function makeViewmodelLayer() {
   function resetFx() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
     st.heat = 0; st.firing = 0; st.flashF = 0; st.swing = 0; st.pump = -1; st.cycle = 0; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
+    st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
     flash.visible = false; burst.visible = false; trail.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
@@ -160,6 +168,12 @@ export function makeViewmodelLayer() {
       if (cur.hands) { cur.handPos = cur.hands.map((h) => h.position.clone()); cur.handRot = cur.hands.map((h) => h.rotation.clone()); }
       if (cur.heatGeo) { cur.heat = new THREE.Mesh(cur.heatGeo, heatMat); cur.heat.visible = false; cur.heat.renderOrder = 1; cur.heatAt.add(cur.heat); }
       if (cur.bolts) cur.boltZ = cur.bolts.map((b) => b.position.z);
+      if (cur.quarrel) cur.quarrelZ = cur.quarrel.position.z;
+      if (cur.charge) {   // own material clone so the charge glow doesn't touch the shared glow material
+        const cm = new Map();
+        cur.charge.traverse((o) => { if (o.isMesh) { if (!cm.has(o.material)) cm.set(o.material, o.material.clone()); o.material = cm.get(o.material); } });
+        cur.chargeMats = [...cm.values()];
+      }
       if (cur.pilot) {   // own material clone so the flicker doesn't touch the shared glow material
         cur.pilotMat = null;
         cur.pilot.traverse((o) => { if (o.isMesh) { cur.pilotMat = cur.pilotMat ?? o.material.clone(); o.material = cur.pilotMat; } });
@@ -230,9 +244,26 @@ export function makeViewmodelLayer() {
     return -0.35 * (1 - smooth(clamp01((T - 0.5) / 0.5)));
   }
   const SWEEP = { 1: [0.1, 0.44], [-1]: [0.2, 0.52] };
+  // Overhead slam (Gravemaul): heave up and back, crash down through the centre, judder on impact, haul back up.
+  // Alternate swings come from slightly different sides.
+  function slamPose(g, T) {
+    const d = st.swingDir;
+    let up, dn;
+    if (T < 0.26) { up = smooth(T / 0.26); dn = 0; }
+    else if (T < 0.4) { up = 1 - ease3((T - 0.26) / 0.14); dn = ease3((T - 0.26) / 0.14); }
+    else { up = 0; dn = 1 - smooth(clamp01((T - 0.52) / 0.48)); }
+    const shake = T > 0.4 && T < 0.56 ? Math.sin((T - 0.4) * 140) * 0.012 * (1 - (T - 0.4) / 0.16) : 0;
+    g.position.x += -0.04 * up - 0.2 * dn + d * 0.03 * dn;
+    g.position.y += 0.12 * up - 0.12 * dn + shake;
+    g.position.z += 0.06 * up - 0.12 * dn;
+    g.rotation.x += 0.7 * up - 1.25 * dn;
+    g.rotation.z += 0.25 * up + (0.35 + d * 0.15) * dn;
+    g.rotation.y += 0.2 * dn;
+  }
   function swingPose(g, T) {
+    if (feel.swing === 'slam') { slamPose(g, T); return; }
     const d = st.swingDir, f = swingF(T, d), arc = Math.sin(Math.PI * clamp01((T - (d > 0 ? 0.1 : 0.2)) / 0.34));
-    const big = curId === 'waveblade' ? 1.12 : 1;
+    const big = feel.big ?? (curId === 'waveblade' ? 1.12 : 1);
     g.position.x -= f * 0.3 * big;
     g.position.y += (d > 0 ? -0.07 * f + 0.05 * Math.max(0, -f) * 3 : -0.08 * f + 0.02) * big + arc * 0.02;
     g.position.z -= arc * 0.1;
@@ -256,6 +287,10 @@ export function makeViewmodelLayer() {
       if (cur.hammers?.[st.hand]) { hammerT[st.hand] = 1; drumTo[st.hand] += Math.PI / 3; }
       if (cur.pump) { st.pumpDelay = 0.11; }
       if (cur.bolts) { st.bolt = 1; st.boltRate = Math.max(6, (weapon?.rate ?? 8) * 1.25); ejectCase(); }
+      if (cur.string) { st.reload = 1; st.reloadRate = Math.max(2, (weapon?.rate ?? 3) * 1.15); }
+      if (cur.charge) { st.charge = 0; st.chargeRate = Math.max(0.8, (weapon?.rate ?? 1) * 1.1); }
+      if (cur.rotor) { st.rotV = Math.min(34, st.rotV + 3.2); if (Math.random() < 0.5) ejectCase(); }
+      if (cur.swingers) { st.pendV[0] -= 2.2 + Math.random(); st.pendV[1] += (Math.random() - 0.5) * 3; }
       st.heat = Math.min(1, st.heat + feel.heat); st.firing = 0.12;
       if (feel.flash) { st.flashF = 2; st.smokeT = 1; }
     },
@@ -307,11 +342,11 @@ export function makeViewmodelLayer() {
         cur.baseRot.z + Math.cos(bobT) * 0.024 * bk + raiseE * 0.3 + lowerE * 0.22 + st.rollV * 0.05);
 
       if (cur.kind === 'blade') {
-        if (st.swing > 0) { st.swing += dt / SWING_T; if (st.swing >= 1) st.swing = 0; }
+        if (st.swing > 0) { st.swing += dt / (feel.swingT ?? SWING_T); if (st.swing >= 1) st.swing = 0; }
         if (st.swing > 0) {
           // Trail: re-pose the blade at past swing times (analytic, smooth at any frame rate),
           // covering only the sweep phase; then restore the current pose.
-          const T = st.swing, [sa, sb] = SWEEP[st.swingDir], t1 = Math.min(T, sb), t0 = Math.max(sa - 0.02, T - 0.22);
+          const T = st.swing, [sa, sb] = feel.swing === 'slam' ? [0.24, 0.42] : SWEEP[st.swingDir], t1 = Math.min(T, sb), t0 = Math.max(sa - 0.02, T - 0.22);
           if (t1 > t0 + 0.005) {
             basePosV.copy(g.position); baseRotE.copy(g.rotation);
             const fade = 1 - clamp01((T - sb) / 0.2);
@@ -369,6 +404,38 @@ export function makeViewmodelLayer() {
           }
           const s = st.pump >= 0 ? Math.sin(Math.PI * st.pump) : 0;
           cur.pump.position.z = s * 0.07; g.rotation.z += s * 0.16; g.rotation.x += s * 0.05; g.position.y -= s * 0.014;
+        }
+        // crossbow: string snaps straight on release, quarrel flies, crank winds the next one in
+        if (cur.string) {
+          st.reload = Math.max(0, st.reload - dt * st.reloadRate);
+          const r = st.reload, snap = r > 0.85 ? (1 - r) / 0.15 : r > 0.3 ? 1 : r / 0.3;   // 0 drawn -> 1 slack
+          cur.string.scale.z = 1 - 0.92 * smooth(clamp01(snap));
+          const q = cur.quarrel, gone = r > 0.4;
+          q.visible = !gone;
+          q.position.z = cur.quarrelZ + (r > 0 && !gone ? (r / 0.4) * 0.12 : 0);   // slides in from the back
+          if (cur.spinners) for (const sp of cur.spinners) sp.rotation.x -= dt * (r > 0 ? 22 : 0);
+        }
+        // charging crystal (Runebreaker): dims on the shot, swells back as the next shell charges
+        if (cur.chargeMats) {
+          st.charge = Math.min(1, st.charge + dt * st.chargeRate);
+          const c = st.charge, pulse = c >= 1 ? 0.85 + 0.15 * Math.sin(st.t * 6) : 0.25 + c * 0.6;
+          for (const m of cur.chargeMats) m.color.setScalar(pulse);
+          cur.charge.scale.setScalar(0.7 + 0.3 * c + (c >= 1 ? 0.04 * Math.sin(st.t * 6) : 0));
+          cur.charge.rotation.z += dt * (0.5 + 3 * c);
+        }
+        // Requiem rotor: spins up with every shot, coasts down
+        if (cur.rotor) {
+          st.rotV = Math.max(0, st.rotV - dt * (st.firing > 0 ? 4 : 14));
+          cur.rotor.rotation.z += st.rotV * dt;
+        }
+        // hanging censer: damped pendulum, kicked by shots and dragged by the gun's own motion
+        if (cur.swingers) {
+          for (let i = 0; i < 2; i++) {
+            const drive = i === 0 ? -st.swayY * 3 - rp[0][2] * 6 : st.swayX * 4;
+            st.pendV[i] += (-28 * st.pend[i] - 2.2 * st.pendV[i] + drive) * dt;
+            st.pend[i] += st.pendV[i] * dt;
+          }
+          for (const sw of cur.swingers) { sw.rotation.x = st.pend[0] * 0.6; sw.rotation.z = st.pend[1] * 0.5; sw.rotation.y += dt * 0.6; }
         }
         // barrel heat / nozzle glow
         if (cur.heat) {

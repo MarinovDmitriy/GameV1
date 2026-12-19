@@ -399,15 +399,32 @@ const combatFx = {
   shot(w) { vm.shot(w); },
   swap() { vm.swap(); },
   cycle() { vm.cycle(); },
-  tracer(dir, len, hit) {
+  tracer(dir, len, hit, col) {
     camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV);
     const e = rig.eye ?? camera.position;
-    fx.line(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, hit ? 0xffd0a0 : 0x9a8a78, 0.06);
-    if (hit) fx.sparks(e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, 0xffc080, 4, 4);
+    fx.line(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col ?? (hit ? 0xffd0a0 : 0x9a8a78), col ? 0.1 : 0.06);
+    if (hit) fx.sparks(e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col ?? 0xffc080, 4, 4);
+  },
+  quake(x, y, z, r) {   // Gravemaul shockwave: double ground ring + flung debris
+    fx.ring(x, y + 0.08, z, r * 0.25, 0xff8a3a, 0.35, 3); fx.ring(x, y + 0.06, z, r * 0.15, 0xffd8a0, 0.22, 5.5);
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; fx.emit(x, y + 0.2, z, Math.cos(a) * r * 2.2, 2 + Math.random() * 3, Math.sin(a) * r * 2.2, 0.22, i % 3 ? 0x6a5a4a : 0xff9a4a, 0.45, { drag: 2.5, g: -14, a: 0.85 }); }
+    player.fovKick = Math.max(player.fovKick, 3);
   },
   slash(hit) { if (hit) hud.hitmarker(false); },
   damage(m, dmg, crit, dot) { hud.damage(m, dmg, crit); if (!dot) hud.hitmarker(false); },
   blast(x, y, z, r, c) { fx.blast(x, y, z, r, c); },
+  bolt(ax, ay, az, bx, by, bz, col = 0x9fe0ff) {   // Censer Arc: thick jagged lightning (lines doubled + glow beads)
+    const n = Math.max(3, Math.min(9, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 1.4))), J = 0.45;
+    let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, j = i < n ? J : 0, qx = ax + (bx - ax) * t + (Math.random() - 0.5) * j * 2, qy = ay + (by - ay) * t + (Math.random() - 0.5) * j * 1.4, qz = az + (bz - az) * t + (Math.random() - 0.5) * j * 2;
+      fx.line(px, py, pz, qx, qy, qz, col, 0.12); fx.line(px, py + 0.03, pz, qx, qy + 0.03, qz, 0xffffff, 0.08); fx.line(px + 0.03, py, pz, qx + 0.03, qy, qz, col, 0.12);
+      fx.emit(qx, qy, qz, 0, 0, 0, 0.6, col, 0.13, { a: 0.9 }); fx.emit((px + qx) / 2, (py + qy) / 2, (pz + qz) / 2, 0, 0, 0, 0.4, 0xe8f8ff, 0.1, { a: 0.8 });
+      px = qx; py = qy; pz = qz;
+    }
+    fx.sparks(bx, by, bz, col, 5, 5);
+  },
+  boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
   flame(d, range) {
     camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV);
@@ -435,7 +452,7 @@ const skillFx = {
 };
 const eyePos = { x: 0, y: 0, z: 0 };
 const combatCtx = {
-  get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx,
+  get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx, get groundY() { return player.y; },
   get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
   shootProj: (e, d, maxD) => shootHazards(hazards, e.x, e.y, e.z, d[0], d[1], d[2], maxD, 1, fx),
   later: (t, fn) => later.push({ t, fn }),
@@ -513,7 +530,7 @@ const hazardCtx = {
   slow: (s) => { run.slowT = Math.max(run.slowT ?? 0, s); },
 };
 const mobCtx = {
-  get player() { return player; }, world: arena.world, events: mobEvents,
+  get player() { return player; }, world: arena.world, events: mobEvents, hazards,   // hazards: plague-priest flasks
   targetFor: (m) => (coop.isHost ? coop.targetFor(m, player) : player),
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),

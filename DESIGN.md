@@ -79,7 +79,7 @@ Spawn: outside min radius from player and outside the frontal view cone.
 | T3 | | | **Skull MG** (purple eye fire), Flamethrower (cone) |
 | T4 | **SAYONARA** dual revolvers (engraved "SAYONARA", zero spread) | | **Victoria** (engraved "VICTORIA", AoE splash) |
 
-Sim DPS ref (single target / AoE factor): Revolver 120/1.0, Katana 112/1.6, Shotgun 157/1.4, SMG 168/1.0, Rifle 252/1.1, Wave Blade 154/3.0, Skull MG 408/1.3, Flamer 300/2.4, Victoria 550/2.0, SAYONARA 720/1.2.
+Sim DPS ref (single target / AoE factor): Revolver 120/1.0, Katana 112/1.6, Shotgun 157/1.4, SMG 168/1.0, Rifle 252/1.1, Wave Blade 154/3.0, Skull MG 408/1.3, Flamer 300/2.4, Victoria 550/2.0, SAYONARA 720/1.2. Added: Gravemaul 109/1.6 (+quake 0.55× r5.5), Bolt Thrower 141/1.5 (pierce 2), Censer Arc 192/2.9 (4-jump chain, 0.72 falloff), Runebreaker 338/1.8 (0.6× blast r4.8), Soul Reaper 260/2.2 (heal + soul wisps), Requiem 720/1.3 at full spin (216 at spin-up start).
 
 ## 6. Reliquary 777 (chest + slot reels)
 **Random drop chance per kill:**

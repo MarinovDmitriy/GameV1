@@ -39,9 +39,12 @@ export function tickCombat(cb, dt, input, ctx) {
   }
   const w = weaponOf(run); if (!w) return;
   if (cb.sinceShot > 0.6 && cb.rampIdx) cb.rampIdx = 0;   // ramp needs consecutive fire
+  // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
+  if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 ? dt / w.spin.t : -dt / (w.spin.t * 0.6))));
+  else cb.spin = 0;
   if (!input.fire || cb.cool > 0 || cb.swap > 0) return;
 
-  const interval = fireInterval(run, w);
+  const interval = fireInterval(run, w) / (w.spin ? w.spin.min + (1 - w.spin.min) * cb.spin : 1);
   // fire possibly several times this tick at very high rates
   while (cb.cool <= 0) {
     cb.cool += interval;
@@ -77,7 +80,38 @@ function fireOnce(cb, w, ctx) {
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
-      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0);
+      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, w.tracer);
+      if (w.blast && endD < 120) {   // Runebreaker: the shell detonates wherever it lands (enemy or wall)
+        const bx = eye.x + dir[0] * (endD - 0.3), by = eye.y + dir[1] * (endD - 0.3), bz = eye.z + dir[2] * (endD - 0.3);
+        const { dmg } = hitDamage(run, w, ramp, rng);
+        splash(ctx, bx, by, bz, w.blast.r, dmg * w.blast.mul, hits.length ? hits[0][1] : null, w.tracer ?? 0xc090ff);
+      }
+    }
+  } else if (w.kind === 'chain') {
+    // Censer Arc: hitscan bolt to the first enemy on the line, then leaps to the nearest unhit enemies
+    const dir = spreadDir(d, w.spread ?? 0, rng);
+    const wallD = Math.min(w.range ?? 40, rayBlocked(world, eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], w.range ?? 40));
+    let first = null, ft = wallD;
+    for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
+      const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < ft) { ft = t; first = m; }
+    }
+    if (first && ctx.fx?.boltMuzzle) ctx.fx.boltMuzzle(dir, ft, w.tracer); else ctx.fx?.tracer?.(dir, ft, !!first, w.tracer);
+    if (first) {
+      const C = w.chain, hit = new Set([first]);
+      let cur = first, k = 1;
+      for (let j = 0; j <= C.jumps && cur; j++) {
+        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        damageMob(ctx, cur, dmg * k * targetMul(run, cur, ft), { crit, proc: j ? 0.35 : 1, weapon: w, x: cur.x, y: cur.y + cur.height * 0.6, z: cur.z });
+        if (j === C.jumps) break;
+        let next = null, bd = C.range;
+        for (const o of mobs.near(cur.x, cur.z, C.range + 1)) {
+          if (hit.has(o) || o.state === 'dead' || o.state === 'spawn' || o.hidden) continue;
+          const dd = Math.hypot(o.x - cur.x, o.z - cur.z); if (dd < bd) { bd = dd; next = o; }
+        }
+        if (!next) break;
+        arcFx(ctx, cur, next, w.tracer ?? 0x9fe0ff, rng);
+        hit.add(next); cur = next; k *= C.falloff;
+      }
     }
   } else if (w.kind === 'cone') {
     const cos = Math.cos((w.coneDeg / 2) * DEG);
@@ -91,7 +125,7 @@ function fireOnce(cb, w, ctx) {
     }
   } else if (w.kind === 'melee') {
     const cos = Math.cos((w.arc / 2) * DEG), fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
-    let hitAny = false;
+    let hitAny = false; const reaped = [];
     for (const m of mobs.near(eye.x, eye.z, w.range + 2)) {
       if (m.state === 'dead' || m.state === 'spawn') continue;
       const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
@@ -99,8 +133,26 @@ function fireOnce(cb, w, ctx) {
       if (L > 0.3 && (mx * fx + mz * fz) / L < cos) continue;
       const { dmg, crit } = hitDamage(run, w, ramp, rng);
       damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true;
+      if (w.reap) reaped.push(m);
     }
     ctx.fx?.slash?.(hitAny);
+    if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim
+      heal(run, Math.min(w.reap.healCap, reaped.length * w.reap.heal));
+      const wd = hitDamage(run, w, ramp, rng).dmg * w.reap.wisp;
+      reaped.forEach((m, i) => { if (m.state === 'dead' || m.hp <= 0) ctx.later?.(0.1 + i * 0.05, () => seeker(ctx, m, wd, 0xc08aff)); });
+    }
+    if (w.quake) {   // Gravemaul: the slam lands a beat later and rolls a shockwave out in front of you
+      const Q = w.quake, qx = eye.x + fx * Q.ahead, qz = eye.z + fz * Q.ahead, gy = ctx.groundY ?? eye.y - 1.6, qd = hitDamage(run, w, ramp, rng).dmg * Q.dmg;
+      const go = () => {
+        for (const m of mobs.near(qx, qz, Q.r + 1)) {
+          if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
+          if (Math.hypot(m.x - qx, m.z - qz) > Q.r + m.radius || m.y > gy + 2.5) continue;
+          damageMob(ctx, m, qd, { proc: 0.4, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z });
+        }
+        ctx.fx?.quake?.(qx, gy, qz, Q.r);
+      };
+      if (ctx.later) ctx.later(Q.delay, go); else go();
+    }
     if (w.wave) {   // Wave Blade: every swing also throws a hitscan crescent forward
       const W = w.wave, half = W.width / 2;
       for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
@@ -116,12 +168,24 @@ function fireOnce(cb, w, ctx) {
   }
 }
 
-function splash(ctx, x, y, z, r, dmg, except) {
+function splash(ctx, x, y, z, r, dmg, except, color = 0xffc36a) {
   for (const o of ctx.mobs.near(x, z, r + 1)) {
     if (o === except || o.state === 'dead' || o.state === 'spawn') continue;
     if (Math.hypot(o.x - x, o.z - z) < r + o.radius) damageMob(ctx, o, dmg, { proc: 0, x: o.x, y: o.y + o.height * 0.5, z: o.z });
   }
-  ctx.fx?.blast?.(x, y, z, r, 0xffc36a);
+  ctx.fx?.blast?.(x, y, z, r, color);
+}
+// Jagged lightning between two enemies (a few kinked segments)
+function arcFx(ctx, a, b, color, rng) {
+  if (ctx.fx?.bolt) { ctx.fx.bolt(a.x, a.y + a.height * 0.6, a.z, b.x, b.y + b.height * 0.6, b.z, color); return; }
+  let px = a.x, py = a.y + a.height * 0.6, pz = a.z;
+  const ex = b.x, ey = b.y + b.height * 0.6, ez = b.z, n = 3;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, j = i < n ? 0.6 : 0;
+    const qx = a.x + (ex - a.x) * t + rng.range(-j, j), qy = py + (ey - py) / (n - i + 1) + rng.range(-j, j) * 0.6, qz = a.z + (ez - a.z) * t + rng.range(-j, j);
+    ctx.fx?.zap?.(px, py, pz, qx, qy, qz, color);
+    px = qx; py = qy; pz = qz;
+  }
 }
 
 // Central damage entry point (weapon hits, procs, DoTs). opts: {crit, proc, weapon, dot, x,y,z}
@@ -130,7 +194,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
   const raw = dmg;
-  dmg = absorb(m, dmg);   // Stormbound shield, Hallowed ward
+  dmg = absorb(m, dmg, opts.dot ? null : ctx.eye);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
   ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
