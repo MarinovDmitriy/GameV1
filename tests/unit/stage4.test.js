@@ -24,8 +24,8 @@ function setup(seed = 1) {
 }
 
 test('every boss: config exists, all moves run, telegraphs hurt a stationary player, no NaN', () => {
-  assert.equal(BOSSES.length, 10);
-  for (let i = 0; i < 10; i++) {
+  assert.equal(BOSSES.length, 11);
+  for (let i = 0; i < BOSSES.length; i++) {
     const S = setup(i + 1), b = spawnBoss(S.ctx, i, 0, 0), id = b.def.id;
     assert.ok(BOSS_CFG[id], id);
     const seen = new Set();
@@ -49,7 +49,7 @@ test('boss HP scales with mob level and loops; parts share the master HP pool', 
   const b0 = spawnBoss(S.ctx, 0, 0, 0);
   assert.ok(Math.abs(b0.m.maxHp - BELL.bossHpBase * BELL.bossHpMul) < 1e-6);
   S.run.mobLevel = 11;
-  const b1 = spawnBoss(S.ctx, 10, 10, 0);   // loop 1 → bishop again, harder
+  const b1 = spawnBoss(S.ctx, BOSSES.length, 10, 0);   // loop 1 → bishop again, harder
   assert.equal(b1.def.id, 'bishop'); assert.equal(b1.def.loop, 1);
   assert.ok(b1.m.maxHp > b0.m.maxHp * 3);
   const choir = spawnBoss(S.ctx, 5, -10, 0); choir.intro = 0; choir.m.invuln = false;

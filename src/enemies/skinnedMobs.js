@@ -30,6 +30,7 @@ import necroGlb from '../assets/mobs/necro.glb'; import necroLod from '../assets
 import flayedGlb from '../assets/mobs/flayed.glb'; import flayedLod from '../assets/mobs/flayed_lod.glb';
 import zombieGlb from '../assets/mobs/zombie.glb';
 import demonGlb from '../assets/mobs/demon.glb';
+import stalkerGlb from '../assets/mobs/stalker.glb';
 import m1d1 from '../assets/mobs/mutant_s1_d_q1.webp'; import m1d2 from '../assets/mobs/mutant_s1_d_q2.webp';
 import m1n1 from '../assets/mobs/mutant_s1_n_q1.webp'; import m1n2 from '../assets/mobs/mutant_s1_n_q2.webp';
 import m1o from '../assets/mobs/mutant_s1_orm.webp';
@@ -131,6 +132,23 @@ export const SKINNED_BOSS = {
   matriarch: { glb: queenGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 4.2, girth: 1, veins: 1.0, rim: [0.6, 0.08, 0.05, 0.2], variants: [[1, 1, 1]], pat: 2, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.75, 0.6, 0.6] }, Legs: { tint: [0.6, 0.5, 0.5] } },
     move: { idle: 'idle', run: ['run', 4.5], sprint: ['run', 4.5] }, moves: { leapSlam: 'leap', brood: 'brood', swipe: 'swipe' }, die: ['die'], hit: 'hit', stride: false },
+  // The Choir: three levitating cantors in bone-white and dried-blood robes (witch rig, one per head; the master and
+  // its two linked parts each draw one). Moves are sung in unison.
+  choir: { ...WITCH, height: 4.6, girth: 1, veins: 0.7, rim: [0.9, 0.75, 0.5, 0.25], pat: 7, veinC: [0.6, 0.05, 0.08], yOff: -2.2,
+    variants: [[1, 1, 1], [0.92, 0.86, 0.8], [0.84, 0.78, 0.76]],
+    mats: { Body: { tint: [0.86, 0.8, 0.72] }, Helmet: { tint: [0.5, 0.08, 0.08] }, Gauntlet: { tint: [0.7, 0.55, 0.3] }, Staff: { tint: [0.75, 0.6, 0.3] },
+      LipRim: { tint: [0.35, 0.05, 0.05] }, Mouth: { tint: [0.3, 0.02, 0.02] } }, stride: false,
+    move: { idle: 'bi_idle', run: ['bi_idle', 3], sprint: ['bi_idle', 3] }, moves: { crossBeams: 'beam', harmony: 'v_ritual', orbs: 'bolt' }, die: ['dieC'], hit: 'hit' },
+  // Mother of Moths: the winged reaper rig gone dusty ash-ivory and brown, hovering high (Serath clips)
+  moths: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 6.6, girth: 1.05, veins: 0.6, rim: [0.75, 0.6, 0.4, 0.25], variants: [[1, 1, 1]], pat: 3, veinC: [0.55, 0.4, 0.2],
+    mats: { Material: { tint: [0.92, 0.82, 0.66] } }, stride: false,
+    move: { idle: 'hover', run: ['hover', 5], sprint: ['hover', 5] }, moves: { mothSwarm: 'flap', darkPatches: 'cast', dive: 'dive' }, die: ['die'], hit: 'hit' },
+  // The Iron Stalker: blackened clockwork scorpion, brass-lit joints. Six-leg tripod walk + sting / scythes / leap / roar
+  // (all authored procedurally with IK in tools/blender/stalker_anim.py; stride measured there: 2.5 model-m/s at bakeH)
+  stalker: { glb: stalkerGlb, bakeH: 1, yaw: Math.PI, idle: 'idle', height: 10, girth: 1, veins: 0.4, rim: [0.9, 0.5, 0.18, 0.3], variants: [[1, 1, 1]], pat: 6, veinC: [0.9, 0.45, 0.1],
+    mats: { Body: { tint: [1.5, 1.38, 1.25] }, 'Tail Teeth and gear.002': { tint: [1.6, 1.45, 1.25] } }, stride: false,
+    move: { idle: 'idle', run: ['walk', 5.5], sprint: ['walk', 5.5] }, moves: { tailSting: 'sting', swipe: 'claw', leapSlam: 'leap', glaiveDash: 'charge', shockwave: 'roar' },
+    die: ['die'], hit: 'hit' },
   // Herald of the Last Bell: the winged scythe-reaper, hovering on beating wings (Serath clips retargeted onto its rig)
   herald: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 9.0, girth: 1, veins: 0.9, rim: [0.7, 0.12, 0.08, 0.25], variants: [[1, 1, 1]], pat: 8, veinC: [0.85, 0.06, 0.04],
     mats: { Material: { tint: [0.55, 0.45, 0.45] } }, stride: false,
@@ -497,7 +515,7 @@ export function makeSkinnedMobs(scene, fx = null) {
       const xfade = (GFX.mobDetail ?? 1) > 0;
       for (const m of mobs.list) {
         if (!m.active) continue;
-        const isBoss = m.boss && !m.part, T = isBoss ? types['boss_' + m.bossId] : m.custom ? null : types[m.type]; if (!T) continue;
+        const isBoss = m.boss && (!m.part || m.bossId === 'choir'), T = isBoss ? types['boss_' + m.bossId] : m.custom ? null : types[m.type]; if (!T) continue;
         const B = isBoss ? this.boss : null;
         const { cfg, baked } = T, S = st[m.i], an = ANIM[m.type] ?? ANIM.ghoul, seed = (m.i * 0.6180339) % 1;
         if (m.state === 'dead') {
@@ -505,7 +523,7 @@ export function makeSkinnedMobs(scene, fx = null) {
             S.dead = true;
             // died in the air (launched / knocked up / leaping) → no death clip mid-flight: burst into blood mist
             const gy = world ? groundAt(world, m.x, m.z, m.radius ?? 0.5, m.y + 0.5) : 0;
-            const air = m.y - gy > 0.35 || Math.abs(m.vy ?? 0) > 2.5 || !cfg.die.length;
+            const air = (!isBoss && (m.y - gy > 0.35 || Math.abs(m.vy ?? 0) > 2.5)) || !cfg.die.length;   // bosses fall and play their death
             if (air && fx) {
               const h = cfg.height * m.scale, cy = m.y + h * 0.55;
               fx.sparks(m.x, cy, m.z, BLOOD_HI, 14, 6); fx.sparks(m.x, cy + h * 0.2, m.z, BLOOD, 10, 3.5);

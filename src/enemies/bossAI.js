@@ -17,6 +17,8 @@ export const BOSS_CFG = {
   moths:      { height: 5.0, radius: 1.8, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },
   choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs'] },
   wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'burrow'] },
+  // The Iron Stalker: a six-legged clockwork scorpion (Fab "Iron Stalker", clips authored in tools/blender/stalker_anim.py)
+  stalker:    { height: 6.0, radius: 2.8, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave'] },
   verdigris:  { height: 5.0, radius: 1.4, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs'] },
   unlit:      { height: 6.5, radius: 1.4, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe'] },
   herald:     { height: 7.5, radius: 1.8, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
@@ -35,7 +37,7 @@ export function spawnBoss(ctx, index, x, z) {
   const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
     cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });
   const b = { def, cfg, m, parts: [], t: 0, cd: 2.2, move: null, mt: 0, mv: {}, phase: 1, intro: 1.6, cx: x, cz: z, trail: [], darkT: 0, glaiveOut: false, last: '' };
-  if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i }));
+  if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i, variant: i }));
   if (def.id === 'wyrm') for (let i = 0; i < WYRM_SEGMENTS; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'wyrm', linkTo: m, maxHp: 1, hp: 1, radius: 1.15 * SCALE, height: 2.3 * SCALE, x, y, z, segIndex: i }));
   m.headIndex = 0;
   return b;
@@ -181,6 +183,17 @@ const MOVES = {
     m.x = lerp(mv.sx, mv.tx, k); m.z = lerp(mv.sz, mv.tz, k); m.y = lerp(mv.sy, mv.ty, k) + Math.sin(k * Math.PI) * 9;
     if (k >= 1 && !mv.landed) { mv.landed = 1; if (b.phase === 2) addShock(h, m.x, m.y, m.z, 18, 11, m.dmg * 0.7); }
     return b.mt > 1.9;
+  },
+  // Iron Stalker: the tail whips over its head and spears the ground along a line toward you (phase 2: a fan of three)
+  tailSting(b, ctx, dt, h) {
+    const { m } = b, mv = b.mv, P = ctx.player;
+    if (!mv.set) {
+      mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z); m.yaw = a;
+      const fan = b.phase === 2 ? [-0.32, 0, 0.32] : [0];
+      for (const d of fan) lane(ctx, h, m.x + Math.sin(a + d) * 2, m.y, m.z + Math.cos(a + d) * 2, a + d, 15, 1.6, 0.72, m.dmg * 1.25, 0xff5a2a);
+    }
+    if (b.mt > 0.75 && !mv.hit) { mv.hit = 1; const a = m.yaw, x = m.x + Math.sin(a) * 6, z = m.z + Math.cos(a) * 6; ctx.fx?.blast(x, m.y, z, 2.4, 0xff6a30); }
+    return b.mt > 1.5;
   },
   brood(b, ctx) {
     if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'ghoul', b.m.x, b.m.z, b.phase === 2 ? 7 : 5, 4); ctx.fx?.blast(b.m.x, b.m.y, b.m.z, 4, 0x7dff8a); }

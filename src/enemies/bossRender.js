@@ -28,7 +28,8 @@ export function makeBossRender(scene) {
 
   function get(id) {
     if (!cache[id]) {
-      const r = buildBoss(id); const e = { ...r, extra: [] };
+      let r; try { r = buildBoss(id); } catch { r = { group: new THREE.Group(), parts: {} }; }   // skinned-only bosses (stalker)
+      const e = { ...r, extra: [] };
       if (id === 'wyrm') for (let i = 0; i < SEGS; i++) { const g = buildWyrmSegment(); g.visible = false; scene.add(g); e.extra.push(g); }
       r.group.visible = false; scene.add(r.group); cache[id] = e;
     }
