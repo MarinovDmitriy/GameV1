@@ -20,9 +20,23 @@ export const BOSS_MESH_B = {
 };
 
 // ---------------------------------------------------------------- materials
-function rimMat(params, rgb, power, strength, key) {
+function rimMat(params, rgb, power, strength, key, grime = 0) {
   const m = new THREE.MeshStandardMaterial(params);
   m.onBeforeCompile = (sh) => {
+    if (grime) {   // aged bone: world-space value noise darkens pits and seams, so flat facets stop reading as plastic
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWP;
+float gh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(gh(i), gh(i+vec3(1,0,0)), f.x), mix(gh(i+vec3(0,1,0)), gh(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(gh(i+vec3(0,0,1)), gh(i+vec3(1,0,1)), f.x), mix(gh(i+vec3(0,1,1)), gh(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  float gq = gn(vWP * 1.7) * 0.6 + gn(vWP * 5.3) * 0.3 + gn(vWP * 13.0) * 0.1;
+  diffuseColor.rgb *= mix(1.0, 0.45 + 0.7 * gq, ${grime.toFixed(2)});
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.75, 0.55, 0.45), smoothstep(0.62, 0.8, gn(vWP * 2.9 + 7.0)) * ${grime.toFixed(2)});`);
+    }
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
       `float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), ${power.toFixed(2)});\n` +
       ` outgoingLight += vec3(${rgb.map((v) => v.toFixed(3)).join(',')}) * rim * ${strength.toFixed(2)} + diffuseColor.rgb * 0.08;\n#include <opaque_fragment>`);
@@ -34,7 +48,7 @@ let MATS = null;
 export function bossMaterialsB() {
   if (MATS) return MATS;
   MATS = {
-    body: rimMat({ vertexColors: true, flatShading: true, roughness: 0.8, metalness: 0.08 }, [0.62, 0.52, 0.85], 2.2, 1.1, 'bossB-body'),
+    body: rimMat({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0.05 }, [0.8, 0.42, 0.22], 2.6, 0.6, 'bossB-body2', 1),
     dark: rimMat({ vertexColors: true, flatShading: true, roughness: 0.45, metalness: 0.6 }, [0.38, 0.6, 1.0], 6.0, 1.0, 'bossB-dark'),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     add: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
@@ -189,7 +203,7 @@ function buildChoir() {
 }
 
 // ================================================================ 7. OSSUARY WYRM
-const WY = { BONE: 0xdcd0b8, BONE2: 0xa3957f, BONE3: 0x6b6052, DARK: 0x0e0a12, EYE: 0xb866ff };
+const WY = { BONE: 0xa89878, BONE2: 0x7a6a54, BONE3: 0x463c30, DARK: 0x0e0a0a, EYE: 0xff3a1e };   // aged ossuary bone, ember eyes
 function buildWyrm() {
   const { BONE, BONE2, BONE3, DARK, EYE } = WY, OY = -0.75;
   const group = new THREE.Group();
