@@ -114,11 +114,16 @@ check(maxCalls <= 120, `draw calls ${maxCalls} > 120 (world + viewmodel, whole f
 const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 
 // Real mouse clicks on menus (KB+M player): title -> Settings -> change value -> Back -> Begin
+await page.close();   // free the GPU (SwiftShader): the first page keeps rendering the arena and starves this one
 const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
 await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForFunction(() => window.__SAYO?.fsm, null, { timeout: 60000 }); await mp.waitForTimeout(1500);
-const clickItem = async (menu, text) => { const loc = mp.locator(`#menu-${menu} .item`, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
-await mp.mouse.click(640, 600); await mp.waitForTimeout(1200);                 // "press any button" (the title menu re-renders once after it)
+const clickItem = async (menu, text) => { let b = null; for (let k = 0; k < 8 && !b; k++) { try { const loc = mp.locator(`#menu-${menu} .item`, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded({ timeout: 2000 }); b = await loc.boundingBox(); } catch { await mp.waitForTimeout(300); } } if (!b) throw new Error(`menu ${menu}: errs=${mErr.slice(0, 3).join(" / ")} no item ${text}; state=${await mp.evaluate(() => window.__SAYO.fsm.state)} items=${await mp.evaluate((m) => document.querySelector('#menu-' + m)?.innerText, menu)}`); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
+for (let k = 0; k < 12 && (await mp.locator('#menu-title .item').count()) < 2; k++) { await mp.mouse.click(640, 600); await mp.waitForTimeout(800); }   // "press any button" (retry: the first click can land before input is live)
+// wait until the title menu stops re-rendering (asset parse callbacks can rebuild it a few times after the first input)
+await mp.evaluate(() => new Promise((res) => { let last = performance.now(); const el = document.querySelector('#menu-title');
+  const mo = new MutationObserver(() => { last = performance.now(); }); mo.observe(el, { childList: true, subtree: true });
+  const t0 = performance.now(); const iv = setInterval(() => { if (performance.now() - last > 1200 || performance.now() - t0 > 20000) { clearInterval(iv); mo.disconnect(); res(); } }, 100); }));
 await clickItem('title', 'Settings');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'settings', 'mouse: settings did not open');
 const fov0 = await mp.evaluate(() => window.__SAYO.camera.fov);
