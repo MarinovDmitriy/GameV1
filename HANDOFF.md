@@ -1,53 +1,84 @@
-# LAST BELL — HANDOFF для нового чата (v0.10.0 → план v0.11, 2026-12-19)
+# LAST BELL — HANDOFF (v0.14.0 «reliquary», 2026-12-20)
 
-> Читай этот файл ПЕРВЫМ. Потом при необходимости: DESIGN.md (дизайн-док, числа), PLAN.md (этапы), TODO.md (старые заметки), tests/CHECKLIST.md.
-> Источник правды для чисел — `src/data/*.js`. DESIGN.md местами старее кода.
+> **Новый чат: читай этот файл первым и целиком.** Дальше по надобности: `ASSETS.md` (что из ассетов куда), DESIGN.md (старый дизайн-док), `src/data/*.js` — источник правды для чисел.
+> Live: **https://marinovdmitriy.github.io/GameV1/** · репо `MarinovDmitriy/GameV1`, ветка **`claude/sayo-dev`**.
 
-## 0. Кто, что, как общаться
-- Пользователь русскоязычный. Стиль: на «ты», без воды, с юмором/сарказмом, любит логику. Матерится — норм.
-- Игра для него и его девушки. «Пиздить» механики из Risk of Rain 2 можно и нужно.
-- Он просит: **не спрашивать подтверждений — делать, тестировать «от лица игрока», пушить и кидать ссылку.**
-- Токены у него кончаются быстро → экономить: минимум скринов (только ключевые кадры), необязательные тесты не гонять
-  (достаточно `npm run build` + `npm test`; smoke/softlock/coop — только когда трогал соответствующее).
-- Агенты (сабагенты) разрешены — «ты некромант, призывай». Но они жрут токены; давать им чёткие ТЗ и «build+test only, 2-3 скрина».
-- Ответы пользователю — на русском. Всё в игре — на английском.
+## 0. Кто и как общаться
+- Пользователь русскоязычный, на «ты», без воды, юмор/сарказм/мат — норм, любит логику. Игра для него и его девушки (кооп). Механики Risk of Rain 2 «пиздить» можно и нужно.
+- **Рабочий стиль (важно, он это повторял много раз):**
+  - Не спрашивать подтверждений. Брать БОЛЬШОЙ кусок за один заход, разбить на пункты, делать подряд, тестировать по ходу самому (скрины/цифры — смотреть, а не надеяться), чинить, и **пушить один раз в конце** с отчётом + чек-листом «на что посмотреть».
+  - Не гонять его в чат 10 раз — каждое сообщение = прокрутка всей истории = токены.
+  - После пуша напоминать **Ctrl+F5**.
+  - Ответы — на русском, всё в игре — на английском.
+- Он сам кидает ассеты (модели/анимации) в GitHub Releases и ждёт, что ты их разберёшь и используешь по максимуму.
 
-## 1. Жёсткие правила (не нарушать)
-- Гравировки **VICTORIA** (автомат) и **SAYONARA** (парные револьверы) — НИКОГДА не убирать. Сейчас это объёмные золотые 3D-буквы в Blender-моделях.
+## 1. Жёсткие правила (НЕ нарушать)
+- Гравировки **VICTORIA** (автомат) и **SAYONARA** (парные револьверы) — никогда не убирать (золотые 3D-буквы в Blender-моделях).
 - Никакой вибрации геймпада и никакого звука/аудио.
 - Кулдауны не ниже 30% от базы (`PLAYER.cdFloor = 0.30`).
-- Бесконечные патроны, без перезарядки. Всё оружие — хитскан (ray/cone/pellets/chain), никакой баллистики.
-- Стиль: дарк-фэнтези/готика, оружие — «нуар» (чёрный лак, хром, золото, багровый), **без грязи и ржавчины**.
+- Бесконечные патроны, без перезарядки. Всё оружие — хитскан.
+- Стиль: **кровавый нуар + реалистичное дарк-фэнтези, золото акцентом.** Без грязи/ржавчины, без мультяшности, без RoR2-минимализма/неоновых квадратиков, без сай-фая и современной военки.
+- Магам (acolyte) резать только спавнрейт, не урон.
 - Не класть приватные данные пользователя (email) во внешние запросы.
-- Не делать рекреацию чужой игры 1:1 (механики RoR2 брать можно, названия/арт — свои).
+- Не делать рекреацию чужой игры 1:1; чужие IP (Halo, Overwatch, DOOM и т.п.) — только референс.
+- Лицензии ассетов пользователю пофиг (Sketchfab free). Титры: «спасибо всем хорошим людям» (`src/ui/credits.js`).
+- **Анимации:** клипы из больших паков можно давать мобам, у которых своих нет, но разным типам — разные источники (разные герои Paragon и т.п.), чтобы не было копирки. Анимации сильно не урезать (проц не грузят).
+- **Дизайн:** не просто «скопировал модель и покрасил». У каждого моба/босса должны быть СВОИ детали/изюминка (см. план, п. 3). Раньше процедурные модели были оригинальнее — планка такая.
 
-## 2. Репо, сборка, деплой
-- Репо: `MarinovDmitriy/gamev1` (GitHub), рабочая ветка **`claude/sayo-dev`**. Pages: **https://marinovdmitriy.github.io/GameV1/** (раздаётся `docs/index.html` из ветки).
-- Локально: `/home/user/gamev1`. Если в новом чате репо нет — `add_repo` MarinovDmitriy/gamev1, clone, checkout `claude/sayo-dev`.
-- Стек: Three.js r187 (npm), esbuild → **один файл** `docs/index.html` (~5.5 MB; build.mjs инлайнит .glb base64 и png/jpg/webp как dataurl).
-- Скрипты: `npm run build` | `npm test` (node --test, 73 теста) | `npm run smoke` | `npm run softlock` (18 сценариев) | `npm run coop` (порт 9123; если EADDRINUSE — убить старый `tests/coop.mjs`) | `npm run check` = всё.
-- Playwright глобальный: `NODE_PATH=$(npm root -g)`; Chromium args для SwiftShader: `['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']`. Софт-рендер медленный (~300 мс/кадр) → маленькие вьюпорты (400x225/640x300).
-- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.12.0 — horde'`), показывается на титуле. После пуша просить Ctrl+F5.
-- Коммиты: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры Co-Authored-By/Claude-Session из системного напоминания. Пуш: `git push origin claude/sayo-dev`.
-- **Урок по git:** НЕ делать `git stash`, пока работают агенты. Чтобы залить закоммиченное при грязном дереве: `git worktree add --detach <scratch>/wt HEAD`, симлинк node_modules, build, commit, `git push origin HEAD:claude/sayo-dev`, потом в основном дереве `git reset -q <commit>` (mixed).
-- Blender 5.3 как Python-модуль в venv (scratchpad `bvenv`, в новом контейнере его НЕТ — переустановить: `pip install bpy` в venv на Python 3.13). Пайплайн: `BLENDER_PY=<venv python> node tools/blender/build.mjs` → `src/assets/weapons/*.glb` + webp (gltfpack через npx, sharp). Сгенерённые файлы коммитятся.
-- Сеть окружения «GameV1» разрешает polyhaven/ambientcg/quaternius/poly.pizza (CC0 текстуры/ассеты).
+## 2. Репо, сборка, тесты, деплой
+- Локально `/home/user/GameV1`. Если в новом контейнере нет: `add_repo` MarinovDmitriy/GameV1 (access push), `git clone -b claude/sayo-dev https://github.com/MarinovDmitriy/GameV1.git`.
+- Стек: Three.js r187, esbuild (`build.mjs`). `docs/index.html` (~1.3 МБ) + ассеты отдельными файлами `docs/assets/*-[hash]` (file-loader: glb, webp, png, jpg, woff2). Прелоадер в `index.template.html` (#boot, прогресс, `window.__ASSET_BLOB`), бандл обёрнут в `window.__BOOT`, service worker кэширует. Доступ к ассету в коде: `assetUrl(import)` / `assetBuffer()` из `src/core/assets.js`. Pages раздаёт `docs/` из ветки — **собранный docs коммитится**.
+- Команды: `npm run build` · `npm test` (72 юнит-теста) · `npm run smoke` · `npm run softlock` (18 сценариев) · `npm run coop` (порт 9123; при EADDRINUSE убить старый `tests/coop.mjs`) · `node tools/stress.mjs` (400 мобов, считает draw calls/трис) · `npm run check` = всё.
+- Playwright глобальный (`NODE_PATH=$(npm root -g)`), Chromium SwiftShader args: `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --allow-file-access-from-files`. Скрипты запускать ИЗ папки репо. Софт-рендер медленный → маленькие вьюпорты. Тест-хуки: `window.__SAYO` (startRun, setGod, spawnMob, input, director, arena, portal, run, player, combat…).
+- Версия: `const VERSION` в `src/main.js` (сейчас `'0.14.0 — reliquary'`), видна на титуле. `package.json` version не синхронизирован (пофиг).
+- Коммит: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры `Co-Authored-By:` / `Claude-Session:` из системного напоминания. Пуш: `git push origin claude/sayo-dev` (ретраи при сетевых ошибках).
+- `gh`: GraphQL закрыт → только REST. Релизы: `gh api repos/MarinovDmitriy/GameV1/releases`; скачать ассет: `gh api -H "Accept: application/octet-stream" repos/MarinovDmitriy/GameV1/releases/assets/<id> > file`.
+- Не делать `git stash`, пока работают агенты.
 
-## 3. Карта кода (src/)
+## 2b. Карта кода (src/)
 - `main.js` — склейка всего: FSM, run, локации, портал, колокол, комбо-счётчик, combatCtx/combatFx, кооп-хуки, `window.__SAYO` (тест-хуки: startRun, setGod, spawnMob, input, director, arena, portal, enterPortal, run, player, combat).
-- `core/` — loop (fixed 60 Hz; `dt` реальное, `wdt` мировое — Сандевистан/хитстоп), fsm, pool, rng, events.
+- `core/` — assets.js (assetUrl/assetBuffer), gfx.js (пресеты графики), loop (fixed 60 Hz; `dt` реальное, `wdt` мировое — Сандевистан/хитстоп), fsm, pool, rng, events.
 - `input/input.js` + `stick.js` — геймпад (основной) + KB/M; режим `st.mode` 'pad'/'kbm' переключается в настройках.
 - `player/` — controller.js (движение, прыжок, дэш), camera.js, skills.js.
 - `combat/` — combat.js (стрельба/клинки/урон/IMPLEMENTED_CARDS), viewmodels.js (процедурные модели пушек), viewmodelLayer.js (слой вьюмодели, анимации), vmGlb.js (Blender GLB Victoria/SAYONARA, материалы), `melee/` (anim.js — кейфрейм-анимации клинков, models.js+geo.js — модели 7 клинков, worldFx.js — эффекты попаданий + хитстоп, healFx.js — вампиризм-искры), fx.js, aimAssist.js, skills.js.
 - `data/` — balance.js, cards.js, weapons.js, enemies.js, bosses.js (ЧИСЛА ТУТ).
-- `enemies/` — director.js (спавн, орда), mobs.js (AI), meshes.js+mobRender.js (GPU-скиннинг, инстансинг), affixes.js, elites.js, hazards.js, boss*.js (10 боссов).
+- `enemies/` — director.js (спавн, орда), mobs.js (AI), skinnedMobs.js (модели мобов/боссов, см. п.4), meshes.js (хитбоксы голов MOB_MESH, процедурный фолбэк), mobRender.js/bossRender (старые процедурные боссы), affixes.js, elites.js, hazards.js, boss*.js (10 боссов).
 - `progression/` — run.js (статы, hurt/heal), cards.js (оффер карт), xp.js, orbs.js, relics.js, reliquary.js (сундук 777), difficulty.js, history.js.
 - `world/` — locations.js + `loc/*` (4 локации), arena.js, collision.js, lighting.js, pbr.js, bell.js (Колокол), portal.js, shrines.js, reliquary3d.js.
-- `ui/` — hud.js (Cyberpunk-стиль слева сверху, док слотов+скиллов), cardsUi.js, menus.js, inventoryUi.js, spinUi.js, crosshair.js.
+- `ui/` — hud.js + hudArt.js + fonts.js (HUD v3), credits.js, cardsUi.js, menus.js, inventoryUi.js, spinUi.js, crosshair.js.
 - `net/` — кооп PeerJS (host-authoritative): net.js, coop.js, snapshot.js, avatar.js.
 - tests/unit/*.test.js, tests/{smoke,softlock,coop,play}.mjs; tools/shot-*.mjs — скриншот-скрипты, tools/sim.py — симуляция экономики.
 
-## 4. Управление
+## 3. Ассет-пайплайн (Blender)
+- **В новом контейнере ничего из scratchpad нет.** Поставить заново:
+  - Blender как модуль: `python3.13 -m venv bvenv && bvenv/bin/pip install bpy` (Blender 5.x). Запуск: `bvenv/bin/python -I script.py -- args`.
+  - RAR: `apt-get install -y unar`. Blender 5 не читает .dae. Рендер превью только Cycles CPU (нет EGL), 12 сэмплов, 320 px.
+- Скрипты в репо (`tools/blender/`):
+  - `build.mjs` — оружие (Victoria/SAYONARA и др.) → `src/assets/weapons/*.glb`.
+  - `build_mob.py` — FBX + клипы → децимация (~5k трис) → GLB (мутант-пайплайн, клипы Paragon в NLA).
+  - `build_glb_mob.py` — Bento/прочие: weld швов → decimate → join в один multi-material меш, WebP 1K/512, клипы → NLA, + `_lod.glb`. **Грабля:** у action бывает несколько slots (у ведьмы первый — посох) → берётся слот `'OB'+armature.name`.
+  - `rebuild_mutant.sh`, `rebuild_bento.sh` — точные команды пересборки mutant/knight/witch (какие клипы под какими именами).
+- Paragon (анимации под UE5 Manny) — архив `paragonanimationsretargetedtomanny.zip` из assets-2..5. Мутант имеет скелет Manny → клипы встают без ретаргета. **Не брать:** смерти Khaimera (сальто в воздухе), minionsManny (обрываются посреди падения под ragdoll). Брать смерти, которые заканчиваются лёжа (gideon, Kallari, Belica, Drongo, Dekker…). Клипы с root motion — заменять на in-place (иначе «телепорты»); при бейке горизонтальный root всё равно гасится.
+- Готовые мобы в `src/assets/mobs/`: `mutant.glb` (+_lod), `knight.glb`, `witch.glb`, `goblin.glb`, `ghost.glb`, `queen.glb` (Blight Queen), `reaper.glb` (крылатый жнец, только idle) и т.д. — см. `ls src/assets/mobs`.
+
+## 4. Рендер мобов/боссов — `src/enemies/skinnedMobs.js`
+- Инстансинг + GPU-скиннинг: все клипы запекаются @30 fps в RGBA float DataTexture, вершинный шейдер скинит через texelFetch, кроссфейд двух клипов, dissolve/burn при смерти, rim, hit flash, tint, процедурные неоновые узоры.
+- Общий program key `skinned-mob-v1` (один шейдер на всех; цвета — uniforms, иначе 60 компиляций и фризы).
+- Атрибут `restPos` (bind-pose, нормализованное пространство) — для узоров (у FBX-ригов было расхождение юнитов ×100).
+- Узоры: GLSL `markings(pat,…)`, `cfg.pat` 1–10 (вены, трещины, шевроны, руны, филигрань…), `cfg.veinC` цвет. Таблица по типам — в конфиге `SKINNED` / `SKINNED_BOSS` в файле.
+- Атака: windup стартует так, чтобы кадр удара совпал с уроном в симуляции, хвост доигрывается (`S.tail`). Скорость анимации из смещения позиции (боссы двигаются позицией), rate 0.6–1.5.
+- LOD: дальние мобы → `_lod.glb`. Бюджет: 400 мобов ≈ 147 draw calls / 1.55M трис.
+- Маппинг мобов: ghoul=мутант+Khaimera; juggernaut=мутант+Grux (`j_*`); champion=мутант+Crunch (`c_*`); bloater=мутант+Riktor (`b_*`, раздувается, взрыв `fx.explode`); imp=Bento Goblin (бес, +15%); shieldbearer=Bento Knight (щита НЕТ — блок клинком); warden=Knight (`w_run` in-place); acolyte/priest=Bento Witch; wraith=DOE ghost (2 клипа, смерти нет → распыл).
+- Боссы: Penitent=мутант 10 м (+Greystone), Unlit King=мутант (+Countess), Bellwarden=Knight, Bishop/Verdigris=Witch, Carrion Matriarch=queen.glb, Herald=reaper.glb (только idle). Mother of Moths, The Choir, Ossuary Wyrm — ещё старые процедурные (`bossRender`).
+- Игрока выталкивает из больших тел: `BODY_R` в `main.js` (после updatePlayer), матриарх держит дистанцию `keep [3.6,5]` (bossAI.js).
+
+## 5. HUD — `src/ui/hud.js` + `hudArt.js` + `fonts.js`
+- Шрифты Cinzel/Cormorant (woff2 в `src/assets/fonts`, FontFace API). **Грабля Chromium:** `background-clip:text` + `filter` = тусклое золото → сплошной цвет + text-shadow.
+- Элементы: рунический сигил уровня (вращающееся латинское кольцо, золотая дуга XP, пульсирующее ядро) · HP-колба с кровью (волна, пузыри, пульс ускоряется при низком HP, `.low` <30%) · счётчик убийств сверху по центру с черепом · часы + 9 свечей сложности · док: плашки оружия (свой SVG-силуэт на каждый из 18 id, камни тира) и круглые печати навыков (откат по кругу) · босс-бар со шпилями · баннеры · леттербокс `hud.cinema(secs)` для интро босса.
+- Пользователь одобрил направление v3 после жёсткой критики v2 («0 души»). Референсы `ref/hud/*.jpg` — только палитра, не копировать.
+- Интро босса (main.js): cinema 2.8 с, `rig.shake`, мелочь в 18 м дохнет по очереди (хост; толстяки не взрываются).
+
+## 6. Управление
 | Действие | DualSense | KB+M |
 |---|---|---|
 | Движение / обзор | LS / RS | WASD / мышь |
@@ -64,7 +95,7 @@
 - Deadzone радиальная 0.13, кривая обзора 2.0, aim assist мягкий (pull в конусе, без замедления).
 - Меню: D-pad/LS, подтверждение ✕ с защитой от удержания 250 мс. Стрелки значений в меню кликабельны мышью.
 
-## 5. Ключевые механики и числа
+## 7. Ключевые механики и числа
 ### Игрок (`PLAYER`)
 - HP 100, скорость 7.5, прыжок 7.2, гравитация 22.
 - Дэш: 12 м за 0.2 с, **КД 3 с**, i-frames 0.22, FOV-кик. Направление: по стику движения (горизонтально); без ввода — по камере с учётом pitch (дэш в небо). На земле вниз не уходит. Заряды дэша — карта Phantom.
@@ -80,7 +111,7 @@
 - Маги (acolyte): макс 8 живых (лишние → гули), одновременно стреляют ≤3, прицел фиксируется за 0.55 с до луча, вес спавна 21. **Пользователь: магам резать только спавнрейт**, не урон.
 ### Мобы (`MOBS`: hp/dmg/вес/стоимость)
 ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · bloater 110/22/6/14 (взрыв, бьёт и своих) · juggernaut 400/20/12/40 · wraith 70/14/6/18 (летает, пикирует) · shieldbearer 300/16/6/30 (спереди проходит 10% урона) · warden 1500/30/5/200 · priest 110/16/4/26 (колбы, замедляющие лужи) · champion 150/16/только элита.
-- Спавн-вариации: масштаб 0.85–1.2, цвет акцентов, 1–2 обвеса. Смерть: фриз + вспышка/дымка.
+- Спавн-вариации: масштаб 0.85–1.2, цветовые варианты (variants). Смерть: на земле — клип смерти + проваливание/тление; в воздухе — кровавый распыл (0.4 с).
 ### Колокол и боссы (`BELL`)
 - Колокол появляется через 300 с (потом каждые 270), удержание 60 с (автозвон через 300 с), кредиты ×2 во время удержания. HP босса = 2100 × 6^(…) (см. bossHpBase/bossHpMul).
 - 10 боссов: The Hollow Bishop, Carrion Matriarch, The Iron Penitent, The Bellwarden, Mother of Moths, The Choir, Ossuary Wyrm, Lady Verdigris, The Unlit King (тьма), Herald of the Last Bell. Порядок цикличен, bell.bossIndex сохраняется между локациями.
@@ -90,7 +121,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - 2-й босс на локации (`PORTAL.grandAt 2`) = GRAND (HP ×2, аффикс T2) → через 1.6 с открывается портал-вихрь; □/F — переход (fade, сброс мобов/орбов/сундуков, цикл по 4 картам). В коопе хост шлёт 'loc'.
 ### Лут
 - Сундук (Reliquary 777): случайный ~раз в 5–6 мин (`CHEST.X 5200, cPer 0.4`), элита 1%, pity 480 с без сундука → следующий килл гарантированно дропает.
-- Рулетка тиров оружия: обычный сундук T1 55 / T2 30 / T3 12 / T4 3; боссовый 20/40/30/10. T3 с 1-й стадии, T4 с 3-й.
+- Рулетка тиров оружия: обычный сундук T1 45 / T2 32 / T3 17 / T4 6; боссовый 15/35/35/15; сначала оружие, без дублей, реликвия вместо оружия 10%. T3 с 1-й стадии, T4 с 3-й.
 - Реликвии (L2/G), святилища (shrines.js).
 ### Карты (level-up, `src/data/cards.js`)
 - Редкости: White 62 / Blue 27 / Purple 9 / Gold 2; босс-награда Purple 80 / Gold 20; шанс Cursed-карты в оффере 4%. Карты стакаются.
@@ -101,7 +132,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - **Убраны из пула по просьбе:** moss (стой — хил), whip (мувспид вне боя) — список в combat.js ~стр. 478. Карты нужно реализовать в IMPLEMENTED_CARDS (combat.js), иначе они не выпадают.
 - «Обойма» (chamber/magPct) = рампа урона: каждый выстрел подряд в магазине +2% (`MAG_RAMP`), перезарядка косметическая.
 
-## 6. Оружие (`src/data/weapons.js`, TIER_POOL)
+## 8. Оружие (`src/data/weapons.js`, TIER_POOL)
 Слот 1 — только револьверы; слот 2 — клинки; слот 3 — тяжёлое. Старт: SaYo + Katana.
 | id | имя | слот | тир | тип | dmg | rate |
 |---|---|---|---|---|---|---|
@@ -112,7 +143,6 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 | maul | Gravemaul | 2 | 1 | melee | 95 | 1.15 |
 | twinkatana | Gemini Edge | 2 | 2 | melee dual | 52 | 4 |
 | waveblade | Wave Blade | 2 | 2 | melee | 70 | 2.2 |
-| reaper | Soul Reaper | 2 | 3 | melee | 130 | 2 |
 | nocturne | Nocturne | 2 | 4 | melee | 250 | 2 |
 | shotgun | Gravecaller | 3 | 1 | pellets | 14×N | 1.4 |
 | smg | Rattler | 3 | 1 | ray | 12 | 14 |
@@ -125,117 +155,45 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 | victoria | Victoria (гравировка) | 3 | 4 | ray, splash, VERDICT каждый 8-й ×3 | 70 | 10 |
 | organ | Requiem (табличка REQUIEM) | 3 | 4 | ray | 30 | 24 |
 ### Ближний бой (MELEE + melee/*)
-- Тап = удар сразу, буфер 0.22 с → комбо из 3, 3-й — финишер оружия (Katana IAIDO, Wave TIDEBREAK, Maul SUNDER, Reaper HARVEST, Fangs flurry ×5, Gemini X-cut с блинком, Nocturne LAST RITES — разлом 16 м). Окно комбо 1.1 с.
-- Удержание >0.2 с = заряд, полный через 0.4 с → отпуск = heavy (spin 360° или cleave + линия по земле).
+- Тап = удар сразу, буфер 0.22 с → комбо из 3, 3-й — финишер оружия (Katana IAIDO, Wave TIDEBREAK, Maul SUNDER, Fangs flurry ×5, Gemini X-cut (без блинка), Nocturne LAST RITES — разлом 16 м). Окно комбо 1.1 с.
+- Удержание = автоповтор серии обычных ударов (заряженного heavy больше НЕТ, v0.10.1).
 - Удар во время/0.3 с после дэша — режет весь путь ×1.6. Удар в воздухе >1.6 м — plunge (AoE растёт с высотой).
-- Lunge до 4.5 м к цели. Guard: 20% (+карта guard, макс 60%) снижения урона 0.6 с после удара. Мувспид +10% с клинком.
+- Lunge/блинк УДАЛЕНЫ (v0.10.1). Guard: 20% (+карта guard, макс 60%) снижения урона 0.6 с после удара. Мувспид +10% с клинком.
 - Вампиризм: 3% урона, кап 3.5% max HP за удар (+meleeLeech карты). Хитстоп 32–130 мс (в коопе выключен).
 
-## 7. Кооп
+## 8b. Кооп
 - PeerJS P2P, каждый на своём устройстве, из разных мест. Хост авторитарный: снапшоты мобов/орбов, клиент шлёт ввод/попадания. Коды комнат в меню. Тест: `npm run coop` (локальный peer-сервер, порт 9123).
 - Хитстоп и некоторые локальные эффекты в коопе отключены. Wipe = оба упали.
 
-## 8. Что сделано по версиям (кратко)
-0.1–0.6: этапы 1–6 (управление, арена, оружие+777, колокол+10 боссов, полировка, история/сложности/автопауза/динамическое разрешение). 0.7: кооп. 0.8: инвентарь, реликвии, святилища, вьюмодели, анимации мобов, PBR. 0.8.1: фикс инвентаря (D-pad↑), нерф магов, Verdict. 0.9.0: 4 локации+портал, 6 новых мобов, орды, комбо-счётчик, дэш по движению КД 3, механика клинков, сундуки чаще. **0.10.0:** слэшер-анимации клинков, 3 новых клинка, Blender GLB Victoria+SAYONARA (объёмные гравировки, клиркоут, осмотр при первом взятии, дымок, нагрев).
+## 9. История версий (кратко)
+- 0.1–0.10: управление, арена, оружие + сундук 777, колокол + 10 боссов, кооп (0.7), инвентарь/реликвии/святилища (0.8), клинки, Blender-пушки Victoria/SAYONARA.
+- 0.10.1–0.10.2: фиксы стрельбы (крупнее, трассер из дула через NDC, отдача пружиной с капом скорости, подъём −25%), коса/lunge/heavy удалены, HP-бары только у боссов, орбы −30%, сундук «оружие первым без дублей».
+- 0.11.0 «flesh»: ассеты вынесены из HTML, прелоадер + кэш, Graphics-пресеты (`src/core/gfx.js`, Low/Medium/High/Ultra/Custom, автодетект), FPS-счётчик, Credits, первый скин-моб (гуль).
+- 0.11.1 «brutes»: джаггернаут/чемпион, распыл при смерти в воздухе.
+- 0.12.0 «horde»: все обычные мобы — модели, LOD, общий шейдер.
+- 0.13.0 «sovereigns»: боссы-модели, HUD v2, интро босса.
+- 0.14.0 «reliquary»: HUD v3; маги анимированы (фикс слота), танки доигрывают замах, великаны без телепортов, смерти мутантов, взрыв камикадзе, боссы ходят, паук выталкивает, узоры по классам.
 
-## 9. ПЛАН v0.11+ (фидбек пользователя по 0.10.0, 2026-12-19) — ДЕЛАТЬ ЭТО
-Общий вектор: **нуар + реалистичное дарк-фэнтези + кровь, золото как акцент.** НЕ стиль RoR2 (минимализм/неон/квадратики) — ни в оружии, ни в мобах, ни в UI.
-Тестировать в конце этапа (build+test + 2–3 ключевых скрина), не каждый шаг.
+## 10. Открытый фидбек пользователя (не закрыто)
+- **Боссы «ходят истуканом/летают»** — частично починено в 0.14 (ходьба по смещению), но анимаций приёмов у многих мало, Herald только idle. Проверить каждого в игре.
+- **Нет уникальности:** мобы/боссы = перекрашенные одни и те же модели. Нужны свои детали (п. 11.3).
+- «Ты или с 1 пака берёшь всё, или не переносишь анимации с других» → активнее комбинировать клипы из разных паков под каждого (ретаргет на нужный скелет, если надо).
+- Призрак (wraith) — «летает пугало», анимаций мало.
+- Не проверено глазами после 0.14: джаггернаут после приглушения узоров, филигрань рыцаря, узоры на боссах, интро в коопе у второго игрока, HUD на экранах <1280 px.
+- Чек-лист прошлых версий: скольжение ног (беса/щитоносца), мобы почти чёрные под тёмным светом, жрец похож на воительницу, FPS в толпе, тряска интро.
 
-### Ассеты пользователя
-- GitHub Release **`assets-1`** (80 файлов, ~700 МБ, zip с FBX/текстурами и .usdz). `gh release` не работает (GraphQL закрыт) → качать REST:
-  `id=$(gh api repos/MarinovDmitriy/gamev1/releases/tags/assets-1 -q '.assets[]|select(.name=="X")|.id'); gh api -H "Accept: application/octet-stream" repos/MarinovDmitriy/gamev1/releases/assets/$id > X`
-  (если 403 — сначала `add_repo` MarinovDmitriy/gamev1 access:push).
-- Скачаны с Sketchfab как «free downloadable» → считать CC BY: делать титры с авторами (credits).
-- Фанарт по чужим IP (Halo, Overwatch, DOOM Ahzrak, Castlevania Vampire Killer, Lucille, Chicken Gun) — ТОЛЬКО референс, в игру не класть.
-- Есть: fps-arms (FBX + PBR текстуры), много пушек (m4a1, shotgun, thompson, mp40, flintlock, m240b, rotary cannon…), клинки (dark-fantasy-sword, vampire daggers, silver bladed set, vlads-impaler…), мобы-демоны/вампиры, coffin, сундук, skull-lantern, vampire-eye, modular-dungeon, камни.
-- Партии assets-2…5 тоже разобраны (ASSETS.md, «Партия 2»): мутант = скелет Manny ← анимации Paragon; Bento Knight/Witch/Goblin (сотни клипов, 450–530k трис → децимация). Паук iron_stalker битый на источнике — не перезальют. Некоторые модели — референс «чуть изменить дизайн, анимации взять».
-- Шаг 0: ✅ СДЕЛАНО → **ASSETS.md** (таблица «в игру / референс / мусор», кто какое оружие/моб/босс). HUD-референсы пользователя — `ref/hud/*.jpg` (тёмно-багровые панели, готические уголки, золото акцентом).
-- Рендер в контейнере: Workbench/EEVEE не работают (нет EGL) → превью через Cycles CPU (12 сэмплов, 320px). Blender 5 не читает .dae.
-
-### Сборка: загрузчик ресурсов + качество графики (в этап 1)
-- Уйти от «всё base64 в один HTML»: ассеты отдельными файлами в `docs/assets/`, загрузочный экран с прогрессом (кровавый стиль), кэш Cache API/Service Worker (качается один раз, при обновлении — только изменённое). Pages: ≤100 МБ/файл, ~1 ГБ сайт.
-- Настройка **Graphics: Low/Medium/High/Ultra** + Advanced: текстуры (512–1K…2K, качаются только под выбранный уровень, апгрейд докачивается в фоне), render scale, тени, отражения, частицы, пост-обработка, LOD мобов, детали карт. Автоопределение пресета по железу, FPS-счётчик рядом.
-- Бюджет: оружие/руки — до 2K; мобы — жёстко пожаты (их до 260, инстансинг).
-
-### Этап 1 — геймплей/баги/ощущение стрельбы
-**v0.10.1 СДЕЛАНО:** HP-полоса элит убрана; орбы −30%; сундук: оружие первым, без дублей (spin(…, owned)), шансы T1-4 45/32/17/6 и босс 15/35/35/15, реликвия вместо оружия 10%;
-колонны зимней карты (щель 0.6 м); ореолы факелов 1.15 м + туман (были «жёлтые сферы»); Soul Reaper удалён из пула/WEAPONS; lunge/блинк удалены;
-удержание = автоповтор серии (heavy больше не вызывается); поза бега клинка — опущенная стойка в кадре (spec.sprint не используется);
-HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула через NDC (у вьюмодели свой FOV 70); отдача — импульс скорости в пружину ≥0.9 критического демпфирования, джиттер ×0.3.
-**v0.10.2:** баг «пушка улетает вверх» — импульсы копились в скорости пружины (кап был только на смещение) → теперь кап и на скорость; подъём/лифт −25% (RISE 0.75).
-**ОСТАЛОСЬ в этапе 1:** загрузчик ассетов + Graphics-пресеты; экран CREDITS («спасибо всем хорошим людям» — авторы ассетов, пользователь лицензии не сохранил).
-- HP-полоски только у боссов (у мобов/элит убрать; сейчас полоска элиты налезает на HP-цифры игрока).
-- Орбы опыта −30% размер.
-- Сундук 777: приоритет на ОРУЖИЕ (не карты), без дублей уже имеющегося; шанс 777 немного выше.
-- Зимняя карта: у колонн нет частей, висят в воздухе. Жёлтые сферы над огнями на картах — убрать.
-- Мили: удалить Soul Reaper (косу) из игры. Убрать lunge/притягивание к врагу полностью. Убрать заряженную атаку: удержание = автоповтор серии обычных ударов. Баг: при беге меч «улетает» (боб + поза анимации).
-- Огнестрел-ощущение (как Apex): вьюмодел крупнее и ближе (сейчас «игрушка ×0.6»), трассер строго из точки дула, отдача пружиной с возвратом вместо дёрганья.
-- Загрузчик + Graphics-ползунок (см. выше).
-
-
-**v0.11.0 «flesh» — СДЕЛАНО:**
-- Ассеты вынесены из HTML: `build.mjs` (esbuild file-loader → `docs/assets/*-[hash]`, `window.__ASSET_LIST`), прелоадер в `index.template.html` (#boot, XHR с прогрессом → `window.__ASSET_BLOB`), бандл обёрнут в `window.__BOOT`. `src/core/assets.js`: `assetUrl/assetBuffer/tierUrl`. SW `src/sw.template.js` → `docs/sw.js` (ассеты cache-first, страница network-first). Текстуры-тиры `*_q1`/`*_q2` (1K/2K), грузится только нужный.
-- Графика: `src/core/gfx.js` — пресеты Low/Medium/High/Ultra/Custom (pixelCap, renderScale, lights, particles, texQ, aniso, antialias, mobDetail), автодетект по GPU. Меню Settings → Graphics, FPS-счётчик. Титры: `src/ui/credits.js`, пункт Credits на титуле.
-- Первый настоящий моб: гуль = мутант (скелет UE5 Manny) + клипы Paragon (Khaimera). Пайплайн `tools/blender/build_mob.py` (децимация до 5k, клипы в NLA → GLB). Рендер `src/enemies/skinnedMobs.js`: анимации запечены в float-текстуру, InstancedMesh на скин, скиннинг texelFetch в шейдере, кроссфейд, трупы — death-клип + погружение + растворение. `mobRender.update(..., skip)` пропускает типы, которые рисует skinned. Голова гуля в MOB_MESH поднята под прямого мутанта.
-- Тесты: chromium с `--allow-file-access-from-files`; smoke ждёт `loop.fps > 0`.
-- **v0.11.1 «brutes»:** `mutant.glb` теперь один на троих (28 клипов): гуль = Khaimera, джаггернаут = Grux (`j_*`), чемпион = Crunch (`c_*`). Общий бейк на glb (`bakeH`), тип задаёт height/girth (масштаб инстанса), tint, rim, veins (пульсирующие кровавые вены в шейдере). Смерть в воздухе (подброс/отброс) → кровавый «распыл»: поза замирает, тело летит по баллистике и растворяется за 0.42 с + искры/дым крови; смерть на земле — death-клип, труп оседает на пол. Хитбоксы голов juggernaut/champion подогнаны под прямую модель.
-- Правило пользователя: анимации из большого пака можно давать мобам без своих, но разные мобы — разные герои Paragon, чтобы не было копирки. Дизайн оригинальных моделей перекрашивать под кроваво-нуарный стиль (без мультяшности: «чтобы гоблины не бегали»).
-- **v0.12.0 «horde»:** все обычные мобы теперь настоящие модели (`src/enemies/skinnedMobs.js`, SKINNED):
-  - мутант (`mutant.glb`, 31 клип): ghoul=Khaimera, juggernaut=Grux `j_*`, champion=Crunch `c_*`, bloater=Riktor `b_*` (girth 1.95, `swell` — раздувается на замахе, всегда лопается);
-  - Bento (`tools/blender/build_glb_mob.py`: weld → decimate → join в один multi-material меш, WebP 1K/512, клипы → NLA, плюс `_lod.glb`): imp=Goblin (сажево-красный бес с венами), shieldbearer=Knight (чернёная латы, клип `block` при `blockT`), warden=Knight ×4.6 (тусклое золото, клипы `w_*`), acolyte=Witch (чёрная, beam_hold), priest=Witch (бордовая, клипы `p_*`, бросок через голову);
-  - wraith=DOE ghost (`ghost.glb`, Stalking/Chasing; `yOff` −0.45; клипа смерти нет → всегда кровавый распыл).
-  - Рендер: glTF-материалы клонируются и красятся по имени (`mats: { Body: { tint, veins, hide } }`), `variants` = цветовые варианты; общий program key `skinned-mob-v1` (тинт/вены — uniforms). LOD: дальние мобы (22 м, Low 13 м, Ultra 34 м) рисуются `_lod.glb` с той же костной текстурой (порядок джойнтов совпадает — проверено). Стресс 400 мобов: 1.55 млн треугольников (без LOD было 3.4).
-  - Головные хитбоксы MOB_MESH подогнаны под прямые модели. Процедурные меши остались только у боссов и как фолбэк до загрузки.
-  - Тест-инструменты в scratchpad (не в репо): studio (пин мобов + свет), gallery. Для Blender-превью: Cycles CPU.
-- Следом: боссы (Iron Penitent=Knight, Carrion Matriarch=Blight Queen, Herald=крылатый жнец, Iron Stalker), HUD этап 2.
-
-### Этап 2 — HUD (расположение то же, вид новый, 2D-кровавый стиль, SVG/CSS)
-- Уровень: 2D-кровавый глаз (одноцветный, без бровей), цифра уровня в зрачке, тёмно-красная с кровавой обводкой.
-- HP — кровавая полоса. Опыт — матово-серая.
-- Панель 3 оружий — мрачная/кровавая. Иконки навыков (Dash, Wave, Sande, реликвия, Bag) — свои кровавые иконки.
-- Счётчик убийств — сверху по центру, кровавый стиль. Серия убийств (MASSACRE ×26) — кровавый с золотом. Таймер/сложность/стадия — в том же стиле.
-
-### Этап 3 — появление босса
-- Остальные мобы исчезают с анимацией смерти (не мгновенно).
-- Мини-катсцена: тряска, камера наезжает на босса, экран жуткий (темнее/краснее, виньетка, искажение), карточка с именем, возврат управления.
-
-### Этап 4 — VFX и дизайн
-- Эффекты попаданий (сейчас «расходящиеся волны», скудно) → брызги крови/искры/вспышки.
-- Карта-миньон: вместо синей тучки — мрачный глаз, случайные варианты (вертикальный зрачок, мутный без радужки, полностью тёмно-кровавый и т.п.).
-- Мобы: убрать неоновые квадраты → цветные линии как вены/трайбл по телу. В идеале — модели из ассетов пользователя.
-
-### Этап 5 — модели огнестрела
-- Глобальная переработка всех пушек: нуар + реалистичное фэнтези, объём, органика, креатив. Референс подачи — Apex (крупно, в руках, руки от fps-arms).
-- Сначала ОДИН прототип (Victoria) → одобрение пользователя → остальные. Без толпы агентов (прошлый раз токены ушли, результат не лучше).
-- Гравировки VICTORIA/SAYONARA сохранить.
-
-### Этап 6 — клинки
-- Новые анимации: разнообразие, плавность, красота (референсы: Dark Messiah, Chivalry, Dying Light). **Без отскока от брони.** Не «тычок палочкой», клинок не улетает из кадра.
-- Скины — реалистичное нуар-фэнтези.
-
-### Этап 7 — карты: рельеф (нормал-карты, геометрия: карнизы, ступени, неровный пол). Зелёную карту (отражения) пользователь хвалит — не сломать.
-### Этап 8 — главное меню и титул в новом стиле.
-
-### Старые хвосты (низкий приоритет)
-- Камера внутри толпы мобов после дэш-удара (near-plane / отталкивание).
-- Направление разреза на теле по чётности комбо; мёртвый путь `kind==='blade'` в viewmodelLayer.js.
-- `package.json` version не синхронизирован.
-
-## v0.13.0 — sovereigns
-- Bosses are skinned models in `SKINNED_BOSS` (skinnedMobs.js): Penitent=mutant+Greystone, Unlit=mutant+Countess, Bellwarden=knight, Bishop=witch, Verdigris=witch, Matriarch=queen.glb (Blight Queen), Herald=reaper.glb (idle only, heaves). Boss move → clip played once on move change. bossRender hides the procedural group when `skinned.hasBoss(id)`. Still procedural: moths, choir, wyrm.
-- HUD stage 2 (hud.js): iron/brass `.frame`, blood-eye level medallion, blood HP bar, kill counter top-centre with skull, SVG skill icons, serif timer + difficulty track, ornate boss bar. Combo streak in main.js restyled blood/gold.
-- Boss arrival cinematic: `hud.cinema(secs)` letterbox (hides HUD except banner), `rig.shake` camera rumble (camera.js), trash within 18 m of the Bell dies staggered (host only; bloaters don't explode).
-- Next: Stalker (mech spider) as an extra boss, moths/choir/wyrm models, VFX stage 4, gun rework stage 5.
-
-## v0.14.0 — reliquary
-- HUD v3 (src/ui/hud.js + hudArt.js + fonts.js): Cinzel/Cormorant shipped as woff2 assets (FontFace API). Runic level sigil (rotating Latin ring, gold XP arc, heartbeat core), blood vial HP (wave edge, bubbles, sheen, pulse speeds up at low HP), kill tally with flourishes, clock + 9 candles (difficulty), weapon plaques with per-weapon SVG silhouettes + tier gems, round skill seals (conic cooldown, ready glint): dash=runner w/ afterimages, wave=bat+blood drop+ripples, sande=half face/half skull, bag=satchel. NOTE: no background-clip:text + filter (Chromium renders it dull) — solid gold + text-shadow.
-- Mobs (partial, user paused this to get HUD first):
-  - build_glb_mob.py picked action slot 0 = the staff, not the skeleton → witch clips were empty. Now picks 'OB'+armature slot. tools/blender/rebuild_bento.sh / rebuild_mutant.sh hold the exact build commands.
-  - Attack clips play at native speed (windup starts late so the impact frame lands on the hit; follow-through plays out as S.tail). Anim rate capped 0.6–1.5. Root horizontal travel removed at bake (world-space, all clips).
-  - Mutant deaths: Khaimera's were in-air flips → gideon/Kallari (ghoul), Grux+Drongo (juggernaut), Crunch+Belica (champion), Dekker (unlit). minionsManny deaths end mid-fall (ragdoll handoff) — don't use.
-  - Warden walk clip had root motion (teleports) → km_walk_forward_inplace, native speed 3.3.
-  - Bosses: speed from position delta (bossAI moves by position) → walk/idle clips now play. Player is shoved out of big bodies (BODY_R in main.js; matriarch keep [3.6,5]).
-  - Bloater: fx.explode (core flash, fireball, blood chunks, double ring, smoke, point light) + shake. Imp +15%.
-  - Skin markings: per-class neon patterns in the shader (cfg.pat 1–10, cfg.veinC), on a bind-pose 'restPos' attribute (FBX rigs had 100× unit mismatch). Rim softened.
-- TODO: bone-attached unique details per boss/mob; Herald/ghost need more clips (Mixamo?); user is sending more animation packs.
+## 11. ПЛАН — что делать дальше (по порядку)
+1. **Разобрать новые ассеты (пользователь прервал «Стой», ничего не скачано):**
+   - `assets-6`: `Zombie+Monster+package.rar` **1.35 ГБ** — пользователь сказал «идеально подойдёт для босса».
+   - `assets-7` (19 файлов): `animation+fbx.1.zip` 24M, `animation+fbx.zip` 5M, `Animation+Idle.rar` 8M, `animation+pack.rar` 29M, `Base+mesh+FBX.zip`, `demon+Base+mesh.fbx`, `Demon.fbx`, `Demon_apose_clean.fbx`, `demow40k+maya.fbx`, `fbx_blend_textures.rar` 189M, `four+hands+monster+real+size.fbx`, `Halloween_Ghost.fbx.zip` 10M, `helish+dog+3dmax.fbx`, `Monster+UE.fbx`, `Monster1_Demo.fbx`, `MonsterUproject.zip` 275M, `Monster_Demo.zip` 192M, `Sword.fbx`, `texture.zip` 136M.
+   - Задача: найти модели/анимации для существующих мобов и боссов (особенно Herald, wraith — Halloween_Ghost?, Moths/Choir/Wyrm, демоны → боссы/элита, адская собака → новый быстрый моб). Лишних мобов с нормальными анимациями — можно добавлять в игру как новые типы (статы в `src/data/enemies.js`, спавн в director). Анимации не урезать. Дописать `ASSETS.md` («Партия 3»).
+   - Качать в scratchpad, каждую распаковку — в свою пустую папку; диска ~50 ГБ.
+2. **Анимации:** у каждого моба/босса полный набор (idle, walk/run, 2–3 атаки, hit, death) из РАЗНЫХ источников. Herald и wraith — в первую очередь. Если клипов нет — Mixamo (пользователь может залить туда модель).
+3. **Уникальные детали на кость** (рога, нимбы, цепи, колокола у Bellwarden, свечи у Bishop, шипы, черепа, клетка, капюшоны): маленькая геометрия, жёстко привязанная к одной кости (`skinIndex`/`skinWeight` = 1 кость), вершины в rest-pose пространстве (`inverse(norm·meshWorld)`), отдельные группы материалов (железо/кость/свечение). Каждому типу — своё. Щитоносцу — настоящий щит.
+4. Механический паук (Iron Stalker, 10/14 текстур) — отдельный босс. Модели для Moths/Choir/Wyrm.
+5. **Этап 4 VFX:** брызги крови/искры/вспышки вместо «расходящихся волн»; карта-миньон — глаз вместо синей тучки (варианты: вертикальный зрачок, мутный, тёмно-кровавый).
+6. **Этап 5 огнестрел:** перепил всех пушек (нуар + фэнтези, Apex-подача, руки fps-arms с анимациями из ассетов). Сначала ОДИН прототип Victoria → одобрение → остальные. Гравировки сохранить. Кандидаты моделей — ASSETS.md.
+7. **Этап 6 клинки:** новые анимации (Dark Messiah/Chivalry/Dying Light), без отскока от брони, не «тычок палочкой», клинок в кадре. Скины из ассетов (ASSETS.md).
+8. **Этап 7 карты:** больше 80 м (half=80 сейчас), рельеф (карнизы, ступени, неровный пол), киты из ассетов (церковь с витражами, склеп St Pancras, тронный зал инквизитора, modular-dungeon). Сканы прореживать + простая коллизия. Зелёную карту (отражения) не сломать.
+9. **Этап 8:** главное меню/титул в стиле HUD v3 (Cinzel/Cormorant, кровь+золото).
+- Хвосты: камера внутри толпы после дэш-удара; мёртвый путь `kind==='blade'` в viewmodelLayer.js.
