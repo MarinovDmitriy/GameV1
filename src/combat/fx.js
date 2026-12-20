@@ -26,6 +26,38 @@ export function makeFx(scene) {
     col.set(color); p.r = col.r; p.gg = col.g; p.b = col.b; p.a = opts.a ?? 1;
   }
 
+  // ---------- blood (normal blending: dark droplets must darken, not glow). Droplets fall, flatten and stay a moment.
+  const NB = 700;
+  const bPos = new Float32Array(NB * 3), bSize = new Float32Array(NB), bCol = new Float32Array(NB * 4);
+  const drops = Array.from({ length: NB }, () => ({ life: 0 }));
+  const bgeo = new THREE.BufferGeometry();
+  bgeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3).setUsage(THREE.DynamicDrawUsage));
+  bgeo.setAttribute('size', new THREE.BufferAttribute(bSize, 1).setUsage(THREE.DynamicDrawUsage));
+  bgeo.setAttribute('rgba', new THREE.BufferAttribute(bCol, 4).setUsage(THREE.DynamicDrawUsage));
+  const bloodFS = `varying vec4 vC; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p); if (d > 0.5) discard;
+    float a = smoothstep(0.5, 0.3, d); float hl = smoothstep(0.25, 0.0, length(p + vec2(0.12, 0.14))) * 0.5;
+    gl_FragColor = vec4(vC.rgb * (0.8 + hl), a * vC.a); }`;
+  const bpoints = new THREE.Points(bgeo, new THREE.ShaderMaterial({ vertexShader: particleVS, fragmentShader: bloodFS, transparent: true, depthWrite: false }));
+  bpoints.frustumCulled = false; bpoints.renderOrder = 1; scene.add(bpoints);
+  let bNext = 0;
+  const BLOOD = [0x5a0408, 0x7a0a10, 0x9a1018, 0x420306];
+  function drop(x, y, z, vx, vy, vz, size, life, c) {
+    const p = drops[bNext]; bNext = (bNext + 1) % NB;
+    Object.assign(p, { x, y, z, vx, vy, vz, size, life, max: life, floor: 0, landed: false });
+    col.set(c ?? BLOOD[(Math.random() * BLOOD.length) | 0]); p.r = col.r; p.gg = col.g; p.b = col.b;
+  }
+  /** Blood spray: droplets thrown along (dx, dz) (or all round), gravity, a pool-flat landing. n scales the amount. */
+  function blood(x, y, z, n = 10, dx = 0, dy = 0, dz = 0, speed = 4, floorY = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, s = speed * (0.3 + Math.random() * 0.9);
+      drop(x, y, z, dx * speed + Math.cos(a) * s * 0.6, dy * speed + 1 + Math.random() * s * 0.7, dz * speed + Math.sin(a) * s * 0.6,
+        0.05 + Math.random() * 0.09, 0.9 + Math.random() * 0.9);
+      drops[(bNext + NB - 1) % NB].floor = floorY;
+    }
+    // a short dark mist at the wound (normal blend, soft)
+    for (let i = 0; i < Math.min(4, 1 + (n >> 2)); i++) drop(x, y, z, dx * 1.5 + (Math.random() - 0.5), dy + 0.3 + Math.random() * 0.5, dz * 1.5 + (Math.random() - 0.5), 0.35 + Math.random() * 0.3, 0.35, 0x3a0204);
+  }
+
   // ---------- line segments (tracers, beams, zaps, aim lines)
   const NL = 256;
   const lPos = new Float32Array(NL * 6), lCol = new Float32Array(NL * 6);
@@ -51,13 +83,29 @@ export function makeFx(scene) {
   const ringList = Array.from({ length: NR }, () => ({ life: 0 }));
   let rNext = 0; const telegraphs = [];
   const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  // v0.15: no more expanding wave rings — a "ring" is now a ground burst: white-hot flash at the centre, a fan of sparks
+  // skidding out to the final radius (embers for warm colours, cold sparks for cold ones), a few streak lines along the
+  // ground, and blood droplets when the colour is crimson. The old ring mesh is kept for attack telegraphs only.
   function ring(x, y, z, r, color, life, grow = 1.4) {
-    const o = ringList[rNext]; rNext = (rNext + 1) % NR; col.set(color);
-    Object.assign(o, { x, y, z, r, grow, life, max: life, cr: col.r, cg: col.g, cb: col.b });
+    col.set(color);
+    const R = r * (1 + grow), red = col.r > 0.45 && col.g < 0.3 && col.b < 0.35, n = Math.max(10, Math.min(46, Math.round(R * 5)));
+    const t = Math.max(0.18, Math.min(0.6, life)), v = R / t;
+    emit(x, y + 0.3, z, 0, 0, 0, Math.min(6, R * 0.9), 0xfff0e0, 0.09, { a: 0.7 });
+    emit(x, y + 0.3, z, 0, 0, 0, Math.min(8, R * 1.3), color, 0.18, { a: 0.6, grow: 0.6 });
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283 + Math.random() * 0.3, s = v * (0.75 + Math.random() * 0.5);
+      emit(x, y + 0.35 + Math.random() * 0.3, z, Math.cos(a) * s, 0.4 + Math.random() * 1.6, Math.sin(a) * s, 0.2 + Math.random() * 0.18, i % 4 ? color : 0xfff2d8, t * (0.9 + Math.random() * 0.6), { drag: 1.4, g: -3.5, a: 1 });
+    }
+    const ns = Math.min(10, Math.round(R));
+    for (let i = 0; i < ns; i++) {
+      const a = Math.random() * 6.283, r0 = R * (0.1 + Math.random() * 0.15), r1 = r0 + R * (0.12 + Math.random() * 0.2);
+      line(x + Math.cos(a) * r0, y + 0.06, z + Math.sin(a) * r0, x + Math.cos(a) * r1, y + 0.06, z + Math.sin(a) * r1, color, t * 0.7);
+    }
+    if (red) blood(x, y + 0.4, z, Math.min(30, Math.round(R * 2)), 0, 0.4, 0, Math.min(9, v * 0.5), y);
   }
 
   return {
-    emit, line, ring,
+    emit, line, ring, blood,
     aimLine(ax, ay, az, bx, by, bz, k) { aim.push([ax, ay, az, bx, by, bz, k]); },
     telegraph(x, y, z, r, k) { telegraphs.push([x, y, z, r, k]); },
     sparks(x, y, z, color = 0xffd8a0, n = 5, speed = 5) {
@@ -65,7 +113,7 @@ export function makeFx(scene) {
     },
     puff(x, y, z, h, color = 0x8a7fa8) {        // death: short translucent smoke + a bright flash
       emit(x, y + h * 0.5, z, 0, 0, 0, h * 1.1, 0xfff0e0, 0.09, { a: 0.6 });
-      for (let i = 0; i < 9; i++) emit(x + (Math.random() - 0.5) * 0.6, y + Math.random() * h, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.5, color, 0.35 + Math.random() * 0.2, { grow: 2.2, drag: 3, a: 0.35 });
+      for (let i = 0; i < 4; i++) emit(x + (Math.random() - 0.5) * 0.6, y + Math.random() * h, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.5, color, 0.35 + Math.random() * 0.2, { grow: 2.2, drag: 3, a: 0.35 });
     },
     // bloater detonation: white-hot core, fireball shell, blood chunks, double shockwave, lingering smoke, a light flash
     explode(x, y, z, r) {
@@ -84,7 +132,7 @@ export function makeFx(scene) {
       ring(x, y + 0.05, z, r * 0.3, color, 0.25, r / (r * 0.3) - 1);
       for (let i = 0; i < 10; i++) emit(x, y, z, (Math.random() - 0.5) * r * 3, Math.random() * r, (Math.random() - 0.5) * r * 3, 0.35, color, 0.25, { drag: 5, a: 0.7 });
     },
-    reset() { for (const p of parts) p.life = 0; for (const l of lines) l.life = 0; for (const o of ringList) o.life = 0; aim.length = 0; telegraphs.length = 0; },
+    reset() { for (const p of parts) p.life = 0; for (const d of drops) d.life = 0; for (const l of lines) l.life = 0; for (const o of ringList) o.life = 0; aim.length = 0; telegraphs.length = 0; },
     update(dt) {
       if (boomT > 0) { boomT -= dt; boom.intensity = Math.max(0, boomT / 0.35) ** 2 * 60; }
       // particles
@@ -98,6 +146,23 @@ export function makeFx(scene) {
         pCol.set([p.r, p.gg, p.b, p.a * k], i * 4);
       }
       pg.attributes.position.needsUpdate = pg.attributes.size.needsUpdate = pg.attributes.rgba.needsUpdate = true;
+      // blood droplets: fly, fall, land flat (bigger, darker) and fade
+      let anyB = false;
+      for (let i = 0; i < NB; i++) {
+        const p = drops[i];
+        if (p.life <= 0) { bSize[i] = 0; bCol[i * 4 + 3] = 0; continue; }
+        anyB = true; p.life -= dt;
+        if (!p.landed) {
+          p.vy -= 14 * dt; const dr = Math.max(0, 1 - 1.2 * dt); p.vx *= dr; p.vz *= dr;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+          if (p.y <= p.floor + 0.02 && p.vy < 0) { p.landed = true; p.y = p.floor + 0.02; p.size *= 1.8; p.r *= 0.7; p.gg *= 0.7; p.b *= 0.7; p.life = Math.min(p.life + 1.2, 2.2); p.max = Math.max(p.max, p.life); }
+        }
+        const k = Math.max(0, p.life / p.max);
+        bPos[i * 3] = p.x; bPos[i * 3 + 1] = p.y; bPos[i * 3 + 2] = p.z;
+        bSize[i] = p.size; bCol.set([p.r, p.gg, p.b, Math.min(1, k * 2.5) * 0.95], i * 4);
+      }
+      bpoints.visible = anyB;
+      if (anyB) bgeo.attributes.position.needsUpdate = bgeo.attributes.size.needsUpdate = bgeo.attributes.rgba.needsUpdate = true;
       // lines
       let li = 0;
       const put = (ax, ay, az, bx, by, bz, r, g, b) => { if (li >= NL) return; lPos.set([ax, ay, az, bx, by, bz], li * 6); lCol.set([r, g, b, r, g, b], li * 6); li++; };
@@ -107,10 +172,6 @@ export function makeFx(scene) {
       lg.setDrawRange(0, li * 2); lg.attributes.position.needsUpdate = lg.attributes.color.needsUpdate = true;
       // rings
       let ri = 0;
-      for (const o of ringList) {
-        if (o.life <= 0) continue; o.life -= dt; const k = Math.max(0, o.life / o.max), r = o.r * (1 + o.grow * (1 - k));
-        rings.setMatrixAt(ri, m4.makeScale(r, 1, r).setPosition(o.x, o.y, o.z)); rings.setColorAt(ri, col.setRGB(o.cr * k, o.cg * k, o.cb * k)); ri++;
-      }
       for (const [x, y, z, r, k] of telegraphs) {
         if (ri >= NR) break;
         rings.setMatrixAt(ri, m4.makeScale(r * (0.25 + 0.75 * k), 1, r * (0.25 + 0.75 * k)).setPosition(x, y + 0.06, z)); rings.setColorAt(ri, col.setRGB(0.9, 0.12 + 0.2 * k, 0.1)); ri++;

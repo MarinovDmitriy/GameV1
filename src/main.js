@@ -28,6 +28,7 @@ import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, TURN_KEY } from '.
 import { NET_ERRORS } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
+import { makeEyeAllies } from './combat/eyeAllies.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
@@ -126,7 +127,7 @@ const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
-const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
+const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), eyeAllies = makeEyeAllies(scene), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], aimTarget = null;
@@ -394,7 +395,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = [];
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.newRun(); vm.equip(run.loadout[run.slot]);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
-  skills = makeSkills(); ghosts = []; aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
+  skills = makeSkills(); ghosts = []; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
@@ -452,7 +453,13 @@ const combatFx = {
     player.fovKick = Math.max(player.fovKick, 3);
   },
   slash(hit) { if (hit) hud.hitmarker(false); },
-  damage(m, dmg, crit, dot) { hud.damage(m, dmg, crit); if (!dot) hud.hitmarker(false); },
+  damage(m, dmg, crit, dot) {
+    hud.damage(m, dmg, crit); if (dot) return; hud.hitmarker(false);
+    // v0.15 blood: a spray out of the far side of the body, away from the shooter; amount by damage share, crit = more
+    const e = rig.eye ?? camera.position, dx = m.x - e.x, dz = m.z - e.z, L = Math.hypot(dx, dz) || 1, h = m.height ?? 2;
+    const n = Math.min(14, 3 + Math.round((dmg / Math.max(1, m.maxHp ?? 100)) * 30) + (crit ? 4 : 0));
+    fx.blood(m.x - dx / L * (m.radius ?? 0.5) * 0.6, (m.y ?? 0) + h * (0.45 + Math.random() * 0.25), m.z - dz / L * (m.radius ?? 0.5) * 0.6, n, dx / L * 0.6, 0.25, dz / L * 0.6, 3.2, m.y ?? 0);
+  },
   blast(x, y, z, r, c) { fx.blast(x, y, z, r, c); },
   bolt(ax, ay, az, bx, by, bz, col = 0x9fe0ff) {   // Censer Arc: thick jagged lightning (lines doubled + glow beads)
     const n = Math.max(3, Math.min(9, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 1.4))), J = 0.45;
@@ -856,12 +863,19 @@ function tickGhosts(dt) {
   const base = 30 * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0));
   for (let i = ghosts.length - 1; i >= 0; i--) {
     const g = ghosts[i]; g.t -= dt; g.a += dt * 1.3;
-    if (g.t <= 0) { fx.puff(g.x, g.y - 0.5, g.z, 1, 0x9fe8ff); ghosts.splice(i, 1); continue; }
+    if (g.t <= 0) { fx.blood(g.x, g.y, g.z, 10, 0, 0, 0, 2.5, player.y); fx.puff(g.x, g.y, g.z, 0.6, 0x5a0810); ghosts.splice(i, 1); continue; }
     const tx = player.x + Math.cos(g.a + i) * 2.2, tz = player.z + Math.sin(g.a + i) * 2.2, ty = player.y + 2.4 + Math.sin(g.a * 2) * 0.3;
     g.x += (tx - g.x) * Math.min(1, dt * 3); g.y += (ty - g.y) * Math.min(1, dt * 3); g.z += (tz - g.z) * Math.min(1, dt * 3);
-    fx.emit(g.x, g.y, g.z, 0, 0.3, 0, 0.45, 0x9fe8ff, 0.12, { a: 0.7 });
-    if ((g.cd -= dt) <= 0) { g.cd = 0.8; seeker(combatCtx, { x: g.x, y: g.y - 0.7, z: g.z, height: 1 }, base, 0x9fe8ff); }
+    if (Math.random() < dt * 6) fx.emit(g.x, g.y - 0.2, g.z, 0, -0.4, 0, 0.18, 0x7a0a10, 0.5, { a: 0.5, drag: 1 });   // dripping ichor glow
+    if ((g.scan = (g.scan ?? 0) - dt) <= 0) {   // look at the nearest live mob (what the seeker will pick)
+      g.scan = 0.25; let best = null, bd = 30 * 30;
+      for (const m of mobs.list) { if (!m.active || m.state === 'dead' || m.hidden) continue; const d = (m.x - g.x) ** 2 + (m.z - g.z) ** 2; if (d < bd) { bd = d; best = m; } }
+      if (best) { g.lx = best.x; g.ly = best.y + (best.height ?? 2) * 0.6; g.lz = best.z; } else g.lx = g.ly = g.lz = undefined;
+    }
+    if ((g.cd -= dt) <= 0) { g.cd = 0.8; g.fired = true; seeker(combatCtx, { x: g.x, y: g.y - 0.7, z: g.z, height: 1 }, base, 0xff3a2a); }
   }
+  const e = rig.eye ?? camera.position;
+  eyeAllies.update(ghosts, dt, simTime, { x: e.x, y: e.y, z: e.z });   // idle: the eyes watch you
 }
 function eliteInView() {
   if (aimTarget?.elite && aimTarget.state !== 'dead') return aimTarget;
@@ -1108,4 +1122,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { skinned, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

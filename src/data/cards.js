@@ -68,7 +68,7 @@ export const CARDS = [
   { id: 'burstheart',name: 'Burst Heart',       stat: 'burstHeart', v: v(null, null, null, 1), stack: 'add', fmt: 'Crits Bleed. Bleeding enemies explode on death' },
   { id: 'daggers',  name: 'Funeral Daggers',    stat: 'daggers',  v: v(null, null, null, 3), stack: 'add', fmt: 'Kills launch {n} homing daggers (150%)' },
   { id: 'cannon',   name: 'Cathedral Cannon',   stat: 'hitBlast', v: v(null, null, null, .6), stack: 'add', fmt: 'All hits explode for {p} damage (4m)' },
-  { id: 'mask',     name: 'Wailing Mask',       stat: 'ghostChance', v: v(null, null, null, .07), stack: 'add', fmt: '{p} chance on kill to raise a ghost ally' },
+  { id: 'mask',     name: 'Wailing Mask',       stat: 'ghostChance', v: v(null, null, null, .07), stack: 'add', fmt: '{p} chance on kill to raise a blood-eye that hunts for you' },
   { id: 'catseye',  name: "Black Cat's Eye",    stat: 'luck',     v: v(null, null, null, 1), stack: 'add', capStacks: 2, fmt: 'Luck +1: rarity and chest rolls roll twice, keep best' },
   { id: 'unholy',   name: 'Unholy Frenzy',      stat: 'eliteNoCd', v: v(null, null, null, 8), stack: 'add', fmt: 'Elite kills reset all cooldowns (once per {n}s, faster with stacks)' },
   { id: 'holywater',name: 'Holy Water',         stat: 'healMul',  v: v(null, null, null, 1.0), stack: 'add', fmt: '+{p} all healing' },
