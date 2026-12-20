@@ -72,7 +72,8 @@ for name, act_name in clips:
     tr = ad.nla_tracks.new(); tr.name = name
     st = tr.strips.new(name, int(act.frame_range[0]), act)
     try:
-        if len(act.slots): st.action_slot = act.slots[0]
+        sl = [x for x in act.slots if x.identifier == 'OB' + arm.name] or list(act.slots)
+        if sl: st.action_slot = sl[0]
     except Exception: pass
     print('CLIP', name, act_name, 'frames', tuple(round(x, 1) for x in act.frame_range))
 

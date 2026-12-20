@@ -227,3 +227,15 @@ HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула чере
 - HUD stage 2 (hud.js): iron/brass `.frame`, blood-eye level medallion, blood HP bar, kill counter top-centre with skull, SVG skill icons, serif timer + difficulty track, ornate boss bar. Combo streak in main.js restyled blood/gold.
 - Boss arrival cinematic: `hud.cinema(secs)` letterbox (hides HUD except banner), `rig.shake` camera rumble (camera.js), trash within 18 m of the Bell dies staggered (host only; bloaters don't explode).
 - Next: Stalker (mech spider) as an extra boss, moths/choir/wyrm models, VFX stage 4, gun rework stage 5.
+
+## v0.14.0 — reliquary
+- HUD v3 (src/ui/hud.js + hudArt.js + fonts.js): Cinzel/Cormorant shipped as woff2 assets (FontFace API). Runic level sigil (rotating Latin ring, gold XP arc, heartbeat core), blood vial HP (wave edge, bubbles, sheen, pulse speeds up at low HP), kill tally with flourishes, clock + 9 candles (difficulty), weapon plaques with per-weapon SVG silhouettes + tier gems, round skill seals (conic cooldown, ready glint): dash=runner w/ afterimages, wave=bat+blood drop+ripples, sande=half face/half skull, bag=satchel. NOTE: no background-clip:text + filter (Chromium renders it dull) — solid gold + text-shadow.
+- Mobs (partial, user paused this to get HUD first):
+  - build_glb_mob.py picked action slot 0 = the staff, not the skeleton → witch clips were empty. Now picks 'OB'+armature slot. tools/blender/rebuild_bento.sh / rebuild_mutant.sh hold the exact build commands.
+  - Attack clips play at native speed (windup starts late so the impact frame lands on the hit; follow-through plays out as S.tail). Anim rate capped 0.6–1.5. Root horizontal travel removed at bake (world-space, all clips).
+  - Mutant deaths: Khaimera's were in-air flips → gideon/Kallari (ghoul), Grux+Drongo (juggernaut), Crunch+Belica (champion), Dekker (unlit). minionsManny deaths end mid-fall (ragdoll handoff) — don't use.
+  - Warden walk clip had root motion (teleports) → km_walk_forward_inplace, native speed 3.3.
+  - Bosses: speed from position delta (bossAI moves by position) → walk/idle clips now play. Player is shoved out of big bodies (BODY_R in main.js; matriarch keep [3.6,5]).
+  - Bloater: fx.explode (core flash, fireball, blood chunks, double ring, smoke, point light) + shake. Imp +15%.
+  - Skin markings: per-class neon patterns in the shader (cfg.pat 1–10, cfg.veinC), on a bind-pose 'restPos' attribute (FBX rigs had 100× unit mismatch). Rim softened.
+- TODO: bone-attached unique details per boss/mob; Herald/ghost need more clips (Mixamo?); user is sending more animation packs.

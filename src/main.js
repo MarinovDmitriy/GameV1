@@ -59,7 +59,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.13.0 — sovereigns';
+const VERSION = '0.14.0 — reliquary';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -519,8 +519,8 @@ const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acol
 const COMBO_WINDOW = 2.6, COMBO_TIERS = [[150, 'LAST RITES', '#ff3048'], [100, 'APOCALYPSE', '#ff5a3a'], [50, 'CARNAGE', '#ff8a3a'], [25, 'MASSACRE', '#ffc860'], [10, 'SLAUGHTER', '#e8d9b0']];
 let comboN = 0, comboT = 0, comboTier = 0;
 const comboEl = document.createElement('div');
-comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:italic 800 48px/1 Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 22px rgba(170,0,20,.9);opacity:0;transition:opacity .25s;transform-origin:right center';
-comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:700 13px/1.8 Georgia,serif;letter-spacing:.45em;font-style:normal;font-variant:small-caps;color:#c9a24a;border-top:1px solid #8e0e1c;padding-top:3px"></div>';
+comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:900 52px/1 Cinzel,Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 24px rgba(170,0,20,.95);opacity:0;transition:opacity .25s;transform-origin:right center';
+comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:600 12px/1.9 Cinzel,Georgia,serif;letter-spacing:.42em;color:#c9a24a;border-top:1px solid;border-image:linear-gradient(90deg,transparent,#c79a4e 30%,#8e0e1c) 1;padding-top:4px"></div>';
 ui.appendChild(comboEl);
 const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
 function comboKill() {
@@ -569,6 +569,8 @@ const mobEvents = {
     if (m.affix) onElitHitPlayer(affixes, m, affixCtx);
   },
   beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); if (coop.isHost) coop.send('fx', ['beam', ax, ay, az, bx, by, bz].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  explode(x, y, z, r) { fx.explode(x, y + 1, z, r); const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) { rig.shake = Math.max(rig.shake, 0.55 * (1 - d / (r * 3))); player.fovKick = Math.max(player.fovKick, 4 * (1 - d / (r * 3))); }
+    if (coop.isHost) coop.send('fx', ['boom', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
   slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); if (coop.isHost) coop.send('fx', ['slam', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
 };
 const hazardCtx = {
@@ -729,6 +731,7 @@ const bellCtx = {
   onToll: () => {},
   onClear: (boss) => { bossFallen(boss); if (coop.isHost) { coop.send('clear', 1); coop.sendBell(); } },
 };
+const BODY_R = { matriarch: 3.1, penitent: 2.6, bellwarden: 1.5, unlit: 1.4, verdigris: 1.3 };   // visual body radius, for the shove
 function bossArrives(b) {
   const { x, z } = b.m;
   fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
@@ -879,6 +882,14 @@ function simulate(dt, wdt, inp) {
   stats.movePct = moveBonus(run); stats.dashCharges = run.stats.dashCharges ?? 0; stats.extraJumps = run.stats.extraJumps ?? 0;
   if ((run.noCdT ?? 0) > 0) player.dash.charges = player.dash.max;
   updatePlayer(player, inp, arena.world, dt, stats, dashCooldownMul(run));
+  // bodies are solid: big mobs and bosses shove the player out of their silhouette instead of swallowing the camera
+  if (!coop.localDead) for (const m of mobs.near(player.x, player.z, 5)) {
+    if (!m.active || m.state === 'dead' || m.hidden || m.state === 'spawn') continue;
+    const R = (m.boss ? (BODY_R[m.bossId] ?? m.radius * 1.1) : m.radius >= 0.7 ? m.radius : 0) + 0.35; if (R <= 0.35) continue;
+    const H = m.height ?? 2; if (player.y > m.y + H * 0.8 || player.y + 1.8 < m.y) continue;
+    const dx = player.x - m.x, dz = player.z - m.z, d = Math.hypot(dx, dz);
+    if (d < R) { const k = d > 1e-3 ? (R - d) / d : 0; player.x += d > 1e-3 ? dx * k : R; player.z += dz * k; }
+  }
   movementProcs();
   const dead = coop.localDead;   // co-op: a fallen hunter drifts as a spectator until the boss falls
   if (!dead) passives(run, dt, standing);
@@ -961,7 +972,7 @@ const coop = makeCoop({
   applyScale, sharedKill, clientKill, checkWipe,
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
-  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); },
+  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
   clientClear: () => { const b = bell.boss; bell.boss = null; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
   claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); } },

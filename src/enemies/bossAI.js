@@ -11,7 +11,7 @@ import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazard
 // hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
 export const BOSS_CFG = {
   bishop:     { height: 6.0, radius: 1.5, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs'] },
-  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [0, 3], moves: ['leapSlam', 'brood', 'swipe'] },
+  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe'] },
   penitent:   { height: 8.0, radius: 2.4, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp'] },
   bellwarden: { height: 5.5, radius: 1.4, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe'] },
   moths:      { height: 5.0, radius: 1.8, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },

@@ -1,11 +1,12 @@
-// HUD v2: cyber HP/XP bars, slot bar with magazine ramp, skills, run timer + difficulty bar (RoR-style),
+// HUD v3 "reliquary": runic level sigil + blood vial, kill tally, clock + candles, weapon plaques, skill seals, ornate boss bar,
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { crosshairSvg } from './crosshair.js';
 import { LABELS } from '../data/balance.js';
+import { SERIF, BOOK, loadFonts } from './fonts.js';
+import { DEFS, SIGIL, SKULL, FLOURISH, CANDLE, SKILL, weaponSvg } from './hudArt.js';
 
-const IRON = 'linear-gradient(180deg,#2a2224 0%,#141012 55%,#0b0809 100%)';
 const CSS = `
-#hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:Georgia,'Times New Roman',serif;color:#e9dccb;text-shadow:0 1px 2px #000}
+#hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:${BOOK};color:#eadfce;text-shadow:0 1px 2px #000;--gold:#c79a4e;--blood:#b01020}
 #hud.on{display:block}
 #hud .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0}
 #hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
@@ -13,131 +14,172 @@ const CSS = `
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
-#hud .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(110,0,10,.7));opacity:0;transition:opacity .25s}
-#hud .hurt{position:absolute;inset:0;box-shadow:inset 0 0 140px rgba(150,0,12,.9);opacity:0}
-/* ---- gothic iron frame: dark bevel, thin tarnished-brass rule, notched corners */
-#hud .frame{background:${IRON};border:1px solid #5b4430;box-shadow:inset 0 0 0 1px #000,inset 0 1px 0 rgba(255,220,170,.08),0 2px 8px rgba(0,0,0,.8);
-  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)}
-/* ---- top-left vitals: blood-eye medallion (level in the pupil) + blood HP bar + matte grey XP */
-#hud .hp{position:absolute;left:22px;top:18px;display:flex;align-items:center}
-#hud .hp .lvp{position:relative;width:78px;height:78px;margin-right:-14px;z-index:2;filter:drop-shadow(0 2px 4px #000)}
-#hud .hp .lvp svg{position:absolute;inset:0;width:100%;height:100%}
-#hud .hp .lv{position:absolute;left:0;right:0;top:27px;text-align:center;font:700 20px/1 Georgia,serif;color:#f4e3cf;text-shadow:0 0 6px #ff1a2a,0 1px 0 #000}
-#hud .hp .lvp small{display:none}
-#hud .hp .col{width:min(330px,32vw);display:flex;flex-direction:column;gap:4px;padding:9px 14px 9px 22px}
-#hud .hp .txt{font-size:10px;letter-spacing:.32em;display:flex;justify-content:space-between;color:#c9a27a;font-variant:small-caps}
-#hud .hp .txt b{font-weight:400;color:#b3121f;letter-spacing:.38em}
-#hud .hp .txt .v{color:#e9dccb;letter-spacing:.12em}
-#hud .bar{height:14px;background:linear-gradient(180deg,#120607,#24090c);border:1px solid #000;box-shadow:0 0 0 1px #5b4430,inset 0 2px 4px #000;position:relative;overflow:hidden}
-#hud .bar .f{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#e0303a 0%,#a20f1c 38%,#5c040c 100%);box-shadow:inset 0 1px 0 rgba(255,170,160,.45),0 0 10px rgba(200,10,30,.55)}
-#hud .bar .f:after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 120%,rgba(0,0,0,.35) 0 3px,transparent 4px) 0 0/23px 14px,radial-gradient(circle at 70% -20%,rgba(255,120,120,.18) 0 2px,transparent 3px) 0 0/17px 14px}
-#hud .bar .lag{position:absolute;left:0;top:0;bottom:0;background:rgba(230,170,160,.35)}
-#hud .bar .b{position:absolute;left:0;top:0;height:4px;background:#efe4d0;box-shadow:0 0 6px #efe4d0}
-#hud .bar .seg{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 31px,rgba(0,0,0,.6) 31px 33px)}
-#hud .xp{height:4px;background:#141112;border:1px solid #000;box-shadow:0 0 0 1px #3a2d22;position:relative}
-#hud .xp .f{height:100%;width:0;background:linear-gradient(180deg,#a49c94,#6b655f)}
-/* ---- bottom dock: weapon plaques + skill sigils */
-#hud .dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:clamp(10px,1.8vw,26px);align-items:flex-end}
-#hud .slots{display:flex;gap:clamp(4px,.7vw,9px);align-items:flex-end}
-#hud .sl{min-width:clamp(70px,9.5vw,124px);padding:clamp(4px,.8vh,7px) clamp(8px,1vw,14px) clamp(5px,1vh,8px);text-align:center;opacity:.55}
-#hud .sl.on{opacity:1;border-color:#a8854f;box-shadow:inset 0 0 0 1px #000,inset 0 0 18px rgba(160,10,25,.55),inset 0 -3px 0 #8e0e1c,0 0 14px rgba(140,10,25,.45)}
-#hud .sl.empty{opacity:.22}
-#hud .sl .n{font-size:10px;letter-spacing:.35em;color:#a8854f}
-#hud .sl .w{font-size:clamp(10px,1.1vw,13px);letter-spacing:.18em;white-space:nowrap;font-variant:small-caps;color:#eadccb}
-#hud .sl .ramp{height:2px;margin-top:5px;background:rgba(255,255,255,.08)}
-#hud .sl .ramp i{display:block;height:100%;width:0;background:#c9a24a;box-shadow:0 0 6px #c9a24a}
-#hud .skills{display:flex;gap:clamp(5px,.7vw,9px)}
-#hud .sk{width:clamp(42px,4.3vw,60px);height:clamp(42px,4.3vw,60px);position:relative;overflow:hidden}
-#hud .sk .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(120,0,14,.75),rgba(60,0,8,.85))}
-#hud .sk .lbl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#d8c2a4;font-size:clamp(16px,1.9vw,24px)}
-#hud .sk .lbl svg{width:58%;height:58%;fill:none;stroke:#cdb08a;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #000)}
-#hud .sk .pips{position:absolute;left:5px;right:5px;top:5px;display:flex;gap:3px;z-index:2}
-#hud .sk .pip{flex:1;height:3px;background:#c8142a;box-shadow:0 0 5px #c8142a}
-#hud .sk .pip.off{background:rgba(255,255,255,.12);box-shadow:none}
-#hud .sk .key{position:absolute;right:5px;bottom:3px;font:9px/1 system-ui,sans-serif;opacity:.55;letter-spacing:.05em;z-index:2}
-#hud #sk-inv{border-color:#7a6038}
-#hud .sk.ready{border-color:#a8854f}
-#hud .sk.ready .lbl svg{stroke:#f0d9b5}
-#hud .sk.live{border-color:#d0142a;box-shadow:inset 0 0 0 1px #000,0 0 16px rgba(208,20,42,.7)}
-#hud .sk .cdn{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font:700 13px/1 Georgia,serif;color:#f4e3cf;z-index:2}
-/* ---- top-right: run clock + difficulty as a row of blood drops */
-#hud .diff{position:absolute;right:24px;top:16px;width:min(300px,30vw);text-align:right}
-#hud .diff .time{font:400 32px/1 Georgia,serif;letter-spacing:.14em;color:#efe2cf}
-#hud .diff .lab{font-size:12px;letter-spacing:.42em;color:#b3121f;margin:4px 0 6px;font-variant:small-caps}
-#hud .diff .track{display:flex;gap:3px;height:8px}
-#hud .diff .track i{flex:1;background:#1a1012;border:1px solid #3a2a20}
-#hud .diff .track i.on{background:linear-gradient(180deg,#d0202c,#5c040c);border-color:#6b1a18}
-#hud .diff .sub{font-size:10px;opacity:.6;letter-spacing:.25em;margin-top:5px;color:#c9a27a;font-variant:small-caps}
-/* ---- top-centre kill counter */
-#hud .kills{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 18px 5px 12px;font:700 20px/1 Georgia,serif;color:#efe2cf;letter-spacing:.08em}
-#hud .kills svg{width:22px;height:22px}
-#hud .kills.bump{animation:kbump .18s ease-out}
-@keyframes kbump{from{transform:translateX(-50%) scale(1.18)}to{transform:translateX(-50%) scale(1)}}
-#hud .dn{position:absolute;font:700 16px Georgia,serif;transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#f0e4d2;-webkit-text-stroke:1px rgba(0,0,0,.7)}
-#hud .dn.crit{color:#e8b04a;font-size:20px}
-#hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:7px 20px;font-size:13px;letter-spacing:.26em;color:#e8c78a;font-variant:small-caps;opacity:0;transition:opacity .15s}
+#hud .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(90,0,8,.55) 75%,rgba(30,0,3,.9));opacity:0;transition:opacity .25s}
+#hud .hurt{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(150,0,12,.85);opacity:0}
+/* ================= vitals: sigil + reliquary vial ================= */
+#hud .vit{position:absolute;left:18px;top:14px;display:flex;align-items:center}
+#hud .sigw{position:relative;width:104px;height:104px;z-index:2;filter:drop-shadow(0 3px 6px #000)}
+#hud .sig{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#hud .sig .runes{transform-origin:60px 60px;animation:hspin 90s linear infinite;font-family:${SERIF}}
+#hud .sig .core{animation:hbeat var(--beat,1.1s) ease-in-out infinite;transform-origin:60px 60px}
+#hud .sig .xparc{transition:stroke-dashoffset .35s ease-out}
+@keyframes hspin{to{transform:rotate(360deg)}}
+@keyframes hbeat{0%,100%{filter:brightness(.85)}12%{filter:brightness(1.6)}24%{filter:brightness(.95)}36%{filter:brightness(1.35)}}
+#hud .lv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:${SERIF};line-height:1}
+#hud .lv b{font-size:30px;font-weight:900;color:#f6dc9a;text-shadow:0 0 10px rgba(255,40,40,.7),0 2px 0 #000,0 0 2px #000}
+#hud .lv small{font-size:7px;letter-spacing:.35em;color:#b8955a;margin-top:2px;margin-left:.35em}
+#hud .sigw.up{animation:hlvup .9s ease-out}
+@keyframes hlvup{0%{transform:scale(1.25);filter:drop-shadow(0 0 24px #ffd27a)}100%{transform:scale(1)}}
+#hud .vial{position:relative;margin-left:-16px;padding:8px 18px 8px 26px;width:min(360px,30vw)}
+#hud .vial .cap{position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,18,20,.92),rgba(8,6,7,.92));clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%);border-left:0}
+#hud .vial .cap:before{content:'';position:absolute;inset:2px;clip-path:polygon(0 0,calc(100% - 21px) 0,calc(100% - 1px) 50%,calc(100% - 21px) 100%,0 100%);box-shadow:inset 0 0 0 1px rgba(199,154,78,.55)}
+#hud .vial .row{position:relative;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;padding-right:14px}
+#hud .vial .row b{font:600 10px/1 ${SERIF};letter-spacing:.42em;color:#b01020;text-shadow:0 0 8px rgba(200,10,30,.5)}
+#hud .vial .row span{font:600 13px/1 ${SERIF};letter-spacing:.08em;color:#efe2cf}
+#hud .vial .row span i{font-style:normal;color:#b8955a;font-size:10px}
+#hud .tube{position:relative;height:18px;margin-right:10px;border-radius:9px;background:linear-gradient(180deg,#0b0405,#1d0709 60%,#0b0405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #6e4a1e,0 0 0 3px #000;overflow:hidden}
+#hud .tube .lag{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f3d6c8,#a88070);opacity:.55;border-radius:9px}
+#hud .tube .f{position:absolute;left:0;top:0;bottom:0;border-radius:9px 0 0 9px;background:linear-gradient(180deg,#ff5a60 0%,#c01424 30%,#7a0612 70%,#3a0207 100%);animation:hbeat var(--beat,1.1s) ease-in-out infinite;overflow:hidden}
+#hud .tube .f .wv{position:absolute;right:-9px;top:0;bottom:0;width:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M0 0h5c5 0 5 6 0 6s-5 6 0 6H0z' fill='%23c01424'/%3E%3C/svg%3E") 0 0/14px 12px repeat-y;animation:hwave 1.1s linear infinite;filter:brightness(1.1)}
+#hud .tube .f{overflow:visible}
+#hud .tube .f .sh{border-radius:9px 0 0 9px;overflow:hidden}
+@keyframes hwave{to{background-position:0 12px}}
+#hud .tube .f .sh{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,190,.28) 45%,transparent 60%) 0 0/220% 100%;animation:hsheen 3.4s linear infinite}
+@keyframes hsheen{from{background-position:140% 0}to{background-position:-80% 0}}
+#hud .tube .f i{position:absolute;bottom:-4px;width:3px;height:3px;border-radius:50%;background:rgba(255,170,170,.55);animation:hbub 2.6s linear infinite}
+@keyframes hbub{0%{transform:translateY(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-22px);opacity:0}}
+#hud .tube .gl{position:absolute;left:6px;right:6px;top:2px;height:5px;border-radius:5px;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
+#hud .tube .tk{position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(25% - 1px),rgba(0,0,0,.55) 0 calc(25% + 1px),transparent 0 calc(50% - 1px),rgba(0,0,0,.55) 0 calc(50% + 1px),transparent 0 calc(75% - 1px),rgba(0,0,0,.55) 0 calc(75% + 1px),transparent 0)}
+#hud .tube .b{position:absolute;left:0;top:0;height:100%;background:linear-gradient(180deg,rgba(235,240,255,.55),rgba(160,170,200,.25));box-shadow:inset 0 0 6px rgba(255,255,255,.5);border-radius:9px}
+#hud .vial.low .tube{box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #b01020,0 0 12px 3px rgba(200,10,30,.6)}
+/* ================= top centre: kill tally ================= */
+#hud .kills{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:4px}
+#hud .kills .fl{width:96px;height:18px}
+#hud .kills .fr{transform:scaleX(-1)}
+#hud .kills .kc{display:flex;flex-direction:column;align-items:center;min-width:64px}
+#hud .kills .kc svg{width:24px;height:24px;filter:drop-shadow(0 0 4px rgba(200,10,30,.6))}
+#hud .kills .eyeL,#hud .kills .eyeR{animation:heye 2.4s ease-in-out infinite}
+@keyframes heye{50%{opacity:.35}}
+#hud .kills .kn{font:700 24px/1 ${SERIF};letter-spacing:.06em;color:#f2e4cc;text-shadow:0 0 10px rgba(200,10,30,.65),0 2px 0 #000;margin-top:1px}
+#hud .kills .kl{font:600 7px/1 ${SERIF};letter-spacing:.5em;color:#8e7350;margin-top:3px;margin-left:.5em}
+#hud .kills.bump .kn{animation:hkb .22s ease-out}
+@keyframes hkb{0%{transform:scale(1.35);color:#ff4a52}100%{transform:scale(1)}}
+/* ================= top right: clock + candles ================= */
+#hud .diff{position:absolute;right:22px;top:12px;text-align:right}
+#hud .diff .time{font:500 34px/1 ${SERIF};letter-spacing:.12em;color:#f1e4cc;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.8)}
+#hud .diff .lab{font:italic 600 17px/1.2 ${BOOK};letter-spacing:.06em;color:#d0142a;text-shadow:0 0 10px rgba(200,10,30,.6),0 1px 0 #000;margin:2px 0 4px}
+#hud .diff .cands{display:flex;justify-content:flex-end;gap:5px;height:24px;align-items:flex-end}
+#hud .cdl{width:11px;height:24px;overflow:visible}
+#hud .cdl .flame{transform-origin:8px 15px;opacity:0;transition:opacity .4s}
+#hud .cdl.on .flame{opacity:1;animation:hflick 1.3s ease-in-out infinite alternate;filter:drop-shadow(0 0 3px #ff9a2a)}
+#hud .cdl.on:nth-child(2n) .flame{animation-duration:.9s}#hud .cdl.on:nth-child(3n) .flame{animation-duration:1.7s}
+#hud .cdl.cur .flame{filter:drop-shadow(0 0 6px #ff4a2a) drop-shadow(0 0 2px #fff)}
+@keyframes hflick{0%{transform:scale(1,1) skewX(0)}30%{transform:scale(.92,1.08) skewX(-4deg)}60%{transform:scale(1.05,.95) skewX(3deg)}100%{transform:scale(.97,1.04) skewX(-2deg)}}
+#hud .diff .sub{font:600 8px/1 ${SERIF};letter-spacing:.32em;color:#8e7350;margin-top:6px}
+/* ================= bottom dock: weapon plaques + skill seals ================= */
+#hud .dock{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:clamp(14px,2.2vw,34px);align-items:flex-end}
+#hud .slots{display:flex;gap:clamp(4px,.6vw,8px);align-items:flex-end}
+#hud .sl{position:relative;width:clamp(92px,10vw,138px);height:clamp(54px,6.4vh,64px);opacity:.5;transition:transform .18s,opacity .18s;
+  background:linear-gradient(180deg,rgba(28,22,24,.9),rgba(8,6,7,.92));clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%,0 10px)}
+#hud .sl:before{content:'';position:absolute;inset:1px;clip-path:inherit;box-shadow:inset 0 0 0 1px rgba(199,154,78,.35)}
+#hud .sl .wsil{position:absolute;left:8%;right:8%;top:6px;height:60%;width:84%;fill:url(#hgBone);filter:drop-shadow(0 1px 0 #000)}
+#hud .sl .wsil .dl{fill:none;stroke:#3a2a20;stroke-width:1.2}
+#hud .sl .nm{position:absolute;left:0;right:0;bottom:7px;text-align:center;font:600 clamp(8px,.75vw,10px)/1 ${SERIF};letter-spacing:.22em;color:#cdb898;white-space:nowrap;overflow:hidden}
+#hud .sl .n{position:absolute;left:7px;top:4px;font:700 9px/1 ${SERIF};color:#8e7350}
+#hud .sl .tier{position:absolute;right:7px;top:5px;display:flex;gap:2px}
+#hud .sl .tier i{width:4px;height:4px;transform:rotate(45deg);background:#5b4430}
+#hud .sl .tier i.on{background:var(--tc,#c79a4e);box-shadow:0 0 4px var(--tc,#c79a4e)}
+#hud .sl .ramp{position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:rgba(255,255,255,.06)}
+#hud .sl .ramp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8e0e1c,#ff4a52);box-shadow:0 0 6px #ff2a3a}
+#hud .sl.on{opacity:1;transform:translateY(-6px)}
+#hud .sl.on:before{box-shadow:inset 0 0 0 1px #d9b673,inset 0 -14px 22px -10px rgba(200,10,30,.65),inset 0 2px 0 rgba(255,230,180,.25)}
+#hud .sl.on .wsil{fill:url(#hgGold);filter:drop-shadow(0 0 5px rgba(255,200,110,.35)) drop-shadow(0 1px 0 #000)}
+#hud .sl.on .nm{color:#f6e8cc}
+#hud .sl.empty{opacity:.18}
+#hud .skills{display:flex;gap:clamp(6px,.8vw,12px);align-items:flex-end}
+#hud .sk{position:relative;width:clamp(46px,4.6vw,62px);height:clamp(46px,4.6vw,62px);border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,#2a1c1e,#0b0708 70%);box-shadow:0 0 0 1px #000,0 0 0 2.5px #5b4430,0 0 0 3.5px #000,0 4px 10px rgba(0,0,0,.8)}
+#hud .sk .lbl{position:absolute;inset:14%;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,1.8vw,24px);color:#e9dccb}
+#hud .sk .lbl svg{width:100%;height:100%;filter:drop-shadow(0 1px 1px #000)}
+#hud .sk .cdv{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(6,1,2,.82) var(--cd,0deg),transparent 0)}
+#hud .sk .cdv:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent calc(var(--cd,0deg) - 3deg),rgba(255,60,70,.8) calc(var(--cd,0deg) - 1deg),transparent var(--cd,0deg));opacity:var(--cdo,0)}
+#hud .sk .cdn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 clamp(13px,1.3vw,17px)/1 ${SERIF};color:#f6e8cc;text-shadow:0 0 6px #000,0 0 2px #000}
+#hud .sk .key{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font:600 8px/1 ${SERIF};letter-spacing:.12em;color:#8e7350;white-space:nowrap}
+#hud .sk .ring{position:absolute;inset:-4px;border-radius:50%;pointer-events:none}
+#hud .sk.ready{box-shadow:0 0 0 1px #000,0 0 0 2.5px #c79a4e,0 0 0 3.5px #000,0 4px 10px rgba(0,0,0,.8)}
+#hud .sk.ready .ring{background:conic-gradient(from 0deg,transparent 0 80%,rgba(255,236,190,.85) 88%,transparent 96%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 64%,#000 70%,transparent 72%);mask:radial-gradient(circle,transparent 62%,#000 64%,#000 70%,transparent 72%);animation:hspin 3.2s linear infinite}
+#hud .sk.live{box-shadow:0 0 0 1px #000,0 0 0 2.5px #d0142a,0 0 0 3.5px #000,0 0 18px 4px rgba(208,20,42,.7);animation:hlive .6s ease-in-out infinite alternate}
+@keyframes hlive{to{box-shadow:0 0 0 1px #000,0 0 0 2.5px #ff4a52,0 0 0 3.5px #000,0 0 26px 7px rgba(208,20,42,.85)}}
+#hud .sk .pips{position:absolute;left:50%;top:-11px;transform:translateX(-50%);display:flex;gap:4px}
+#hud .sk .pip{width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,#ff6a70,#9a0a18);box-shadow:0 0 6px #d0142a,0 0 0 1px #000}
+#hud .sk .pip.off{background:#1a1012;box-shadow:0 0 0 1px #5b4430}
+#hud #sk-relic .lbl{font-size:clamp(18px,2vw,26px)}
+/* ================= misc ================= */
+#hud .dn{position:absolute;font:700 17px ${SERIF};transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#f2e6d4;text-shadow:0 0 4px #000,0 1px 0 #000}
+#hud .dn.crit{color:#f0c060;font-size:22px;text-shadow:0 0 8px rgba(220,30,30,.9),0 1px 0 #000}
+#hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:8px 26px;font:600 13px/1 ${SERIF};letter-spacing:.24em;color:#ecd3a0;opacity:0;transition:opacity .15s;
+  background:linear-gradient(90deg,transparent,rgba(10,4,6,.88) 18%,rgba(10,4,6,.88) 82%,transparent);border-top:1px solid rgba(199,154,78,.5);border-bottom:1px solid rgba(199,154,78,.5)}
 #hud .prompt.on{opacity:1}
 #hud .sande{position:absolute;inset:0;opacity:0;transition:opacity .25s;mix-blend-mode:screen;
   background:radial-gradient(ellipse at center,rgba(20,90,200,.05) 35%,rgba(40,140,255,.42)),repeating-linear-gradient(0deg,rgba(120,200,255,.06) 0 2px,transparent 2px 5px)}
 #hud .sande svg{position:absolute;right:3vw;top:16vh;width:16vh;height:16vh;opacity:.32;filter:drop-shadow(0 0 12px #5ad0ff)}
-#hud .sande .bar{position:absolute;left:50%;bottom:clamp(70px,15vh,110px);width:22vw;height:3px;transform:translateX(-50%);background:rgba(90,208,255,.2);border:none;box-shadow:none;overflow:visible}
+#hud .sande .bar{position:absolute;left:50%;bottom:clamp(90px,17vh,130px);width:22vw;height:3px;transform:translateX(-50%);background:rgba(90,208,255,.2)}
 #hud .sande .bar i{display:block;height:100%;background:#5ad0ff;box-shadow:0 0 10px #5ad0ff}
-/* ---- boss: name plate + ornate bar with a centre medallion */
-#hud .boss{position:absolute;left:50%;top:10.5%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+/* ================= boss ================= */
+#hud .boss{position:absolute;left:50%;top:max(13.5%,92px);transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
 #hud .boss.on{opacity:1}
-#hud .boss .bn{font-size:clamp(14px,2.7vh,21px);letter-spacing:.45em;color:#efe2cf;font-variant:small-caps;text-shadow:0 0 14px rgba(200,10,30,.7),0 2px 0 #000}
-#hud .boss .bs{font-size:10px;letter-spacing:.38em;color:#a8854f;margin-top:2px}
-#hud .boss .bb{position:relative;width:min(44vw,600px);height:13px;margin:7px auto 0;background:linear-gradient(180deg,#120607,#24090c);border:1px solid #000;box-shadow:0 0 0 1px #8a6a3e,0 0 0 3px #120c0a,0 0 0 4px #5b4430,0 3px 10px #000}
-#hud .boss .bb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#e0303a,#8e0e1c 45%,#4a030a);transition:width .08s}
-#hud .boss .bb u{position:absolute;left:0;top:0;bottom:0;background:#e8c9a8;opacity:.45;transition:width .6s ease-out .25s}
-#hud .boss .bb b{position:absolute;left:50%;top:-4px;bottom:-4px;width:9px;margin-left:-4px;background:#8a6a3e;transform:rotate(45deg) scale(.7);box-shadow:0 0 0 1px #000}
-#hud .bell{position:absolute;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.2em;color:#e8c78a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
+#hud .boss .bn{font:700 clamp(15px,2.8vh,24px)/1 ${SERIF};letter-spacing:.32em;margin-left:.32em;color:#f3d99c;text-shadow:0 0 10px rgba(200,10,30,.7),0 2px 0 #000,0 0 2px #000}
+#hud .boss .bs{font:italic 600 13px/1.3 ${BOOK};letter-spacing:.12em;color:#c79a4e;margin-top:2px}
+#hud .boss .bw{position:relative;width:min(48vw,660px);margin:6px auto 0;padding:0 26px}
+#hud .boss .spire{position:absolute;top:50%;width:28px;height:28px;margin-top:-14px;transform:rotate(45deg);background:linear-gradient(135deg,#f3dc9c,#6e4a1e);box-shadow:0 0 0 1px #000,0 0 10px rgba(200,10,30,.5)}
+#hud .boss .spire:after{content:'';position:absolute;inset:6px;background:#2a0307;box-shadow:inset 0 0 6px #d0142a}
+#hud .boss .spire.l{left:2px}#hud .boss .spire.r{right:2px}
+#hud .boss .bb{position:relative;height:16px;border-radius:2px;background:linear-gradient(180deg,#0b0405,#1d0709 60%,#0b0405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #c79a4e,0 0 0 3px #000,0 4px 12px #000;overflow:hidden}
+#hud .boss .bb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ff5a60 0%,#c01424 30%,#7a0612 70%,#3a0207);transition:width .08s;overflow:hidden}
+#hud .boss .bb i:after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,190,.25) 45%,transparent 60%) 0 0/220% 100%;animation:hsheen 4s linear infinite}
+#hud .boss .bb u{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f3d6c8,#a88070);opacity:.5;transition:width .7s ease-out .25s}
+#hud .boss .bb b{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#e0c080;box-shadow:0 0 6px #ffd27a}
+#hud .bell{position:absolute;transform:translate(-50%,-50%);font:600 10px/1.3 ${SERIF};letter-spacing:.2em;color:#e8c78a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
 #hud .bell .bi{font-size:22px;line-height:1;filter:drop-shadow(0 0 6px #b0302a)}
-#hud .toll{position:absolute;left:50%;top:19.5%;transform:translateX(-50%);font-size:clamp(11px,2.1vh,15px);letter-spacing:.38em;color:#e8c78a;font-variant:small-caps;text-shadow:0 0 10px rgba(200,40,40,.7),0 2px 0 #000;opacity:0;transition:opacity .3s}
+#hud .toll{position:absolute;left:50%;top:max(23%,158px);transform:translateX(-50%);font:600 clamp(11px,2vh,15px)/1 ${SERIF};letter-spacing:.38em;color:#e8c78a;text-shadow:0 0 10px rgba(200,40,40,.7),0 2px 0 #000;opacity:0;transition:opacity .3s}
 #hud .lbx{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s ease;pointer-events:none;z-index:5}#hud .lbx.t{top:0;box-shadow:0 1px 0 #3a0a10}#hud .lbx.b{bottom:0;box-shadow:0 -1px 0 #3a0a10}#hud.cine .lbx{height:11vh}#hud.cine>*:not(.lbx):not(.banner){opacity:0!important;transition:opacity .3s}
-#hud .banner{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;white-space:nowrap;z-index:6;opacity:0;transition:opacity .6s;pointer-events:none}
-#hud .banner .b1{font-size:clamp(18px,min(4.8vh,3.2vw),42px);letter-spacing:.28em;color:#efe2cf;font-variant:small-caps;text-shadow:0 0 26px rgba(190,10,30,.9),0 3px 0 #000}
-#hud .banner .b2{font-size:clamp(11px,2.2vh,16px);letter-spacing:.48em;color:#a8854f;margin-top:8px}
+#hud .banner{position:absolute;left:50%;top:29%;transform:translateX(-50%);text-align:center;white-space:nowrap;z-index:6;opacity:0;transition:opacity .6s;pointer-events:none}
+#hud .banner .b1{font:700 clamp(20px,min(5vh,3.4vw),46px)/1.1 ${SERIF};letter-spacing:.2em;margin-left:.2em;color:#f3d99c;text-shadow:0 0 18px rgba(190,10,30,.85),0 3px 0 #000,0 0 2px #000}
+#hud .banner .b2{font:italic 600 clamp(13px,2.4vh,19px)/1 ${BOOK};letter-spacing:.16em;color:#c79a4e;margin-top:10px}
+#hud .banner .b3{width:min(40vw,520px);height:18px;margin:8px auto 0;display:flex;justify-content:center}
+#hud .banner .b3 .fl{width:50%;height:18px}#hud .banner .b3 .fr{transform:scaleX(-1)}
+#hud .banner.go .b1{animation:hban 1.1s cubic-bezier(.2,.8,.2,1)}
+@keyframes hban{from{letter-spacing:.7em;opacity:0;filter:blur(6px)}to{letter-spacing:.2em;opacity:1}}
 #hud .elite{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:12px;letter-spacing:.3em;opacity:0;transition:opacity .2s;text-align:center}
 #hud .elite .eb{width:26vw;height:5px;margin-top:5px;background:rgba(255,255,255,.12)}
 #hud .elite .eb i{display:block;height:100%}
-#hud .dbg{position:absolute;left:10px;top:110px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
+#hud .dbg{position:absolute;left:10px;top:130px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
-// blood eye (level medallion): iron ring, almond eye, crimson iris, black pupil holding the level number, a drip
-const EYE = `<svg viewBox="0 0 100 100"><defs><radialGradient id="hIris" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff3a3a"/><stop offset=".55" stop-color="#9a0a16"/><stop offset="1" stop-color="#3a0006"/></radialGradient>
-<linearGradient id="hRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2e2a"/><stop offset="1" stop-color="#0c0909"/></linearGradient></defs>
-<circle cx="50" cy="50" r="46" fill="url(#hRing)" stroke="#6b5034" stroke-width="2"/><circle cx="50" cy="50" r="40" fill="#0d0708" stroke="#000" stroke-width="2"/>
-<path d="M12 50 Q50 18 88 50 Q50 82 12 50Z" fill="#2a0408" stroke="#8e0e1c" stroke-width="2.5"/>
-<circle cx="50" cy="50" r="21" fill="url(#hIris)"/><circle cx="50" cy="50" r="13.5" fill="#050203"/>
-<path d="M44 66 Q50 74 50 86 Q50 74 56 66Z" fill="#8e0e1c"/><circle cx="50" cy="88" r="3.2" fill="#8e0e1c"/></svg>`;
-const SKULL = `<svg viewBox="0 0 100 100"><path fill="#cdbfae" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18z"/><path fill="#8e0e1c" d="M47 62h6l-3 8z"/></svg>`;
-// skill sigils (stroked line icons): dash = three chevrons, wave = crescent blade, sande = hourglass, bag = satchel
-const ICON = {
-  dash: '<svg viewBox="0 0 100 100"><path d="M18 25l22 25-22 25M42 25l22 25-22 25M66 25l18 25-18 25"/></svg>',
-  wave: '<svg viewBox="0 0 100 100"><path d="M20 78C40 70 70 48 78 18 82 50 62 80 20 78z"/><path d="M30 70l-10 10"/></svg>',
-  sande: '<svg viewBox="0 0 100 100"><path d="M28 14h44M28 86h44M32 14c0 24 36 26 36 36S32 62 32 86M68 14c0 24-36 26-36 36s36 12 36 36"/></svg>',
-  inv: '<svg viewBox="0 0 100 100"><path d="M22 40h56l-6 44H28z"/><path d="M36 40c0-14 28-14 28 0M42 56h16"/></svg>',
-};
+const TIER_C = ['#8a8580', '#d8c8a8', '#c8d0e0', '#d0142a', '#f0c060'];
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toString());
 
 export function makeHud(root) {
+  loadFonts();
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `<div class="vig"></div><div class="hurt"></div><div class="xh"></div><div class="hm"></div>
-  <div class="kills frame">${SKULL}<span class="kn">0</span></div>
-  <div class="diff"><div class="time">00:00</div><div class="lab">DUSK</div><div class="track">${LABELS.map(() => '<i></i>').join('')}</div><div class="sub"></div></div>
-  <div class="hp"><div class="lvp">${EYE}<span class="lv">1</span></div><div class="col frame"><div class="txt"><b>VITALITY</b><span class="v">100 / 100</span></div><div class="bar"><div class="lag"></div><div class="f"></div><div class="b"></div><div class="seg"></div></div><div class="xp"><div class="f"></div></div></div></div>
-  <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl frame" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="w">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
-  <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk frame" id="sk-${k}"><div class="fill"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="lbl">${ICON[k] ?? '✦'}</div><div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
-  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bb"><u></u><i></i><b></b></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div></div><div class="prompt frame"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="xh"></div><div class="hm"></div>
+  <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
+  <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands">${LABELS.map(() => CANDLE).join('')}</div><div class="sub"></div></div>
+  <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
+    <div class="vial"><div class="cap"></div><div class="row"><b>VITALITY</b><span class="v">100 / 100</span></div>
+    <div class="tube"><div class="lag"></div><div class="f"><div class="sh"></div><div class="wv"></div>${[8, 23, 41, 57, 74, 90].map((x, k) => `<i style="left:${x}%;animation-delay:${(k * 0.47).toFixed(2)}s"></i>`).join('')}</div><div class="b"></div><div class="tk"></div><div class="gl"></div></div></div></div>
+  <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
+  <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk" id="sk-${k}"><div class="lbl">${SKILL[k] ?? '✦'}</div><div class="cdv"></div><div class="ring"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
+  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><div class="spire l"></div><div class="bb"><u></u><i></i><b></b></div><div class="spire r"></div></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
   root.appendChild(el);
   const $ = (q) => el.querySelector(q);
-  const dash = $('#sk-dash'), dfill = dash.querySelector('.fill'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
-  const hpF = $('.hp .f'), hpLag = $('.hp .lag'), hpB = $('.hp .b'), hpV = $('.hp .v'), lvEl = $('.hp .lv'), xpF = $('.xp .f');
-  const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .track i')], subEl = $('.diff .sub');
+  const dash = $('#sk-dash'), dcdv = dash.querySelector('.cdv'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
+  const hpF = $('.tube .f'), hpLag = $('.tube .lag'), hpB = $('.tube .b'), hpV = $('.vial .v'), lvEl = $('.lv b'), xpArc = $('.xparc'), vialEl = $('.vial'), sigW = $('.sigw');
+  let lastLv = -1, lastBeat = '';
+  const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .cdl')], subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
@@ -155,7 +197,7 @@ export function makeHud(root) {
     setCrosshair(style, color, size) { $('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
     cinema(secs = 2.8) { cineT = secs; el.classList.add('cine'); },
-    banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; },
+    banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     damage(m, dmg, crit) {
@@ -174,14 +216,15 @@ export function makeHud(root) {
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
-      dfill.style.height = d.charges < d.max ? `${100 * Math.max(0, d.cd) / g.dashCd}%` : '0%';
+      dcdv.style.setProperty('--cd', d.charges < d.max ? `${360 * Math.max(0, d.cd) / g.dashCd}deg` : '0deg');
+      dash.classList.toggle('ready', d.charges > 0);
       // wave / sandevistan
       if (g.skills) {
         const rl = g.skills.relic; skEl.relic.style.display = rl ? '' : 'none';
         if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').textContent = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
         for (const k of ['wave', 'sande', 'relic']) {
           const sk = g.skills[k], e = skEl[k]; if (!sk) continue;
-          e.querySelector('.fill').style.height = `${Math.min(1, sk.k) * 100}%`;
+          const cdv = e.querySelector('.cdv'), kk = Math.min(1, Math.max(0, sk.k)); cdv.style.setProperty('--cd', `${kk * 360}deg`); cdv.style.setProperty('--cdo', kk > 0.001 && kk < 0.999 ? '1' : '0');
           e.querySelector('.cdn').textContent = sk.cd > 0.05 ? sk.cd.toFixed(sk.cd < 3 ? 1 : 0) : '';
           e.classList.toggle('ready', sk.cd <= 0 && !sk.live); e.classList.toggle('live', !!sk.live);
         }
@@ -214,21 +257,25 @@ export function makeHud(root) {
       // hp / barrier
       const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);
       hpF.style.width = `${hpk * 100}%`; hpLag.style.width = `${lagHp * 100}%`; hpB.style.width = `${Math.min(1, run.barrier / g.maxHp) * 100}%`;
-      hpV.textContent = `${Math.ceil(Math.max(0, run.hp))} / ${Math.round(g.maxHp)}${run.barrier > 1 ? `  +${Math.round(run.barrier)}` : ''}`;
-      lvEl.textContent = `${run.level}`; xpF.style.width = `${Math.min(1, run.xp / g.xpNeed) * 100}%`;
+      hpV.innerHTML = `${Math.ceil(Math.max(0, run.hp))} <i>/ ${Math.round(g.maxHp)}${run.barrier > 1 ? ` · +${Math.round(run.barrier)}` : ''}</i>`;
+      const beat = hpk < 0.3 ? '0.55s' : hpk < 0.6 ? '0.8s' : '1.15s'; if (beat !== lastBeat) { el.style.setProperty('--beat', beat); lastBeat = beat; } vialEl.classList.toggle('low', hpk < 0.3);
+      if (run.level !== lastLv) { lvEl.textContent = `${run.level}`; if (lastLv > 0 && run.level > lastLv) { sigW.classList.remove('up'); void sigW.offsetWidth; sigW.classList.add('up'); } lastLv = run.level; }
+      xpArc.style.strokeDashoffset = `${257.6 * (1 - Math.min(1, run.xp / g.xpNeed))}`;
       vig.style.opacity = hpk < 0.3 ? (0.3 - hpk) / 0.3 * (0.75 + 0.25 * Math.sin(performance.now() / 180)) : 0;
       hurtT = Math.max(0, hurtT - dt * 2.5); hurtEl.style.opacity = hurtT;
       // slots
       const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}|${run.loadout[3]}`;
       if (sk !== lastSlots) {
-        slotEls.forEach((s, i) => { const id = run.loadout[i + 1]; s.classList.toggle('on', run.slot === i + 1); s.classList.toggle('empty', !id); s.querySelector('.w').textContent = id ? g.weapons[id].name.toUpperCase() : '—'; });
+        slotEls.forEach((s, i) => { const id = run.loadout[i + 1], w = id ? g.weapons[id] : null; s.classList.toggle('on', run.slot === i + 1); s.classList.toggle('empty', !id);
+          if (s.dataset.id !== (id ?? '')) { s.dataset.id = id ?? ''; s.querySelector('.nm').textContent = w ? w.name.toUpperCase() : '—'; s.querySelector('.art').innerHTML = w ? weaponSvg(id, w) : '';
+            const t = w?.tier ?? 0; s.style.setProperty('--tc', TIER_C[t]); s.querySelector('.tier').innerHTML = w ? Array.from({ length: 5 }, (_, k) => `<i class="${k <= t ? 'on' : ''}"></i>`).join('') : ''; } });
         lastSlots = sk;
       }
       const act = slotEls[run.slot - 1].querySelector('.ramp i'); slotEls.forEach((s) => { if (s !== slotEls[run.slot - 1]) s.querySelector('.ramp i').style.width = '0'; });
       act.style.width = `${Math.min(1, g.rampK) * 100}%`;
       // timer + difficulty
       const t = Math.floor(run.t); timeEl.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-      if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.toUpperCase(); track.forEach((x, i) => x.classList.toggle('on', i <= g.labelIdx)); lastLabel = g.labelIdx; }
+      if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); track.forEach((x, i) => { x.classList.toggle('on', i <= g.labelIdx); x.classList.toggle('cur', i === g.labelIdx); }); lastLabel = g.labelIdx; }
       subEl.textContent = `MONSTER LV ${Math.floor(run.mobLevel)} · STAGE ${run.stage}`;
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker

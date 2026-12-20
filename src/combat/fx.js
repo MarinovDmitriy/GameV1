@@ -18,6 +18,7 @@ export function makeFx(scene) {
   const points = new THREE.Points(pg, new THREE.ShaderMaterial({ vertexShader: particleVS, fragmentShader: particleFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   points.frustumCulled = false; scene.add(points);
   let pNext = 0;
+  const boom = new THREE.PointLight(0xff7a30, 0, 1, 2); scene.add(boom); let boomT = 0;
   const col = new THREE.Color();
   function emit(x, y, z, vx, vy, vz, size, color, life, opts = {}) {
     const p = parts[pNext]; pNext = (pNext + 1) % NP;
@@ -66,12 +67,26 @@ export function makeFx(scene) {
       emit(x, y + h * 0.5, z, 0, 0, 0, h * 1.1, 0xfff0e0, 0.09, { a: 0.6 });
       for (let i = 0; i < 9; i++) emit(x + (Math.random() - 0.5) * 0.6, y + Math.random() * h, z + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.5, color, 0.35 + Math.random() * 0.2, { grow: 2.2, drag: 3, a: 0.35 });
     },
+    // bloater detonation: white-hot core, fireball shell, blood chunks, double shockwave, lingering smoke, a light flash
+    explode(x, y, z, r) {
+      emit(x, y, z, 0, 0, 0, r * 2.6, 0xfff4dc, 0.12, { a: 1 });
+      emit(x, y, z, 0, 0.6, 0, r * 1.7, 0xff8a2a, 0.32, { grow: r * 2, a: 0.9 });
+      for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, s = r * (1.2 + Math.random() * 2.2);
+        emit(x, y, z, Math.cos(a) * s, Math.random() * s * 0.7, Math.sin(a) * s, 0.5 + Math.random() * 0.5, i % 3 ? 0xff5a1a : 0xffc060, 0.3 + Math.random() * 0.2, { drag: 4, a: 0.85 }); }
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, s = r * (1 + Math.random() * 2.5);
+        emit(x, y, z, Math.cos(a) * s, 2 + Math.random() * 6, Math.sin(a) * s, 0.14 + Math.random() * 0.12, i % 2 ? 0x8e0e1c : 0xc01828, 0.6 + Math.random() * 0.5, { drag: 1.2, g: -16 }); }
+      for (let i = 0; i < 10; i++) emit(x + (Math.random() - 0.5) * r, y + Math.random() * r * 0.6, z + (Math.random() - 0.5) * r, (Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5, r * 0.5, 0x3a1410, 1.1 + Math.random() * 0.6, { grow: r * 0.8, a: 0.45 });
+      ring(x, y + 0.05, z, r * 0.2, 0xffe0b0, 0.22, r / (r * 0.2) - 1);
+      ring(x, y + 0.08, z, r * 0.15, 0xc01828, 0.45, (r * 1.25) / (r * 0.15) - 1);
+      boom.position.set(x, y + 1, z); boom.intensity = 60; boom.distance = r * 5; boomT = 0.35;
+    },
     blast(x, y, z, r, color = 0xffa040) {
       ring(x, y + 0.05, z, r * 0.3, color, 0.25, r / (r * 0.3) - 1);
       for (let i = 0; i < 10; i++) emit(x, y, z, (Math.random() - 0.5) * r * 3, Math.random() * r, (Math.random() - 0.5) * r * 3, 0.35, color, 0.25, { drag: 5, a: 0.7 });
     },
     reset() { for (const p of parts) p.life = 0; for (const l of lines) l.life = 0; for (const o of ringList) o.life = 0; aim.length = 0; telegraphs.length = 0; },
     update(dt) {
+      if (boomT > 0) { boomT -= dt; boom.intensity = Math.max(0, boomT / 0.35) ** 2 * 60; }
       // particles
       for (let i = 0; i < NP; i++) {
         const p = parts[i];

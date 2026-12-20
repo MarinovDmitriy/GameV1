@@ -26,7 +26,7 @@ export const AI = {
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
 };
-export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 0.95, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.3, champion: 2.3 };
+export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.3, champion: 2.3 };
 const FLASK = 0x9dff3a;
 
 // Shieldbearer guard: share of damage that gets through from an attacker at (sx, sz). Exported for absorb() and tests.
@@ -274,7 +274,7 @@ export function makeMobs() {
   function burst(m, ctx, mul) {
     if (m.burst) return; m.burst = true;
     const ai = AI.bloater, R = ai.blastR, cy = m.y + 1;
-    ctx.events.slam?.(m.x, m.y, m.z, R);
+    (ctx.events.explode ?? ctx.events.slam)?.(m.x, m.y, m.z, R);
     const P = ctx.targetFor ? ctx.targetFor(m) : ctx.player;
     const dx = P.x - m.x, dy = P.y + 1 - cy, dz = P.z - m.z, d = Math.hypot(dx, dy, dz);
     if (d < R && (d < 0.01 || rayBlocked(ctx.world, m.x, cy, m.z, dx / d, dy / d, dz / d, d) >= d - 0.05)) ctx.events.onHitPlayer(m, m.dmg * mul, 'burst', P);

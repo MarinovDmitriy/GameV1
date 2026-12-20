@@ -12,7 +12,7 @@ const res = await build({
   entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true,
   target: 'es2022', write: false, legalComments: 'none', outdir: OUT, publicPath: './',
   assetNames: 'assets/[name]-[hash]',
-  loader: { '.glb': 'file', '.png': 'file', '.jpg': 'file', '.webp': 'file', '.bin': 'file', '.ktx2': 'file' },
+  loader: { '.woff2': 'file', '.glb': 'file', '.png': 'file', '.jpg': 'file', '.webp': 'file', '.bin': 'file', '.ktx2': 'file' },
 });
 mkdirSync(`${OUT}/assets`, { recursive: true });
 let js = '';
