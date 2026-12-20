@@ -20,7 +20,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
 for o in list(bpy.context.scene.objects):
-    if o.type == 'MESH' and o.name not in keep: bpy.data.objects.remove(o, do_unlink=True)
+    if o.type == 'MESH' and '*' not in keep and o.name not in keep: bpy.data.objects.remove(o, do_unlink=True)
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 tris0 = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
 ratio = min(1.0, target / tris0)

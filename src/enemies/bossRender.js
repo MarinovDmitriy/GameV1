@@ -41,7 +41,7 @@ export function makeBossRender(scene) {
   return {
     prewarm(ids) { for (const id of ids) get(id); },
     // boss: bossAI state or null; bellState: makeBell() state
-    update(dt, boss, hazards, bellState) {
+    update(dt, boss, hazards, bellState, skinnedHas = null) {
       t += dt;
       // ---- boss
       if (!boss) hide();
@@ -49,7 +49,7 @@ export function makeBossRender(scene) {
         const id = boss.def.id; if (curId !== id) { hide(); cur = get(id); curId = id; }
         const { m } = boss, g = cur.group, P = cur.parts ?? {};
         const dead = m.state === 'dead' || !m.active, dk = dead ? Math.max(0, m.dieT / 1.2) : 1;
-        g.visible = !m.hidden && (m.active || dead);
+        g.visible = !m.hidden && (m.active || dead) && !skinnedHas?.(id);   // real model drawn by skinnedMobs
         const sc = BOSS_SCALE * (0.5 + 0.5 * dk) * (1 + 0.05 * m.hitFlash) * (boss.intro > 0 ? 1 - boss.intro / 1.6 * 0.6 : 1);
         g.scale.setScalar(id === 'choir' ? 1 : sc);
         if (id === 'choir') { g.position.set(boss.cx, m.y - boss.cfg.hover, boss.cz); g.rotation.y = 0; }

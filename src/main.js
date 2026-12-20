@@ -59,7 +59,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.12.0 — horde';
+const VERSION = '0.13.0 — sovereigns';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -519,8 +519,8 @@ const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acol
 const COMBO_WINDOW = 2.6, COMBO_TIERS = [[150, 'LAST RITES', '#ff3048'], [100, 'APOCALYPSE', '#ff5a3a'], [50, 'CARNAGE', '#ff8a3a'], [25, 'MASSACRE', '#ffc860'], [10, 'SLAUGHTER', '#e8d9b0']];
 let comboN = 0, comboT = 0, comboTier = 0;
 const comboEl = document.createElement('div');
-comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:italic 800 46px/1 Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 18px #ff304866;opacity:0;transition:opacity .25s;transform-origin:right center';
-comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:700 13px/1.6 system-ui;letter-spacing:.4em;font-style:normal"></div>';
+comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:italic 800 48px/1 Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 22px rgba(170,0,20,.9);opacity:0;transition:opacity .25s;transform-origin:right center';
+comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:700 13px/1.8 Georgia,serif;letter-spacing:.45em;font-style:normal;font-variant:small-caps;color:#c9a24a;border-top:1px solid #8e0e1c;padding-top:3px"></div>';
 ui.appendChild(comboEl);
 const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
 function comboKill() {
@@ -732,6 +732,14 @@ const bellCtx = {
 function bossArrives(b) {
   const { x, z } = b.m;
   fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
+  // arrival cinematic: letterbox, rumble, and the small fry near the Bell drop dead (host decides; clients get it in snapshots)
+  hud.cinema(2.8); rig.shake = 1;
+  later.push({ t: 0.5, fn: () => { rig.shake = Math.max(rig.shake, 0.7); fx.ring(x, b.m.y + 0.1, z, 1, 0x8e0e1c, 0.9, 22); } });
+  if (!coop.active || coop.isHost) for (const m of mobs.list) {
+    if (!m.active || m.state === 'dead' || m.boss || m.custom) continue;
+    const d = Math.hypot(m.x - x, m.z - z); if (d > 18) continue;
+    m.burst = true; later.push({ t: 0.15 + d * 0.03, fn: () => { if (m.active && m.state !== 'dead') { m.vy = 5 + Math.random() * 3; mobs.kill(m); } } });
+  }
   if (b.grand) { hud.banner(`GRAND ${b.def.name.toUpperCase()}`, 'SLAY IT TO OPEN THE WAY ONWARD', 3.6); return; }
   hud.banner(b.def.name.toUpperCase(), b.def.loop ? `RETURNED · ${['', 'II', 'III', 'IV', 'V'][Math.min(4, b.def.loop)] || b.def.loop + 1}` : 'THE BELL HAS SUMMONED', 3.2);
 }
@@ -1058,7 +1066,7 @@ const loop = makeLoop({
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.boss = bell.boss, skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell, skinned.hasBoss); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),

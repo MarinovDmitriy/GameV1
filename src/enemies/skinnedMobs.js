@@ -20,6 +20,8 @@ import knightGlb from '../assets/mobs/knight.glb';
 import witchGlb from '../assets/mobs/witch.glb';
 import ghostGlb from '../assets/mobs/ghost.glb';
 import mutantLod from '../assets/mobs/mutant_lod.glb';
+import queenGlb from '../assets/mobs/queen.glb';
+import reaperGlb from '../assets/mobs/reaper.glb';
 import goblinLod from '../assets/mobs/goblin_lod.glb';
 import knightLod from '../assets/mobs/knight_lod.glb';
 import witchLod from '../assets/mobs/witch_lod.glb';
@@ -86,6 +88,39 @@ export const SKINNED = {
     mats: { Body: { tint: [0.34, 0.31, 0.36], veins: 0.5 }, Dress: { tint: [0.16, 0.14, 0.17] }, Hair: { tint: [0.1, 0.09, 0.1] } }, yOff: -0.45,
     move: { idle: 'idle', run: ['run', 3.0], sprint: ['run', 6.0] }, atk: ['atk'], impact: 0.5, die: [], hit: 'hover' },
 };
+// Bosses (bossAI masters, m.boss && !m.part). moves: boss move → clip (played once from the move's start). H = BOSS_CFG height × 1.25.
+const KNIGHT = { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle' };
+export const SKINNED_BOSS = {
+  // The Iron Penitent: a 10 m iron-skinned colossus (mutant + Greystone): overhead slam, chest-cast laser, jumping stomp
+  penitent: { ...MUTANT, height: 10, girth: 1.35, tint: [0.3, 0.29, 0.3], rim: [0.5, 0.08, 0.04, 0.3], veins: 0.35,
+    move: { idle: 'g_idle', run: ['g_run', 3.6], sprint: ['g_run', 3.6] }, moves: { shockwave: 'g_slam', eyeLaser: 'g_cast', stomp: 'g_stomp' }, die: ['g_die'], hit: 'g_hit' },
+  // The Unlit King: a pitch-black, gaunt vampire lord (mutant + Countess): douse cast, blink strike, sweeping claw
+  unlit: { ...MUTANT, height: 7.6, girth: 0.92, tint: [0.12, 0.1, 0.11], rim: [0.6, 0.05, 0.05, 0.35], veins: 0.5,
+    move: { idle: 'u_idle', run: ['u_run', 4.2], sprint: ['u_run', 4.2] }, moves: { douse: 'u_cast', teleportStrike: 'u_strike', swipe: 'u_swipe' }, die: ['u_die'], hit: 'u_hit' },
+  // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
+  bellwarden: { ...KNIGHT, height: 6.8, girth: 1.12, veins: 0, rim: [0.6, 0.08, 0.06, 0.25], variants: [[1, 1, 1]],
+    mats: { Body: { tint: [0.78, 0.72, 0.66] }, Helmet: { tint: [0.7, 0.62, 0.55] }, Gauntlet: { tint: [0.55, 0.2, 0.18] }, Longsword: { tint: [0.6, 0.55, 0.5] } },
+    move: { idle: 'bw_idle', run: ['sprint', 4.6], sprint: ['sprint', 4.6] }, moves: { glaiveDash: 'bw_charge', boomerang: 'bw_riposte', swipe: 'bw_combo' }, die: ['dieB'], hit: 'w_hit' },
+  // The Hollow Bishop: a towering levitating prelate in bone and gold (witch): summoning circle, overhead storm, push
+  bishop: { ...WITCH, height: 7.2, girth: 1.1, veins: 0, rim: [0.85, 0.65, 0.25, 0.3], variants: [[1, 1, 1]],
+    mats: { Body: { tint: [0.82, 0.76, 0.62] }, Helmet: { tint: [0.9, 0.82, 0.62] }, Gauntlet: { tint: [0.6, 0.45, 0.2] }, Staff: { tint: [0.7, 0.55, 0.25] },
+      LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.4, 0.1, 0.1] } },
+    move: { idle: 'bi_idle', run: ['run', 2.0], sprint: ['run', 2.0] }, moves: { acolyteRing: 'bi_ring', holyBeams: 'bi_storm', orbs: 'bi_push' }, die: ['bi_die'], hit: 'hit' },
+  // Lady Verdigris: a poisoner in tarnished copper-green and black (witch): brewing idle, curse, sweeping fling, ritual
+  verdigris: { ...WITCH, height: 6.2, girth: 1, veins: 0, rim: [0.25, 0.55, 0.4, 0.25], variants: [[1, 1, 1]],
+    mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },
+      LipRim: { tint: [0.2, 0.3, 0.25] }, Mouth: { tint: [0.3, 0.1, 0.1] } },
+    move: { idle: 'v_idle', run: ['v_run', 1.6], sprint: ['v_run', 1.6] }, moves: { flasks: 'v_sweep', poisonPools: 'v_curse', orbs: 'v_ritual' }, die: ['dieC'], hit: 'v_hit' },
+  // Carrion Matriarch: the vampiric blight queen spider: leap, egg-laying brood, abdomen sweep; burrows away when slain
+  matriarch: { glb: queenGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 4.2, girth: 1, veins: 0.3, rim: [0.7, 0.08, 0.05, 0.4], variants: [[1, 1, 1]],
+    mats: { Body: { tint: [0.75, 0.6, 0.6] }, Legs: { tint: [0.6, 0.5, 0.5] } },
+    move: { idle: 'idle', run: ['run', 4.5], sprint: ['run', 4.5] }, moves: { leapSlam: 'leap', brood: 'brood', swipe: 'swipe' }, die: ['die'], hit: 'hit' },
+  // Herald of the Last Bell: the winged scythe-reaper, hovering; only an idle clip, so moves keep the idle and the body tilts/lunges
+  herald: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 9.0, girth: 1, veins: 0, rim: [0.8, 0.15, 0.1, 0.4], variants: [[1, 1, 1]],
+    mats: { Material: { tint: [0.55, 0.45, 0.45] } },
+    move: { idle: 'idle', run: ['idle', 1], sprint: ['idle', 1] }, moves: {}, die: [], hit: 'idle' },
+};
+for (const id in SKINNED_BOSS) SKINNED_BOSS[id].boss = true;
 const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16, BURST_T = 0.42, G = 22;
 const BLOOD = 0x8a0710, BLOOD_HI = 0xd01822;
 
@@ -212,10 +247,11 @@ export function makeSkinnedMobs(scene, fx = null) {
 
   function buildType(type, cfg, baked) {
     const mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    const inst = (geo, mat) => {
+    const inst = (geo, mat) => {   // eslint-disable-line no-param-reassign
       const g = geo.clone();
       const at = { iA: mk(4), iB: mk(4), iC: mk(4), iRim: mk(4) };
       for (const key in at) g.setAttribute(key, at[key]);
+      if (Array.isArray(mat) && !g.groups.length) mat = mat[0];   // single-primitive glTF: no groups → a material array would draw nothing
       if (Array.isArray(mat)) g.groups = g.groups.filter((gr) => mat[gr.materialIndex]);   // hidden parts → no draw group
       const im = new THREE.InstancedMesh(g, mat, CAP);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.visible = false;
@@ -270,7 +306,8 @@ export function makeSkinnedMobs(scene, fx = null) {
     }, rej))).catch((e) => { console.warn('skinned mob lod', e); return null; }));
     return LODS.get(cfg.lod);
   };
-  for (const [type, cfg] of Object.entries(SKINNED)) {
+  const ALL = [...Object.entries(SKINNED), ...Object.entries(SKINNED_BOSS).map(([id, c]) => ['boss_' + id, c])];
+  for (const [type, cfg] of ALL) {
     if (typeof document === 'undefined') break;
     Promise.all([bakeOf(cfg), lodOf(cfg)]).then(([baked, lod]) => { try { if (lod) lods[type] = lod; buildType(type, cfg, baked); } catch (e) { console.warn('skinned mob', type, e); } })
       .catch((e) => console.warn('skinned mob', type, e));
@@ -303,6 +340,8 @@ export function makeSkinnedMobs(scene, fx = null) {
   function setClip(S, name) { if (S.clip === name) return; S.pclip = S.clip; S.pt = S.t; S.clip = name; S.t = 0; S.fade = S.pclip ? 1 : 0; }
 
   return {
+    boss: null,   // bossAI state of the live boss (main sets it each frame)
+    hasBoss: (id) => !!types['boss_' + id],
     has: (type) => !!types[type], _corpses: corpses, _types: types,
     update(dt, mobs, world = null, cam = null) {
       if (cam) { camX = cam.x; camZ = cam.z; }
@@ -311,8 +350,9 @@ export function makeSkinnedMobs(scene, fx = null) {
       for (const k in types) for (const set of types[k].sets) { set.n = 0; if (set.lod) set.lod.n = 0; }
       const xfade = (GFX.mobDetail ?? 1) > 0;
       for (const m of mobs.list) {
-        if (!m.active || m.custom) continue;
-        const T = types[m.type]; if (!T) continue;
+        if (!m.active) continue;
+        const isBoss = m.boss && !m.part, T = isBoss ? types['boss_' + m.bossId] : m.custom ? null : types[m.type]; if (!T) continue;
+        const B = isBoss ? this.boss : null;
         const { cfg, baked } = T, S = st[m.i], an = ANIM[m.type] ?? ANIM.ghoul, seed = (m.i * 0.6180339) % 1;
         if (m.state === 'dead') {
           if (!S.dead) {
@@ -325,7 +365,7 @@ export function makeSkinnedMobs(scene, fx = null) {
               fx.sparks(m.x, cy, m.z, BLOOD_HI, 14, 6); fx.sparks(m.x, cy + h * 0.2, m.z, BLOOD, 10, 3.5);
               fx.puff(m.x, cy, m.z, h * 0.8, BLOOD);
             }
-            corpses.push({ type: m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)] ?? cfg.move.idle, from: S.clip, ft: S.t,
+            corpses.push({ type: isBoss ? 'boss_' + m.bossId : m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: isBoss ? 1 : m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)] ?? cfg.move.idle, from: S.clip, ft: S.t,
               rim: m.elite ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
             if (corpses.length > 160) corpses.shift();
           }
@@ -335,7 +375,18 @@ export function makeSkinnedMobs(scene, fx = null) {
         if (m.hidden) continue;
         const spd = Math.hypot(m.vx, m.vz);
         let rate = 1, loop = true, spawnK = 0, y = m.y + (cfg.yOff ?? 0);
-        if (m.state === 'windup' || m.state === 'recover') {
+        let bossK = 1;
+        if (isBoss && B) {
+          if (B.intro > 0) bossK = 1 - (B.intro / 1.6) * 0.6;
+          if (B.move && cfg.moves[B.move]) {
+            if (S.bmove !== B.move || S.bmt > B.mt) setClip(S, cfg.moves[B.move]), S.t = 0;
+            S.bmove = B.move; S.bmt = B.mt; loop = false;
+          } else {
+            S.bmove = null;
+            const ws = spd / Math.max(0.1, cfg.move.run[1]);
+            if (ws < 0.15) setClip(S, cfg.move.idle); else { setClip(S, cfg.move.run[0]); rate = Math.max(0.6, spd / cfg.move.run[1]); }
+          }
+        } else if (m.state === 'windup' || m.state === 'recover') {
           if (m.state === 'windup' && S.last !== 'windup') S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length;
           setClip(S, cfg.atk[S.atk % cfg.atk.length]);
           const c = baked.clips[S.clip], imp = c.dur * cfg.impact;
@@ -360,9 +411,12 @@ export function makeSkinnedMobs(scene, fx = null) {
         B4[3] = 0;
         C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.bakeH * 1.05; C4[3] = seed;
         if (m.elite) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
+        else if (isBoss && B?.phase === 2) { R4[0] = 1; R4[1] = 0.12; R4[2] = 0.1; R4[3] = 0.6 + 0.3 * Math.sin(time * 5); }
         else if (cfg.rim) { R4[0] = cfg.rim[0]; R4[1] = cfg.rim[1]; R4[2] = cfg.rim[2]; R4[3] = cfg.rim[3]; }
         else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.5; }
-        emit(T, m.variant ?? 0, m.x, y, m.z, m.yaw, m.scale * swK, A4, B4, C4, R4);
+        let ey = y, eyaw = m.yaw;
+        if (isBoss && cfg === SKINNED_BOSS.herald && B?.move) { ey += Math.sin(Math.min(1, B.mt / 0.6) * Math.PI) * 0.8; }   // idle-only rig: heave on every move
+        emit(T, m.variant ?? 0, m.x, ey, m.z, eyaw, (isBoss ? 1 : m.scale) * swK * bossK, A4, B4, C4, R4);
       }
       // corpses: death clip (cross-faded from what it was doing) → hold → sink + ember dissolve
       for (let k = corpses.length - 1; k >= 0; k--) {

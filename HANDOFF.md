@@ -221,3 +221,9 @@ HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула чере
 - Камера внутри толпы мобов после дэш-удара (near-plane / отталкивание).
 - Направление разреза на теле по чётности комбо; мёртвый путь `kind==='blade'` в viewmodelLayer.js.
 - `package.json` version не синхронизирован.
+
+## v0.13.0 — sovereigns
+- Bosses are skinned models in `SKINNED_BOSS` (skinnedMobs.js): Penitent=mutant+Greystone, Unlit=mutant+Countess, Bellwarden=knight, Bishop=witch, Verdigris=witch, Matriarch=queen.glb (Blight Queen), Herald=reaper.glb (idle only, heaves). Boss move → clip played once on move change. bossRender hides the procedural group when `skinned.hasBoss(id)`. Still procedural: moths, choir, wyrm.
+- HUD stage 2 (hud.js): iron/brass `.frame`, blood-eye level medallion, blood HP bar, kill counter top-centre with skull, SVG skill icons, serif timer + difficulty track, ornate boss bar. Combo streak in main.js restyled blood/gold.
+- Boss arrival cinematic: `hud.cinema(secs)` letterbox (hides HUD except banner), `rig.shake` camera rumble (camera.js), trash within 18 m of the Bell dies staggered (host only; bloaters don't explode).
+- Next: Stalker (mech spider) as an extra boss, moths/choir/wyrm models, VFX stage 4, gun rework stage 5.
