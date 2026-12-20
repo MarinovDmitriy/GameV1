@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex } from './viewmodels.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
+import { makeArms, loadArms } from './vmArms.js';
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
 
 // kick = push back (z), rise = barrel pitch up (rad), up = lift (y), roll = rad (sign alternates/random),
@@ -115,6 +116,7 @@ export function makeViewmodelLayer() {
   const flashLight = new THREE.PointLight(0xffc070, 0, 0.9, 2); scene.add(flashLight);
   const root = new THREE.Group(); scene.add(root);
   const mel = makeMeleeAnim(scene);
+  const arms = makeArms(scene, hasDom ? envTex() : null);
   const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
 
   // muzzle flash: barrel tongue + front burst (additive), smoke puff (normal blend)
@@ -209,7 +211,7 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   function startInspect(id) {
@@ -225,6 +227,7 @@ export function makeViewmodelLayer() {
       if (curId === id) { const sw = st.swap; doEquip(id); st.swap = sw; }
     });
   }
+  if (hasDom) loadArms(() => { if (cur) arms.attach(cur, curId); });
   function equip(id) {
     if (id === (pendingId ?? curId)) return;
     if (!cur) { doEquip(id); return; }
@@ -553,6 +556,7 @@ export function makeViewmodelLayer() {
         const tr = cur.glb.triggers;
         for (let h = 0; h < tr.length; h++) if (tr[h]) tr[h].rotation.x = -0.42 * (cur.hands ? smooth(clamp01(hammerT[h] * 1.6)) : smooth(clamp01(st.firing / 0.08)));
       }
+      arms.update();
       updateCases(dt);
       // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl
       if (st.burst >= 3 && st.t - st.lastShot > 0.14 && feel.flash) { st.wispT = 1.3; st.burst = 0; }
@@ -616,6 +620,6 @@ export function makeViewmodelLayer() {
       } else smoke.visible = false;
     },
   };
-  if (hasDom) window.__VM = { api, st, get cur() { return cur; } };   // debug / screenshot tools
+  if (hasDom) window.__VM = { api, st, arms, get cur() { return cur; } };   // debug / screenshot tools
   return api;
 }

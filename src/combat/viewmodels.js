@@ -1286,10 +1286,10 @@ function buildOrgan() {
 // ================================================================= assembly
 // Global hold adjustment: keep weapons in the lower-right corner, barrels nearly parallel to the view,
 // so nothing crowds the crosshair. (Engravings still read: the left flank is visible through perspective.)
-const HOLD = { dx: 0.07, dy: -0.045, yawK: 0.3, scaleK: 1.0 };   // v0.11: bigger, closer, a touch more flank (Apex-like)
+const HOLD = { dx: 0.02, dy: 0.06, dz: 0.14, yawK: 0.3, scaleK: 0.85 };   // v0.11: bigger, closer, a touch more flank (Apex-like)
 // hold poses (camera space)
 const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
-  sayo:    { p: [0.3, -0.34, -0.6], r: [0.1, 0.28, -0.12], s: 1.75 },
+  sayo:    { p: [0.27, -0.3, -0.58], r: [0.1, 0.28, -0.12], s: 1.75 },
   shotgun: { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
   smg:     { p: [0.3, -0.27, -0.58], r: [0.06, 0.3, -0.1], s: 1.45 },
   rifle:   { p: [0.31, -0.28, -0.6], r: [0.06, 0.32, -0.1], s: 1.45 },
@@ -1298,7 +1298,7 @@ const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the
   victoria:{ p: [0.31, -0.28, -0.6], r: [0.06, 0.34, -0.1], s: 1.45 },
   crossbow:{ p: [0.31, -0.29, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
   censer:  { p: [0.31, -0.3, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
-  runecannon:{ p: [0.3, -0.31, -0.6], r: [0.08, 0.3, -0.11], s: 1.5 },
+  runecannon:{ p: [0.28, -0.3, -0.6], r: [0.08, 0.3, -0.11], s: 1.85 },
   organ:   { p: [0.32, -0.3, -0.62], r: [0.06, 0.3, -0.1], s: 1.45 },
 };
 const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle: buildRifle, skullmg: buildSkullMg, flamer: buildFlamer, victoria: buildVictoria,
@@ -1378,12 +1378,12 @@ export function buildGlbViewmodel(id, tpl) {
   }
   const root = tpl.scene.clone(true), pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
-  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2]);
+  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2] + HOLD.dz);
   pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
   group.add(pivot);
-  const mag = node(root, 'mag');
-  return { group, muzzles: [node(root, 'muzzle')], kind: 'gun', pivot, bolts: [node(root, 'bolt')], boltTravel: 0.03, eject: node(root, 'eject'),
-    glb: { set: tpl.set, triggers: [node(root, 'trigger')], mag, magY: mag?.position.y ?? 0 } };
+  const mag = node(root, 'mag'), bolt = node(root, 'bolt'), muzzle = node(root, 'muzzle') ?? marker(root, 0, 0.05, 0.3);
+  return { group, muzzles: [muzzle], kind: 'gun', pivot, bolts: bolt ? [bolt] : undefined, boltTravel: 0.03, eject: node(root, 'eject'),
+    glb: { set: tpl.set, triggers: [node(root, 'trigger')].filter(Boolean), mag, magY: mag?.position.y ?? 0 } };
 }
 
 export function buildViewmodel(id) {
@@ -1419,7 +1419,7 @@ export function buildViewmodel(id) {
     ...(built.spinners ?? []), ...(built.swingers ?? []), built.charge, built.rotor]);
   const pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
-  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2]);
+  group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2] + HOLD.dz);
   pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
   group.add(pivot);
   return { group, muzzles, kind: 'gun', pivot, hammers: built.hammers, drums: built.drums, pump: built.pump,

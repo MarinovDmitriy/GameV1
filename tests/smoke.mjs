@@ -116,9 +116,9 @@ const fps = await page.evaluate(() => window.__SAYO.loop.fps);
 // Real mouse clicks on menus (KB+M player): title -> Settings -> change value -> Back -> Begin
 const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
-await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForTimeout(700);
+await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForFunction(() => window.__SAYO?.fsm, null, { timeout: 60000 }); await mp.waitForTimeout(1500);
 const clickItem = async (menu, text) => { const loc = mp.locator(`#menu-${menu} .item`, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
-await mp.mouse.click(640, 600); await mp.waitForTimeout(400);                  // "press any button"
+await mp.mouse.click(640, 600); await mp.waitForTimeout(1200);                 // "press any button" (the title menu re-renders once after it)
 await clickItem('title', 'Settings');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'settings', 'mouse: settings did not open');
 const fov0 = await mp.evaluate(() => window.__SAYO.camera.fov);

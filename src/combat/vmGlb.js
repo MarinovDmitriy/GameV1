@@ -15,9 +15,19 @@ import sayonaraGlb from '../assets/weapons/sayonara.glb';
 import sayonaraAo from '../assets/weapons/sayonara_ao.webp';
 import sayonaraNrm from '../assets/weapons/sayonara_nrm.webp';
 
+import sayoGlb from '../assets/weapons/sayo.glb';
+import smgGlb from '../assets/weapons/smg.glb';
+import runeGlb from '../assets/weapons/runecannon.glb';
+
+// asset guns (ASSETS.md, converted by tools/blender/convert_gun.py + tools/gunpack.mjs): their own PBR textures,
+// upgraded to physical materials. grade: per-material-name overrides { c: colour multiplier, r: roughness scale,
+// cc: clearcoat, ei: env intensity, e: emissive colour (uses the base map as emissive mask) }.
 const SRC = {
   victoria: { glb: victoriaGlb, ao: victoriaAo, nrm: victoriaNrm },
   sayonara: { glb: sayonaraGlb, ao: sayonaraAo, nrm: sayonaraNrm },
+  sayo:     { glb: sayoGlb, asset: true, grade: { default: { cc: 0.35, ccr: 0.2, ei: 2.6, c: 1.3 }, 'Blade_002': { ei: 2.2, r: 0.8 }, 'Pegangan_002': { cc: 0.6, ccr: 0.12 } } },
+  runecannon: { glb: runeGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.1, ei: 2.4, ws: 0.15, ms: 0.25, mt: 0xd8d0d8, c: 1.2 }, Material_001: { e: 0xff2a1e } } },
+  smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.4, c: 1.15 } } },
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};
@@ -98,6 +108,7 @@ export function loadWeaponGlbs(env, onReady) {
   MeshoptDecoder.ready.then(() => {
     for (const id of GLB_IDS) {
       assetBuffer(SRC[id].glb).then((buf) => loader.parse(buf, '', (gltf) => {
+        if (SRC[id].asset) { READY[id] = assetTemplate(gltf, SRC[id], env); onReady?.(id); return; }
         const set = makeMats(SRC[id], env);
         let tris = 0;
         gltf.scene.traverse((o) => {
@@ -114,6 +125,44 @@ export function loadWeaponGlbs(env, onReady) {
       }, (e) => console.warn('weapon glb', id, e))).catch((e) => console.warn('weapon glb', id, e));
     }
   });
+}
+
+/** Asset gun: keep the file's textures, rebuild every material as a physical one tuned for the dark arena. */
+function assetTemplate(gltf, src, env) {
+  const made = new Map();
+  let tris = 0;
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const m0 = o.material;
+    if (!made.has(m0)) {
+      const g = { ...src.grade?.default, ...src.grade?.[m0.name] };
+      const m = new THREE.MeshPhysicalMaterial({ name: m0.name, map: m0.map, normalMap: m0.normalMap, normalScale: m0.normalScale,
+        metalnessMap: m0.metalnessMap, roughnessMap: m0.roughnessMap, metalness: m0.metalness, roughness: Math.min(1, m0.roughness * (g.r ?? 1)),
+        aoMap: m0.aoMap, color: m0.color.clone().multiplyScalar(g.c ?? 1), envMap: env, envMapIntensity: g.ei ?? 1.5,
+        clearcoat: g.cc ?? 0, clearcoatRoughness: g.ccr ?? 0.2, side: m0.side });
+      if (g.e) { m.emissive = new THREE.Color(g.e); m.emissiveMap = m0.emissiveMap ?? m0.map; }
+      // colour grade split by the metalness map: strip rust/dirt off the metal (desaturate, tint, polish),
+      // deepen the wood/leather (saturation, value) — clean noir, never grime
+      if (g.ms != null || g.ws != null || g.mt != null || g.wv != null) {
+        const mt = new THREE.Color(g.mt ?? 0xffffff);
+        m.onBeforeCompile = (sh) => {
+          sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+            { float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); float mk = smoothstep(0.25, 0.75, metalnessFactor);
+              vec3 metal = mix(vec3(lum), diffuseColor.rgb, ${(g.ms ?? 1).toFixed(3)}) * vec3(${mt.r.toFixed(3)}, ${mt.g.toFixed(3)}, ${mt.b.toFixed(3)});
+              vec3 wood = mix(vec3(lum), diffuseColor.rgb, ${(g.ws ?? 1).toFixed(3)}) * ${(g.wv ?? 1).toFixed(3)};
+              diffuseColor.rgb = mix(wood, metal, mk);
+              roughnessFactor = mix(roughnessFactor, roughnessFactor * ${(g.mr ?? 1).toFixed(3)}, mk); }`);
+        };
+        m.customProgramCacheKey = () => `asset-${m0.name}-${JSON.stringify(g)}`;
+      }
+      for (const t of [m.map, m.normalMap, m.metalnessMap]) if (t) t.anisotropy = 4;
+      made.set(m0, m);
+    }
+    o.material = made.get(m0);
+    o.frustumCulled = false;
+    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  });
+  return { scene: gltf.scene, set: { mats: Object.fromEntries([...made.values()].map((m) => [m.name, m])), update() {} }, tris };
 }
 
 /** Parsed template for id ({ scene, set, tris }) or null while it is still loading. */
