@@ -269,6 +269,19 @@ export function makeMeleeAnim(scene) {
     outP.y += Math.sin(br) * 0.005 * (1 - k); outP.x += Math.sin(br * 0.5) * 0.002;
     qA.setFromAxisAngle(vA.set(0, 0, 1), Math.sin(br * 0.7) * 0.02 * (1 - k)); outQ.premultiply(qA);
   }
+  // Keep the blade in frame (v0.15): project the blade's middle into the vm camera (fov 70, 16:9); if a keyframe
+  // carries it past the screen edge (follow-throughs that ended below/left of the frame), slide the hand back in with a
+  // soft knee. Applied to the live pose and to the trail samples alike, so the ribbon stays glued to the steel.
+  const TAN = Math.tan((70 / 2) * Math.PI / 180), ASP = 1.6, gInvQ = new THREE.Quaternion(), fM = new THREE.Vector3(), fD = new THREE.Vector3();
+  const soft = (x, lim) => (x > lim ? (x - lim) * 0.85 : x < -lim ? (x + lim) * 0.85 : 0);
+  function keepInFrame(h, P, Q, g) {
+    fM.copy(h.baseL).lerp(h.tipL, 0.4).applyQuaternion(Q).add(P).applyMatrix4(g.matrix);
+    const d = Math.max(0.2, -fM.z), nx = fM.x / (d * TAN * ASP), ny = fM.y / (d * TAN);
+    const ex = soft(nx, 0.78), ey = ny < -0.62 ? (ny + 0.62) * 0.85 : ny > 0.8 ? (ny - 0.8) * 0.85 : 0;
+    if (!ex && !ey) return;
+    fD.set(-ex * d * TAN * ASP, -ey * d * TAN, 0).applyQuaternion(gInvQ.copy(g.quaternion).invert());
+    P.add(fD);
+  }
   function offsetP(p) { const o = S.spec.off; return o ? [p[0] + o[0], p[1] + o[1], p[2] + o[2]] : p; }
 
   // Build a playable sequence for hand h from a shape: { keys:[{t(sec),p:V3,q:Quat|null,ease,...}], dur, start, name }
@@ -455,7 +468,7 @@ export function makeMeleeAnim(scene) {
               const wk = S.spec.width ?? 1;
               for (let j = 0; j < TN; j++) {
                 const ts = T1 - (T1 - T0) * (j / (TN - 1));
-                evalSeq(h, seq, ts, tmpP, tmpQ);
+                evalSeq(h, seq, ts, tmpP, tmpQ); keepInFrame(h, tmpP, tmpQ, g);
                 bladePts(h, tmpP, tmpQ, g, vA, vB, wk);
                 if (vA.z > -0.16) vA.z = -0.16; if (vB.z > -0.16) vB.z = -0.16;   // never project through the eye
                 tr.pos[j * 6] = vA.x; tr.pos[j * 6 + 1] = vA.y; tr.pos[j * 6 + 2] = vA.z;
@@ -471,6 +484,7 @@ export function makeMeleeAnim(scene) {
           trails[i].mesh.visible = false;
         }
         obj.position.copy(h.p); obj.quaternion.copy(h.q);
+        keepInFrame(h, obj.position, obj.quaternion, g);
       }
       for (let i = S.cur.blades.length; i < 2; i++) trails[i].mesh.visible = false;
       void swapK;

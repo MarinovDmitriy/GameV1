@@ -34,4 +34,12 @@ window.__grip = (id, side, g, curl) => {
   if (c?.armSockets) { for (const k of ['R', 'L']) c.armSockets[k]?.removeFromParent(); c.armSockets = null; }
   V.arms.attach(c, id);
 };
+window.__swing = (id, t, combo = 0, fin = false, mode = 'strike') => {
+  L.equip(id); for (let i = 0; i < 80; i++) L.update(1 / 60, P, 0, 0, W / H);
+  L.melee.strike({ mode, combo, fin, hit: true, hand: 0, weapon: { rate: 2.5 } });
+  for (let i = 0; i < Math.round(t * 60); i++) L.update(1 / 60, P, 0, 0, W / H);
+  { const c = window.__VM.cur, b = c.blades[0], t = b.tip.getWorldPosition(new THREE.Vector3()), q = b.base.getWorldPosition(new THREE.Vector3()); window.__tip = [t, q].map((v) => [v.x, v.y, v.z].map((x) => +x.toFixed(2))); }
+  if (window.__SIDE) { cam.position.set(1.2, 0.2, 0.3); cam.lookAt(0.1, -0.1, -0.5); renderer.render(L.scene, cam); return; }
+  L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); renderer.render(L.scene, L.camera);
+};
 window.__ready = true;

@@ -39,6 +39,12 @@ export const GRIPS = {
   crossbow:  { R: { p: [0.016, -0.06, 0.1], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger' }, L: { p: [-0.02, -0.075, -0.22], f: [0.55, 0.2, -0.8], b: [-0.75, -0.6, 0.1], c: 'fore' } },
   censer:    { R: { p: [0.016, -0.06, 0.1], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger' }, L: { p: [-0.02, -0.075, -0.22], f: [0.55, 0.2, -0.8], b: [-0.75, -0.6, 0.1], c: 'fore' } },
   runecannon:{ R: { p: [0.014, -0.03, 0.12], f: [0, -0.55, -1], b: [1, 0, 0.1], c: 'pistol' }, L: { p: [-0.035, -0.095, 0.085], f: [0.75, 0.45, -0.5], b: [-0.6, -0.75, 0.1], c: 'cup' } },
+  // blades (melee/models.js space: grip at the origin, blade +Y, edge -Z): hammer grip, knuckles toward the edge.
+  // Two-handers (maul, reaper, Nocturne) stay arm-less: their overhead arcs would fill the screen with sleeve.
+  katana:    { melee: true, R: { p: [0.026, -0.05, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist' } },
+  waveblade: { melee: true, R: { p: [0.026, -0.04, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist' } },
+  daggers:   { melee: true, dual: true, R: { p: [0.024, -0.005, 0.115], f: [0, 0, -1], b: [1, 0, 0], c: 'fist' } },
+  twinkatana:{ melee: true, dual: true, R: { p: [0.026, -0.04, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist' } },
   organ:     { R: { p: [0.016, -0.06, 0.1], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger' }, L: { p: [-0.02, -0.075, -0.22], f: [0.55, 0.2, -0.8], b: [-0.75, -0.6, 0.1], c: 'fore' } },
 };
 
@@ -182,10 +188,17 @@ export function makeArms(scene, env) {
       build();
       sockets = { R: null, L: null };
       const G = GRIPS[id];
-      if (!cur || !G || cur.kind !== 'gun' || !rig) { root.visible = false; return; }
+      if (!cur || !G || !rig || (cur.kind !== 'gun' && cur.kind !== 'melee')) { root.visible = false; return; }
       if (!cur.armSockets) {
         cur.armSockets = { R: null, L: null };
-        if (G.dual && cur.hands) {
+        if (G.melee) {
+          // sockets live on the animated hand object (not the possibly mirrored model), positions scaled like the model
+          const sc = (g, k) => ({ ...g, p: g.p.map((v) => v * k) });
+          const b0 = cur.blades[0], k0 = Math.abs(b0.model.scale.y);
+          cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0));
+          if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)));
+          else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0));
+        } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
           const roots = cur.hands.map((h) => h.children[0]);
           const right = cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1;
@@ -198,6 +211,7 @@ export function makeArms(scene, env) {
         }
       }
       sockets = cur.armSockets;
+      root.scale.setScalar(G.melee ? SCALE * 0.82 : SCALE);   // slimmer sleeves for blades: big arcs pass close to the eye
       root.visible = true;
     },
     get ready() { return !!TPL; },
