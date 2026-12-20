@@ -251,6 +251,14 @@ export function makeMobs() {
         m.vx += (tx - m.vx) * acc; m.vz += (tz - m.vz) * acc;
         const ox = m.x, oz = m.z;
         m.x += m.vx * dt; m.z += m.vz * dt;
+        // personal space: bodies never overlap the player (after a dash-cut through a crowd the camera used to end up
+        // inside a mob). The mob is moved, not the player, so this can never pin you against a wall.
+        if (P && !m.diving) {
+          const qx = m.x - P.x, qz = m.z - P.z, qd = Math.hypot(qx, qz), rr = (P.radius ?? 0.4) + m.radius * 0.85;
+          if (qd < rr && Math.abs(P.y - m.y) < m.height * 0.9) {
+            const k = qd > 1e-4 ? rr / qd : 0; if (k) { m.x = P.x + qx * k; m.z = P.z + qz * k; } else { m.x = P.x + rr; }
+          }
+        }
         // terrain
         if (ai.mode === 'dive') {   // hovering: floats over low cover, sinks to chest height while diving
           const g = groundAt(world, m.x, m.z, m.radius, m.y + 2);

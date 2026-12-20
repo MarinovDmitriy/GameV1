@@ -496,12 +496,6 @@ function runes(parent, hex, k, len, h, x, y, u, s = -1) {
   return add(parent, tint(g, hex, k), 'runes', x, y, u);
 }
 /** Rune strip lying on top (facing +y), reading forward. */
-function runesTop(parent, hex, k, len, h, y, u) {
-  const g = new THREE.PlaneGeometry(len, h), uv = g.attributes.uv, rep = len / h / 8 * 1.1;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep);
-  g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);
-  return add(parent, tint(g, hex, k), 'runes', 0, y, u);
-}
 function marker(parent, x, y, u) { const o = new THREE.Object3D(); o.position.set(x, y, -u); parent.add(o); return o; }
 /** Animated sub-part rotating about an X axis through (y, u); children are authored in gun space. */
 function pivotAt(parent, y, u) {
@@ -623,112 +617,9 @@ function buildSayonaraGun(side) {
  * Lofted blade along +u: edge at -y, spine at +y, diamond-ish (shinogi) cross-section, curved (sori),
  * kissaki tip. UV = (t along blade, v edge->spine) for the steel texture.
  */
-function bladeGeo(o) {
-  const { L, u0 = 0, N = 40, sori, tk } = o;
-  const rings = [], uvs = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, u = u0 + t * L, k = t > tk ? (t - tk) / (1 - tk) : 0;
-    const W = o.w(t), sp = sori * t * t - W * 0.18 * k * k;
-    const eY = sp - W * Math.sqrt(Math.max(0, 1 - k * k)) + (o.edgeWave ? o.edgeWave(t) * (1 - k) : 0);
-    const sY = sp - (sp - eY) * o.shK;
-    const th = Math.sqrt(Math.max(0, 1 - k)), tSp = o.tSp(t) * th, tSh = o.tSh(t) * th, rid = (o.ridge ?? 0) * th;
-    const z = -u;
-    rings.push([[0, eY, z], [tSh, sY, z], [tSp, sp, z], [0, sp + rid, z], [-tSp, sp, z], [-tSh, sY, z]]);
-    const span = Math.max(1e-5, sp + rid - eY);
-    uvs.push(rings[i].map((p) => [t, (p[1] - eY) / span]));
-  }
-  const pos = [], uv = [];
-  const push = (i, j) => { pos.push(...rings[i][j % 6]); uv.push(...uvs[i][j % 6]); };
-  for (let i = 0; i < N; i++) for (let j = 0; j < 6; j++) {
-    push(i, j); push(i + 1, j); push(i + 1, j + 1);
-    push(i, j); push(i + 1, j + 1); push(i, j + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return crease(g, 0.42);
-}
 
-// ---- Katana: hamon steel, brass habaki, openwork iron tsuba, black/crimson ito over rayskin
-function buildKatana() {
-  const root = new THREE.Group(), m = new THREE.Group();
-  root.add(m); m.position.z = -0.09; // hand on the middle of the handle
-  const L = 0.64, u0 = 0.03;
-  const bm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: tx('hamon'), emissiveMap: tx('hamon'), emissive: 0x2a2e38, metalness: 0.92, roughness: 0.22, envMap: envTex(), envMapIntensity: 2.2, clearcoat: 0.5, clearcoatRoughness: 0.08 });
-  add(m, bladeGeo({ L, u0, N: 44, sori: 0.026, tk: 0.88, shK: 0.68, w: (t) => 0.031 - 0.007 * t, tSp: (t) => 0.0034 - 0.0012 * t, tSh: (t) => 0.0042 - 0.0014 * t, ridge: 0.0008 }), bm, 0, 0.004);
-  // habaki (brass collar) + seppa
-  add(m, rbox(0.0115, 0.04, 0.0, 0.034, 0.003, 2), 'brass', 0, -0.012);
-  for (const u of [-0.002, -0.014]) add(m, xsec(ovalPts(0.017, 0.026, 20), u - 0.002, u, 0.0005), 'brass', 0, -0.012);
-  // tsuba: rounded-square iron with sukashi openwork, gold rim
-  const ts = superEllipse(0.04, 0.046, 3.2, 32);
-  const holes = [];
-  for (const s of [-1, 1]) {
-    holes.push(arcHole(s * 0.026, 0.0, 0.009, 0.016, s));
-    holes.push(superEllipse(0.005, 0.007, 2, 10).map(([x, y]) => [x + s * 0.016, y + 0.028]));
-  }
-  add(m, xsec(ts, -0.012, -0.004, 0.0015, holes), 'iron', 0, -0.012);
-  add(m, xsec(superEllipse(0.0415, 0.0475, 3.2, 32), -0.0105, -0.0055, 0.001, [superEllipse(0.038, 0.044, 3.2, 32)]), 'brass', 0, -0.012);
-  // tsuka: wrapped handle with menuki, fuchi and kashira
-  const tsuka = lathe([[0.0158, -0.236], [0.0152, -0.18], [0.0146, -0.12], [0.015, -0.06], [0.0158, -0.016]], 16, 1.2);
-  const tm = add(m, tsuka, 'ito', 0, -0.012); tm.scale.set(0.82, 1, 1);
-  add(m, lathe([[0.0168, -0.026], [0.0172, -0.02], [0.0172, -0.013], [0.0168, -0.012]], 20), 'iron', 0, -0.012).scale.set(0.84, 1, 1);
-  add(m, lathe([[0.0168, -0.252], [0.0172, -0.246], [0.0164, -0.236], [0.016, -0.234], [0.012, -0.25], [0.005, -0.256], [0, -0.257]].sort((a, b) => a[1] - b[1]), 20), 'iron', 0, -0.012).scale.set(0.84, 1, 1);
-  for (const s of [-1, 1]) {
-    const mn = add(m, new THREE.SphereGeometry(0.007, 12, 8), 'gold', s * 0.0118, -0.012, -0.12 + s * 0.02);
-    mn.scale.set(0.35, 0.8, 1.9);
-  }
-  // crimson sageo cord knot on the kashira
-  add(m, new THREE.TorusGeometry(0.006, 0.0022, 6, 14), 'crimson', 0, -0.012, -0.258).rotation.y = Math.PI / 2;
-  return { root, tip: marker(m, 0, 0.026 * 0.82 + 0.004, u0 + L), base: marker(m, 0, -0.006, u0 + L * 0.6) };
-}
 
-function ovalPts(rx, ry, n = 20) { const p = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; p.push([Math.cos(a) * rx, Math.sin(a) * ry]); } return p; }
-function superEllipse(rx, ry, e, n = 24) {
-  const p = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    p.push([Math.sign(c) * Math.abs(c) ** (2 / e) * rx, Math.sign(s) * Math.abs(s) ** (2 / e) * ry]);
-  }
-  return p;
-}
-function arcHole(cx, cy, r0, r1, s) {   // crescent-shaped opening
-  const p = [];
-  for (let i = 0; i <= 8; i++) { const a = -1.1 + (i / 8) * 2.2; p.push([cx + s * Math.cos(a) * r1 - s * r1 * 0.6, cy + Math.sin(a) * r1]); }
-  for (let i = 8; i >= 0; i--) { const a = -1.0 + (i / 8) * 2.0; p.push([cx + s * Math.cos(a) * r0 - s * r1 * 0.6 + s * 0.003, cy + Math.sin(a) * r0 * 1.2]); }
-  return p;
-}
 
-// ---- Wave Blade: relic greatsword-katana; blued wave-edged blade with a glowing rune fuller,
-// brass winged guard, leather + brass grip, glowing pommel gem
-function buildWaveblade() {
-  const root = new THREE.Group(), m = new THREE.Group();
-  root.add(m); m.position.z = -0.1;
-  const L = 0.72, u0 = 0.05;
-  const bm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: tx('wave'), emissiveMap: tx('waveE'), emissive: 0x7fd8ff, emissiveIntensity: 1.6,
-    metalness: 1, roughness: 0.2, envMap: envTex(), envMapIntensity: 1.6, clearcoat: 0.4, clearcoatRoughness: 0.1 });
-  add(m, bladeGeo({ L, u0, N: 72, sori: 0.03, tk: 0.86, shK: 0.55, w: (t) => 0.06 - 0.018 * t, tSp: (t) => 0.0048 - 0.0016 * t, tSh: (t) => 0.0062 - 0.002 * t,
-    ridge: 0.0012, edgeWave: (t) => 0.0045 * Math.sin(t * Math.PI * 2 * 6.5) * Math.min(1, t * 6) }), bm, 0, 0.018);
-  // winged brass crossguard (cross-section plane, extruded along the blade)
-  const wing = [];
-  const top = [[0.0, 0.03], [0.012, 0.044], [0.006, 0.07], [0.022, 0.052], [0.03, 0.082], [0.036, 0.05], [0.016, 0.026]];
-  for (const [x, y] of top) wing.push([x * 0.6, y]);
-  const bot = [[0.016, -0.03], [0.04, -0.07], [0.034, -0.11], [0.02, -0.086], [0.008, -0.12], [-0.002, -0.07], [0.0, -0.034]];
-  const guardShape = [[-0.016, 0.026], ...top.map(([x, y]) => [x * 0.5 - 0.005, y]).reverse().map(([x, y]) => [x, y]), ...[]];
-  void guardShape; void wing;
-  // wings are side profiles (u, y) extruded across x
-  add(m, prof([[0.03, 0.0], [0.016, 0.03], ['q', 0.04, 0.05, 0.1, 0.07], [0.05, 0.072], ['q', 0.06, 0.09, 0.07, 0.11], [0.02, 0.08], ['q', -0.004, 0.06, -0.014, 0.02],
-    [-0.016, -0.02], ['q', -0.004, -0.07, 0.03, -0.11], ['q', 0.05, -0.13, 0.11, -0.13], [0.05, -0.11], ['q', 0.08, -0.12, 0.1, -0.15], [0.03, -0.12], ['q', 0.018, -0.07, 0.03, -0.04]], 0.026, 0.005, null, 3, 8), 'brass');
-  add(m, rbox(0.03, 0.074, -0.014, 0.05, 0.008, 3), 'bluedDark', 0, -0.012);
-  glow(m, new THREE.OctahedronGeometry(0.011, 1), ICE, 2.4, -0.016, -0.012, 0.016).scale.set(0.5, 1.3, 1);
-  glow(m, new THREE.OctahedronGeometry(0.011, 1), ICE, 2.4, 0.016, -0.012, 0.016).scale.set(0.5, 1.3, 1);
-  // long two-hand grip: leather wrap between brass rings, then a spiked pommel with a gem
-  add(m, lathe([[0.0165, -0.27], [0.0158, -0.2], [0.0152, -0.13], [0.0158, -0.06], [0.0168, -0.012]], 16, 1.2), 'leather', 0, -0.014).scale.set(0.85, 1, 1);
-  for (const u of [-0.018, -0.1, -0.18, -0.265]) add(m, lathe([[0.0175, u - 0.006], [0.0188, u - 0.003], [0.0188, u + 0.003], [0.0175, u + 0.006]], 20), 'brass', 0, -0.014).scale.set(0.88, 1, 1);
-  add(m, lathe([[0, -0.34], [0.006, -0.33], [0.016, -0.305], [0.022, -0.288], [0.02, -0.276], [0.012, -0.27]], 16), 'brass', 0, -0.014);
-  glow(m, new THREE.OctahedronGeometry(0.01, 1), ICE, 2.6, 0, -0.014, -0.29).scale.set(1.25, 1.25, 0.8);
-  for (const s of [-1, 1]) add(m, horn(0.03, 0.005, 0.8), 'brass', 0, -0.014 + s * 0.014, -0.296).rotation.set(0, Math.PI, s > 0 ? 0 : Math.PI);
-  return { root, tip: marker(m, 0, 0.03 * 0.6 + 0.018, u0 + L), base: marker(m, 0, -0.012, u0 + L * 0.6) };
-}
 
 // ================================================================= long guns
 // ---- Gravecaller: gothic trench shotgun (iron, walnut, bone, ember vents)
@@ -1063,54 +954,7 @@ function chainLinks(parent, a, b, m, n = 6, r = 0.0045) {
   }
 }
 
-// ---- Gravemaul: T1 great-hammer (charred ash haft, iron head with bronze bands, ember cracks, bone skull boss)
-function buildMaul() {
-  const root = new THREE.Group(), m = new THREE.Group();
-  root.add(m); m.position.z = 0.06;   // hand on the upper haft (choked up under the head)
-  add(m, lathe([[0.0, -0.262], [0.012, -0.258], [0.019, -0.246], [0.019, -0.232], [0.015, -0.224], [0.0145, 0.47]], 16), 'wood');
-  add(m, lathe([[0.016, -0.22], [0.0168, -0.2], [0.0162, -0.12], [0.0168, -0.04], [0.016, -0.02]], 16, 1.2), 'leather');
-  for (const u of [-0.226, -0.016, 0.16, 0.32]) add(m, lathe([[0.0158, u - 0.008], [0.0185, u - 0.005], [0.0185, u + 0.005], [0.0158, u + 0.008]], 18), 'iron');
-  add(m, horn(0.04, 0.009, 0.2), 'iron', 0, 0, -0.262).rotation.y = Math.PI;              // pommel spike
-  for (const s of [-1, 1]) add(m, rbox(0.004, 0.012, 0.34, 0.47, 0.0018), 'iron', s * 0.0155, 0);   // langets
-  // head: forged block, striking face toward -y (away from the player in the hold), back spike toward +y
-  const hu0 = 0.45, hu1 = 0.6, hu = (hu0 + hu1) / 2;
-  add(m, rbox(0.074, 0.15, hu0, hu1, 0.012, 3), 'iron', 0, -0.018);
-  for (const y of [-0.07, 0.034]) add(m, rbox(0.08, 0.014, hu0 - 0.004, hu1 + 0.004, 0.004), 'bronze', 0, y);
-  const face = new THREE.CylinderGeometry(0.058, 0.064, 0.026, 8); face.rotateY(Math.PI / 8);
-  add(m, crease(face, 0.5), 'iron', 0, -0.104, hu);
-  add(m, new THREE.CylinderGeometry(0.045, 0.058, 0.008, 8).rotateY(Math.PI / 8), 'ironDark', 0, -0.119, hu);
-  const spike = horn(0.085, 0.022, 0.45, 8); spike.rotateX(Math.PI / 2);
-  add(m, spike, 'iron', 0, 0.056, hu);
-  // ember cracks + runes on both cheeks, bone skull boss on the visible cheek
-  for (const s of [-1, 1]) {
-    glow(m, tube([[s * 0.0375, -0.06, hu - 0.05], [s * 0.0375, -0.03, hu - 0.02], [s * 0.0375, -0.04, hu + 0.02], [s * 0.0375, 0.0, hu + 0.05]], 0.0016, 16, 4), EMBER, 2.2);
-    runes(m, AMBER, 1.6, 0.12, 0.014, s * 0.0372, 0.02, hu, s);
-  }
-  const sk = new THREE.Group(); sk.position.set(-0.044, -0.03, -hu); sk.scale.setScalar(0.42); m.add(sk); skull(sk);
-  return { root, tip: marker(m, 0, -0.12, hu), base: marker(m, 0, 0.0, hu - 0.06) };
-}
 
-// ---- Soul Reaper: T3 scythe (void-steel haft ringed with vertebrae, ivory skull at the joint, glowing violet blade)
-function buildReaper() {
-  const root = new THREE.Group(), m = new THREE.Group();
-  root.add(m); m.position.z = 0.12;
-  add(m, lathe([[0.0, -0.34], [0.009, -0.336], [0.013, -0.32], [0.0125, 0.6], [0.015, 0.62]], 16), 'voidDark');
-  add(m, lathe([[0.0145, -0.24], [0.0155, -0.2], [0.015, -0.12], [0.0155, -0.04], [0.0145, -0.02]], 16, 1.2), 'leather');
-  for (let i = 0; i < 6; i++) add(m, lathe([[0.012, -0.006], [0.019, -0.004], [0.021, 0], [0.019, 0.004], [0.012, 0.006]], 16), 'ivory', 0, 0, 0.03 + i * 0.09);
-  add(m, horn(0.06, 0.008, 0.6), 'ivory', 0, 0, -0.33).rotation.y = Math.PI;
-  // collar + skull at the head joint
-  add(m, lathe([[0.013, 0.6], [0.024, 0.61], [0.026, 0.64], [0.02, 0.68], [0.0, 0.69]], 18), 'voidSteel');
-  const sk = new THREE.Group(); sk.position.set(-0.012, 0.004, -0.655); sk.scale.setScalar(0.55); m.add(sk); skull(sk);
-  // blade: lofted, sweeping out to the left (-x) and drooping, edge forward (-y)
-  const bm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: tx('reap'), emissiveMap: tx('reapE'), emissive: 0xb070ff, emissiveIntensity: 1.8,
-    metalness: 0.9, roughness: 0.26, envMap: envTex(), envMapIntensity: 1.6, clearcoat: 0.5, clearcoatRoughness: 0.1 });
-  const L = 0.6, u0 = 0.01;
-  const g = bladeGeo({ L, u0, N: 40, sori: 0.13, tk: 0.72, shK: 0.5, w: (t) => 0.09 - 0.04 * t, tSp: (t) => 0.005 - 0.0018 * t, tSh: (t) => 0.0062 - 0.002 * t, ridge: 0.001 });
-  const bl = add(m, g, bm, 0, 0.03, 0.66); bl.rotation.set(0, Math.PI / 2, 0.42, 'ZYX');
-  const tipL = new THREE.Vector3(0, 0.13 - 0.05 * 0.18, -(u0 + L)).applyEuler(bl.rotation).add(bl.position);
-  const midL = new THREE.Vector3(0, 0.03, -(u0 + L * 0.35)).applyEuler(bl.rotation).add(bl.position);
-  return { root, tip: marker(m, tipL.x, tipL.y, -tipL.z), base: marker(m, midL.x, midL.y, -midL.z) };
-}
 
 // ---- Bolt Thrower: T1 heavy crossbow (ash tiller, iron prod with bone nocks, winding crank, loaded quarrel)
 function buildCrossbow() {
@@ -1304,18 +1148,7 @@ const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the
 const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle: buildRifle, skullmg: buildSkullMg, flamer: buildFlamer, victoria: buildVictoria,
   crossbow: buildCrossbow, censer: buildCenser, runecannon: buildRunecannon, organ: buildOrgan };
 // melee: builder, model scale, edge twist
-const MELEE = { katana: [buildKatana, 1.3, 0.75], waveblade: [buildWaveblade, 1.1, 0.7], maul: [buildMaul, 1.2, 0.6], reaper: [buildReaper, 0.88, 0.65, 0.04, -0.07] };
 
-// Orientation for a blade held in the right hand: point up-forward (leaning a little toward the centre),
-// cutting edge (model -Y) turned forward/away from the eye, then rolled by `twist` so one flat catches light.
-function bladeHold(twist) {
-  const d = new THREE.Vector3(-0.1, 0.78, -0.62).normalize();            // blade direction (model -Z)
-  const away = new THREE.Vector3(0.15, -0.35, -1);                       // where the edge should face
-  const e = away.sub(d.clone().multiplyScalar(away.dot(d))).normalize().applyAxisAngle(d, twist);
-  const Z = d.clone().negate(), Y = e.clone().negate();                  // model +Y = spine = toward the player
-  const X = new THREE.Vector3().crossVectors(Y, Z);
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-}
 
 // Merge every static mesh under `root` into one mesh per material.
 // Sub-trees in `keep` (animated parts) are skipped here and merged on their own.
@@ -1401,16 +1234,6 @@ export function buildViewmodel(id) {
       group.add(h); hands.push(h); muzzles.push(muzzle);
     }
     return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums };
-  }
-  if (MELEE[id]) {
-    const [build, sc, twist, ox = 0, oy = 0] = MELEE[id], { root, tip, base } = build();
-    mergeWeapon(root, []);
-    const pivot = new THREE.Group(); pivot.add(root);
-    root.scale.setScalar(sc * HOLD.scaleK);
-    pivot.quaternion.copy(bladeHold(twist));
-    group.position.set(0.3 + HOLD.dx + ox, -0.38 + HOLD.dy + oy, -0.5);
-    group.add(pivot);
-    return { group, muzzles: [tip], kind: 'blade', pivot, tip, base };
   }
   const b = BUILDERS[id];
   if (!b) throw new Error(`unknown viewmodel id: ${id}`);

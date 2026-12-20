@@ -2,7 +2,7 @@
 // Per-weapon feel: spring recoil (kick/rise/roll), layered muzzle flash (barrel tongue + front burst +
 // lingering smoke, tier-coloured), revolver hammer + cylinder index, shotgun pump, bolt cycling with
 // ejected casings, barrel heat (smg/ossuary), flamer pilot flicker + nozzle glow, blade slashes that
-// alternate forehand/backhand with a ribbon trail, holster/draw with overshoot, idle breathing,
+// holster/draw with overshoot, idle breathing,
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell or blade trail). No per-frame allocations.
@@ -36,8 +36,6 @@ const FEEL = {
 };
 const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [0.62, 0.3, 1.0], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
-const TRAIL_N = 20;            // blade-trail samples
-const SWING_T = 0.34;          // blade swing duration (s)
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;
 const NWISP = 28;              // muzzle smoke wisps after a burst (one Points draw)
@@ -138,18 +136,6 @@ export function makeViewmodelLayer() {
   for (let i = 0; i < NCASE; i++) cases.setMatrixAt(i, ZERO);
   // barrel heat / nozzle glow shell (geometry comes from the weapon; one shared material)
   const heatMat = new THREE.MeshBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
-  // blade trail ribbon (vm-scene space), preallocated
-  const trailPos = new Float32Array(TRAIL_N * 2 * 3), trailCol = new Float32Array(TRAIL_N * 2 * 3);
-  const trailGeo = new THREE.BufferGeometry();
-  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3).setUsage(THREE.DynamicDrawUsage));
-  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3).setUsage(THREE.DynamicDrawUsage));
-  const idx = [];
-  for (let i = 0; i < TRAIL_N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  trailGeo.setIndex(idx);
-  const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  trail.frustumCulled = false; trail.visible = false; trail.renderOrder = 1; scene.add(trail);
-  const trailRGB = new THREE.Color();
   // smoke wisps: soft curling puffs that leave the muzzle once a burst ends (vm-scene space, one draw)
   const wispPos = new Float32Array(NWISP * 3), wispA = new Float32Array(NWISP), wispS = new Float32Array(NWISP);
   const wv = Array.from({ length: NWISP }, () => ({ age: 1, life: 1, vx: 0, vy: 0, vz: 0, ph: 0 }));
@@ -179,15 +165,15 @@ export function makeViewmodelLayer() {
   // recoil springs: one set per hand (dual revolvers kick independently)
   const rp = [new Float32Array(NCH), new Float32Array(NCH)], rv = [new Float32Array(NCH), new Float32Array(NCH)];
   const hammerT = [0, 0], drumA = [0, 0], drumTo = [0, 0];
-  const tmp = new THREE.Vector3(), tmpB = new THREE.Vector3(), tip = new THREE.Vector3(), mid = new THREE.Vector3();
-  const flashCol = new THREE.Color(), heatCol = new THREE.Color(), basePosV = new THREE.Vector3(), baseRotE = new THREE.Euler();
+  const tmp = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  const flashCol = new THREE.Color(), heatCol = new THREE.Color();
 
   function resetFx() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
-    st.heat = 0; st.firing = 0; st.flashF = 0; st.swing = 0; st.pump = -1; st.cycle = 0; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
+    st.heat = 0; st.firing = 0; st.flashF = 0; st.pump = -1; st.cycle = 0; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
     st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
     st.insT = -1; st.insW = 0; st.burst = 0; st.wispT = 0;
-    flash.visible = false; burst.visible = false; trail.visible = false; flashLight.intensity = 0;
+    flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
     if (cur) root.remove(cur.group);
@@ -285,46 +271,6 @@ export function makeViewmodelLayer() {
     }
     cases.instanceMatrix.needsUpdate = true; cases.visible = any;
   }
-  // Blade slash, alternating forehand (right -> left, descending) and backhand (left -> right, rising).
-  // Returns the sweep parameter f: 0 = rest, ~1 = far left of the screen, negative = right/wind-up.
-  function swingF(T, d) {
-    if (d > 0) {
-      if (T < 0.1) return -0.3 * smooth(T / 0.1);
-      if (T < 0.42) return -0.3 + 1.4 * ease3((T - 0.1) / 0.32);
-      return 1.1 * (1 - smooth(clamp01((T - 0.42) / 0.58)));
-    }
-    if (T < 0.2) return 1.0 * smooth(T / 0.2);
-    if (T < 0.5) return 1.0 - 1.35 * ease3((T - 0.2) / 0.3);
-    return -0.35 * (1 - smooth(clamp01((T - 0.5) / 0.5)));
-  }
-  const SWEEP = { 1: [0.1, 0.44], [-1]: [0.2, 0.52] };
-  // Overhead slam (Gravemaul): heave up and back, crash down through the centre, judder on impact, haul back up.
-  // Alternate swings come from slightly different sides.
-  function slamPose(g, T) {
-    const d = st.swingDir;
-    let up, dn;
-    if (T < 0.26) { up = smooth(T / 0.26); dn = 0; }
-    else if (T < 0.4) { up = 1 - ease3((T - 0.26) / 0.14); dn = ease3((T - 0.26) / 0.14); }
-    else { up = 0; dn = 1 - smooth(clamp01((T - 0.52) / 0.48)); }
-    const shake = T > 0.4 && T < 0.56 ? Math.sin((T - 0.4) * 140) * 0.012 * (1 - (T - 0.4) / 0.16) : 0;
-    g.position.x += -0.04 * up - 0.2 * dn + d * 0.03 * dn;
-    g.position.y += 0.12 * up - 0.12 * dn + shake;
-    g.position.z += 0.06 * up - 0.12 * dn;
-    g.rotation.x += 0.7 * up - 1.25 * dn;
-    g.rotation.z += 0.25 * up + (0.35 + d * 0.15) * dn;
-    g.rotation.y += 0.2 * dn;
-  }
-  function swingPose(g, T) {
-    if (feel.swing === 'slam') { slamPose(g, T); return; }
-    const d = st.swingDir, f = swingF(T, d), arc = Math.sin(Math.PI * clamp01((T - (d > 0 ? 0.1 : 0.2)) / 0.34));
-    const big = feel.big ?? (curId === 'waveblade' ? 1.12 : 1);
-    g.position.x -= f * 0.3 * big;
-    g.position.y += (d > 0 ? -0.07 * f + 0.05 * Math.max(0, -f) * 3 : -0.08 * f + 0.02) * big + arc * 0.02;
-    g.position.z -= arc * 0.1;
-    g.rotation.z += f * 0.95;                       // lay the blade over into the cut
-    g.rotation.y += f * 0.5;                        // yaw across
-    g.rotation.x -= (d > 0 ? 0.35 * f : -0.15 * f) + arc * 0.35;   // forehand chops down, backhand rises
-  }
 
   const api = {
     scene, camera, equip, melee: mel,
@@ -340,10 +286,6 @@ export function makeViewmodelLayer() {
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t;
       if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
-      if (cur.kind === 'blade') {
-        st.swing = 1e-6; st.swingDir = -st.swingDir;
-        return;
-      }
       const dual = !!cur.hands;
       if (dual) st.hand = (st.hand + 1) % cur.muzzles.length; else st.hand = 0;
       kick(dual ? st.hand : 0, weapon);
@@ -430,34 +372,7 @@ export function makeViewmodelLayer() {
         if (cur.glb.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
       if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
-      else if (cur.kind === 'blade') {
-        if (st.swing > 0) { st.swing += dt / (feel.swingT ?? SWING_T); if (st.swing >= 1) st.swing = 0; }
-        if (st.swing > 0) {
-          // Trail: re-pose the blade at past swing times (analytic, smooth at any frame rate),
-          // covering only the sweep phase; then restore the current pose.
-          const T = st.swing, [sa, sb] = feel.swing === 'slam' ? [0.24, 0.42] : SWEEP[st.swingDir], t1 = Math.min(T, sb), t0 = Math.max(sa - 0.02, T - 0.22);
-          if (t1 > t0 + 0.005) {
-            basePosV.copy(g.position); baseRotE.copy(g.rotation);
-            const fade = 1 - clamp01((T - sb) / 0.2);
-            trailRGB.setHex(feel.trail ?? 0xffffff);
-            for (let i = 0; i < TRAIL_N; i++) {
-              const ts = t1 - (t1 - t0) * (i / (TRAIL_N - 1));
-              g.position.copy(basePosV); g.rotation.copy(baseRotE); swingPose(g, ts);
-              g.updateMatrixWorld(true);
-              cur.tip.getWorldPosition(tip); cur.base.getWorldPosition(mid);
-              const o = i * 6, a = (1 - i / (TRAIL_N - 1)) ** 2 * fade * 0.5, hot = a * a * 0.8;   // white-hot leading edge
-              trailPos[o] = tip.x; trailPos[o + 1] = tip.y; trailPos[o + 2] = tip.z;
-              trailPos[o + 3] = mid.x; trailPos[o + 4] = mid.y; trailPos[o + 5] = mid.z;
-              trailCol[o] = trailRGB.r * a + hot; trailCol[o + 1] = trailRGB.g * a + hot; trailCol[o + 2] = trailRGB.b * a + hot;
-              trailCol[o + 3] = 0; trailCol[o + 4] = 0; trailCol[o + 5] = 0;
-            }
-            g.position.copy(basePosV); g.rotation.copy(baseRotE);
-            trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
-            trail.visible = true;
-          } else trail.visible = false;
-          swingPose(g, T);
-        } else trail.visible = false;
-      } else {
+      else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
           for (let h = 0; h < cur.hands.length; h++) {
             const hd = cur.hands[h]; hd.position.copy(cur.handPos[h]); hd.rotation.copy(cur.handRot[h]);
