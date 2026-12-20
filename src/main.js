@@ -59,7 +59,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.11.1 — brutes';
+const VERSION = '0.12.0 — horde';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -1058,7 +1058,7 @@ const loop = makeLoop({
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); skinned.update(dt * loop.worldScale, mobs); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),

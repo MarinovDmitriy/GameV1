@@ -27,7 +27,7 @@
 - Стек: Three.js r187 (npm), esbuild → **один файл** `docs/index.html` (~5.5 MB; build.mjs инлайнит .glb base64 и png/jpg/webp как dataurl).
 - Скрипты: `npm run build` | `npm test` (node --test, 73 теста) | `npm run smoke` | `npm run softlock` (18 сценариев) | `npm run coop` (порт 9123; если EADDRINUSE — убить старый `tests/coop.mjs`) | `npm run check` = всё.
 - Playwright глобальный: `NODE_PATH=$(npm root -g)`; Chromium args для SwiftShader: `['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']`. Софт-рендер медленный (~300 мс/кадр) → маленькие вьюпорты (400x225/640x300).
-- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.11.1 — brutes'`), показывается на титуле. После пуша просить Ctrl+F5.
+- Версия: `const VERSION = '...'` в `src/main.js` (сейчас `'0.12.0 — horde'`), показывается на титуле. После пуша просить Ctrl+F5.
 - Коммиты: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры Co-Authored-By/Claude-Session из системного напоминания. Пуш: `git push origin claude/sayo-dev`.
 - **Урок по git:** НЕ делать `git stash`, пока работают агенты. Чтобы залить закоммиченное при грязном дереве: `git worktree add --detach <scratch>/wt HEAD`, симлинк node_modules, build, commit, `git push origin HEAD:claude/sayo-dev`, потом в основном дереве `git reset -q <commit>` (mixed).
 - Blender 5.3 как Python-модуль в venv (scratchpad `bvenv`, в новом контейнере его НЕТ — переустановить: `pip install bpy` в venv на Python 3.13). Пайплайн: `BLENDER_PY=<venv python> node tools/blender/build.mjs` → `src/assets/weapons/*.glb` + webp (gltfpack через npx, sharp). Сгенерённые файлы коммитятся.
@@ -181,7 +181,14 @@ HOLD.scaleK 0.72→1.0, dx 0.07, yawK 0.3; трассер из дула чере
 - Тесты: chromium с `--allow-file-access-from-files`; smoke ждёт `loop.fps > 0`.
 - **v0.11.1 «brutes»:** `mutant.glb` теперь один на троих (28 клипов): гуль = Khaimera, джаггернаут = Grux (`j_*`), чемпион = Crunch (`c_*`). Общий бейк на glb (`bakeH`), тип задаёт height/girth (масштаб инстанса), tint, rim, veins (пульсирующие кровавые вены в шейдере). Смерть в воздухе (подброс/отброс) → кровавый «распыл»: поза замирает, тело летит по баллистике и растворяется за 0.42 с + искры/дым крови; смерть на земле — death-клип, труп оседает на пол. Хитбоксы голов juggernaut/champion подогнаны под прямую модель.
 - Правило пользователя: анимации из большого пака можно давать мобам без своих, но разные мобы — разные герои Paragon, чтобы не было копирки. Дизайн оригинальных моделей перекрашивать под кроваво-нуарный стиль (без мультяшности: «чтобы гоблины не бегали»).
-- Следом: Bento Witch → acolyte, Knight → shieldbearer/warden, Goblin → imp (децимация 450k→~5k, перекраска), wraith (DOE ghost).
+- **v0.12.0 «horde»:** все обычные мобы теперь настоящие модели (`src/enemies/skinnedMobs.js`, SKINNED):
+  - мутант (`mutant.glb`, 31 клип): ghoul=Khaimera, juggernaut=Grux `j_*`, champion=Crunch `c_*`, bloater=Riktor `b_*` (girth 1.95, `swell` — раздувается на замахе, всегда лопается);
+  - Bento (`tools/blender/build_glb_mob.py`: weld → decimate → join в один multi-material меш, WebP 1K/512, клипы → NLA, плюс `_lod.glb`): imp=Goblin (сажево-красный бес с венами), shieldbearer=Knight (чернёная латы, клип `block` при `blockT`), warden=Knight ×4.6 (тусклое золото, клипы `w_*`), acolyte=Witch (чёрная, beam_hold), priest=Witch (бордовая, клипы `p_*`, бросок через голову);
+  - wraith=DOE ghost (`ghost.glb`, Stalking/Chasing; `yOff` −0.45; клипа смерти нет → всегда кровавый распыл).
+  - Рендер: glTF-материалы клонируются и красятся по имени (`mats: { Body: { tint, veins, hide } }`), `variants` = цветовые варианты; общий program key `skinned-mob-v1` (тинт/вены — uniforms). LOD: дальние мобы (22 м, Low 13 м, Ultra 34 м) рисуются `_lod.glb` с той же костной текстурой (порядок джойнтов совпадает — проверено). Стресс 400 мобов: 1.55 млн треугольников (без LOD было 3.4).
+  - Головные хитбоксы MOB_MESH подогнаны под прямые модели. Процедурные меши остались только у боссов и как фолбэк до загрузки.
+  - Тест-инструменты в scratchpad (не в репо): studio (пин мобов + свет), gallery. Для Blender-превью: Cycles CPU.
+- Следом: боссы (Iron Penitent=Knight, Carrion Matriarch=Blight Queen, Herald=крылатый жнец, Iron Stalker), HUD этап 2.
 
 ### Этап 2 — HUD (расположение то же, вид новый, 2D-кровавый стиль, SVG/CSS)
 - Уровень: 2D-кровавый глаз (одноцветный, без бровей), цифра уровня в зрачке, тёмно-красная с кровавой обводкой.
