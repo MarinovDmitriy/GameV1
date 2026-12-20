@@ -156,3 +156,26 @@ Bento-персонажи используют UE4-подобные имена (s
 - **Боссы**: Iron Penitent = Knight, Carrion Matriarch = Blight Queen (п.1), Herald = крылатый жнец, Wyrm-замена = Iron Stalker, Choir = Witch.
 - **Вьюмодель** — fps-arms (п.1) + клипы m4_animations.
 - **Карты** — old church + crypt + throne room + modular dungeon (п.1) + статуи/дубы.
+
+# Партия 3 — релизы `assets-6`, `assets-7` (2026-12-20)
+Пересборка: `tools/blender/rebuild_batch3.sh` (пути — к распакованным архивам; шаги: pack_to_glb → retarget → build_glb_mob).
+Инструменты: `pack_to_glb.py` (FBX + клипы → GLB, текстуры по правилам), `retarget.py` (клипы с любого гуманоида на любой:
+UE/Manny, Mixamo/HumanIK, Biped, Bento; держит 30 fps), `clip-stats.py` (длительность, импакт, шаг H/с, лёг ли в смерти),
+`clip-sheet.py` (контакт-лист кадров).
+
+| ассет | вердикт | что стало |
+|---|---|---|
+| **Zombie Monster** (assets-6, 6 текстур, 14k трис, 9 клипов) | ✅ | **Iron Penitent** (босс): slam / scream (лазер) / leap (stomp), 2 смерти. Часть файлов в rar битая (4.jpg, 8.jpg, .meta) — нужные albedo/normal целые. |
+| **Demon.fbx** (26 клипов, без текстур) | ✅ | **Unlit King** (босс): tele (douse) / claw (blink strike) / kick (swipe), шар в руке светится. Тонируется в чёрный в игре. |
+| **Necromancer pack** (11 клипов, без текстур) | ✅ | **Plague Priest**: atkA (взмах косой-посохом) / cast, смерть лёжа. Родная ходьба слишком медленная → ноги FengMao + свои руки (режим OWN в retarget). |
+| **Ork pack** (12 клипов, texture.zip) | ✅ | **Juggernaut**: два удара топором, рёв, ранение, смерть. `atack1` битый (сплошная T-поза) — выкинут. |
+| **Monster_4** (sk_monster_4, UE4-скелет, текстуры) | ✅ | Новый моб **Nailbound** (flayed): клипы Grux ретаргетом; в ярости (<50% HP) переходит на спринт. |
+| ParagonAnimationsRetargetedToManny | ✅ | Источник клипов: Serath → Herald (hover, cast, 3 атаки, dive, land, взмах крыльев, смерть, хит), Countess → wraith (atkB/atkC/hit/cast), Grux → Nailbound, FengMao → ходьба некроманта. |
+| demow40k crawler | 🔧 | Битый бинд: меш в 0.1, кости ×100 и повёрнуты; Umeyama-подгонка не спасла. Не используется. |
+| four hands monster | 🔧 | 51k трис, только idle. Кандидат в босса после децимации и ретаргета. |
+| hellish dog | 🔧 | Без рига. |
+| demon base mesh / Demon_apose_clean | 🔧 | 152 кости, без анимаций — запасной демон под ретаргет. |
+| Monster_UE / Monster1_Demo | 🔧 | UE4-скелет, текстуры только в .uasset. |
+| Halloween Ghost | 🗑 | Мультяшная простыня без рига — не стиль. |
+| MonsterUproject / Monster_Demo | 🗑 | UE pak/uasset — не вытащить. |
+| Sword / axe | 👁 | Пропсы — кандидаты в клинки/декор. |

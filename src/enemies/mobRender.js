@@ -19,6 +19,7 @@ export const ANIM = {
   wraith:     { windup: 0.6, speed: 5.4, sIn: 0.05, sHold: 0.5, sOut: 1.1, topple: 0.3, sink: 0.3, float: true },
   shieldbearer: { windup: 0.62, speed: 2.7, sIn: 0.06, sHold: 0.22, sOut: 0.48, topple: 0.5, sink: 0.1 },
   priest:     { windup: 0.85, speed: 2.8, sIn: 0.05, sHold: 0.15, sOut: 0.48, topple: 0.5, sink: 0.15 },
+  flayed:     { windup: 0.42, speed: 4.4, sIn: 0.05, sHold: 0.14, sOut: 0.36, topple: 0.85, sink: 0.12 },
   champion:   { windup: 0.8, speed: 6.0, sIn: 0.07, sHold: 0.25, sOut: 0.53, topple: 0.8, sink: 0.1 },
 };
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -194,7 +195,7 @@ mat3 rotE(vec3 e) {
   float cx = cos(e.x), sx = sin(e.x), cy = cos(e.y), sy = sin(e.y), cz = cos(e.z), sz = sin(e.z);
   return mat3(cz, sz, 0.0, -sz, cz, 0.0, 0.0, 0.0, 1.0) * mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy) * mat3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
 }
-${POSE[type]}
+${POSE[type] ?? POSE.ghoul}
 `;
 const VERT_BODY = `
   ph = iA.x; w = iA.y; fl = iA.z; sd = iA.w; rz = iB.x; st = iB.y; dk = iB.z; T = uTime; sn = sin(ph); cs = cos(ph);

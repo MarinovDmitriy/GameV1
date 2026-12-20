@@ -571,6 +571,7 @@ const mobEvents = {
   beam(ax, ay, az, bx, by, bz) { fx.line(ax, ay, az, bx, by, bz, 0xff4ad8, 0.18); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); if (coop.isHost) coop.send('fx', ['beam', ax, ay, az, bx, by, bz].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
   explode(x, y, z, r) { fx.explode(x, y + 1, z, r); const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) { rig.shake = Math.max(rig.shake, 0.55 * (1 - d / (r * 3))); player.fovKick = Math.max(player.fovKick, 4 * (1 - d / (r * 3))); }
     if (coop.isHost) coop.send('fx', ['boom', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  frenzy(m) { const h = (m.height ?? 2) * 0.6; fx.sparks(m.x, m.y + h, m.z, 0xd01822, 18, 5); fx.puff(m.x, m.y + h, m.z, 1.2, 0x8a0710); },
   slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); if (coop.isHost) coop.send('fx', ['slam', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
 };
 const hazardCtx = {

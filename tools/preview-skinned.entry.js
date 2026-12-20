@@ -1,0 +1,80 @@
+// Side-on film strips of the skinned mobs through the real renderer (skinnedMobs.js) on a grid floor:
+// walk (camera fixed, the mob crosses the grid → a planted foot must stay on its grid line), attack, death.
+import * as THREE from 'three';
+import { makeSkinnedMobs, SKINNED, SKINNED_BOSS } from '../src/enemies/skinnedMobs.js';
+import { MOBS } from '../src/data/enemies.js';
+import { AI } from '../src/enemies/mobs.js';
+import { ANIM } from '../src/enemies/mobRender.js';
+import { BOSS_CFG } from '../src/enemies/bossAI.js';
+
+const W = 480, H = 320;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3; renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a3842);
+scene.add(new THREE.HemisphereLight(0xb0a8d0, 0x3a3028, 2.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-10, 20, 25); scene.add(sun);
+// grid floor: 0.5 m lines, every 2 m brighter
+const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+g.fillStyle = '#55525e'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#9a96a8'; g.lineWidth = 2;
+for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke(); }
+g.strokeStyle = '#e0d070'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256);
+const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(100, 100); tex.colorSpace = THREE.SRGBColorSpace;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 800);
+const fx = { sparks() {}, puff() {} };
+const sk = makeSkinnedMobs(scene, fx);
+const list = Array.from({ length: 8 }, (_, i) => ({ i, active: false }));
+const mobs = { list };
+let boss = null;
+
+window.__types = () => Object.keys(sk._types);
+window.__ready = () => Object.keys(sk._types).length;
+// set up one mob: kind 'walk' | 'atk' | 'die'; returns the frame times to film (seconds) — the page is then stepped by __step
+let cur = null;
+window.__setup = (type, kind) => {
+  for (const m of list) m.active = false; sk._corpses.length = 0;
+  const isBoss = type.startsWith('boss_'), id = isBoss ? type.slice(5) : type;
+  const cfg = isBoss ? SKINNED_BOSS[id] : SKINNED[type];
+  const h = cfg.height, spd = isBoss ? (BOSS_CFG[id]?.speed ?? 3) : MOBS[type].speed;
+  const m = list[0];
+  Object.assign(m, { active: true, custom: isBoss, boss: isBoss, part: false, bossId: id, hidden: false, type: isBoss ? 'boss' : type, variant: 0, x: -spd * 0.4, y: 0, z: 0,
+    yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, state: 'move', t: 0, spawnT: 0, hitFlash: 0, scale: 1, elite: null, radius: 0.5, height: h });
+  sk.boss = isBoss ? (boss = { move: null, mt: 0, phase: 1, intro: 0 }) : null;
+  cur = { m, kind, spd, h, t: 0, isBoss, id, an: ANIM[type] ?? ANIM.ghoul, ai: AI[type] };
+  if (kind !== 'walk') m.x = 0;
+  // camera: side-on, framing ~2.6 body heights of travel
+  const d = Math.max(4, h * 2.2, spd * 1.05);
+  camera.position.set(0, h * 0.55, d); camera.lookAt(0, h * 0.45, 0);
+  // warm-up so the clip is settled
+  for (let k = 0; k < 20; k++) step(1 / 30, true);
+  return { h, spd };
+};
+function step(dt, warm = false) {
+  const o = cur; if (!o) return;
+  const m = o.m; o.t += dt;
+  if (o.kind === 'walk') {
+    if (warm) { m.vx = o.spd; m.x = -o.spd * 0.4; }
+    else { m.vx = o.spd; m.x += o.spd * dt; }
+  } else if (o.kind === 'atk') {
+    m.vx = 0;
+    if (o.isBoss) {
+      const moves = Object.keys(SKINNED_BOSS[o.id].moves);
+      if (!warm && !boss.move) { boss.move = moves[0]; boss.mt = 0; }
+      if (boss.move) boss.mt += dt;
+    } else if (!warm) {
+      const wu = o.an.windup, done = o.ai?.done ?? 0.5;
+      if (m.state === 'move') { m.state = 'windup'; m.t = 0; }
+      m.t += dt;
+      if (m.state === 'windup' && m.t >= wu) { m.state = 'recover'; m.t = 0; }
+      else if (m.state === 'recover' && m.t >= Math.max(done, 0.9)) { m.state = 'move'; m.t = 0; }
+    }
+  } else if (o.kind === 'die') {
+    if (!warm && m.state !== 'dead') m.state = 'dead';
+  }
+  sk.update(dt, mobs, null, camera.position);
+}
+window.__step = (dt) => { step(dt); renderer.render(scene, camera); };
+window.__state = () => cur && { x: cur.m.x, state: cur.m.state, bmove: boss?.move };

@@ -18,6 +18,7 @@ export const AI = {
   ghoul:        { mode: 'claw', reach: 1.7, windup: 0.38, recover: 0.7, hitRange: 2.3, leap: 9, lunge: 5, done: 0.35 },
   imp:          { mode: 'claw', reach: 1.3, windup: 0.28, recover: 0.6, hitRange: 1.9, leap: 10, lunge: 6, done: 0.3, weave: 0.7 },
   shieldbearer: { mode: 'claw', reach: 2.2, windup: 0.62, recover: 1.0, hitRange: 2.8, leap: 6, lunge: 3, done: 0.5, turn: 1.7, slamR: 4.2 },
+  flayed:       { mode: 'claw', reach: 2.0, windup: 0.42, recover: 0.65, hitRange: 2.6, leap: 9, lunge: 5, done: 0.35, frenzy: 0.5 },
   champion:     { mode: 'cleave', reach: 3.0, windup: 0.8, recover: 0.9, cleaveR: 4.2, arc: 1.2, leap: 9, lunge: 4, done: 0.55 },
   juggernaut:   { mode: 'slam', reach: 3.0, windup: 0.85, recover: 1.2, slamR: 3.6, leap: 7, done: 0.6 },
   warden:       { mode: 'slam', reach: 3.6, windup: 1.0, recover: 1.0, slamR: 5.0, leap: 8, done: 0.6 },
@@ -26,7 +27,7 @@ export const AI = {
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
 };
-export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.3, champion: 2.3 };
+export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35 };
 const FLASK = 0x9dff3a;
 
 // Shieldbearer guard: share of damage that gets through from an attacker at (sx, sz). Exported for absorb() and tests.
@@ -61,7 +62,7 @@ export function makeMobs() {
         custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0,
       });
       m.hp = m.maxHp; m.gen = ++api.gen; api.alive++;
-      m.diving = false; m.burst = false; m.phT = rng.range(0, 2); m.blockT = 0; m.bastion = false; m.hp0 = m.hp;
+      m.diving = false; m.frenzy = false; m.burst = false; m.phT = rng.range(0, 2); m.blockT = 0; m.bastion = false; m.hp0 = m.hp;
       if (type === 'shieldbearer' && opts.elite) { m.bastion = true; m.variant = 3; }   // elite form: Bastion (bash + shockwave)
       if (type === 'champion') m.variant = rng.int(0, 1);
       if (type === 'wraith') m.y = 1;
@@ -243,7 +244,8 @@ export function makeMobs() {
           const ox = m.x - o.x, oz = m.z - o.z, d2 = ox * ox + oz * oz, rr = m.radius + o.radius;
           if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), f = (rr - d) / rr; sx += ox / d * f; sz += oz / d * f; }
         }
-        const sp = m.state === 'move' ? m.speed * (m.hidden ? 1.4 : 1) : m.state === 'windup' ? (ai.mode === 'burst' ? 0 : 0.15) * m.speed : 0.4 * m.speed;
+        if (ai.frenzy && !m.frenzy && m.hp < m.maxHp * ai.frenzy) { m.frenzy = true; events.frenzy?.(m); }   // Nailbound: half dead → sprints
+        const sp = m.state === 'move' ? m.speed * (m.hidden ? 1.4 : 1) * (m.frenzy ? 1.7 : 1) : m.state === 'windup' ? (ai.mode === 'burst' ? 0 : 0.15) * m.speed : 0.4 * m.speed;
         let tx = wantX * sp + sx * 4, tz = wantZ * sp + sz * 4, acc = Math.min(1, dt * 6);
         if (m.diving) { tx = m.diveX * ai.diveSpeed; tz = m.diveZ * ai.diveSpeed; acc = Math.min(1, dt * 14); }
         m.vx += (tx - m.vx) * acc; m.vz += (tz - m.vz) * acc;

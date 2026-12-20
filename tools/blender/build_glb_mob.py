@@ -10,6 +10,11 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 src, out, target = argv[0], argv[1], int(argv[2])
 keep = [k for k in argv[3].split(',') if k]
 clips = [c.split('=') for c in argv[4].split(',') if c]
+# optional trim: name=action@a-b (fractions of the action's frame range) drops idle padding from long pack clips
+TRIM = {}
+for c in clips:
+    if '@' in c[1]:
+        c[1], r = c[1].split('@'); a, b = r.split('-'); TRIM[c[0]] = (float(a), float(b))
 tex_main = int(argv[5]) if len(argv) > 5 else 1024
 tex_small = int(argv[6]) if len(argv) > 6 else 512
 main_sub = argv[7] if len(argv) > 7 else 'Body'
@@ -20,7 +25,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
 for o in list(bpy.context.scene.objects):
-    if o.type == 'MESH' and '*' not in keep and o.name not in keep: bpy.data.objects.remove(o, do_unlink=True)
+    if o.type == 'MESH' and (('*' not in keep and o.name not in keep) or not any(m.type == 'ARMATURE' for m in o.modifiers)):
+        bpy.data.objects.remove(o, do_unlink=True)   # unskinned leftovers (glTF bone-shape Icospheres) never ship
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 tris0 = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
 ratio = min(1.0, target / tris0)
@@ -69,6 +75,9 @@ for name, act_name in clips:
     act = bpy.data.actions.get(act_name)
     if act is None: continue
     act.name = name; act.use_fake_user = True
+    if name in TRIM:
+        f0, f1 = act.frame_range; a, b = TRIM[name]
+        act.use_frame_range = True; act.frame_start = f0 + (f1 - f0) * a; act.frame_end = f0 + (f1 - f0) * b
     tr = ad.nla_tracks.new(); tr.name = name
     st = tr.strips.new(name, int(act.frame_range[0]), act)
     try:

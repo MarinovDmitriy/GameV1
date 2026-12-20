@@ -67,6 +67,7 @@ export const MOB_MESH = {
       [0.28, 1.15, -0.1], [0.36, 0.68, 0.18], [-0.28, 1.15, -0.1], [-0.36, 0.68, 0.18], [0, 1.2, -0.25], [-0.66, 1.12, 0.75], [0, 0, 0], [0, 1.86, 0.62]],
     [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9, 0, 6, -1, 2]),
   },
+  flayed: null,   // filled below: the ghoul's procedural body stands in until the skinned GLB is parsed
   warden: {
     height: 4.6, radius: 1.3, variants: 3, accents: [0xffd35a, 0xff3048], head: { y: 4.25, z: 0.1, r: 0.38 }, stride: 3.2,
     rig: rig([[0, 2.0, 0], [0, 2.2, 0], [0, 3.55, 0.05], [0.85, 3.3, 0], [1.15, 2.6, 0.05], [-0.82, 3.28, 0], [-1.02, 2.7, 0.25],
@@ -913,7 +914,8 @@ function champion(b, v) {
   }));
 }
 
-const BUILDERS = { ghoul, acolyte, juggernaut, warden, imp, bloater, wraith, shieldbearer, priest, champion };
+const BUILDERS = { ghoul, acolyte, juggernaut, warden, imp, bloater, wraith, shieldbearer, priest, champion, flayed: ghoul };
+MOB_MESH.flayed = { ...MOB_MESH.ghoul, height: 2.35, radius: 0.65 };
 
 export function buildMobGeometry(type, variant = 0) {
   const fn = BUILDERS[type];
