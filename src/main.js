@@ -164,7 +164,7 @@ let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
 const titleMenu = menus.define('title', {
-  title: '<h1>LAST BELL</h1>', sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
+  title: `<svg class="crest" viewBox="0 0 100 100"><defs><linearGradient id="mnG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".45" stop-color="#c79a4e"/><stop offset="1" stop-color="#6e4a1e"/></linearGradient><radialGradient id="mnC" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#7a0a16"/><stop offset=".55" stop-color="#2a0307"/><stop offset="1" stop-color="#080203"/></radialGradient></defs><g class="ring"><circle cx="50" cy="50" r="47" fill="none" stroke="url(#mnG)" stroke-width="1.4"/><circle cx="50" cy="50" r="43" fill="none" stroke="#4a3620" stroke-width=".8" stroke-dasharray="1.5 3.2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M50 3l1.6 4-1.6 2-1.6-2z" fill="#c79a4e" transform="rotate(${i * 30} 50 50)"/>`).join('')}</g><circle cx="50" cy="50" r="38" fill="url(#mnC)" stroke="#6e4a1e"/><path d="M50 22c-3 0-4 2-4 4-9 2-13 10-13 20v10l-5 7h44l-5-7V46c0-10-4-18-13-20 0-2-1-4-4-4z" fill="url(#mnG)" stroke="#2a1a0c" stroke-width=".8"/><path d="M36 58h28" stroke="#6e4a1e" stroke-width="1.4"/><circle cx="50" cy="69" r="4.2" fill="url(#mnG)" stroke="#2a1a0c" stroke-width=".8"/><path d="M50 30v24M44 38h12" stroke="#7a0a16" stroke-width="2.2"/></svg><h1>LAST BELL</h1>`, sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
   items: [
     { label: 'Begin the Vigil', action: () => { diffMenu.sel = Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); menus.open('difficulty'); } },
     { label: 'Play Together', action: () => menus.open('coop') },
@@ -179,7 +179,7 @@ const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED ·
 const diffMenu = menus.define('difficulty', {
   title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ○ / Esc — back',
   items: [
-    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <span style="opacity:.45;font-size:.7em;letter-spacing:.2em">${DIFF_DESC[d.id]}</span>`, action: () => { settings.difficulty = d.id; saveSettings(); coop.leave(); startRun(d.id); } })),
+    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <small>${DIFF_DESC[d.id].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</small>`, action: () => { settings.difficulty = d.id; saveSettings(); coop.leave(); startRun(d.id); } })),
     { label: 'Back', action: () => menus.open('title') },
   ],
 });

@@ -1,37 +1,62 @@
 // Gamepad-navigable DOM menus. Items: {label, action} | {label, values:[...], get, set} (left/right to change).
 // Confirm hold-guard: a menu ignores confirm for INPUT.confirmHoldGuardMs after opening and until the button was released.
 import { INPUT } from '../data/balance.js';
+import { SERIF, BOOK } from './fonts.js';
 
 const CSS = `
 #ui .menu{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
-  background:radial-gradient(ellipse at center,rgba(10,6,12,.55),rgba(0,0,0,.92));font-family:'Trebuchet MS',system-ui,sans-serif}
-#ui .menu.on{display:flex;animation:mnIn .28s ease-out}
-#ui .menu::before{content:'';position:absolute;inset:-20% 0 0 0;pointer-events:none;opacity:.5;
+  background:radial-gradient(ellipse 70% 80% at 50% 45%,rgba(14,6,8,.5),rgba(0,0,0,.94)),linear-gradient(180deg,rgba(90,4,12,.22),transparent 30%,transparent 75%,rgba(40,2,6,.35));
+  font-family:${BOOK};color:#eadfce}
+#ui .menu.on{display:flex;animation:mnIn .32s ease-out}
+#ui .menu::before{content:'';position:absolute;inset:-20% 0 0 0;pointer-events:none;opacity:.45;
   background:radial-gradient(1.5px 1.5px at 12% 80%,#ffb060,transparent),radial-gradient(1px 1px at 30% 60%,#ff7a40,transparent),radial-gradient(2px 2px at 55% 90%,#ffc070,transparent),
   radial-gradient(1px 1px at 70% 70%,#ff9050,transparent),radial-gradient(1.5px 1.5px at 85% 85%,#ffb060,transparent),radial-gradient(1px 1px at 42% 75%,#ffd090,transparent);
   background-size:100% 50%;animation:mnEmber 9s linear infinite}
-@keyframes mnIn{from{opacity:0;transform:scale(1.03)}}
+#ui .menu::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 18vh rgba(0,0,0,.9);
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+@keyframes mnIn{from{opacity:0;transform:scale(1.025)}}
 @keyframes mnEmber{from{background-position:0 0}to{background-position:0 -100%}}
-@keyframes mnGlow{50%{text-shadow:0 0 34px rgba(226,58,68,.65),0 0 80px rgba(232,183,90,.25)}}
+@keyframes mnGlow{50%{filter:drop-shadow(0 0 22px rgba(210,20,40,.55)) drop-shadow(0 2px 0 #000)}}
 @keyframes mnSweep{from{background-position:-120% 0,0 0}to{background-position:220% 0,0 0}}
-#ui .menu h1{font:italic 400 clamp(34px,13vh,88px) Georgia,serif;letter-spacing:.38em;margin:0 0 6px;padding-left:.38em;color:#f1e3c4;text-shadow:0 0 30px rgba(200,40,40,.45);animation:mnGlow 4s ease-in-out infinite}
-#ui .menu h2{font:italic 400 clamp(18px,5vh,30px) Georgia,serif;letter-spacing:.3em;margin:0 0 3vh;color:#f1e3c4;text-shadow:0 0 20px #e8b75a44}
-#ui .menu .sub{opacity:.6;letter-spacing:.2em;font-size:clamp(10px,2vh,13px);margin-bottom:4vh;text-align:center;max-width:90vw;color:#e8b75a;display:flex;align-items:center;justify-content:center;gap:14px}
-#ui .menu .sub::before,#ui .menu .sub::after{content:'';flex:none;width:7vw;height:1px;background:linear-gradient(90deg,transparent,#e8b75a)}
+@keyframes mnSpin{to{transform:rotate(360deg)}}
+#ui .menu .crest{width:clamp(54px,12vh,96px);height:clamp(54px,12vh,96px);margin-bottom:1.2vh;position:relative;z-index:1}
+#ui .menu .crest .ring{transform-origin:50px 50px;animation:mnSpin 80s linear infinite}
+#ui .menu h1{font:700 clamp(34px,12vh,92px)/1 ${SERIF};letter-spacing:.3em;margin:0 0 .6vh;padding-left:.3em;position:relative;z-index:1;
+  background:linear-gradient(180deg,#fbeec4 0%,#e3c27a 38%,#a8772f 62%,#f0d792 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(190,16,32,.4)) drop-shadow(0 2px 0 #000);animation:mnGlow 5s ease-in-out infinite}
+#ui .menu h2{font:600 clamp(18px,4.6vh,32px)/1.1 ${SERIF};letter-spacing:.26em;padding-left:.26em;margin:0 0 1.2vh;color:#f1e3c4;text-shadow:0 0 18px rgba(200,20,40,.35),0 2px 0 #000;position:relative;z-index:1}
+#ui .menu h2::after{content:'';display:block;margin:1.1vh auto 0;width:min(320px,60vw);height:12px;
+  background:radial-gradient(circle at 50% 50%,#c79a4e 0 2.5px,transparent 3px),linear-gradient(90deg,transparent,#8e6a32 30%,#f3dc9c 50%,#8e6a32 70%,transparent) center/100% 1px no-repeat}
+#ui .menu .sub{position:relative;z-index:1;letter-spacing:.32em;font:600 clamp(9px,1.7vh,12px)/1.4 ${SERIF};margin:0 0 3.4vh;text-align:center;max-width:90vw;color:#c79a4e;display:flex;align-items:center;justify-content:center;gap:14px;opacity:.85}
+#ui .menu .sub::before,#ui .menu .sub::after{content:'';flex:none;width:8vw;height:9px;background:radial-gradient(circle at 100% 50%,#b01020 0 3px,transparent 3.5px),linear-gradient(90deg,transparent,#c79a4e) left center/calc(100% - 8px) 1px no-repeat}
 #ui .menu .sub::after{transform:scaleX(-1)}
-#ui .menu .list{display:flex;flex-direction:column;align-items:center;max-height:62vh;overflow-y:auto;overflow-x:hidden;padding:0 8px;scrollbar-width:thin;scrollbar-color:#b3262f transparent}
-#ui .menu .item{flex:none;min-width:min(340px,80vw);padding:clamp(5px,1.6vh,11px) 22px;margin:clamp(2px,.6vh,4px);display:flex;justify-content:space-between;gap:30px;
-  color:#bdb3a6;letter-spacing:.18em;font-size:clamp(12px,2.6vh,16px);border:1px solid transparent;cursor:pointer;text-transform:uppercase;transition:color .15s,padding .15s;position:relative}
-#ui .menu .item::before{content:'◆';position:absolute;left:6px;top:50%;font-size:8px;color:#e23a44;opacity:0;transform:translateY(-50%) scale(.3);transition:.15s}
-#ui .menu .item.sel::before{opacity:1;transform:translateY(-50%) scale(1)}
-#ui .menu .item.sel{color:#fff;padding-left:30px;border-color:#b3262f88;box-shadow:inset 3px 0 0 #e23a44,0 0 18px rgba(179,38,47,.25);
-  background:linear-gradient(100deg,transparent 30%,rgba(255,220,180,.12) 50%,transparent 70%) no-repeat,linear-gradient(90deg,rgba(179,38,47,.4),rgba(179,38,47,0));background-size:50% 100%,100% 100%;animation:mnSweep 2.6s ease-in-out infinite}
+#ui .menu .list{position:relative;z-index:1;display:flex;flex-direction:column;align-items:stretch;max-height:60vh;overflow-y:auto;overflow-x:hidden;padding:clamp(8px,1.6vh,16px) 10px;
+  scrollbar-width:thin;scrollbar-color:#8e0e1c transparent;
+  background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:1px solid #4a3620;
+  box-shadow:0 0 0 1px #000,0 0 0 4px rgba(12,7,8,.6),0 0 0 5px #6e4a1e66,0 18px 50px rgba(0,0,0,.7),inset 0 0 30px rgba(0,0,0,.8)}
+#ui .menu .frame{position:relative;z-index:1}
+#ui .menu .frame i{position:absolute;width:18px;height:18px;border:solid #c79a4e;pointer-events:none;z-index:2}
+#ui .menu .frame i:nth-child(1){left:-6px;top:-6px;border-width:2px 0 0 2px}
+#ui .menu .frame i:nth-child(2){right:-6px;top:-6px;border-width:2px 2px 0 0}
+#ui .menu .frame i:nth-child(3){left:-6px;bottom:-6px;border-width:0 0 2px 2px}
+#ui .menu .frame i:nth-child(4){right:-6px;bottom:-6px;border-width:0 2px 2px 0}
+#ui .menu .item{flex:none;min-width:min(360px,80vw);padding:clamp(5px,1.5vh,10px) 26px;margin:clamp(1px,.4vh,3px) 0;display:flex;justify-content:space-between;align-items:center;gap:30px;
+  color:#bfb19c;letter-spacing:.2em;font:600 clamp(11px,2.3vh,15px)/1.2 ${SERIF};border:1px solid transparent;cursor:pointer;text-transform:uppercase;transition:color .15s,padding .15s;position:relative;text-shadow:0 1px 0 #000}
+#ui .menu .item::before,#ui .menu .item::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e23a44;transform:translateY(-50%) rotate(45deg) scale(.2);opacity:0;transition:.15s;box-shadow:0 0 8px #e23a44}
+#ui .menu .item::before{left:9px}
+#ui .menu .item::after{right:9px}
+#ui .menu .item.sel::before,#ui .menu .item.sel::after{opacity:1;transform:translateY(-50%) rotate(45deg) scale(1)}
+#ui .menu .item.sel{color:#f8e6b8;border-color:#c79a4e55;text-shadow:0 0 12px rgba(232,183,90,.45),0 1px 0 #000;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,220,170,.1) 50%,transparent 70%) no-repeat,linear-gradient(90deg,rgba(120,8,18,.15),rgba(150,14,28,.55) 50%,rgba(120,8,18,.15));background-size:50% 100%,100% 100%;animation:mnSweep 2.8s ease-in-out infinite;
+  box-shadow:inset 0 1px 0 #c79a4e44,inset 0 -1px 0 #c79a4e44,0 0 22px rgba(150,14,28,.3)}
 #ui .menu .item.dis{opacity:.3}
-#ui .menu .val{color:#e8b75a}
-#ui .menu .arr{display:inline-block;padding:0 10px;font-weight:400;cursor:pointer}
+#ui .menu .item small{font:italic 500 clamp(11px,2vh,14px)/1 ${BOOK};letter-spacing:.06em;text-transform:none;color:#9b8a72}
+#ui .menu .val{color:#e8b75a;font-family:${SERIF}}
+#ui .menu .arr{display:inline-block;padding:0 10px;font-weight:400;cursor:pointer;color:#8e6a32}
 #ui .menu .arr:hover{color:#fff;text-shadow:0 0 8px #e23a44}
-#ui .menu .hint{position:absolute;bottom:3vh;opacity:.45;font-size:12px;letter-spacing:.2em}
-#ui .menu .ver{position:absolute;bottom:8px;right:12px;opacity:.25;font-size:11px}
+#ui .menu .hint{position:absolute;bottom:3vh;z-index:1;opacity:.6;font:italic 500 14px/1 ${BOOK};letter-spacing:.12em;color:#b8a688}
+#ui .menu .ver{position:absolute;bottom:8px;right:14px;z-index:1;opacity:.35;font:600 10px/1 ${SERIF};letter-spacing:.2em;color:#c79a4e}
+#ui .menu .crest + h1{margin-top:0}
 `;
 
 export function makeMenus(root) {
@@ -48,13 +73,15 @@ export function makeMenus(root) {
   }
   function render(id) {
     const m = menus[id], keep = m.el.querySelector('.list')?.scrollTop ?? 0;
-    m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="list">` +
+    m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="frame"><i></i><i></i><i></i><i></i><div class="list">` +
       m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : ''}</div>`).join('') +
-      `</div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
+      `</div></div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
     // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
     const nodes = m.el.querySelectorAll('.item'), list = m.el.querySelector('.list');
     // short landscape screens (phones): the list scrolls, the selection stays in view
-    list.scrollTop = keep; nodes[m.sel]?.scrollIntoView?.({ block: 'nearest' });
+    list.scrollTop = keep;
+    const sn = nodes[m.sel];   // keep the selection in view by scrolling the list only (scrollIntoView also scrolled #ui sideways)
+    if (sn) { const t = sn.offsetTop, b = t + sn.offsetHeight; if (t < list.scrollTop) list.scrollTop = t; else if (b > list.scrollTop + list.clientHeight) list.scrollTop = b - list.clientHeight; }
     nodes.forEach((n) => {
       n.onmouseenter = () => { if (m.items[+n.dataset.i].disabled) return; m.sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); };
       n.onclick = (e) => { e.stopPropagation(); m.sel = +n.dataset.i; const d = +(e.target.closest('.arr')?.dataset.dir ?? 0); activate(m, d); };
