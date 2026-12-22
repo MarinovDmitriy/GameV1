@@ -11,12 +11,18 @@ import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
 import { PLAYER, BELL, CHEST } from './data/balance.js';
+// the night deepens: a banner each time the threat label steps up, with what it means in numbers
+let threatIdx = 0;
+function noteThreat(i) {
+  if (i > threatIdx && fsm.state === S.PLAYING && run.t > 5) hud.banner(label(run.C).toUpperCase(), `THE NIGHT DEEPENS · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`, 3);
+  threatIdx = run.t < 1 ? i : Math.max(threatIdx, i); return i;
+}
 const fmtClock = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 import { WEAPONS } from './data/weapons.js';
 import { makeRng } from './core/rng.js';
 import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, heal, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
 import { killXp } from './progression/xp.js';
-import { label, labelIndex } from './progression/difficulty.js';
+import { label, labelIndex, mobHpMul, mobDmgMul } from './progression/difficulty.js';
 import { makeOffer, applyCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
 import { makeMobs } from './enemies/mobs.js';
@@ -1104,7 +1110,7 @@ const loop = makeLoop({
     const w = weaponOf(run);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
-      label: label(run.C), labelIdx: labelIndex(run.C), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '',
+      label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '',
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
         relic: run.relic ? { name: RELICS[run.relic].name, icon: RELICS[run.relic].icon, cd: run.relicCd, k: run.relicCd / relicCooldown(run, run.relic) } : null,

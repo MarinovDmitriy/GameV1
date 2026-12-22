@@ -2,6 +2,7 @@
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { crosshairSvg } from './crosshair.js';
 import { LABELS } from '../data/balance.js';
+import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { SERIF, BOOK, loadFonts } from './fonts.js';
 import { DEFS, SIGIL, SKULL, FLOURISH, CANDLE, SKILL, weaponSvg } from './hudArt.js';
 
@@ -276,7 +277,7 @@ export function makeHud(root) {
       // timer + difficulty
       const t = Math.floor(run.t); timeEl.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
       if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); track.forEach((x, i) => { x.classList.toggle('on', i <= g.labelIdx); x.classList.toggle('cur', i === g.labelIdx); }); lastLabel = g.labelIdx; }
-      subEl.textContent = `MONSTER LV ${Math.floor(run.mobLevel)} · STAGE ${run.stage}`;
+      subEl.textContent = `STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`;   // what the night has grown to, in plain numbers
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker
       hmT = Math.max(0, hmT - dt); hm.style.opacity = hmT > 0 ? 1 : 0;

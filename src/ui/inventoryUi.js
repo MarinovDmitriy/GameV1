@@ -1,4 +1,16 @@
 import { weaponIconUrl } from './hudArt.js';
+import { mobHpMul, mobDmgMul, label } from '../progression/difficulty.js';
+import { playerDmgMul, playerHpMul } from '../progression/xp.js';
+import { SCALING } from '../data/balance.js';
+// How the night grows, in numbers: the threat climbs with time (faster on harder vigils) and jumps with every stage;
+// foes level from it. Your own level adds a little; cards, weapons and relics are where your power comes from.
+function threatPanel(run) {
+  const lv = run.mobLevel, f = (x) => x.toFixed(2).replace(/0$/, '');
+  return `<div class="sec">THE NIGHT</div><div class="thr"><div><b>${label(run.C).toUpperCase()}</b> · THREAT ${f(run.C)}</div>`
+    + `<div>FOES — LEVEL ${Math.floor(lv)} · HP <b>×${f(mobHpMul(lv))}</b> · DAMAGE <b>×${f(mobDmgMul(lv))}</b></div>`
+    + `<div>YOU — LEVEL ${run.level} · DAMAGE ×${f(playerDmgMul(run.level))} · HP ×${f(playerHpMul(run.level))} (before cards)</div>`
+    + `<div class="why">Threat rises every minute (×${run.D} on this vigil) and ×${SCALING.stageMul} with each stage; every 0.33 threat is a foe level (+${SCALING.mobHpPerLevel * 100}% HP, +${SCALING.mobDmgPerLevel * 100}% damage). Your level adds +${SCALING.playerDmgPerLevel * 100}% damage, +${SCALING.playerHpPerLevel * 100}% HP — the rest must come from cards, weapons and relics. Kill fast, ring early.</div></div>`;
+}
 // Inventory (RoR2-style): every weapon you have won, grouped by slot (pick one to equip it), and every card you hold
 // with its stack count and total effect. Opened with the DualSense touchpad / Tab / I. Pauses the world.
 import { RARITY } from '../data/balance.js';
@@ -22,6 +34,7 @@ const CSS = `
 #inv .col .h{font-size:10px;letter-spacing:.3em;opacity:.55}
 #inv .w{border:1px solid #ffffff22;border-left:3px solid var(--c);padding:7px 10px;cursor:pointer;background:#0d0a10cc;opacity:.78;position:relative}
 #inv .w .wi{display:block;height:clamp(30px,5.5vh,46px);margin:2px 0 5px;-webkit-mask:var(--ico) left center/contain no-repeat;mask:var(--ico) left center/contain no-repeat;background:var(--c);opacity:.9}
+#inv .thr{font-size:12px;letter-spacing:.08em;line-height:1.7;color:#d8ccb8;padding:4px 2px 8px}#inv .thr b{color:#ffcf7a;font-weight:600}#inv .thr .why{opacity:.6;font-size:11px;letter-spacing:.04em;line-height:1.45;margin-top:3px;max-width:900px}
 #inv .w .n{font-size:clamp(12px,2.1vh,15px);letter-spacing:.12em;text-transform:uppercase}
 #inv .w .d{font-size:10px;letter-spacing:.14em;opacity:.65;margin-top:3px}
 #inv .w.eq{background:linear-gradient(90deg,#3a0d16cc,#0d0a10cc)}
@@ -82,6 +95,7 @@ export function makeInventoryUi(root) {
     };
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');
     el.innerHTML = `<h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
+      + threatPanel(run)
       + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}${col(3)}</div>`
       + `<div class="sec">CARDS</div>${cards.length ? `<div class="grid">${cards.map(([it, i]) => {
         const c = CARD_BY_ID[it.id], r = best(it.id);
