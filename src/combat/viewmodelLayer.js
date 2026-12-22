@@ -488,6 +488,10 @@ export function makeViewmodelLayer() {
         const tr = cur.glb.triggers;
         for (let h = 0; h < tr.length; h++) if (tr[h]) tr[h].rotation.x = -0.42 * (cur.hands ? smooth(clamp01(hammerT[h] * 1.6)) : smooth(clamp01(st.firing / 0.08)));
       }
+      if (cur.kind !== 'melee') {     // trigger finger
+        const pull = smooth(clamp01(st.firing / 0.12)), left = cur.hands && st.hand !== (cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1);
+        arms.squeeze.R = left ? 0 : pull; arms.squeeze.L = left ? pull : 0;
+      } else arms.squeeze.R = arms.squeeze.L = 0;
       arms.update();
       updateCases(dt);
       // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl

@@ -11,13 +11,14 @@ const K = (t, p, d, ease = 'inOut', o = {}) => ({ t, p, d, ease, ...o });
 // ---------------------------------------------------------------- strike shapes (same format as SHAPES in anim.js)
 export const ARSENAL_SHAPES = {
   // full circle, right -> left -> behind -> right again; the wrist leads, the head follows late and wide
+  // no ribbon while the head passes behind the camera: that close it would be a red sheet across the screen
   flailR: () => [
     K(0.17, [0.42, -0.14, -0.42], [0.88, 0.42, 0.3], 'inOut', { e: [-0.2, 0, -1] }),
     K(0.3, [0.16, -0.16, -0.62], [0.05, 0.22, -1], 'in', { trail: 1 }),
     K(0.34, [0.0, -0.18, -0.6], [-0.5, 0.18, -0.85], 'lin', { trail: 1, hit: 1 }),
     K(0.42, [-0.2, -0.2, -0.46], [-1, 0.16, -0.05], 'lin', { trail: 1 }),
-    K(0.52, [0.06, -0.2, -0.3], [-0.1, 0.2, 1], 'lin', { trail: 1 }),
-    K(0.62, [0.4, -0.2, -0.42], [1, 0.3, 0.1], 'out', { trail: 1 }),
+    K(0.52, [0.06, -0.2, -0.3], [-0.1, 0.2, 1], 'lin'),
+    K(0.62, [0.4, -0.2, -0.42], [1, 0.3, 0.1], 'out'),
     K(0.76, [0.36, -0.2, -0.54], [0.45, 0.72, -0.5], 'out', { trail: 1 }),
     K(1, 'REST', null, 'inOut'),
   ],
@@ -27,8 +28,8 @@ export const ARSENAL_SHAPES = {
     K(0.3, [0.12, -0.16, -0.62], [0.0, 0.2, -1], 'in', { trail: 1 }),
     K(0.34, [0.24, -0.16, -0.6], [0.55, 0.2, -0.8], 'lin', { trail: 1, hit: 1 }),
     K(0.42, [0.42, -0.18, -0.46], [1, 0.2, 0.0], 'lin', { trail: 1 }),
-    K(0.52, [0.2, -0.2, -0.28], [0.1, 0.25, 1], 'lin', { trail: 1 }),
-    K(0.63, [-0.06, -0.2, -0.44], [-0.95, 0.4, -0.2], 'out', { trail: 1 }),
+    K(0.52, [0.2, -0.2, -0.28], [0.1, 0.25, 1], 'lin'),
+    K(0.63, [-0.06, -0.2, -0.44], [-0.95, 0.4, -0.2], 'out'),
     K(0.77, [0.18, -0.22, -0.56], [-0.3, 0.75, -0.6], 'out', { trail: 1 }),
     K(1, 'REST', null, 'inOut'),
   ],

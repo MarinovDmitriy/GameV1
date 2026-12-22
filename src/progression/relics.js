@@ -1,6 +1,7 @@
 // Relics: one active item (RoR2 "Equipment"), fired with L2 / G, its own cooldown. Found at Relic Shrines and in some reliquaries.
 // Pure logic + fx calls; damage goes through ctx.damageMob so on-hit cards and co-op routing work.
 import { playerDmgMul } from './xp.js';
+import { omenK } from './omens.js';
 import { rayBlocked } from '../world/collision.js';
 
 export const RELICS = {
@@ -62,7 +63,7 @@ export function useRelic(st, ctx) {
 
 export function tickRelics(st, dt, ctx) {
   const { run, fx } = ctx;
-  run.relicCd = Math.max(0, run.relicCd - dt);
+  run.relicCd = Math.max(0, run.relicCd - dt * omenK(run, 'cd'));
   if (run.stats.cursed_gesture && run.relic && run.relicCd <= 0) useRelic(st, ctx);   // Gesture of the Drowned
   if (st.chaliceT > 0) { st.chaliceT -= dt; ctx.heal(ctx.maxHp() * 0.2 * dt); }
   for (let i = st.zones.length - 1; i >= 0; i--) {

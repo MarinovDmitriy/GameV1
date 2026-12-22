@@ -55,7 +55,10 @@ s = await P(); check(maxY > 0.6 && s.g, `jump failed maxY=${maxY.toFixed(2)} gro
 const zd = s.z;
 // double tap L1; a slow software-rendered frame (>110 ms) can swallow a tap, so retry (the game itself polls every frame)
 for (let k = 0; k < 4; k++) {
-  await page.evaluate(() => window.__seq(4, [[0, true], [110, false], [200, true], [310, false]]));
+  await page.evaluate(async () => {   // frame-synced: every phase lasts until a rendered frame has polled it, a slow renderer cannot swallow a tap
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const v of [true, false, true, false]) { window.__btn(4, v); await frame(); }
+  });
   if ((await P()).ch === 0) break;
   await page.waitForTimeout(400);
 }
@@ -118,7 +121,10 @@ await page.close();   // free the GPU (SwiftShader): the first page keeps render
 const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
 await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForFunction(() => window.__SAYO?.fsm, null, { timeout: 60000 }); await mp.waitForTimeout(1500);
-const clickItem = async (menu, text) => { let b = null; for (let k = 0; k < 8 && !b; k++) { try { const loc = mp.locator(`#menu-${menu} .item`, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded({ timeout: 2000 }); b = await loc.boundingBox(); } catch { await mp.waitForTimeout(300); } } if (!b) throw new Error(`menu ${menu}: errs=${mErr.slice(0, 3).join(" / ")} no item ${text}; state=${await mp.evaluate(() => window.__SAYO.fsm.state)} items=${await mp.evaluate((m) => document.querySelector('#menu-' + m)?.innerText, menu)}`); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
+const clickItem = async (menu, text) => { let b = null; for (let k = 0; k < 8 && !b; k++) { b = await mp.evaluate(([menu, text]) => {   // in-page lookup: Playwright's own stability wait takes 5 s+ when the CPU renders the game
+    const el = [...document.querySelectorAll(`#menu-${menu} .item`)].find((n) => n.textContent.toLowerCase().includes(text.toLowerCase())); if (!el) return null;
+    const list = el.closest('.list'); if (el.offsetTop < list.scrollTop || el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop - 20;
+    const r = el.getBoundingClientRect(); return r.width ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; }, [menu, text]); if (!b) await mp.waitForTimeout(300); } if (!b) throw new Error(`menu ${menu}: errs=${mErr.slice(0, 3).join(" / ")} no item ${text}; state=${await mp.evaluate(() => window.__SAYO.fsm.state)} items=${await mp.evaluate((m) => document.querySelector('#menu-' + m)?.innerText, menu)}`); await mp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(80); await mp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await mp.waitForTimeout(350); };
 for (let k = 0; k < 12 && (await mp.locator('#menu-title .item').count()) < 2; k++) { await mp.mouse.click(640, 600); await mp.waitForTimeout(800); }   // "press any button" (retry: the first click can land before input is live)
 // wait until the title menu stops re-rendering (asset parse callbacks can rebuild it a few times after the first input)
 await mp.evaluate(() => new Promise((res) => { let last = performance.now(); const el = document.querySelector('#menu-title');
