@@ -27,6 +27,16 @@ import noctGlb from '../assets/weapons/nocturne.glb';
 import geminiGlb from '../assets/weapons/twinkatana.glb';
 import maulGlb from '../assets/weapons/maul.glb';
 import daggersGlb from '../assets/weapons/daggers.glb';
+// v0.16 arsenal (Blender-built)
+import railGlb from '../assets/weapons/rail.glb';
+import railAo from '../assets/weapons/rail_ao.webp';
+import railNrm from '../assets/weapons/rail_nrm.webp';
+import beamGlb from '../assets/weapons/beam.glb';
+import beamAo from '../assets/weapons/beam_ao.webp';
+import beamNrm from '../assets/weapons/beam_nrm.webp';
+import harpoonGlb from '../assets/weapons/harpoon.glb';
+import harpoonAo from '../assets/weapons/harpoon_ao.webp';
+import harpoonNrm from '../assets/weapons/harpoon_nrm.webp';
 
 // asset guns (ASSETS.md, converted by tools/blender/convert_gun.py + tools/gunpack.mjs): their own PBR textures,
 // upgraded to physical materials. grade: per-material-name overrides { c: colour multiplier, r: roughness scale,
@@ -50,6 +60,11 @@ const SRC = {
   maul:       { glb: maulGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.1, ei: 2.0, c: 0.55, ms: 0.3, mt: 0x9a9298, mr: 0.7 } } },
   daggers:    { glb: daggersGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.15, e: 0xffffff } } },
   shotgun:  { glb: shotGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.2, ws: 0.6, wv: 0.85, ms: 0.12, mt: 0x8a8690, mr: 0.55, c: 1.1 } } },
+  // v0.16 arsenal: built by tools/blender/<id>.py
+  rail: { glb: railGlb, ao: railAo, nrm: railNrm },
+  beam: { glb: beamGlb, ao: beamAo, nrm: beamNrm },
+  harpoon: { glb: harpoonGlb, ao: harpoonAo, nrm: harpoonNrm },
+  //ARS2
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};
@@ -67,6 +82,23 @@ const DEFS = {
   grip:    { c: 0x2a0710, m: 0.05, r: 0.42, cc: 0.5, ccr: 0.2, ei: 1.2, sheen: 0.25, sheenC: 0x902038 },
   blood:   { c: 0x6a0410, m: 0.1, r: 0.22, cc: 1, ccr: 0.03, ei: 1.5, sheen: 0.25, sheenC: 0x902030 },
   glass:   { c: 0x5a0a14, m: 0, r: 0.04, cc: 1, ccr: 0, ei: 2.4, op: 0.72 },
+  // v0.16 arsenal
+  iron:    { c: 0x44434c, m: 1, r: 0.36, ei: 2.6, cc: 0.5, ccr: 0.14 },                       // blackened, waxed iron
+  edge:    { c: 0xf2f4fa, m: 1, r: 0.1, ei: 3.4 },                                            // ground, mirror-bright bevels
+  brass:   { c: 0xc8924a, m: 1, r: 0.26, ei: 2.7, cc: 0.4, ccr: 0.08 },
+  ivory:   { c: 0xd8c8a4, m: 0, r: 0.32, ei: 1.0, cc: 0.8, ccr: 0.1, sheen: 0.3, sheenC: 0xfff0d0 },
+  walnut:  { c: 0x3a1a0e, m: 0, r: 0.38, ei: 1.3, cc: 1, ccr: 0.08 },
+  leather: { c: 0x1c1216, m: 0.05, r: 0.5, ei: 1.1, cc: 0.35, ccr: 0.3, sheen: 0.35, sheenC: 0x6a4a50 },
+  cloth:   { c: 0x4a0612, m: 0, r: 0.55, ei: 0.9, cc: 0.25, ccr: 0.35, sheen: 0.6, sheenC: 0xa02840 },
+  rope:    { c: 0x8a6a40, m: 0, r: 0.8, ei: 0.6, sheen: 0.4, sheenC: 0xd0b080 },
+  wax:     { c: 0x7a0612, m: 0, r: 0.22, ei: 1.5, cc: 1, ccr: 0.12, sheen: 0.4, sheenC: 0xff4050 },
+  plume:   { c: 0x0c0c12, m: 0.55, r: 0.3, ei: 2.6, cc: 0.8, ccr: 0.12, irid: 0.8 },          // raven feather steel: blue-green sheen
+};
+// self-lit parts of the v0.16 arsenal: `glow` is the emissive at level 1 (viewmodelLayer.js drives the level per part)
+const GLOWS = {
+  holy:  { c: 0xffd890, m: 0.6, r: 0.3, glow: 0xffb040, k: 0.35 },
+  coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff4a0c, k: 1 },
+  amber: { c: 0x3a1402, m: 0.2, r: 0.1, glow: 0xff7a10, k: 0.3, cc: 1, rim: 1 },
 };
 
 function tex(url, srgb) {
@@ -90,6 +122,16 @@ function makeMats(src, env) {
     if (d.irid) { m.iridescence = d.irid; m.iridescenceIOR = 1.7; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 420; }
     if (d.sheen) { m.sheen = d.sheen; m.sheenColor = new THREE.Color(d.sheenC); m.sheenRoughness = 0.35; }
     if (d.op) { m.transparent = true; m.opacity = d.op; }
+    mats[name] = m;
+  }
+  for (const [name, d] of Object.entries(GLOWS)) {
+    const m = new THREE.MeshPhysicalMaterial({ name, color: d.c, metalness: d.m, roughness: d.r, envMap: env, envMapIntensity: 2, aoMap: name === 'coal' ? ao : null,
+      normalMap: nrm, clearcoat: d.cc ?? 0, emissive: d.glow, emissiveIntensity: d.k });
+    if (d.rim) {   // glass with a fire inside: the glow sits in the core and dies toward the silhouette
+      m.normalMap = null;
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float nv = abs(dot(normalize(vNormal), normalize(vViewPosition))); totalEmissiveRadiance *= 0.12 + 1.7 * pow(nv, 2.6); totalEmissiveRadiance.g *= 0.55 + 0.6 * pow(nv, 6.0); }`); };
+    }
     mats[name] = m;
   }
   // ember: near-black recess floor / rune channel with a faint glow; a soft pulse runs along the gun

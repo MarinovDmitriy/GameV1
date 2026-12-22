@@ -1144,7 +1144,15 @@ const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the
   censer:  { p: [0.31, -0.3, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
   runecannon:{ p: [0.28, -0.3, -0.6], r: [0.08, 0.3, -0.11], s: 1.85 },
   organ:   { p: [0.32, -0.3, -0.62], r: [0.06, 0.3, -0.1], s: 1.45 },
+  // v0.16 arsenal (Blender-built)
+  rail:    { p: [0.31, -0.29, -0.6], r: [0.06, 0.34, -0.1], s: 1.4 },
+  beam:    { p: [0.32, -0.31, -0.6], r: [0.05, 0.32, -0.08], s: 1.4 },
+  harpoon: { p: [0.31, -0.29, -0.6], r: [0.05, 0.32, -0.1], s: 1.45 },
+  cinder:  { p: [0.31, -0.29, -0.58], r: [0.06, 0.32, -0.1], s: 1.45 },
+  hexnail: { p: [0.27, -0.29, -0.58], r: [0.09, 0.3, -0.12], s: 1.6 },
+  carillon:{ p: [0.27, -0.29, -0.58], r: [0.08, 0.3, -0.12], s: 1.55 },
 };
+export const ARSENAL_GUNS = ['rail', 'beam', 'harpoon', 'cinder', 'hexnail', 'carillon'];
 const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle: buildRifle, skullmg: buildSkullMg, flamer: buildFlamer, victoria: buildVictoria,
   crossbow: buildCrossbow, censer: buildCenser, runecannon: buildRunecannon, organ: buildOrgan };
 // melee: builder, model scale, edge twist
@@ -1215,6 +1223,12 @@ export function buildGlbViewmodel(id, tpl) {
   pivot.rotation.set(pose.r[0], pose.r[1] * HOLD.yawK, pose.r[2]); root.scale.setScalar(pose.s * HOLD.scaleK);
   group.add(pivot);
   const mag = node(root, 'mag'), bolt = node(root, 'bolt'), muzzle = node(root, 'muzzle') ?? marker(root, 0, 0.05, 0.3);
+  if (ARSENAL_GUNS.includes(id)) {   // animated by vmArsenal.js; every named node is reachable through `parts`
+    const parts = {}; root.traverse((o) => { if (o.name) parts[o.name] = o; });
+    const rev = parts.hammer && parts.cylinder;
+    return { group, muzzles: [muzzle], kind: 'gun', pivot, arsenal: id, parts, hammers: rev ? [parts.hammer] : undefined, drums: rev ? [parts.cylinder] : undefined,
+      drumStep: { hexnail: Math.PI / 5, carillon: Math.PI / 4 }[id], glb: { set: tpl.set, triggers: [parts.trigger].filter(Boolean) } };
+  }
   return { group, muzzles: [muzzle], kind: 'gun', pivot, bolts: bolt ? [bolt] : undefined, boltTravel: 0.03, eject: node(root, 'eject'),
     glb: { set: tpl.set, triggers: [node(root, 'trigger')].filter(Boolean), mag, magY: mag?.position.y ?? 0 } };
 }
@@ -1234,6 +1248,11 @@ export function buildViewmodel(id) {
       group.add(h); hands.push(h); muzzles.push(muzzle);
     }
     return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums };
+  }
+  if (ARSENAL_GUNS.includes(id)) {   // no procedural stand-in: an empty hand for the few frames until the GLB is parsed
+    const root = new THREE.Group(), pivot = new THREE.Group(), pose = GUN_POSE[id]; pivot.add(root); group.add(pivot);
+    group.position.set(pose.p[0] + HOLD.dx, pose.p[1] + HOLD.dy, pose.p[2] + HOLD.dz);
+    return { group, muzzles: [marker(root, 0, 0.06, 0.5)], kind: 'gun', pivot };
   }
   const b = BUILDERS[id];
   if (!b) throw new Error(`unknown viewmodel id: ${id}`);

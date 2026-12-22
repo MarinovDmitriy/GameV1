@@ -1,6 +1,6 @@
 // Builds the Blender weapon assets into src/assets/weapons/:
 //   <blender-python> tools/blender/<id>.py <tmp>  -> <id>.glb + <id>_ao.png + <id>_nrm.png
-//   gltfpack (meshopt compression + quantization, named nodes/materials kept) -> <id>.glb
+//   gltfpack (meshopt compression + quantization, named nodes/materials and UVs kept: -kv -vtf, or the baked maps are lost) -> <id>.glb
 //   sharp -> <id>_ao.webp, <id>_nrm.webp
 // Run: BLENDER_PY=/path/to/python-with-bpy node tools/blender/build.mjs [victoria sayonara ...]
 // (gltfpack comes from npx unless GLTFPACK points at a binary.)
@@ -17,8 +17,8 @@ const py = process.env.BLENDER_PY ?? 'python3';
 const tmp = resolve(tmpdir(), 'lastbell-weapons'); mkdirSync(tmp, { recursive: true });
 const out = resolve(root, 'src/assets/weapons'); mkdirSync(out, { recursive: true });
 const pack = (i, o) => process.env.GLTFPACK
-  ? execFileSync(process.env.GLTFPACK, ['-i', i, '-o', o, '-cc', '-kn', '-km'], { stdio: 'inherit' })
-  : execFileSync('npx', ['--yes', 'gltfpack@1.3.0', '-i', i, '-o', o, '-cc', '-kn', '-km'], { stdio: 'inherit' });
+  ? execFileSync(process.env.GLTFPACK, ['-i', i, '-o', o, '-cc', '-kn', '-km', '-kv', '-vtf'], { stdio: 'inherit' })
+  : execFileSync('npx', ['--yes', 'gltfpack@1.3.0', '-i', i, '-o', o, '-cc', '-kn', '-km', '-kv', '-vtf'], { stdio: 'inherit' });
 const kb = (f) => `${(statSync(f).size / 1024).toFixed(0)} KB`;
 for (const id of ids) {
   const t = Date.now();
