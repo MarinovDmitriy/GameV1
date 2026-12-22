@@ -217,9 +217,9 @@ function starTex() {
 }
 
 // ---------------------------------------------------------------- trail ribbon
-const TN = 56;
-const trailVS = `attribute vec2 aT; varying vec2 vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT;
+const TN = 112;
+const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT; varying float vZ;
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
   float life = pow(1.0 - age, 2.2) * uK;
@@ -227,7 +227,7 @@ void main(){
   float core = (1.0 - smoothstep(0.0, 0.14, v)) * pow(1.0 - age, 4.0);
   float rim = (1.0 - smoothstep(0.0, 0.05, abs(v - 0.02))) * pow(1.0 - age, 1.5);
   vec3 c = uCol * body * life * 0.9 + uCore * (core * 1.4 + rim * 0.5) * uK;
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c * smoothstep(0.3, 0.55, vZ), 1.0);   // fades out next to the camera: a cut passing behind the eye must not paint the screen
 }`;
 function makeTrail(scene) {
   const pos = new Float32Array(TN * 2 * 3), at = new Float32Array(TN * 2 * 2), idx = [];
