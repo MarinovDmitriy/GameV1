@@ -150,7 +150,8 @@ const CSS = `
 #hud .banner .b3{width:min(40vw,520px);height:18px;margin:8px auto 0;display:flex;justify-content:center}
 #hud .banner .b3 .fl{width:50%;height:18px}#hud .banner .b3 .fr{transform:scaleX(-1)}
 #hud .banner.go .b1{animation:hban 1.1s cubic-bezier(.2,.8,.2,1)}
-#hud .story{position:absolute;left:50%;top:61%;transform:translateX(-50%);width:min(64vw,780px);text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:6}#hud .story.on{opacity:1}
+#hud.titled .banner{top:17%}
+#hud .story{position:absolute;left:50%;top:36%;transform:translateX(-50%);width:min(64vw,780px);text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:6}#hud .story.on{opacity:1}
 #hud .story p{font:italic 500 clamp(13px,2.3vh,19px)/1.5 ${BOOK};letter-spacing:.04em;color:#dccaa2;text-shadow:0 2px 6px #000,0 0 16px rgba(0,0,0,.95);margin:0 0 .55em;opacity:0;animation:stin 1.6s ease forwards}
 @keyframes stin{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
 @keyframes hban{from{letter-spacing:.7em;opacity:0;filter:blur(6px)}to{letter-spacing:.2em;opacity:1}}

@@ -29,6 +29,7 @@ const CSS = `
 #inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;
   background:radial-gradient(ellipse at center,rgba(20,6,14,.8),rgba(0,0,0,.95));font-family:${SERIF};color:#efe6d6;padding:3vh 3vw;box-sizing:border-box}
 #inv.on{display:flex}
+body:has(#inv.on) #hud{visibility:hidden}body:has(#inv.on) #hud *{visibility:hidden!important}
 #inv h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,3.6vh,26px);margin:0 0 .4vh}
 #inv .sub{opacity:.5;letter-spacing:.25em;font-size:11px;margin-bottom:2.2vh}
 #inv .sec{width:min(1100px,94vw);letter-spacing:.3em;font-size:11px;opacity:.6;margin:1.2vh 0 .8vh;border-bottom:1px solid #ffffff1a;padding-bottom:4px}
