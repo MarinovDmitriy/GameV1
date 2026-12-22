@@ -9,10 +9,12 @@ import oakBare from '../assets/env/oak_bare.glb';
 import oakBent from '../assets/env/oak_bent.glb';
 import angel from '../assets/env/angel.glb';
 import ruins from '../assets/env/ruins.glb';
+import throne from '../assets/env/throne.glb';
 
 const SRC = {
   oakBare, oakBent, angel,
   ruins,    // kit: broken masonry pieces, 'ruins:<piece>' (tools/pipeline/gt/ruincut.mjs)
+  throne,   // kit: 'throne:throne|cloth|eye|hanger|candelabra' (tools/pipeline/gt/throneprep.mjs)
 };
 const cache = {};
 let started = false;
