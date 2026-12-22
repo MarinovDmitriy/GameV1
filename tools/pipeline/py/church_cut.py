@@ -125,7 +125,7 @@ PX, PY = -39.05, -12.78; BX = -31.25   # pier line, arcade line, bay centre
 bay = lambda x0, x1: [((x0, 0, 0), (-1, 0, 0)), ((x1, 0, 0), (1, 0, 0))]
 
 # nave side is +Y in the source -> -Z in the GLB; +X runs along the nave
-emit('ch_pier', [('Cylinder.002', box(PX - 3, PX + 3, -15, -10)), ('Cylinder.004', box(PX - 3, PX + 3, -15, -10), {'ratio': 0.42})], (PX, PY))
+emit('ch_pier', [('Cylinder.002', box(PX - 3, PX + 3, -15, -10)), ('Cylinder.004', box(PX - 3, PX + 3, -15, -10), {'ratio': 0.3})], (PX, PY))
 emit('ch_bay', [('Circle.006', box(-38.6, -23.9, -14.5, -11.5), {'split': 2.2}), ('Circle.000', box(-38.6, -23.9, -14.5, -11.5)),
                 ('Circle.001', box(-39.05, -23.45, -15, -11), {'cut': bay(-39.05, -23.45), 'split': 2.2}), ('Cube.000', box(-39.05, -23.45, -15, -11), {'cut': bay(-39.05, -23.45)}),
                 ('TexturesCom_WindowStainedGlass0098_1*', box(-36, -27, -15, -11))], (BX, PY))
