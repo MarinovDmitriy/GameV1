@@ -85,3 +85,11 @@ export function stampKit(kit, k, matrices, { tint = 0xffffff, emissive = null, r
   });
   return true;
 }
+// --- St Pancras crypt scan (brick vaults, metres; cut by tools/pipeline/py/scan_cut.py) + the dwarf-king monument (1 m tall: scale = height)
+import cryptTomb from '../assets/env/crypt_tomb.glb';
+import cryptApse from '../assets/env/crypt_apse.glb';
+import cryptTablets from '../assets/env/crypt_tablets.glb';
+import warrior from '../assets/env/warrior.glb';
+import skull from '../assets/env/skull.glb';
+import femur from '../assets/env/femur.glb';
+Object.assign(SRC, { cryptTomb, cryptApse, cryptTablets, warrior, skull, femur });
