@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['victoria', 'sayonara'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['victoria', 'sayonara', 'rail', 'beam', 'harpoon', 'cinder', 'carillon', 'hexnail', 'flail', 'chakram'];
 const py = process.env.BLENDER_PY ?? 'python3';
 const tmp = resolve(tmpdir(), 'lastbell-weapons'); mkdirSync(tmp, { recursive: true });
 const out = resolve(root, 'src/assets/weapons'); mkdirSync(out, { recursive: true });
