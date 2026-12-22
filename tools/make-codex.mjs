@@ -35,7 +35,7 @@ w('## 2. Скиллы и управление');
 head('Скилл', 'Геймпад', 'Клавиатура', 'Что делает', 'Откат');
 row('Dash', 'L1 ×2', 'Shift', `рывок на ${P.dash.dist} м за ${P.dash.time} с, неуязвимость ${P.dash.iframes} с; удар клинком во время рывка режет всё по пути (×${MELEE.dashStrike.mul})`, `${P.dash.cd} с`);
 row('Vampiric Wave', 'R1', 'E', `кровавая волна радиусом ${P.wave.radius} м: 120 урона (растёт с уровнем) и лечение ${pct(P.wave.healPerHitPct)} макс. HP за каждого задетого`, `${P.wave.cd} с`);
-row('Sandevistan', 'L1 + R1', 'Q', `мир замедляется на ${pct(P.sande.slow)} на ${P.sande.duration} с, ты нет`, `${P.sande.cd} с`);
+row('Sandevistan', 'L1 + R1', 'Q', `мир замедляется до ${pct(P.sande.slow)} скорости на ${P.sande.duration} с, ты нет`, `${P.sande.cd} с`);
 row('Реликвия', 'L2', 'G', 'активный предмет, см. раздел 6', 'у каждой свой');
 row('Прыжок / удар сверху', '✕, потом R2', 'Пробел, потом ЛКМ', `с клинком в воздухе выше ${MELEE.plunge.minH} м: удар в землю, ×${MELEE.plunge.mul} урона в радиусе ${MELEE.plunge.r} м`, 'нет');
 out.push('');
@@ -93,7 +93,7 @@ w('### Алтари на карте', `Первый на ${SHRINE.first}-й се
   `- **Relic Altar:** забираешь реликвию (старая остаётся на алтаре).`, `- **Shrine of Chance:** платишь ${pct(SHRINE.chanceCost)} HP, с шансом ${pct(SHRINE.chanceP)} получаешь карту. Дарит ${SHRINE.chanceGifts} раза.`,
   '- **Shrine of Combat:** призывает пачку элиты, за победу реликварий.', '- **Shrine of the Mountain:** у следующего босса вдвое больше HP и вдвое больше наград.');
 
-w('## 11. Враги и боссы'); head('Враг', 'HP', 'Урон', 'Скорость', 'Со стадии', 'Повадки');
+w('## 11. Враги и боссы', 'Обычные мобы идут к тебе по прямой, а упёршись в стену, обходят её. После дэша мелочь на полсекунды расступается, боссы и крупные нет.'); head('Враг', 'HP', 'Урон', 'Скорость', 'Со стадии', 'Повадки');
 for (const [id, m] of Object.entries(MOBS)) row(`**${m.name}**`, m.hp, m.dmg, m.speed, m.eliteOnly ? 'элита' : m.fromStage + 1, need(RU_MOBS, id, 'врага')); out.push('');
 w('### Элита', `Обычная: HP ×${B.ELITES.t1.hp}, урон ×${B.ELITES.t1.dmg}. Старшая с ${B.ELITES.t2.fromStage + 1}-й стадии: HP ×${B.ELITES.t2.hp}, урон ×${B.ELITES.t2.dmg}.`);
 head('Аффикс', 'Ступень', 'Эффект'); for (const id in AFFIXES) row(`**${AFFIXES[id].name}**`, AFFIXES[id].tier, need(RU_AFFIX, id, 'аффикса')); out.push('');
