@@ -26,6 +26,11 @@ export function absorb(m, dmg, src) {
   if (src) dmg *= guardMul(m, src.x, src.z);
   if (m.warded > 0) dmg *= 0.5;
   if (m.shield > 0) { const a = Math.min(m.shield, dmg); m.shield -= a; dmg -= a; m.shieldT = 0; }
+  if (m.fort != null) {   // boss fortitude (bossAI): bucket → 15% of the overflow through a second, slower bucket → 2% of the rest
+    const full = Math.min(dmg, m.fort); m.fort -= full;
+    const rest = (dmg - full) * 0.15, o2 = Math.min(rest, m.fort2 ?? 0); m.fort2 = (m.fort2 ?? 0) - o2;
+    dmg = full + o2 + (rest - o2) * 0.02;
+  }
   return dmg;
 }
 

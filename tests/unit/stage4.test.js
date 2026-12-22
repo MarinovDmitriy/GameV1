@@ -118,3 +118,20 @@ test('moths are shootable, homing projectiles chase the player', () => {
   const t = shootHazards(S.hazards, 0, 1.65, 0, dx / L, dy / L, dz / L, 100, 1, null);
   assert.ok(t > 0); assert.equal(S.hazards.projs.length, 0);
 });
+
+test('boss fortitude: a one-shot only takes the bucket + 15% overflow, and a boss survives ~minT s of absurd DPS', () => {
+  const S = setup();
+  const b = spawnBoss(S.ctx, 3, 0, 0); b.intro = 0; b.m.invuln = false;
+  const dctx = { run: S.run, rng: S.rng, mobs: S.mobs, onKill() {} };
+  tickBoss(b, 0.016, S.ctx);
+  const M = b.m.maxHp;
+  damageMob(dctx, b.m, M);
+  assert.ok(M - b.m.hp < M * 0.1, `one-shot took ${((M - b.m.hp) / M * 100).toFixed(1)}%`);
+  let t = 0; b.m.hp = M; b.m.fort = b.m.fortCap;
+  while (b.m.hp > 0 && t < 120) { tickBoss(b, 0.1, S.ctx); damageMob(dctx, b.m, M * 0.5); t += 0.1; }
+  assert.ok(t > 18, `melted in ${t.toFixed(1)} s`);
+  // a modest build (2% maxHp/s) is untouched by the cap
+  const b2 = spawnBoss(S.ctx, 3, 0, 0); b2.intro = 0; b2.m.invuln = false; tickBoss(b2, 0.1, S.ctx);
+  const h0 = b2.m.hp; for (let i = 0; i < 10; i++) { tickBoss(b2, 0.1, S.ctx); damageMob(dctx, b2.m, b2.m.maxHp * 0.002); }
+  assert.ok(Math.abs(h0 - b2.m.hp - b2.m.maxHp * 0.02) < b2.m.maxHp * 1e-6);
+});

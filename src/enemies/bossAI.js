@@ -10,21 +10,23 @@ import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazard
 
 // hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
 export const BOSS_CFG = {
-  bishop:     { height: 6.0, radius: 1.5, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs'] },
+  bishop:     { height: 4.5, radius: 1.2, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs'] },
   matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe'] },
-  penitent:   { height: 8.0, radius: 2.4, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp'] },
-  bellwarden: { height: 5.5, radius: 1.4, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe'] },
-  moths:      { height: 5.0, radius: 1.8, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },
+  penitent:   { height: 5.6, radius: 1.7, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp'] },
+  bellwarden: { height: 4.0, radius: 1.1, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe'] },
+  moths:      { height: 3.8, radius: 1.4, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },
   choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs'] },
   wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'burrow'] },
   // The Iron Stalker: a six-legged clockwork scorpion (Fab "Iron Stalker", clips authored in tools/blender/stalker_anim.py)
-  stalker:    { height: 6.0, radius: 2.8, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave'] },
-  verdigris:  { height: 5.0, radius: 1.4, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs'] },
-  unlit:      { height: 6.5, radius: 1.4, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe'] },
-  herald:     { height: 7.5, radius: 1.8, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
+  stalker:    { height: 4.2, radius: 2.0, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave'] },
+  verdigris:  { height: 3.9, radius: 1.1, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs'] },
+  unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe'] },
+  herald:     { height: 5.4, radius: 1.4, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
     moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'acolyteRing', 'stomp'] },
 };
 const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in bossRender
+
+export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
 
 export function bossForIndex(i) { const b = BOSSES[i % BOSSES.length]; return { ...b, loop: Math.floor(i / BOSSES.length) }; }
 
@@ -51,6 +53,9 @@ export function tickBoss(b, dt, ctx) {
   if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
   b.t += dt;
   if (b.intro > 0) { b.intro -= dt; if (b.intro <= 0) m.invuln = false; }
+  // fortitude: a leaky bucket that bounds how fast a boss can be melted (see absorb) — a fight lasts ≥ ~BOSS_FORT.minT s
+  m.fortCap = m.maxHp * BOSS_FORT.cap; m.fort = Math.min(m.fortCap, (m.fort ?? m.fortCap) + (m.maxHp / BOSS_FORT.minT) * dt);
+  m.fort2 = Math.min(m.fortCap * 0.6, (m.fort2 ?? m.fortCap * 0.6) + (m.maxHp / BOSS_FORT.minT) * 0.5 * dt);
   if (b.phase === 1 && m.hp < m.maxHp * 0.5) { b.phase = 2; ctx.fx?.blast(m.x, m.y, m.z, 8, 0xff3048); b.cd = Math.min(b.cd, 0.8); }
   if (b.darkT > 0) { b.darkT -= dt; ctx.setDark?.(b.darkT > 0 ? 1 : 0); }
 
@@ -142,7 +147,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const MOVES = {
   swipe(b, ctx, dt, h) {
     const { m } = b, mv = b.mv;
-    if (!mv.set) { mv.set = 1; addRing(h, m.x, m.y, m.z, m.radius + 3.8, 0.75, m.dmg); }
+    if (!mv.set) { mv.set = 1; addRing(h, m.x, m.y, m.z, m.radius + Math.max(2.6, m.height * 0.5), 0.75, m.dmg); }
     return b.mt > 1.1;
   },
   stomp(b, ctx, dt, h) {

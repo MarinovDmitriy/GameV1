@@ -31,6 +31,7 @@ const mobs = { list };
 let boss = null;
 
 window.__types = () => Object.keys(sk._types);
+window.__imps = () => Object.fromEntries(Object.entries(sk._types).filter(([t]) => t.startsWith('boss_')).map(([t, T]) => [t, Object.fromEntries(Object.entries(T.cfg.moves ?? {}).map(([mv, cl]) => [mv, cl + ' ' + (T.baked.clips[cl]?.imp ?? -1).toFixed(2) + '/' + (T.baked.clips[cl]?.dur ?? -1).toFixed(2)]))]));
 window.__ready = () => Object.keys(sk._types).length;
 // set up one mob: kind 'walk' | 'atk' | 'die'; returns the frame times to film (seconds) — the page is then stepped by __step
 let cur = null;
