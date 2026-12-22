@@ -17,6 +17,14 @@ import ic_daggers from '../assets/icons/daggers.png';
 import ic_twinkatana from '../assets/icons/twinkatana.png';
 import ic_nocturne from '../assets/icons/nocturne.png';
 import ic_organ from '../assets/icons/organ.png';
+import ic_hexnail from '../assets/icons/hexnail.png';
+import ic_carillon from '../assets/icons/carillon.png';
+import ic_flail from '../assets/icons/flail.png';
+import ic_chakram from '../assets/icons/chakram.png';
+import ic_harpoon from '../assets/icons/harpoon.png';
+import ic_cinder from '../assets/icons/cinder.png';
+import ic_rail from '../assets/icons/rail.png';
+import ic_beam from '../assets/icons/beam.png';
 // HUD artwork: shared SVG defs, level sigil, weapon silhouettes, skill seals, candles, flourishes.
 // All inline SVG so it scales crisply; fills use the shared gradients (#hg*) defined once in DEFS.
 
@@ -83,7 +91,8 @@ export const SKILL = {
 
 // ---- weapon icons: side-view outline of each weapon's own model (tools/icons.mjs + tools/icons_outline.py),
 // used as a CSS mask so the UI tints them (bone at rest, gold when equipped)
-const ICONS = { sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, flamer: ic_flamer, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
+const ICONS = { sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, flamer: ic_flamer, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ,
+  hexnail: ic_hexnail, carillon: ic_carillon, flail: ic_flail, chakram: ic_chakram, harpoon: ic_harpoon, cinder: ic_cinder, rail: ic_rail, beam: ic_beam };
 export const weaponIconUrl = (id) => assetUrl(ICONS[id] ?? ICONS.sayo);
 export function weaponSvg(id) {
   return `<i class="wsil wico" style="--ico:url('${weaponIconUrl(id)}')"></i>`;

@@ -13,6 +13,11 @@ window.__icon = (id, melee) => {
   const c = window.__VM.cur;
   const src = melee ? c.blades[0].model : (c.hands ? c.hands[0].children[0] : c.pivot.children[0]);
   const obj = src.clone(true); obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.scale.set(Math.abs(obj.scale.x), Math.abs(obj.scale.y), Math.abs(obj.scale.z));
+  if (c.chain) {   // Penance: lay chain and head out hanging from the (horizontal) handle
+    const S0 = obj.scale.x, dy = 0.45, dz = -0.89, p = 0.0246, tip = 0.262;
+    for (let i = 0; i < 5; i++) { const l = c.chain.links[i].clone(true); l.scale.setScalar(1); l.position.set(0, tip + dy * p * (i + 0.5), dz * p * (i + 0.5)); l.rotation.set(Math.atan2(dz, dy), i % 2 ? Math.PI / 2 : 0, 0, 'XYZ'); obj.add(l); }
+    const h = c.chain.head.clone(true); h.scale.setScalar(1); h.position.set(0, tip + dy * p * 5, dz * p * 5); h.rotation.set(Math.atan2(dz, dy) + Math.PI, 0, 0); obj.add(h); void S0;
+  }
   const sc = new THREE.Scene(); sc.add(obj); obj.updateMatrixWorld(true);
   obj.traverse((o) => { if (o.isSkinnedMesh || (o.isMesh && (o.material?.blending === THREE.AdditiveBlending || o.material?.opacity < 0.5))) o.visible = false; });
   const box = new THREE.Box3(); obj.traverse((o) => { if (o.isMesh && o.visible) box.expandByObject(o); });
