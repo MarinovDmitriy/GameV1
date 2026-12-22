@@ -85,9 +85,9 @@ h(lathe('belt', [(R - 0.003, CY - 0.0085), (R + 0.002, CY - 0.0085), (R + 0.0036
 # coals: a lumpy glowing heart
 rng = np.random.default_rng(4)
 h(sphere('core', (0, 0, CY), R * 0.62, 'coal', seg=20, rings=12))
-for k in range(22):
+for k in range(34):
     d = Vector(rng.normal(size=3)).normalized() * R * (0.52 + 0.12 * rng.random()); s = 0.010 + 0.006 * rng.random()
-    h(sphere(f'coal{k}', (d.x, d.y, CY + d.z), s, 'coal' if k % 4 else 'ember', scale=(1, 0.8 + 0.4 * rng.random(), 0.7 + 0.3 * rng.random()), seg=7, rings=5))
+    h(sphere(f'coal{k}', (d.x, d.y, CY + d.z), s, 'coal' if k % 3 == 0 else 'ember', scale=(1, 0.8 + 0.4 * rng.random(), 0.7 + 0.3 * rng.random()), seg=7, rings=5))
 def spike(name, d, L, rb):
     """four-sided forged spike in a gold collar, pointing along d"""
     d = Vector(d).normalized(); q = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4(); M = Matrix.Translation((0, 0, CY)) @ q @ Matrix.Translation((0, 0, R - 0.002))

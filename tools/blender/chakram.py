@@ -82,10 +82,10 @@ def feather(name, a, L, W, sweepA):
     # gold ferrule where the quill enters the ring
     q = shaft[1][0]; o = lathe(name + 'f', [(0, -0.008), (0.0045, -0.008), (0.0056, -0.0055), (0.0046, -0.003), (0.0052, 0.0), (0.0036, 0.004), (0, 0.004)], 'gold:scroll', axis='u', seg=16)
     xf(o, Matrix.Translation((0, q.x, q.y)) @ Matrix.Rotation(shaft[0][1], 4, 'X') @ Matrix.Diagonal((0.95, 1, 1.45, 1)))
-N = 7
+N = 9
 for k in range(N):
-    a = -1.98 + 3.96 * k / (N - 1)
-    feather(f'f{k}', a, 0.092 if k % 2 == 0 else 0.076, 0.0165, 0.82)
+    a = -2.06 + 4.12 * k / (N - 1)
+    feather(f'f{k}', a, 0.1 if k % 2 == 0 else 0.08, 0.0125, 0.8)
 # ---- the handle chord: leather over wood, gold wire, raven-skull bolsters biting the ring
 h1 = H + 0.004
 sweep('handle', [(0, 0, -h1), (0, 0, -h1 * 0.6), (0, 0, 0), (0, 0, h1 * 0.6), (0, 0, h1)], [(0.0112, 0.0125), (0.0128, 0.0148), (0.0134, 0.0158), (0.0128, 0.0148), (0.0112, 0.0125)], 'leather:hide', seg=26, angle=60)
