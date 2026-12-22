@@ -19,7 +19,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message|GPU stall|Automatic fallback/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
-await page.goto('file://' + resolve(`${OUT}/index.html`));
+await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--noglb') ? '#noglb' : ''));
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 
 // [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
@@ -27,6 +27,12 @@ const VIEWS = {
   default: [
     ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
     ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
+  ],
+  ossuary: [
+    ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.7], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true], ['floor', 7, 1.65, 14, 0.5, -0.4],
+    ['island', 1, 2.15, 19, 0, 0.12], ['causeway', 0, 2.15, 48, 0, 0.0], ['water', 14, 1.65, 34, 0.6, -0.1], ['apse', 0, 2.65, 62, Math.PI, 0.05], ['apse-in', 0, 2.75, 71, Math.PI, 0.02],
+    ['tomb', 32, 2.65, 61, Math.PI, 0.05], ['tomb-in', 32, 2.75, 72, Math.PI - 0.5, -0.1], ['gallery', 66, 4.15, 66, Math.PI * 0.25, -0.08], ['podium', -40, 2.65, 68, Math.PI * 0.5, 0.08], ['corner', -52, 1.65, 52, Math.PI * 0.75, 0.05],
+    ['q-ne', 28, 1.65, -28, -Math.PI * 0.25, 0], ['q-nw', -28, 1.65, -28, Math.PI * 0.25, 0], ['q-sw', -28, 1.65, 28, Math.PI * 0.75, 0], ['q-se', 28, 1.65, 28, -Math.PI * 0.75, 0], ['fall', 10, 1.65, -12, -0.5, 0.25], ['dome', 0, 2.15, 12, 0, 1.0],
   ],
 };
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
