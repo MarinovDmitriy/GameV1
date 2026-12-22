@@ -37,6 +37,15 @@ import beamNrm from '../assets/weapons/beam_nrm.webp';
 import harpoonGlb from '../assets/weapons/harpoon.glb';
 import harpoonAo from '../assets/weapons/harpoon_ao.webp';
 import harpoonNrm from '../assets/weapons/harpoon_nrm.webp';
+import carillonGlb from '../assets/weapons/carillon.glb';
+import carillonAo from '../assets/weapons/carillon_ao.webp';
+import carillonNrm from '../assets/weapons/carillon_nrm.webp';
+import hexnailGlb from '../assets/weapons/hexnail.glb';
+import hexnailAo from '../assets/weapons/hexnail_ao.webp';
+import hexnailNrm from '../assets/weapons/hexnail_nrm.webp';
+import cinderGlb from '../assets/weapons/cinder.glb';
+import cinderAo from '../assets/weapons/cinder_ao.webp';
+import cinderNrm from '../assets/weapons/cinder_nrm.webp';
 import chakramGlb from '../assets/weapons/chakram.glb';
 import chakramAo from '../assets/weapons/chakram_ao.webp';
 import chakramNrm from '../assets/weapons/chakram_nrm.webp';
@@ -72,7 +81,9 @@ const SRC = {
   harpoon: { glb: harpoonGlb, ao: harpoonAo, nrm: harpoonNrm },
   flail: { glb: flailGlb, ao: flailAo, nrm: flailNrm },
   chakram: { glb: chakramGlb, ao: chakramAo, nrm: chakramNrm },
-  //ARS2
+  carillon: { glb: carillonGlb, ao: carillonAo, nrm: carillonNrm },
+  hexnail: { glb: hexnailGlb, ao: hexnailAo, nrm: hexnailNrm },
+  cinder: { glb: cinderGlb, ao: cinderAo, nrm: cinderNrm },
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};
@@ -93,7 +104,7 @@ const DEFS = {
   // v0.16 arsenal
   iron:    { c: 0x44434c, m: 1, r: 0.36, ei: 2.6, cc: 0.5, ccr: 0.14 },                       // blackened, waxed iron
   edge:    { c: 0xf2f4fa, m: 1, r: 0.1, ei: 3.4 },                                            // ground, mirror-bright bevels
-  brass:   { c: 0xc8924a, m: 1, r: 0.26, ei: 2.7, cc: 0.4, ccr: 0.08 },
+  brass:   { c: 0xcfa468, m: 1, r: 0.24, ei: 2.9, cc: 0.4, ccr: 0.08 },
   ivory:   { c: 0xd8c8a4, m: 0, r: 0.32, ei: 1.0, cc: 0.8, ccr: 0.1, sheen: 0.3, sheenC: 0xfff0d0 },
   walnut:  { c: 0x3a1a0e, m: 0, r: 0.38, ei: 1.3, cc: 1, ccr: 0.08 },
   leather: { c: 0x1c1216, m: 0.05, r: 0.5, ei: 1.1, cc: 0.35, ccr: 0.3, sheen: 0.35, sheenC: 0x6a4a50 },
