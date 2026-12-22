@@ -1151,7 +1151,7 @@ const GUN_POSE = { // p = grip position, r = base rotation (yaw + shows the left
   rail:    { p: [0.25, -0.2, -0.62], r: [0.035, 0.15, -0.06], s: 1.4 },
   beam:    { p: [0.25, -0.21, -0.64], r: [0.04, 0.15, -0.06], s: 1.4 },
   harpoon: { p: [0.245, -0.21, -0.62], r: [0.03, 0.14, -0.06], s: 1.45 },
-  cinder:  { p: [0.225, -0.21, -0.62], r: [0.03, 0.08, -0.045], s: 1.45 },
+  cinder:  { p: [0.245, -0.205, -0.62], r: [0.03, 0.13, -0.06], s: 1.45 },
   hexnail: { p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.6 },
   carillon:{ p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.55 },
 };
@@ -1229,7 +1229,7 @@ export function buildGlbViewmodel(id, tpl) {
   if (ARSENAL_GUNS.includes(id)) {   // animated by vmArsenal.js; every named node is reachable through `parts`
     const parts = {}; root.traverse((o) => { if (o.name) parts[o.name] = o; });
     const rev = parts.hammer && parts.cylinder;
-    return { group, muzzles: [muzzle], kind: 'gun', pivot, arsenal: id, parts, hammers: rev ? [parts.hammer] : undefined, drums: rev ? [parts.cylinder] : undefined,
+    return { group, muzzles: [muzzle], kind: 'gun', pivot, arsenal: id, parts, slide: parts.pump, hammers: rev ? [parts.hammer] : undefined, drums: rev ? [parts.cylinder] : undefined,
       drumStep: { hexnail: Math.PI / 5, carillon: Math.PI / 4 }[id], glb: { set: tpl.set, triggers: [parts.trigger].filter(Boolean) } };
   }
   return { group, muzzles: [muzzle], kind: 'gun', pivot, bolts: bolt ? [bolt] : undefined, boltTravel: 0.03, eject: node(root, 'eject'),

@@ -34,6 +34,9 @@ const HINT = {
   beam:      { R: { trig: [0, 0.015, 0] }, L: { fore: [0, 0.037, -0.21] } },
   flail:     { R: { fist: [0, 0, 0] } },
   chakram:   { R: { fist: [0, 0, 0] } },
+  carillon:  { R: { trig: [0, 0, 0.002] } },
+  hexnail:   { R: { trig: [0, -0.002, 0] } },
+  cinder:    { R: { trig: [0, 0.014, 0.004] }, L: { fore: [0, -0.002, -0.205] } },
   harpoon:   { R: { trig: [0, 0.011, 0.004] }, L: { fore: [0, 0.012, -0.24] } },
 };
 const OUT = 'tests/out/arms'; mkdirSync(OUT, { recursive: true });
