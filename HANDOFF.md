@@ -1,4 +1,4 @@
-# LAST BELL — HANDOFF (v0.14.0 «reliquary», 2026-12-20)
+# LAST BELL — HANDOFF (v0.16.0 «covenants», 2026-12-22)
 
 > **Новый чат: сначала читать `NEXT.md`** — там последний статус, требования и порядок работ.
 
@@ -30,9 +30,9 @@
 ## 2. Репо, сборка, тесты, деплой
 - Локально `/home/user/GameV1`. Если в новом контейнере нет: `add_repo` MarinovDmitriy/GameV1 (access push), `git clone -b claude/sayo-dev https://github.com/MarinovDmitriy/GameV1.git`.
 - Стек: Three.js r187, esbuild (`build.mjs`). `docs/index.html` (~1.3 МБ) + ассеты отдельными файлами `docs/assets/*-[hash]` (file-loader: glb, webp, png, jpg, woff2). Прелоадер в `index.template.html` (#boot, прогресс, `window.__ASSET_BLOB`), бандл обёрнут в `window.__BOOT`, service worker кэширует. Доступ к ассету в коде: `assetUrl(import)` / `assetBuffer()` из `src/core/assets.js`. Pages раздаёт `docs/` из ветки — **собранный docs коммитится**.
-- Команды: `npm run build` · `npm test` (72 юнит-теста) · `npm run smoke` · `npm run softlock` (18 сценариев) · `npm run coop` (порт 9123; при EADDRINUSE убить старый `tests/coop.mjs`) · `node tools/stress.mjs` (400 мобов, считает draw calls/трис) · `npm run check` = всё.
+- Команды: `npm run build` · `npm test` (92 юнит-теста) · `npm run smoke` · `npm run softlock` (18 сценариев) · `npm run coop` (порт 9123; при EADDRINUSE убить старый `tests/coop.mjs`) · `node tools/stress.mjs` (400 мобов, считает draw calls/трис) · `npm run check` = всё.
 - Playwright глобальный (`NODE_PATH=$(npm root -g)`), Chromium SwiftShader args: `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --allow-file-access-from-files`. Скрипты запускать ИЗ папки репо. Софт-рендер медленный → маленькие вьюпорты. Тест-хуки: `window.__SAYO` (startRun, setGod, spawnMob, input, director, arena, portal, run, player, combat…).
-- Версия: `const VERSION` в `src/main.js` (сейчас `'0.14.0 — reliquary'`), видна на титуле. `package.json` version не синхронизирован (пофиг).
+- Версия: `const VERSION` в `src/main.js` (сейчас `'0.16.0 — covenants'`), видна на титуле. `package.json` version не синхронизирован (пофиг).
 - Коммит: `git -c user.name="SaYo Dev" -c user.email="noreply@anthropic.com" commit` + трейлеры `Co-Authored-By:` / `Claude-Session:` из системного напоминания. Пуш: `git push origin claude/sayo-dev` (ретраи при сетевых ошибках).
 - `gh`: GraphQL закрыт → только REST. Релизы: `gh api repos/MarinovDmitriy/GameV1/releases`; скачать ассет: `gh api -H "Accept: application/octet-stream" repos/MarinovDmitriy/GameV1/releases/assets/<id> > file`.
 - Не делать `git stash`, пока работают агенты.
@@ -46,7 +46,7 @@
 - `data/` — balance.js, cards.js, weapons.js, enemies.js, bosses.js (ЧИСЛА ТУТ).
 - `enemies/` — director.js (спавн, орда), mobs.js (AI), skinnedMobs.js (модели мобов/боссов, см. п.4), meshes.js (хитбоксы голов MOB_MESH, процедурный фолбэк), mobRender.js/bossRender (старые процедурные боссы), affixes.js, elites.js, hazards.js, boss*.js (10 боссов).
 - `progression/` — run.js (статы, hurt/heal), cards.js (оффер карт), xp.js, orbs.js, relics.js, reliquary.js (сундук 777), difficulty.js, history.js.
-- `world/` — locations.js + `loc/*` (4 локации), arena.js, collision.js, lighting.js, pbr.js, bell.js (Колокол), portal.js, shrines.js, reliquary3d.js.
+- `world/` — locations.js + `loc/*` (7 локаций), arena.js, collision.js, lighting.js, pbr.js, bell.js (Колокол), portal.js, shrines.js, reliquary3d.js.
 - `ui/` — hud.js + hudArt.js + fonts.js (HUD v3), credits.js, cardsUi.js, menus.js, inventoryUi.js, spinUi.js, crosshair.js.
 - `net/` — кооп PeerJS (host-authoritative): net.js, coop.js, snapshot.js, avatar.js.
 - tests/unit/*.test.js, tests/{smoke,softlock,coop,play}.mjs; tools/shot-*.mjs — скриншот-скрипты, tools/sim.py — симуляция экономики.
@@ -119,8 +119,8 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - 10 боссов: The Hollow Bishop, Carrion Matriarch, The Iron Penitent, The Bellwarden, Mother of Moths, The Choir, Ossuary Wyrm, Lady Verdigris, The Unlit King (тьма), Herald of the Last Bell. Порядок цикличен, bell.bossIndex сохраняется между локациями.
 - Смерть босса: серия взрывов, столб искр, золотая волна, звон.
 ### Локации и портал
-- 4 локации (`src/world/loc`): Monastery, Drowned Ossuary, Burning Cathedral, Snowbound Cloister. half = 80 м. `buildLocation(scene,id,seed)` → {name, world, colliders, torchSpots, candleSpots, spawnPoint, bellSpots, lightingPalette, dispose}.
-- 2-й босс на локации (`PORTAL.grandAt 2`) = GRAND (HP ×2, аффикс T2) → через 1.6 с открывается портал-вихрь; □/F — переход (fade, сброс мобов/орбов/сундуков, цикл по 4 картам). В коопе хост шлёт 'loc'.
+- 7 локаций (`src/world/loc`, порядок и цвет портала в `LOCATIONS`): Monastery Nave, Drowned Ossuary, Burning Cathedral, Frozen Cloister, Hanged Wood, Bell Foundry, The Inquisitor's Hall. half = 80 м. `buildLocation(scene,id,seed)` → {name, world, colliders, torchSpots, candleSpots, spawnPoint, bellSpots, lightingPalette, dispose}.
+- 2-й босс на локации (`PORTAL.grandAt 2`) = GRAND (HP ×2, аффикс T2) → через 1.6 с открывается портал-вихрь; □/F — переход (fade, сброс мобов/орбов/сундуков, цикл по всем картам). В коопе хост шлёт 'loc'.
 ### Лут
 - Сундук (Reliquary 777): случайный ~раз в 5–6 мин (`CHEST.X 5200, cPer 0.4`), элита 1%, pity 480 с без сундука → следующий килл гарантированно дропает.
 - Рулетка тиров оружия: обычный сундук T1 45 / T2 32 / T3 17 / T4 6; боссовый 15/35/35/15; сначала оружие, без дублей, реликвия вместо оружия 10%. T3 с 1-й стадии, T4 с 3-й.
@@ -167,6 +167,24 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - PeerJS P2P, каждый на своём устройстве, из разных мест. Хост авторитарный: снапшоты мобов/орбов, клиент шлёт ввод/попадания. Коды комнат в меню. Тест: `npm run coop` (локальный peer-сервер, порт 9123).
 - Хитстоп и некоторые локальные эффекты в коопе отключены. Wipe = оба упали.
 
+## 8c. Что добавлено в 0.16 (системы)
+> Полный список чисел и описаний для игрока: `СПРАВОЧНИК.md`. Он генерируется: `node tools/make-codex.mjs` (русские тексты в
+> `tools/codex-ru.mjs`; нет описания нового оружия/карты → скрипт падает с ошибкой). После правок баланса перегенерировать.
+- **Особенность у каждого оружия** — поля в `weapons.js`, логика в `combat.js`, тексты для игрока в `TRAIT`.
+- **8 новых стволов/клинков:** hexnail, carillon (слот 1) · flail, chakram (слот 2) · harpoon, cinder, rail, beam (слот 3). Модели
+  собраны с нуля генераторами `tools/blender/{id}.py` + `arms_lib.py`; живые детали — `combat/vmArsenal.js`, цепь и кольца — `combat/melee/arsenal.js`.
+- **Статусы мобов** (`NO_STATUS`, `tickStatus` в mobs.js): горение (прыгает с умершего), приковывание, клейма, гвозди.
+- **Ковенанты** `progression/covenants.js`: 7 семей карт, бонусы за 3 и 5 РАЗНЫХ карт. **Знамения** `omens.js`: 7 событий, хост рассылает `omen`.
+  **Обеты** `vows.js`: испытание на локацию. **Подвиги/Оружейная** `deeds.js`: мета-прогресс в localStorage `lastbell.meta.v1`, открывает стартовое, не силу.
+- **Рероллы** карт: 2 + 1 за босса (□ / F). 8 новых карт, 2 новых проклятых.
+- **Анимации клинков** переписаны (`melee/anim.js`): задаётся только позиция кулака и направление клинка, поворот вычисляется из руки (`armQuat`).
+  Лента следа гаснет у самой камеры (в шейдере). Смотреть: `tools/shot-swings.mjs <id> [s0 s1 s2 heavy dash plunge equip | fire burst]`.
+- **Карты:** `loc/flames.js` (живой огонь и дым, один draw call), `loc/dressing.js` (`lightPools` — свет на полу, `grass`, `shroud`),
+  `stampKit()` в glbProps.js — модульные наборы. Скрины: `tools/shot-locations.mjs <id>` (ещё проверяет карманы и подъёмы).
+- **Тесты:** smoke делится на независимые части `node tests/smoke.mjs play|menu|sandbox`; `tests/arsenal-live.mjs weapons1|weapons2|systems` — живая проверка 0.16.
+- Известное: gltfpack в своё время срезал UV у Victoria и SAYONARA (запечённые тени не видны; сами золотые буквы — геометрия, они на месте).
+  Флаги в `tools/blender/build.mjs` исправлены, но модели намеренно НЕ пересобраны: изменится вид любимых пушек, сначала сравнить.
+
 ## 9. История версий (кратко)
 - 0.1–0.10: управление, арена, оружие + сундук 777, колокол + 10 боссов, кооп (0.7), инвентарь/реликвии/святилища (0.8), клинки, Blender-пушки Victoria/SAYONARA.
 - 0.10.1–0.10.2: фиксы стрельбы (крупнее, трассер из дула через NDC, отдача пружиной с капом скорости, подъём −25%), коса/lunge/heavy удалены, HP-бары только у боссов, орбы −30%, сундук «оружие первым без дублей».
@@ -175,6 +193,9 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - 0.12.0 «horde»: все обычные мобы — модели, LOD, общий шейдер.
 - 0.13.0 «sovereigns»: боссы-модели, HUD v2, интро босса.
 - 0.14.0 «reliquary»: HUD v3; маги анимированы (фикс слота), танки доигрывают замах, великаны без телепортов, смерти мутантов, взрыв камикадзе, боссы ходят, паук выталкивает, узоры по классам.
+
+- 0.15: HUD-v3 меню, 2 новые локации, боссы на моделях, руки по поверхности оружия.
+- 0.16.0 «covenants»: 8 оружий, особенности, ковенанты/знамения/обеты/подвиги, переделка всех карт, 7-я локация, анимации клинков.
 
 ## 10. Открытый фидбек пользователя (не закрыто)
 - **Боссы «ходят истуканом/летают»** — частично починено в 0.14 (ходьба по смещению), но анимаций приёмов у многих мало, Herald только idle. Проверить каждого в игре.

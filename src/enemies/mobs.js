@@ -8,6 +8,7 @@
 //   burst   (bloater) — swells and glows, then explodes; also bursts ~0.4 s after it is killed; hurts other mobs too
 //   dive    (wraith) — hovers, phases out (untargetable) and back, rears up, then dives along a locked line
 // Shieldbearers block ~90% of non-DoT damage from attackers inside their front arc and turn slowly: flank or dash round.
+import { sidestep } from './steer.js';
 import { MOBS } from '../data/enemies.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve, rayBlocked } from '../world/collision.js';
@@ -27,6 +28,7 @@ export const AI = {
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
 };
+const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
 export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35 };
 const FLASK = 0x9dff3a;
 
@@ -68,7 +70,7 @@ export function makeMobs() {
         maxHp: d.hp * mobHpMul(lvl) * (opts.hpMul ?? 1) * (run.mobHpK ?? 1), dmg: d.dmg * mobDmgMul(lvl) * (opts.dmgMul ?? 1),
         cost: d.cost * (opts.costMul ?? 1) / pack, speed: d.speed * rng.range(0.92, 1.08), radius: d.radius * scale, height: HEIGHT[type] * scale,
         scale, variant: rng.int(0, 2), accent: rng.int(0, 2), tint: rng.range(0.75, 1.1), elite: opts.elite ?? null, boss: !!opts.boss,
-        state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, lastD: 1e9,
+        state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, lastD: 1e9,
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
         custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
       });
@@ -90,7 +92,7 @@ export function makeMobs() {
       const i = free.pop(); if (i === undefined) return null;
       const m = list[i];
       Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
-        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
+        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
         warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
       m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; m.gen = ++api.gen; api.alive++;   // pooled objects keep stale fields
       return m;
@@ -223,6 +225,7 @@ export function makeMobs() {
         } else {
           if (m.state === 'move') {
             wantX = nx; wantZ = nz;
+            const sd = sidestep(m, nx, nz, dist, P.y, ai.reach ?? 2, dt); if (sd) { [wantX, wantZ] = sd; face = Math.atan2(wantX, wantZ); }
             if (ai.weave) { const w = Math.sin(m.t * 5 + m.i * 1.3) * ai.weave * Math.min(1, dist / 6); wantX -= nz * w; wantZ += nx * w; }
             const dy = P.y - m.y;
             if (dist < ai.reach && Math.abs(dy) < 2.2 && m.cd <= 0) { m.state = 'windup'; m.t = 0; m.aimX = P.x; m.aimZ = P.z; }
@@ -279,6 +282,14 @@ export function makeMobs() {
           const qx = m.x - P.x, qz = m.z - P.z, qd = Math.hypot(qx, qz), rr = (P.radius ?? 0.4) + m.radius * 0.85;
           if (qd < rr && Math.abs(P.y - m.y) < m.height * 0.9) {
             const k = qd > 1e-4 ? rr / qd : 0; if (k) { m.x = P.x + qx * k; m.z = P.z + qz * k; } else { m.x = P.x + rr; }
+          }
+          // a dash that ends inside a pack: small bodies slide aside (never faster than BREATH.v) until there is room to see
+          if ((P.breathT ?? 0) > 0 && !m.boss && m.radius < 0.7 && m.state !== 'dead') {
+            const bx = m.x - P.x, bz = m.z - P.z, bd = Math.hypot(bx, bz), room = BREATH.r + m.radius;
+            if (bd < room && bd > 1e-4 && Math.abs(P.y - m.y) < m.height * 0.9) {
+              const s = Math.min(room - bd, BREATH.v * dt) / bd, vr = (m.vx * bx + m.vz * bz) / bd;
+              m.x += bx * s; m.z += bz * s; if (vr < 0) { m.vx -= bx / bd * vr; m.vz -= bz / bd * vr; }   // and stop pressing in
+            }
           }
         }
         // terrain

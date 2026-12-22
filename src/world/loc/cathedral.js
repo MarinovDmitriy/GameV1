@@ -29,7 +29,7 @@ export function ruinColliders(kit, name, x, y, z, yaw, s) {
 }
 
 // one bay of the nave arcade: a wall pierced by a tall pointed opening (len along z), its top edge broken when `jag`
-function arcadeBay(rng, len, h, jag) {
+export function arcadeBay(rng, len, h, jag) {
   const s = new THREE.Shape(), L = len / 2, w = len * 0.31, sp = h * 0.42, ap = h * 0.82;
   s.moveTo(-L, 0); s.lineTo(-w, 0); s.lineTo(-w, sp); s.quadraticCurveTo(-w, sp + (ap - sp) * 0.62, 0, ap); s.quadraticCurveTo(w, sp + (ap - sp) * 0.62, w, sp); s.lineTo(w, 0); s.lineTo(L, 0); s.lineTo(L, h);
   if (jag) for (let k = 1; k < 16; k++) { const u = k / 16; s.lineTo(L - u * len, h - jag * (0.5 - 0.5 * Math.cos(u * Math.PI * 2)) * 0.12 + rng.range(-0.5, 0.35)); }
@@ -37,7 +37,7 @@ function arcadeBay(rng, len, h, jag) {
   const g = new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: false, curveSegments: 9 }); g.translate(0, 0, -0.75); return g;
 }
 // pointed rib between two points on the springing line; from/to (0..1) leave it broken
-function archRib(kit, mat, a, b, rise, th, from = 0, to = 1) {
+export function archRib(kit, mat, a, b, rise, th, from = 0, to = 1) {
   const N = 26, at = (t) => { const k = t < 0.5 ? t * 2 : (1 - t) * 2, e = 1 - Math.pow(1 - k, 1.75); return new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + rise * e * (1 + 0.12 * (k - 1)), a[2] + (b[2] - a[2]) * t); };
   const X = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize(), side = new THREE.Vector3().crossVectors(X, new THREE.Vector3(0, 1, 0)), box = new THREE.BoxGeometry(1, 1, 1);
   for (let i = 0; i < N; i++) {
@@ -148,12 +148,11 @@ export function buildCathedral(kit, H) {
   // screes against the foot of the walls (half of each lies outside)
   for (const [x, z, r, h] of [[-82, -60, 13, 3], [-81, 8, 12, 2.5], [-80, 74, 14, 3.25], [82, 44, 12, 2.75], [82, -34, 13, 3], [-22, 81, 12, 2.5], [24, 82, 13, 3], [62, 82, 11, 2.25], [62, -81, 12, 2.75], [-62, -81, 12, 2.5]]) heap(x, z, r, h, x + z, 70);
   // the east gallery: a surviving stretch of upper aisle, flush with the crown of the great heap
-  kit.add(mats.pier, new THREE.BoxGeometry(14, GH, 34), M(GX, GH / 2, GZ)); kit.box(GX, GZ, 14, 34, GH);
-  kit.add(mats.dark, new THREE.BoxGeometry(14.6, 0.5, 34.6), M(GX, GH - 0.55, GZ)); kit.add(mats.dark, new THREE.BoxGeometry(14.6, 0.9, 34.6), M(GX, 0.45, GZ));
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) kit.add(mats.dark, new THREE.BoxGeometry(0.9, GH - 0.6, 1.1), M(GX - 7.1, (GH - 0.6) / 2, GZ + s * (8 + k * 2.9)));
-  put('gal', 'low1', GX + 5.6, GH - 0.1, GZ + 11, HP, 1.15); put('gal', 'low1', GX + 5.6, GH - 0.1, GZ - 10, HP, 1.2); put('gal', 'chunkC', GX - 5.6, GH - 0.1, GZ - 12.5, HP, 0.8);
-  for (const s of [-1, 1]) for (let k = 0; k < 9; k++) kit.add(mats.pier, new THREE.BoxGeometry(0.5, 1.0, 0.5), M(GX - 6.6 + k * 1.6, GH + 0.5, GZ + s * 16.6));
-  for (const s of [-1, 1]) { kit.add(mats.dark, new THREE.BoxGeometry(14, 0.25, 0.8), M(GX, GH + 1.1, GZ + s * 16.6)); kit.box(GX, GZ + s * 16.6, 14, 0.8, GH + 1.2, GH); }
+  // a stepped plinth on every open side: mobs steer straight at you, so nothing below high ground may be a sheer face
+  for (let k = 0; k < 9; k++) { const h = GH - k * 0.5, x0 = GX - 7 - k * 1.05, hd = 17 + k * 1.05, w = H - 0.4 - x0, cx = x0 + w / 2;
+    kit.add(k % 3 === 1 ? mats.dark : mats.slab, new THREE.BoxGeometry(w, k ? 0.5 : GH, hd * 2), M(cx, k ? h - 0.25 : h / 2, GZ)); kit.box(cx, GZ, w, hd * 2, h); }
+  put('gal', 'low1', GX + 9, GH - 0.1, GZ + 11, HP, 1.15); put('gal', 'low1', GX + 9, GH - 0.1, GZ - 10, HP, 1.2); put('gal', 'chunkC', GX - 4.6, GH - 0.1, GZ - 12.5, HP, 0.8);
+  for (const [z, n] of [[GZ - 15.6, 3], [GZ + 15.6, 3]]) for (let k = 0; k < n; k++) { const x = GX - 6 + k * 6.2; kit.add(mats.pier, new THREE.BoxGeometry(0.9, 1.3 + k * 0.5, 0.9), M(x, GH + 0.6 + k * 0.25, z)); kit.add(mats.dark, new THREE.BoxGeometry(1.2, 0.25, 1.2), M(x, GH + 1.3 + k * 0.5, z)); kit.box(x, z, 1.1, 1.1, GH + 1.4 + k * 0.5, GH); }
 
   // ---- the nave: surviving arcade bays, clerestory above them, and the pointed arches that no longer carry a roof
   const NX = 19, AH = 17, zs = [-48, -32, -16, 0, 16, 32, 48];
@@ -175,7 +174,7 @@ export function buildCathedral(kit, H) {
   kit.add(mats.slab, new THREE.BoxGeometry(CW, CY, CD), M(0, CY / 2, CZ)); kit.box(0, CZ, CW, CD, CY);
   kit.add(mats.floor, new THREE.PlaneGeometry(CW - 0.6, CD - 0.6), M(0, CY + 0.012, CZ, 0, 1, 1, 1, -HP));
   kit.add(mats.dark, new THREE.BoxGeometry(CW + 0.5, 0.4, CD + 0.5), M(0, CY - 0.4, CZ));
-  for (let k = 0; k < 4; k++) { const h = CY - 0.5 * (k + 1), d = 1.15; kit.add(mats.slab, new THREE.BoxGeometry(26, h, d), M(0, h / 2, cf + (k + 0.5) * d)); kit.box(0, cf + (k + 0.5) * d, 26, d, h);
+  for (let k = 0; k < 4; k++) { const h = CY - 0.5 * (k + 1), d = 1.15; kit.add(mats.slab, new THREE.BoxGeometry(26 + k * 2.3, h, (k + 1) * d), M(0, h / 2, cf + (k + 1) * d / 2)); kit.box(0, cf + (k + 1) * d / 2, 26 + k * 2.3, (k + 1) * d, h);
     for (const s of [-1, 1]) { kit.add(mats.slab, new THREE.BoxGeometry(d, h, 9), M(s * (CW / 2 + (k + 0.5) * d), h / 2, -62)); kit.box(s * (CW / 2 + (k + 0.5) * d), -62, d, 9, h); } }
   put('choir', 'apse', 0, CY - 0.4, -81, Math.PI / 4, 2.7, false); put('choir', 'arcade', -24, CY - 0.3, -80.5, 0, 1.9, false); put('choir', 'arcade', 24, CY - 0.3, -80.5, Math.PI, 1.9, false);
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = s * (14.6 + k * 2.6); if (rng.next() < 0.75) { kit.add(mats.pier, new THREE.BoxGeometry(0.55, 1.0, 0.55), M(x, CY + 0.5, cf - 0.5)); kit.add(mats.dark, new THREE.BoxGeometry(2.7, 0.25, 0.8), M(x, CY + 1.1, cf - 0.5)); kit.box(x, cf - 0.5, 2.7, 0.8, CY + 1.2, 0); } }
@@ -217,7 +216,7 @@ export function buildCathedral(kit, H) {
   // ---- what fell: the great bell in its cracked paving, charred roof timbers, pews, saints
   kit.place(P.bell(2.4), mats, M(-7, 1.9, 14, 3.5, 1, 1, 1, 1.12, 0.22)); kit.cyl(-7, 14, 3.4, 4.4); kit.occupy(-7, 14, 7); scatter(-7, 14, 5.5, 34, flat, 0.2, 0.7);
   const bm = P.beam(14, 0.6);
-  for (const [x, z, yaw, tilt] of [[6, 22, 0.4, 0.13], [-14, 2, 1.9, 0.1], [13, -4, 2.6, 0.16], [36, 10, 2.2, 0.3], [-34, -14, 0.6, 0.26], [-2, -44, 0.2, 0.08], [42, -42, 1.1, 0.24]]) {
+  for (const [x, z, yaw, tilt] of [[12, 21, 0.9, 0.13], [-11.5, 1, 1.62, 0.1], [8.5, -6, 2.6, 0.16], [36, 10, 2.9, 0.3], [-34, -14, 0.6, 0.26], [-2, -44, 0.2, 0.08], [42, -42, 1.1, 0.24]]) {
     const y = ground(x, z) + 0.45 + Math.sin(tilt) * 5.5; kit.place(bm, mats, M(x, y, z, yaw, 1, 1, 1, 0, tilt));
     for (let s = -3; s <= 3; s++) { const px = x + Math.cos(yaw) * s * 2, pz = z - Math.sin(yaw) * s * 2, yy = y + Math.sin(tilt) * s * 2; kit.cyl(px, pz, 0.55, yy + 0.4, Math.max(0, yy - 0.45)); }
     fire.push([x + Math.cos(yaw) * 3, y + 0.3, z - Math.sin(yaw) * 3, 1.5, 2.2], [x - Math.cos(yaw) * 1.5, y - 0.1, z + Math.sin(yaw) * 1.5, 1.1, 1.5]); kit.occupy(x, z, 5);
@@ -247,8 +246,8 @@ export function buildCathedral(kit, H) {
   return {
     spawnPoint: { x: 0, y: 0, z: 34 }, waxMat: mats.wax,
     lightingPalette: {
-      background: 0x1a0806, fog: { color: 0x2c1410, density: 0.0085 }, hemi: { sky: 0xc8a49c, ground: 0x5a382a, intensity: 2.1 },
-      key: { color: 0xffa088, intensity: 2.8, pos: [42, 62, -72] }, fill: { color: 0x8c8494, intensity: 1.1, pos: [-30, 24, 50] },
+      background: 0x1a0806, fog: { color: 0x281618, density: 0.0085 }, hemi: { sky: 0xbcaeb2, ground: 0x54403a, intensity: 2.1 },
+      key: { color: 0xffb6a0, intensity: 2.8, pos: [42, 62, -72] }, fill: { color: 0x8c8494, intensity: 1.1, pos: [-30, 24, 50] },
       torch: { color: 0xff7a2a, flame: 0xffa040, halo: 0xff7020, intensity: 60, range: 26 }, candle: 0xffa048,
       particles: { kind: 'embers', color: 0xff8a3a, count: 1100, size: 0.085 }, exposure: 1,
     },

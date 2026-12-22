@@ -130,3 +130,20 @@ test('wraith: phases out and back, dives, no NaN', () => {
   assert.ok(hid && dove, `hid ${hid} dove ${dove}`);
   assert.ok(S.hits.some((h) => h.k === 'dive'), 'dive connected');
 });
+
+test('a dash that ends inside a pack: the crowd slides aside, softly', () => {
+  const S = setup(); S.player.z = 0;
+  const pack = Array.from({ length: 8 }, (_, i) => S.live(S.mobs.spawn('ghoul', Math.cos(i * 0.785) * 0.5, Math.sin(i * 0.785) * 0.5, S.run, S.rng)));
+  for (const m of pack) m.cd = 9;
+  S.player.breathT = 0.5;
+  let step = 0;
+  S.mobs.update(1 / 60, S.ctx);
+  for (let t = 0; t < 0.45; t += 1 / 60) {
+    const was = pack.map((m) => [m.x, m.z]);
+    S.mobs.update(1 / 60, S.ctx);
+    pack.forEach((m, i) => { step = Math.max(step, Math.hypot(m.x - was[i][0], m.z - was[i][1])); });
+  }
+  const near = Math.min(...pack.map((m) => Math.hypot(m.x, m.z)));
+  assert.ok(near > 1.5, `nearest ${near.toFixed(2)}`);
+  assert.ok(step < 0.4, `no teleport: ${step.toFixed(2)} m per tick`);
+});

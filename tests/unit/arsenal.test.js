@@ -179,3 +179,13 @@ test('deeds: unlock through play, unlocks are real items, a tampered pick falls 
   m.pick.blade = 'maul'; m.pick.gun = 'victoria'; const r2 = makeRun('requiem', 1); applyArmoury(r2, m); assert.equal(r2.loadout[2], 'maul'); assert.equal(r2.loadout[1], 'sayo');
   assert.deepEqual(loadMeta({ getItem: () => '{broken' }).done, []);
 });
+
+test('every weapon has its own HUD icon and hand grip', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { WEAPONS: W } = await import('../../src/data/weapons.js');
+  const art = readFileSync('src/ui/hudArt.js', 'utf8'), arms = readFileSync('src/combat/vmArms.js', 'utf8');
+  for (const id of Object.keys(W)) {
+    assert.ok(existsSync(`src/assets/icons/${id}.png`) && art.includes(`${id}: ic_${id}`), `${id}: no icon`);
+    assert.match(arms, new RegExp(`^\\s*${id}:`, 'm'), `${id}: no grip`);
+  }
+});

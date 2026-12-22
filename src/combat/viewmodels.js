@@ -1152,8 +1152,8 @@ const GUN_POSE = { // p = grip position, r = base rotation (yaw + shows the left
   beam:    { p: [0.25, -0.21, -0.64], r: [0.04, 0.15, -0.06], s: 1.4 },
   harpoon: { p: [0.245, -0.21, -0.62], r: [0.03, 0.14, -0.06], s: 1.45 },
   cinder:  { p: [0.245, -0.205, -0.62], r: [0.03, 0.13, -0.06], s: 1.45 },
-  hexnail: { p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.6 },
-  carillon:{ p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.55 },
+  hexnail: { p: [0.215, -0.16, -0.68], r: [0.05, 0.17, -0.07], s: 1.68 },
+  carillon:{ p: [0.215, -0.16, -0.68], r: [0.05, 0.17, -0.07], s: 1.6 },
 };
 export const ARSENAL_GUNS = ['rail', 'beam', 'harpoon', 'cinder', 'hexnail', 'carillon'];
 const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle: buildRifle, skullmg: buildSkullMg, flamer: buildFlamer, victoria: buildVictoria,

@@ -6,6 +6,7 @@
 //   4 Frozen Cloister  — moonlit snowy courtyard, star-map vaults, pale blue lanterns  (loc/cloister.js)
 //   5 Hanged Wood      — open sky, dead oaks on walkable hills, gallows knoll, roofless chapel (loc/hangedwood.js)
 //   6 Bell Foundry     — soot-black casting hall, molten runnels, the last bell over its mould (loc/foundry.js)
+//   7 Inquisitor's Hall — black tribunal under chains, crimson banners, a giant throne on a stepped dais (loc/throne.js)
 // All are 160 m square (half = 80). Switch: oldLoc.dispose(); lighting.dispose(); then build the next location and
 // buildLighting(scene, loc.torchSpots, loc.candleSpots, loc.lightingPalette).
 import * as THREE from 'three';
@@ -17,23 +18,27 @@ import { buildCathedral } from './loc/cathedral.js';
 import { buildCloister } from './loc/cloister.js';
 import { buildHangedWood } from './loc/hangedwood.js';
 import { buildFoundry } from './loc/foundry.js';
+import { buildThrone } from './loc/throne.js';
 
 export const LOC_HALF = 80;
+// portal: colour of the gate that leads here
 export const LOCATIONS = [
-  { id: 'monastery', name: 'The Monastery Nave', subtitle: 'Where the first bell was cast',
+  { id: 'monastery', portal: 0xd9a2ff, name: 'The Monastery Nave', subtitle: 'Where the first bell was cast',
     story: ['The brothers rang for the dead, and the dead began to answer.', 'One bell rang back. They kept it, and kept ringing it, until there was no one left to pull the rope.'] },
-  { id: 'ossuary', name: 'The Drowned Ossuary', subtitle: 'Ten thousand skulls keep the count',
+  { id: 'ossuary', portal: 0x50ffb8, name: 'The Drowned Ossuary', subtitle: 'Ten thousand skulls keep the count',
     story: ['When the graves were full, the monks stacked the bones beneath the nave and let the river in.', 'Every skull was given a number. The water has been counting them ever since. It has reached yours.'] },
-  { id: 'cathedral', name: 'The Burning Cathedral', subtitle: 'The roof gave way to a blood moon',
+  { id: 'cathedral', portal: 0xff5a3a, name: 'The Burning Cathedral', subtitle: 'The roof gave way to a blood moon',
     story: ['The bishop set his own cathedral alight to silence the bell in the tower.', 'It has burned for a hundred years, and the bell has not stopped ringing once.'] },
-  { id: 'cloister', name: 'The Frozen Cloister', subtitle: 'The stars were mapped here, then forgotten',
+  { id: 'cloister', portal: 0x9fd8ff, name: 'The Frozen Cloister', subtitle: 'The stars were mapped here, then forgotten',
     story: ['The astronomer-monks charted the night to learn when the bell would wake.', 'They found the hour. Then the cold came down from their star map and found them.'] },
-  { id: 'hangedwood', name: 'The Hanged Wood', subtitle: 'Every oak remembers a name',
+  { id: 'hangedwood', portal: 0xffa050, name: 'The Hanged Wood', subtitle: 'Every oak remembers a name',
     story: ['Here the village hanged those who would not ring.', 'The ropes still sway when there is no wind. The angel in the chapel has been weeping since the first one.'] },
-  { id: 'foundry', name: 'The Bell Foundry', subtitle: 'Bronze, and what was poured into it',
+  { id: 'foundry', portal: 0xff7a20, name: 'The Bell Foundry', subtitle: 'Bronze, and what was poured into it',
     story: ['Every bell in the land was cast here, in bronze and in blood.', 'For the last one the founders ran short of metal, and gave themselves to the mould. It is still cooling.'] },
+  { id: 'throne', portal: 0xff2a3c, name: "The Inquisitor's Hall", subtitle: 'The verdict was written before you came',
+    story: ['The Inquisitor tried the bell for heresy, and it answered every question in his own voice.', 'He passed sentence on the hall instead. The jury never rose, and the throne has been waiting for you to plead.'] },
 ];
-const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister, hangedwood: buildHangedWood, foundry: buildFoundry };
+const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister, hangedwood: buildHangedWood, foundry: buildFoundry, throne: buildThrone };
 
 export function buildLocation(scene, id = 'monastery', seed = 1337) {
   if (typeof id === 'number') id = LOCATIONS[id % LOCATIONS.length].id;

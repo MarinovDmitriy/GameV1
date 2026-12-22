@@ -27,6 +27,7 @@ for (let k = 0; k < 6; k++) {
   const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), orbMat); o.position.set(-4 + k * 1.6, 0.5, -6); actors.add(o);
 }
 
+// mobs steer straight at the player: from every free cell of an 8 m grid, does a beeline (sliding along walls) arrive?
 window.__locs = LOCATIONS.map((l) => l.id);
 window.__build = (id, seed = 1337) => {
   if (loc) { loc.dispose(); light.dispose(); }
@@ -62,7 +63,14 @@ window.__profile = (x, y, z, yaw, pitch) => {
 window.__meshes = () => { const out = []; loc.group.traverse((o) => { if (o.isMesh) { const m = o.material; out.push([o.geometry.attributes.position.count, o.name, m.type, m.color?.getHexString(), m.map?.image?.width ?? '']); } }); return out.sort((a, b) => b[0] - a[0]).slice(0, 12); };
 // Pathing check: flood-fill floor cells (1 m grid) reachable from spawn for a 0.7 m-radius walker;
 // anything floor-level but unreachable is a closed pocket enemies could never path into.
-import { pushOut } from '../src/world/collision.js';
+import { sidestep } from '../src/enemies/steer.js';
+import { pushOut, groundAt, resolve } from '../src/world/collision.js';
+// walk a straight line with the game's own collision (0.4 m body, no jumping): where does it end up, how high?
+window.__walk = (x0, z0, x1, z1) => {
+  const p = { x: x0, y: groundAt(loc.world, x0, z0, 0.4, 0), z: z0 }, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.1 * 1.6); let top = p.y;
+  for (let i = 0; i < n; i++) { const d = Math.hypot(x1 - p.x, z1 - p.z); if (d < 0.2) break; p.x += (x1 - p.x) / d * 0.1; p.z += (z1 - p.z) / d * 0.1; resolve(loc.world, p, 0.4, 1.8); p.y = groundAt(loc.world, p.x, p.z, 0.4, p.y); top = Math.max(top, p.y); }
+  return { x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2), top: +top.toFixed(2), left: +Math.hypot(x1 - p.x, z1 - p.z).toFixed(1) };
+};
 window.__reach = () => {
   const w = loc.world, H = w.half, N = 2 * H, free = new Uint8Array(N * N), seen = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
@@ -81,7 +89,6 @@ import * as T_ from 'three'; window.__THREE = T_;
 
 // Chase check: n walkers spawned like the director does run straight at a player standing at (px, pz) with the mobs'
 // own rules (radius 0.5, leap when stuck below): how many arrive within `secs`, and where the rest got stuck.
-import { groundAt, resolve } from '../src/world/collision.js';
 import { findSpawnPoint } from '../src/enemies/director.js';
 import { makeRng } from '../src/core/rng.js';
 window.__chase = (px, pz, { n = 200, secs = 30, speed = 5, leap = 9, r = 0.5, h = 1.7 } = {}) => {
@@ -92,8 +99,9 @@ window.__chase = (px, pz, { n = 200, secs = 30, speed = 5, leap = 9, r = 0.5, h 
     const m = { ...p, vx: 0, vz: 0, vy: 0, stuck: 0 }, wob = rng.range(-0.5, 0.5); let ok = false;
     for (let t = 0; t < secs; t += dt) {
       const dx = px - m.x, dz = pz - m.z, d = Math.hypot(dx, dz) || 1; if (d < 1.9 && Math.abs(py - m.y) < 1.8) { ok = true; break; }
-      const a = Math.sin(t * 1.1 + i) * wob, nx = (dx * Math.cos(a) - dz * Math.sin(a)) / d, nz = (dz * Math.cos(a) + dx * Math.sin(a)) / d;   // the crowd jostles
+      m.i = i; const a = Math.sin(t * 1.1 + i) * wob; let nx = (dx * Math.cos(a) - dz * Math.sin(a)) / d, nz = (dz * Math.cos(a) + dx * Math.sin(a)) / d;   // the crowd jostles
       if (m.y < py - 0.8 && d < 8 && m.stuck > 0.8 && m.vy === 0) { m.vy = leap; m.vx = nx * 6; m.vz = nz * 6; m.stuck = 0; }
+      const sd = sidestep(m, nx, nz, d, py, 1.9, dt); if (sd) [nx, nz] = sd;
       const k = Math.min(1, dt * 6); m.vx += (nx * speed - m.vx) * k; m.vz += (nz * speed - m.vz) * k;
       const ox = m.x, oz = m.z; m.x += m.vx * dt; m.z += m.vz * dt; m.vy -= 22 * dt; m.y += m.vy * dt;
       resolve(w, m, r, h); const g = groundAt(w, m.x, m.z, r, m.y); if (m.y <= g) { m.y = g; m.vy = 0; }

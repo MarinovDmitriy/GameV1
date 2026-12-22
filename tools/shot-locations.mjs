@@ -41,6 +41,10 @@ const VIEWS = {
     ['tomb', 32, 2.65, 61, Math.PI, 0.05], ['tomb-in', 32, 2.75, 72, Math.PI - 0.5, -0.1], ['gallery', 66, 4.15, 66, Math.PI * 0.25, -0.08], ['podium', -40, 2.65, 68, Math.PI * 0.5, 0.08], ['corner', -52, 1.65, 52, Math.PI * 0.75, 0.05],
     ['q-ne', 28, 1.65, -28, -Math.PI * 0.25, 0], ['q-nw', -28, 1.65, -28, Math.PI * 0.25, 0], ['q-sw', -28, 1.65, 28, Math.PI * 0.75, 0], ['q-se', 28, 1.65, 28, -Math.PI * 0.75, 0], ['fall', 10, 1.65, -12, -0.5, 0.25], ['dome', 0, 2.15, 12, 0, 1.0],
   ],
+  throne: [
+    ['spawn', 0, 1.65, 40, 0, 0.12, true], ['door', 3, 1.65, 74, 0.02, 0.1], ['foot', 5, 1.65, -24, 0.08, 0.28], ['throne', -8, 6.65, -54, -0.45, 0.25], ['back', 2, 6.65, -58, Math.PI + 0.1, -0.05, true], ['tribunal', -24, 1.65, 22, 1.35, 0.08],
+    ['tiers', 73, 5.15, 20, 1.2, -0.05, true], ['aisle', 46, 1.65, -34, Math.PI + 0.25, 0.1], ['up', -8, 1.65, 10, 0.5, 0.75], ['side', 30, 1.65, -52, 1.0, 0.15], ['corner', -72, 1.65, 72, -0.8, 0.12], ['south', -10, 1.65, 6, Math.PI - 0.2, 0.18],
+  ],
   default: [
     ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
     ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
@@ -53,13 +57,31 @@ VIEWS.monastery = [
   ['angel', 18.5, 3.65, -49.5, -0.62, 0.05], ['organ', -60, 1.65, 3, Math.PI / 2, 0.22], ['stairs', 60, 1.65, 46, -Math.PI / 2, 0.02], ['door', 0, 1.65, 62, Math.PI, 0.3],
   ['breach', -44, 1.65, 34, Math.PI * 0.9, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 36, 1.65, -36, -0.68, 0.06], ['script', -43, 2.1, -29, 0.45, 0.04], ['font', 33, 1.65, 44, -1.75, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
 ];
+// climbs that must work without jumping: [from x, z, to x, z, height to reach]
+const WALKS = {
+  cathedral: [[33, 4, 64, 4, 4.5], [0, -44, 2, -62, 2.5], [38, -62, 20, -62, 2.5], [-50, -6, -50, -26, 3.25], [-46, 28, -46, 46, 2.75]],
+  throne: [[0, -30, 0, -58, 5], [-30, -60, -12, -58, 5], [44, 5, 74, 7.5, 4], [-44, -15.4, -74, -15.4, 4]],
+};
+// the frozen cloister: court, arcade and column close-ups, the walk, the four quarters
+VIEWS.cloister = [
+  ['wide', 0, 1.65, 60, 0, 0.1, true], ['centre', 6, 1.65, 32, 0.18, 0.18], ['centre2', -4, 1.65, 21, -0.2, 0.3], ['sky', 10, 1.65, 30, 0.3, 0.8], ['floor', 6, 1.65, 20, 0.5, -0.45],
+  ['arcade', 24, 1.65, 50, Math.PI * 0.94, 0.12], ['arcade2', 40, 1.65, 58, Math.PI * 1.3, 0.12], ['column', 27, 2.65, 62.5, Math.PI * 1.05, 0.05], ['walk', -56, 2.65, 72, -Math.PI / 2, 0.08], ['walk2', 72, 2.65, 40, 0.25, 0.25], ['vault', 30, 2.65, 72, 0.6, 0.9], ['corner', 71, 2.65, 71, 0.78, 0.0], ['niche', 45, 2.65, 70, Math.PI, 0.12],
+  ['q-ne', 17, 1.65, -17, -Math.PI * 0.25, 0.05], ['q-nw', -18, 1.65, -24, Math.PI * 0.33, 0.02], ['q-sw', -17, 1.65, 20, Math.PI * 0.75, 0.05], ['q-se', 30, 1.65, 24, Math.PI * 1.15, 0.02], ['hilltop', 32, 4.65, -32, Math.PI * 0.75, -0.05], ['tower', -38, 1.65, 18, Math.PI, 0.16], ['sepulchre', 38, 2.15, 33, Math.PI, 0.0], ['back', 0, 1.65, -60, Math.PI, 0.08, true],
+];
+// where the player may stand while straight-line pursuers come from everywhere (real mob steering, see __chase)
+const CHASE = {
+  default: [[0, 5], [0, 40], [-35, -5], [35, 5]],
+  monastery: [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]],
+  cathedral: [[0, 5], [0, 40], [-35, -5], [35, 5], [65, 4], [66, 17], [0, -60]], throne: [[0, 5], [0, 40], [-35, -5], [35, 5], [0, -57], [72, 10], [-60, 40]],
+};
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);
   await page.waitForTimeout(1500);   // PBR image decode
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
-  if (args.includes('--chase')) for (const [x, z] of [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]]) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
+  for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
+  if (process.argv.includes('--chase')) for (const [x, z] of CHASE[id] ?? CHASE.default) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
   if (args.includes('--bench')) {   // frame cost of three views; --profile adds the cost of each mesh
     for (const [n, ...v] of [['nave', 0, 1.65, 34, 0, 0.1], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['back', 0, 3.65, -54, Math.PI, 0.12]]) {
       console.log(`  bench ${n}:`, JSON.stringify(await page.evaluate((v) => window.__bench(...v), v)));

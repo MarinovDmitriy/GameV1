@@ -16,7 +16,7 @@ for i in ids:
     nw, nh = max(1, int(w * k)), max(1, int(h * k))
     A = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((nw, nh), Image.LANCZOS)) / 255 > 0.5
     N = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((nw, nh), Image.LANCZOS)).astype(np.float32) / 255
-    A = nd.binary_closing(A, iterations=1); A = nd.binary_fill_holes(A) | A
+    A = nd.binary_closing(A, iterations=1); A = A if i in ('chakram', 'flail') else nd.binary_fill_holes(A) | A   # a ring keeps its hole
     outer = A & ~nd.binary_erosion(A, iterations=2)
     outer = nd.binary_dilation(outer, iterations=0 + 1) & nd.binary_dilation(A, iterations=1)
     g = sum(np.hypot(nd.sobel(N[..., c], 0), nd.sobel(N[..., c], 1)) for c in range(3))

@@ -48,6 +48,7 @@ const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
 page.on('pageerror', (e) => console.log('ERR', String(e)));
 await page.goto('file://' + resolve(`${OUT}/index.html`)); await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 await page.waitForTimeout(3000);
+await page.evaluate(() => { for (const g of Object.values(window.__GRIPS)) if (g.L) delete g.L.on; });   // solve in the weapon's own space (a hand on a moving part is re-parented at rest)
 const file = `${OUT}/fingers.json`, all = existsSync(file) ? JSON.parse(readFileSync(file)) : {};
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(HINT);
 for (const id of ids) {

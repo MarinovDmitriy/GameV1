@@ -23,10 +23,12 @@ import chCross from '../assets/env/ch_cross.glb';
 import chPew from '../assets/env/ch_pew.glb';
 import chChandelier from '../assets/env/ch_chandelier.glb';
 import chGlassB from '../assets/env/ch_glassb.glb';
+import throne from '../assets/env/throne.glb';
 
 const SRC = {
   oakBare, oakBent, angel,
   ruins,    // kit: broken masonry pieces, 'ruins:<piece>' (tools/pipeline/gt/ruincut.mjs)
+  throne,   // kit: 'throne:throne|cloth|eye|hanger|candelabra' (tools/pipeline/gt/throneprep.mjs)
 };
 const cache = {};
 let started = false;
@@ -109,7 +111,7 @@ import femur from '../assets/env/femur.glb';
 Object.assign(SRC, { cryptTomb, cryptApse, cryptTablets, warrior, skull, femur });
 // --- the church modules (Monastery Nave): bay pieces cut from the supplied church by tools/pipeline/py/church_cut.py
 const CHURCH = { chPier, chBay, chNaveVault, chNaveArch, chAisleVault, chAisleArch, chAisleWall, chAislePier, chApse, chAltar, chCross, chPew, chChandelier, chGlassB };
-// decimated twins for far bays (church_cut.py --lod=0.28)
+// decimated twins for far bays (church_cut.py --lod=0.28, the nave bay 0.65: its window heads must stay round)
 import chPierLo from '../assets/env/ch_pier_lo.glb';
 import chBayLo from '../assets/env/ch_bay_lo.glb';
 import chNaveVaultLo from '../assets/env/ch_navevault_lo.glb';

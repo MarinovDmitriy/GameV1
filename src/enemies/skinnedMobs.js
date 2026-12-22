@@ -96,6 +96,7 @@ export const SKINNED = {
   priest: { glb: necroGlb, lod: necroLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.4, girth: 1.0, veins: 1.0, rim: [0.45, 0.08, 0.1, 0.18], pat: 10, veinC: [0.55, 0.02, 0.09],
     variants: [[1, 1, 1], [0.85, 0.82, 0.78]],
     mats: { phong1: { tint: [0.3, 0.26, 0.24], rough: 0.85, metal: 0 }, phong3: { tint: [0.75, 0.62, 0.42], rough: 0.4, metal: 0.6 } },
+    hold: { from: 'roar', t: 0, clips: ['idle', 'cast'], bones: /^(scythe_\d|transform1|Necromancer_RightHand(Thumb|Index|Middle|Ring|Pinky)\d)$/ },   // those clips let the scythe hover behind the head
     move: { idle: 'idle', run: ['run', 2.0], sprint: ['run', 2.0] }, atk: ['atkA', 'cast'], impacts: { atkA: 0.86, cast: 0.45 }, impact: 0.5, die: ['die'], dieSkip: { die: 2.3 }, hit: 'hit' },
   // wraith: a drowned-bride ghost in ash-grey with a pale blood rim; stalks, then dives. Always floats → dies as mist (no death clip)
   wraith: { glb: ghostGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 2.2, girth: 1, veins: 0.55, rim: [0.55, 0.55, 0.62, 0.3], pat: 8, veinC: [0.34, 0.35, 0.4],
@@ -367,13 +368,21 @@ function bake(gltf, cfg) {
   const W = nb * 4, data = new Float32Array(W * rows * 4);
   const pre = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
   const m = new THREE.Matrix4(), wp = new THREE.Vector3();
+  // cfg.hold = { from, t, clips, bones }: in those clips keep the weapon bones + fingers in the hand pose of clip `from`
+  let held = null;
+  if (cfg.hold) {
+    const act = mixer.clipAction(gltf.animations.find((a) => a.name === cfg.hold.from)); act.play(); mixer.setTime(cfg.hold.t);
+    const keep = []; root.traverse((o) => { if (cfg.hold.bones.test(o.name)) keep.push([o, o.position.clone(), o.quaternion.clone()]); });
+    act.stop();
+    held = { clips: cfg.hold.clips, apply() { for (const [o, p, q] of keep) { o.position.copy(p); o.quaternion.copy(q); } } };
+  }
   for (const a of gltf.animations) {
     const c = clips[a.name], act = mixer.clipAction(a); act.play();
     const rp = [], pp = [], fp = [], bpos = [];
     for (let f = 0; f < c.n; f++) {
       // never sample exactly at `duration`: a repeating action wraps that to t=0, so the last row of a death clip
       // was the standing first pose and corpses popped back up for their hold + dissolve
-      mixer.setTime(Math.min(a.duration - 1e-4, f / FPS)); root.updateMatrixWorld(true); sk.update();
+      mixer.setTime(Math.min(a.duration - 1e-4, f / FPS)); if (held?.clips.includes(a.name)) held.apply(); root.updateMatrixWorld(true); sk.update();
       rp.push(rootB.getWorldPosition(wp).applyMatrix4(norm).clone());
       if (pelvB) pp.push(pelvB.getWorldPosition(wp).applyMatrix4(norm).clone());
       fp.push(footB.map((b) => b.getWorldPosition(wp).applyMatrix4(norm).clone()));
@@ -431,7 +440,9 @@ function bake(gltf, cfg) {
   const geo = mergeSubs(subs);
   const geo0 = geo;
   const mats = subs.map((o) => o.material);
-  const restM = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld);
+  // raw vertex space → baked rest space: with glTF skins the bind pose already lives in world space (joint * inverse bind = 1),
+  // so the mesh node's own transform (0.01 scale / axis swap in several packs) must not be applied again
+  const restM = new THREE.Matrix4().multiplyMatrices(norm, mesh.bindMatrix);
   // feet in mesh-local bind space (for the in-world foot-slip check, tools/shot-skinned.mjs)
   const feet = footB.map((b) => {   // the vertex bound hardest to that foot bone, in the space the bone texture skins from
     const j = sk.bones.indexOf(b), si = geo0.attributes.skinIndex, swt = geo0.attributes.skinWeight, ps = geo0.attributes.position;
