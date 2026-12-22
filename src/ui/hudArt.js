@@ -1,3 +1,22 @@
+import { assetUrl } from '../core/assets.js';
+import ic_sayo from '../assets/icons/sayo.png';
+import ic_katana from '../assets/icons/katana.png';
+import ic_shotgun from '../assets/icons/shotgun.png';
+import ic_smg from '../assets/icons/smg.png';
+import ic_rifle from '../assets/icons/rifle.png';
+import ic_waveblade from '../assets/icons/waveblade.png';
+import ic_skullmg from '../assets/icons/skullmg.png';
+import ic_flamer from '../assets/icons/flamer.png';
+import ic_victoria from '../assets/icons/victoria.png';
+import ic_sayonara from '../assets/icons/sayonara.png';
+import ic_maul from '../assets/icons/maul.png';
+import ic_crossbow from '../assets/icons/crossbow.png';
+import ic_censer from '../assets/icons/censer.png';
+import ic_runecannon from '../assets/icons/runecannon.png';
+import ic_daggers from '../assets/icons/daggers.png';
+import ic_twinkatana from '../assets/icons/twinkatana.png';
+import ic_nocturne from '../assets/icons/nocturne.png';
+import ic_organ from '../assets/icons/organ.png';
 // HUD artwork: shared SVG defs, level sigil, weapon silhouettes, skill seals, candles, flourishes.
 // All inline SVG so it scales crisply; fills use the shared gradients (#hg*) defined once in DEFS.
 
@@ -62,32 +81,10 @@ export const SKILL = {
 <path d="M26 74h48" stroke="#7d6c58" stroke-width="1.5" stroke-dasharray="3 3"/></svg>`,
 };
 
-// ---- weapon silhouettes (viewBox 0 0 120 44), bone fill + a few darker detail lines
-const D = (d) => `<path class="dl" d="${d}"/>`;
-const W = {
-  revolver: `<path d="M30 11h28l3 3h50v6H62l-2 3H46l-3 3h-5l-11 16H15l13-19z"/><path d="M40 12h17v12H40z"/>${D('M44 14v8M49 14v8M53 14v8M36 26c0 5 6 6 8 1')}`,
-  katana: `<path d="M5 31h25l1-2h2l1 2 2 0C60 28 92 20 116 7l1 2C96 25 64 34 34 36h-1l-1 2h-2l-1-2H5z"/>${D('M8 31l3 5M14 31l3 5M20 31l3 5M26 31l3 5')}<ellipse cx="32" cy="33.5" rx="2.2" ry="5"/>`,
-  shotgun: `<path d="M3 30l24-9h10v-6h78v4H70v3h45v4H52v4H38l-6 5H22L8 37z"/>${D('M44 26h16M44 15v10')}`,
-  smg: `<path d="M18 14h70v7h22v4H88v5H60l-3 14h-9l3-14h-7l-7 9h-8l5-11H18z"/>${D('M24 18h30M64 17v6')}`,
-  rifle: `<path d="M2 26l20-7h16v-5h12v-4h30v4H50v5h66v4H72v3h-6v10h-6V26H42l-6 6H24L6 34z"/><path d="M52 6h26v4H52z"/>${D('M56 6v4M72 6v4M30 22h20')}`,
-  waveblade: `<path d="M4 33h22l3-3h3C58 27 88 18 117 5c-6 9-14 14-22 17 3 2 4 4 2 5-6-1-9 0-13 2 2 2 2 4 0 5-6-1-10 0-14 1 1 2 0 3-2 4-12-1-25 0-36 1h-3l-3-3H4z"/>${D('M8 33v4M14 33v4M20 33v4')}`,
-  skullmg: `<path d="M24 16h70v6h20v5H94v4H66l-4 12h-9l3-12H40l-6 8h-9l5-10h-6z"/><circle cx="22" cy="20" r="11"/>${D('M17 18a2.5 2.5 0 1 0 .1 0M26 18a2.5 2.5 0 1 0 .1 0M20 26h4')}`,
-  flamer: `<path d="M10 22h62l8-5h26l8-4v18l-8-4H80l-8-5H62v6H48l-4 14h-9l3-14H10z"/><rect x="18" y="8" width="34" height="12" rx="6"/>${D('M26 9v10M36 9v10M46 9v10')}`,
-  victoria: `<path d="M2 27l22-8h16v-5h14v-3h62v5H56v4h58v4H76l-4 3h-6v9h-7V27H46l-7 6H26L6 35z"/><path d="M58 6h30v5H58z"/>${D('M30 22c6-3 12 3 18 0M80 20c4 2 8 2 12 0M60 6l4 5M84 6l-4 5')}`,
-  sayonara: `<g transform="translate(-6 -5) scale(.88)"><path d="M30 11h28l3 3h50v6H62l-2 3H46l-3 3h-5l-11 16H15l13-19z"/></g><g transform="translate(14 9) scale(.88)"><path d="M30 11h28l3 3h50v6H62l-2 3H46l-3 3h-5l-11 16H15l13-19z"/></g>`,
-  maul: `<path d="M8 40l60-26 3 5-60 26z"/><path d="M64 4h30l6 6v22l-6 6H64l-4-4V8z"/>${D('M66 12h30M66 30h30M80 6v32')}`,
-  crossbow: `<path d="M4 24h80l6-3h8v8h-8l-6-3H40l-4 12h-8l3-12H4z"/><path d="M84 2c10 8 14 14 14 20s-4 12-14 20l-3-2c8-7 11-12 11-18s-3-11-11-18z"/>${D('M86 4l2 36M40 23h40')}`,
-  censer: `<path d="M6 8h20v4H6z"/><path d="M26 10c14 2 22 6 30 12" stroke="#c9b89e" stroke-width="2" fill="none" stroke-dasharray="3 2"/><circle cx="72" cy="28" r="13"/><path d="M66 14h12l-2 4h-8z"/>${D('M64 26a2 2 0 1 0 .1 0M72 32a2 2 0 1 0 .1 0M80 25a2 2 0 1 0 .1 0')}<path d="M80 18c6-6 10-6 14-2M84 24c6-4 12-2 16 2" stroke="#8a7a66" stroke-width="2" fill="none" opacity=".6"/>`,
-  runecannon: `<path d="M8 18h80l10-4h16v16H98l-10-4H58l-4 14H44l3-14H8z"/>${D('M30 18v8M44 18v8M70 18v8M100 15v14')}<circle cx="18" cy="22" r="6" fill="#8e0e1c"/>`,
-  daggers: `<g transform="rotate(-22 60 22)"><path d="M14 20h16l2-4h2l2 4h70l-6 4H36l-2 4h-2l-2-4H14z"/></g><g transform="rotate(22 60 22)"><path d="M14 20h16l2-4h2l2 4h70l-6 4H36l-2 4h-2l-2-4H14z"/></g>`,
-  twinkatana: `<g transform="rotate(-14 60 22)"><path d="M5 31h25l1-2h2l1 2 2 0C60 28 92 20 116 7l1 2C96 25 64 34 34 36h-1l-1 2h-2l-1-2H5z"/></g><g transform="translate(0 44) scale(1 -1) rotate(-14 60 22)"><path d="M5 31h25l1-2h2l1 2 2 0C60 28 92 20 116 7l1 2C96 25 64 34 34 36h-1l-1 2h-2l-1-2H5z"/></g>`,
-  nocturne: `<path d="M4 20h22v4H4z"/><path d="M26 10h4v24h-4z"/><path d="M30 18h76l12 4-12 4H30z"/><circle cx="4" cy="22" r="4"/>${D('M34 22h70')}`,
-  organ: `<path d="M8 12h84v4H8zM8 18h96v4H8zM8 24h90v4H8z"/><path d="M8 10h22v22H8z"/><path d="M20 32h12l-4 10h-8z"/>${D('M14 12v18M24 12v18')}`,
-};
-const KIND = { sayo: 'revolver', katana: 'katana', shotgun: 'shotgun', smg: 'smg', rifle: 'rifle', waveblade: 'waveblade', skullmg: 'skullmg', flamer: 'flamer',
-  victoria: 'victoria', sayonara: 'sayonara', maul: 'maul', crossbow: 'crossbow', censer: 'censer', runecannon: 'runecannon', daggers: 'daggers', twinkatana: 'twinkatana',
-  nocturne: 'nocturne', organ: 'organ' };
-export function weaponSvg(id, def) {
-  const k = KIND[id] ?? (def?.kind === 'melee' ? 'katana' : 'rifle');
-  return `<svg viewBox="0 0 120 44" class="wsil">${W[k]}</svg>`;
+// ---- weapon icons: side-view outline of each weapon's own model (tools/icons.mjs + tools/icons_outline.py),
+// used as a CSS mask so the UI tints them (bone at rest, gold when equipped)
+const ICONS = { sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, flamer: ic_flamer, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
+export const weaponIconUrl = (id) => assetUrl(ICONS[id] ?? ICONS.sayo);
+export function weaponSvg(id) {
+  return `<i class="wsil wico" style="--ico:url('${weaponIconUrl(id)}')"></i>`;
 }

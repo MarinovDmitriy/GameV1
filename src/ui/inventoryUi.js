@@ -1,3 +1,4 @@
+import { weaponIconUrl } from './hudArt.js';
 // Inventory (RoR2-style): every weapon you have won, grouped by slot (pick one to equip it), and every card you hold
 // with its stack count and total effect. Opened with the DualSense touchpad / Tab / I. Pauses the world.
 import { RARITY } from '../data/balance.js';
@@ -20,6 +21,7 @@ const CSS = `
 #inv .col{flex:1;display:flex;flex-direction:column;gap:6px}
 #inv .col .h{font-size:10px;letter-spacing:.3em;opacity:.55}
 #inv .w{border:1px solid #ffffff22;border-left:3px solid var(--c);padding:7px 10px;cursor:pointer;background:#0d0a10cc;opacity:.78;position:relative}
+#inv .w .wi{display:block;height:clamp(30px,5.5vh,46px);margin:2px 0 5px;-webkit-mask:var(--ico) left center/contain no-repeat;mask:var(--ico) left center/contain no-repeat;background:var(--c);opacity:.9}
 #inv .w .n{font-size:clamp(12px,2.1vh,15px);letter-spacing:.12em;text-transform:uppercase}
 #inv .w .d{font-size:10px;letter-spacing:.14em;opacity:.65;margin-top:3px}
 #inv .w.eq{background:linear-gradient(90deg,#3a0d16cc,#0d0a10cc)}
@@ -75,7 +77,7 @@ export function makeInventoryUi(root) {
       const ws = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'w' && it.slot === slot);
       return `<div class="col"><div class="h">${SLOT_NAME[slot]}</div>${ws.length ? ws.map(([it, i]) => {
         const w = WEAPONS[it.id];
-        return `<div class="w ${run.loadout[slot] === it.id ? 'eq' : ''} ${i === sel ? 'sel' : ''}" style="--c:${TIER_COL[w.tier]}" data-i="${i}"><div class="n">${w.name}</div><div class="d" style="color:${TIER_COL[w.tier]}">${TIER_NAME[w.tier]}</div></div>`;
+        return `<div class="w ${run.loadout[slot] === it.id ? 'eq' : ''} ${i === sel ? 'sel' : ''}" style="--c:${TIER_COL[w.tier]}" data-i="${i}"><i class="wi" style="--ico:url('${weaponIconUrl(it.id)}')"></i><div class="n">${w.name}</div><div class="d" style="color:${TIER_COL[w.tier]}">${TIER_NAME[w.tier]}</div></div>`;
       }).join('') : '<div class="w empty"><div class="n">—</div><div class="d">EMPTY</div></div>'}</div>`;
     };
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');

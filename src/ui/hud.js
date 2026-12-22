@@ -83,7 +83,7 @@ const CSS = `
   background:linear-gradient(180deg,rgba(28,22,24,.9),rgba(8,6,7,.92));clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%,0 10px)}
 #hud .sl:before{content:'';position:absolute;inset:1px;clip-path:inherit;box-shadow:inset 0 0 0 1px rgba(199,154,78,.35)}
 #hud .sl .wsil{position:absolute;left:8%;right:8%;top:6px;height:60%;width:84%;fill:url(#hgBone);filter:drop-shadow(0 1px 0 #000)}
-#hud .sl .wsil .dl{fill:none;stroke:#3a2a20;stroke-width:1.2}
+#hud .sl .wico{display:block;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;background:linear-gradient(180deg,#efe2c6,#b59a76)}
 #hud .sl .nm{position:absolute;left:0;right:0;bottom:7px;text-align:center;font:600 clamp(8px,.75vw,10px)/1 ${SERIF};letter-spacing:.22em;color:#cdb898;white-space:nowrap;overflow:hidden}
 #hud .sl .n{position:absolute;left:7px;top:4px;font:700 9px/1 ${SERIF};color:#8e7350}
 #hud .sl .tier{position:absolute;right:7px;top:5px;display:flex;gap:2px}
@@ -93,7 +93,7 @@ const CSS = `
 #hud .sl .ramp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8e0e1c,#ff4a52);box-shadow:0 0 6px #ff2a3a}
 #hud .sl.on{opacity:1;transform:translateY(-6px)}
 #hud .sl.on:before{box-shadow:inset 0 0 0 1px #d9b673,inset 0 -14px 22px -10px rgba(200,10,30,.65),inset 0 2px 0 rgba(255,230,180,.25)}
-#hud .sl.on .wsil{fill:url(#hgGold);filter:drop-shadow(0 0 5px rgba(255,200,110,.35)) drop-shadow(0 1px 0 #000)}
+#hud .sl.on .wsil{background:linear-gradient(180deg,#ffe7a8,#d8a23c 55%,#8a5a1c);filter:drop-shadow(0 0 5px rgba(255,200,110,.35)) drop-shadow(0 1px 0 #000)}
 #hud .sl.on .nm{color:#f6e8cc}
 #hud .sl.empty{opacity:.18}
 #hud .skills{display:flex;gap:clamp(6px,.8vw,12px);align-items:flex-end}
