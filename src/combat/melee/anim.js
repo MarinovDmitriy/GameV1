@@ -2,9 +2,11 @@
 // follow-through -> recovery; per-weapon combo sets + finishers, heavy charge/release, dash-strike, plunge;
 // idle stance + breathing, sprint carry, sheath draw; hitstop freeze at contact; camera roll/kick; additive
 // ribbon trails with a white-hot core (sampled analytically, smooth at any frame rate); impact flash + sparks.
-// Pose = blade-hand position (camera space) + orientation built from the blade direction d and the edge hint e.
+// Pose = blade-hand position (camera space) + orientation built from the blade direction d and the arm behind it.
 import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
+import { MELEE_ARM } from '../vmArms.js';
+import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
 
 export { MELEE_IDS };
 export const isMeleeId = (id) => MELEE_IDS.includes(id);
@@ -22,135 +24,154 @@ const EASE = {
 };
 
 // ---------------------------------------------------------------- pose helpers
-const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
-function quatFrom(d, e, out = new THREE.Quaternion()) {
-  _y.set(d[0], d[1], d[2]).normalize();
-  _z.set(-e[0], -e[1], -e[2]); _z.addScaledVector(_y, -_z.dot(_y));
-  if (_z.lengthSq() < 1e-6) _z.set(0, 0, 1).addScaledVector(_y, -_y.z);
-  _z.normalize(); _x.crossVectors(_y, _z);
-  return out.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-}
-const _q1 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
-/** Minimal swing of q so that its blade axis (+Y) points along d: keeps the edge continuous through a cut. */
-function swingTo(q, d, out = new THREE.Quaternion()) {
-  _v1.set(0, 1, 0).applyQuaternion(q); _v2.set(d[0], d[1], d[2]).normalize();
-  _q1.setFromUnitVectors(_v1, _v2);
-  return out.copy(_q1).multiply(q);
-}
+const _x = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 const mir = (v) => [-v[0], v[1], v[2]];
 
-// key: { t, p, d, e?, ease, trail?, hit?, cam? }   (t = fraction of the action's duration)
+// key: { t, p, d, ease, trail?, hit?, cam? }   (t = fraction of the action's duration)
 // The first key of a played sequence is always the hand's current pose; 'REST' as last key = the live rest pose.
 const K = (t, p, d, ease = 'inOut', o = {}) => ({ t, p, d, ease, ...o });
 
-// ---------------------------------------------------------------- strike library (right hand, katana scale)
+// ---------------------------------------------------------------- strike library (right hand)
+// Camera space, metres: the fist stays on screen through the whole cut (frame half-height = 0.58 * depth). Only hand
+// position and blade direction are authored; the roll about the blade comes from the arm (armQuat): the wrist stays
+// natural and the edge leads the cut as far as the wrist allows.
+const REST = (ease = 'inOut') => K(1, 'REST', null, ease);
 const SHAPES = {
-  // kesa-giri: top-right over the shoulder down to bottom-left
+  // kesa-giri: over the right shoulder down to the left hip
   slashDown: () => [
-    K(0.16, [0.42, -0.06, -0.44], [0.42, 0.86, 0.18], 'inOut', { e: [-0.6, 0.3, -0.75] }),
-    K(0.26, [0.16, -0.18, -0.62], [-0.35, 0.4, -0.85], 'in', { trail: 1, hit: 1 }),
-    K(0.35, [-0.26, -0.3, -0.56], [-0.78, -0.55, -0.25], 'out5', { trail: 1 }),
-    K(0.5, [-0.34, -0.38, -0.48], [-0.6, -0.78, 0.15], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.17, [0.32, 0.03, -0.44], [0.42, 0.82, 0.4], 'out'),
+    K(0.26, [0.17, -0.06, -0.6], [-0.2, 0.42, -0.88], 'in', { trail: 1, hit: 1 }),
+    K(0.35, [-0.13, -0.21, -0.58], [-0.82, -0.42, -0.38], 'out5', { trail: 1 }),
+    K(0.52, [-0.2, -0.24, -0.52], [-0.88, -0.46, 0.05], 'out', { trail: 1 }),
+    REST(),
   ],
-  // backhand rising: bottom-left up to top-right
+  // backhand rising: left hip up to the right
   slashUp: () => [
-    K(0.15, [-0.22, -0.32, -0.5], [-0.82, -0.42, -0.3], 'inOut', { e: [0.55, 0.6, -0.4] }),
-    K(0.26, [0.12, -0.24, -0.64], [0.05, 0.35, -0.93], 'in', { trail: 1, hit: 1 }),
-    K(0.35, [0.46, -0.02, -0.5], [0.68, 0.68, -0.2], 'out5', { trail: 1 }),
-    K(0.5, [0.52, 0.04, -0.44], [0.5, 0.85, 0.15], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.16, [-0.14, -0.2, -0.5], [-0.93, -0.25, 0.1], 'out'),
+    K(0.26, [0.08, -0.15, -0.62], [-0.15, 0.2, -0.96], 'in', { trail: 1, hit: 1 }),
+    K(0.35, [0.29, -0.03, -0.55], [0.62, 0.72, -0.32], 'out5', { trail: 1 }),
+    K(0.52, [0.32, 0.01, -0.52], [0.58, 0.8, 0.12], 'out', { trail: 1 }),
+    REST(),
   ],
   horizR2L: () => [
-    K(0.16, [0.5, -0.18, -0.38], [0.95, 0.12, 0.25], 'inOut', { e: [-0.2, 0, -1] }),
-    K(0.26, [0.1, -0.2, -0.64], [0.0, 0.08, -1], 'in', { trail: 1, hit: 1 }),
-    K(0.35, [-0.36, -0.26, -0.48], [-0.95, -0.06, -0.2], 'out5', { trail: 1 }),
-    K(0.5, [-0.42, -0.3, -0.4], [-0.85, -0.12, 0.45], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.17, [0.36, -0.1, -0.42], [0.82, 0.4, 0.4], 'out'),
+    K(0.26, [0.14, -0.13, -0.61], [0.0, 0.1, -1], 'in', { trail: 1, hit: 1 }),
+    K(0.35, [-0.17, -0.16, -0.55], [-0.95, 0.0, -0.3], 'out5', { trail: 1 }),
+    K(0.52, [-0.23, -0.18, -0.49], [-0.95, -0.02, 0.2], 'out', { trail: 1 }),
+    REST(),
   ],
   horizL2R: () => [
-    K(0.16, [-0.3, -0.22, -0.42], [-0.95, 0.04, -0.1], 'inOut', { e: [0.2, 0, -1] }),
-    K(0.26, [0.08, -0.2, -0.64], [0.0, 0.06, -1], 'in', { trail: 1, hit: 1 }),
-    K(0.35, [0.5, -0.16, -0.46], [0.95, 0.12, -0.15], 'out5', { trail: 1 }),
-    K(0.5, [0.55, -0.13, -0.38], [0.82, 0.22, 0.42], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.17, [-0.17, -0.15, -0.48], [-0.95, 0.12, 0.2], 'out'),
+    K(0.26, [0.08, -0.14, -0.62], [-0.05, 0.1, -1], 'in', { trail: 1, hit: 1 }),
+    K(0.35, [0.32, -0.1, -0.53], [0.92, 0.25, -0.28], 'out5', { trail: 1 }),
+    K(0.52, [0.36, -0.08, -0.48], [0.85, 0.42, 0.2], 'out', { trail: 1 }),
+    REST(),
   ],
   overhead: () => [
-    K(0.2, [0.28, 0.06, -0.4], [0.25, 0.7, 0.65], 'inOut', { e: [-0.2, 0.8, -0.6] }),
-    K(0.3, [0.14, 0.0, -0.64], [-0.08, 0.8, -0.6], 'in', { trail: 1, hit: 1 }),
-    K(0.38, [0.0, -0.28, -0.66], [-0.3, -0.5, -0.8], 'out5', { trail: 1 }),
-    K(0.44, [0.0, -0.32, -0.64], [-0.32, -0.56, -0.76], 'out', { trail: 1, judder: 1 }),
-    K(0.56, [0.04, -0.36, -0.58], [-0.2, -0.75, -0.6], 'out'),
-    K(1, 'REST', null, 'inOut'),
+    K(0.2, [0.19, 0.08, -0.46], [0.25, 0.78, 0.55], 'inOut'),
+    K(0.3, [0.14, 0.05, -0.57], [0.0, 0.8, -0.6], 'in', { trail: 1, hit: 1 }),
+    K(0.38, [0.08, -0.14, -0.6], [-0.62, -0.42, -0.66], 'out5', { trail: 1 }),
+    K(0.44, [0.07, -0.16, -0.59], [-0.64, -0.5, -0.58], 'out', { trail: 1, judder: 1 }),
+    K(0.6, [0.08, -0.19, -0.56], [-0.66, -0.5, -0.56], 'out'),
+    REST(),
   ],
   thrust: () => [
-    K(0.2, [0.36, -0.26, -0.34], [-0.3, 0.32, -0.9], 'inOut', { e: [0, -1, 0] }),
-    K(0.34, [0.1, -0.1, -0.7], [-0.25, 0.26, -0.93], 'out5', { trail: 1, hit: 1 }),
-    K(0.5, [0.12, -0.12, -0.66], [-0.26, 0.28, -0.92], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.2, [0.3, -0.2, -0.36], [0.05, 0.6, -0.8], 'out'),
+    K(0.34, [0.07, -0.1, -0.68], [-0.22, 0.42, -0.88], 'out5', { trail: 1, hit: 1 }),
+    K(0.5, [0.05, -0.08, -0.66], [-0.3, 0.5, -0.8], 'out', { trail: 1 }),
+    REST(),
   ],
-  // 360°: sweep across, around behind the camera, and through again
+  // two passes: right -> left, a fast wind over the head, right -> left again deeper
   spin: () => [
-    K(0.12, [0.46, -0.24, -0.32], [0.9, -0.05, 0.45], 'inOut', { e: [0, 0, -1] }),
-    K(0.22, [0.02, -0.22, -0.66], [0.0, 0.0, -1], 'in', { trail: 1, hit: 1 }),
-    K(0.3, [-0.46, -0.24, -0.4], [-0.96, 0.0, 0.15], 'lin', { trail: 1 }),
-    K(0.36, [-0.3, -0.26, 0.1], [0.0, 0.0, 1], 'lin', { trail: 1 }),
-    K(0.42, [0.48, -0.24, -0.28], [0.95, 0.0, 0.2], 'lin', { trail: 1 }),
-    K(0.5, [0.02, -0.24, -0.66], [0.0, -0.02, -1], 'lin', { trail: 1 }),
-    K(0.6, [-0.44, -0.3, -0.44], [-0.92, -0.15, -0.1], 'out5', { trail: 1 }),
-    K(0.72, [-0.46, -0.34, -0.38], [-0.8, -0.3, 0.4], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.13, [0.36, -0.08, -0.4], [0.82, 0.38, 0.42], 'out'),
+    K(0.21, [0.1, -0.13, -0.62], [0.0, 0.06, -1], 'in', { trail: 1, hit: 1 }),
+    K(0.28, [-0.2, -0.14, -0.52], [-0.95, 0.05, -0.2], 'lin', { trail: 1 }),
+    K(0.35, [-0.02, 0.08, -0.46], [-0.4, 0.8, 0.45], 'lin', { trail: 1 }),
+    K(0.42, [0.32, 0.0, -0.44], [0.8, 0.5, 0.3], 'lin', { trail: 1 }),
+    K(0.5, [0.1, -0.14, -0.62], [0.0, -0.02, -1], 'lin', { trail: 1 }),
+    K(0.59, [-0.2, -0.19, -0.54], [-0.95, -0.18, -0.2], 'out5', { trail: 1 }),
+    K(0.72, [-0.25, -0.21, -0.49], [-0.93, -0.2, 0.15], 'out', { trail: 1 }),
+    REST(),
   ],
-  // iaido: blade at the left hip pointing back, then a 270° draw cut left -> forward -> right, chiburi flick
+  // iaido: blade drawn back at the left hip, then one long cut left -> forward -> right, chiburi flick
   iai: () => [
-    K(0.22, [-0.2, -0.46, -0.3], [-0.3, -0.12, 0.95], 'inOut', { e: [1, 0, 0] }),
-    K(0.3, [-0.08, -0.34, -0.56], [-0.97, 0.02, -0.15], 'in', { trail: 1 }),
-    K(0.36, [0.16, -0.24, -0.68], [0.08, 0.1, -1], 'lin', { trail: 1, hit: 1 }),
-    K(0.42, [0.55, -0.14, -0.45], [0.96, 0.16, -0.1], 'out5', { trail: 1 }),
-    K(0.54, [0.6, -0.08, -0.35], [0.78, 0.4, 0.45], 'out', { trail: 1 }),
-    K(0.72, [0.44, -0.32, -0.46], [0.7, -0.6, -0.3], 'inOut'),
-    K(1, 'REST', null, 'inOut'),
+    K(0.22, [-0.15, -0.19, -0.46], [-0.9, -0.12, 0.4], 'inOut'),
+    K(0.3, [-0.06, -0.17, -0.56], [-0.85, 0.02, -0.5], 'in', { trail: 1 }),
+    K(0.35, [0.1, -0.14, -0.64], [0.0, 0.1, -1], 'lin', { trail: 1, hit: 1 }),
+    K(0.42, [0.34, -0.08, -0.52], [0.93, 0.28, -0.22], 'out5', { trail: 1 }),
+    K(0.56, [0.37, -0.05, -0.47], [0.8, 0.55, 0.2], 'out', { trail: 1 }),
+    K(0.72, [0.31, -0.16, -0.54], [0.85, -0.2, -0.48], 'inOut'),
+    REST(),
   ],
-  // big committed cleave (heavy / Nocturne LAST RITES / Gravemaul SUNDER)
+  // big committed cleave
   cleave: () => [
-    K(0.34, [0.32, 0.1, -0.42], [0.3, 0.72, 0.62], 'inOut', { e: [-0.2, 0.8, -0.6] }),
-    K(0.43, [0.16, 0.02, -0.68], [-0.1, 0.8, -0.6], 'in', { trail: 1, hit: 1 }),
-    K(0.5, [-0.02, -0.3, -0.72], [-0.35, -0.5, -0.8], 'out5', { trail: 1 }),
-    K(0.56, [-0.03, -0.34, -0.7], [-0.38, -0.56, -0.74], 'out', { trail: 1, judder: 1 }),
-    K(0.74, [0.0, -0.38, -0.64], [-0.3, -0.7, -0.65], 'out'),
-    K(1, 'REST', null, 'inOut'),
+    K(0.33, [0.2, 0.1, -0.46], [0.27, 0.76, 0.58], 'inOut'),
+    K(0.42, [0.15, 0.07, -0.58], [0.02, 0.8, -0.6], 'in', { trail: 1, hit: 1 }),
+    K(0.49, [0.07, -0.14, -0.62], [-0.62, -0.44, -0.65], 'out5', { trail: 1 }),
+    K(0.56, [0.06, -0.17, -0.61], [-0.64, -0.54, -0.55], 'out', { trail: 1, judder: 1 }),
+    K(0.75, [0.07, -0.19, -0.57], [-0.66, -0.52, -0.54], 'out'),
+    REST(),
   ],
   dash: () => [
-    K(0.1, [0.52, -0.3, -0.36], [0.96, -0.02, 0.28], 'out', { e: [-0.2, 0, -1] }),
-    K(0.22, [0.08, -0.28, -0.7], [0.0, 0.0, -1], 'in', { trail: 1, hit: 1 }),
-    K(0.32, [-0.44, -0.34, -0.5], [-0.96, -0.1, -0.2], 'out5', { trail: 1 }),
-    K(0.5, [-0.48, -0.38, -0.4], [-0.82, -0.2, 0.45], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.1, [0.37, -0.15, -0.42], [0.92, 0.2, 0.3], 'out'),
+    K(0.22, [0.1, -0.17, -0.64], [0.0, 0.03, -1], 'in', { trail: 1, hit: 1 }),
+    K(0.32, [-0.2, -0.19, -0.55], [-0.95, -0.02, -0.28], 'out5', { trail: 1 }),
+    K(0.52, [-0.26, -0.21, -0.49], [-0.94, -0.05, 0.2], 'out', { trail: 1 }),
+    REST(),
   ],
   plungeAir: () => [
-    K(0.5, [0.2, 0.0, -0.48], [0.05, 0.85, 0.5], 'out', { e: [-0.1, 0.6, -0.8] }),
-    K(1, [0.26, 0.1, -0.44], [0.15, 0.8, 0.58], 'inOut'),
+    K(0.5, [0.17, 0.08, -0.46], [0.08, 0.85, 0.5], 'out'),
+    K(1, [0.18, 0.11, -0.43], [0.15, 0.76, 0.62], 'inOut'),
   ],
   plungeLand: () => [
-    K(0.1, [0.14, 0.0, -0.66], [-0.05, 0.85, -0.52], 'in', { trail: 1 }),
-    K(0.17, [0.04, -0.26, -0.72], [-0.28, -0.55, -0.79], 'out5', { trail: 1, hit: 1 }),
-    K(0.26, [0.04, -0.3, -0.7], [-0.3, -0.6, -0.74], 'out', { trail: 1, judder: 1 }),
-    K(0.48, [0.06, -0.34, -0.64], [-0.2, -0.7, -0.68], 'out'),
-    K(1, 'REST', null, 'inOut'),
+    K(0.1, [0.14, 0.05, -0.6], [0.0, 0.8, -0.58], 'in', { trail: 1 }),
+    K(0.17, [0.08, -0.14, -0.62], [-0.6, -0.48, -0.64], 'out5', { trail: 1, hit: 1 }),
+    K(0.26, [0.07, -0.17, -0.61], [-0.62, -0.56, -0.55], 'out', { trail: 1, judder: 1 }),
+    K(0.5, [0.08, -0.19, -0.57], [-0.64, -0.54, -0.54], 'out'),
+    REST(),
   ],
-  // sheath draw / over-the-shoulder equip
+  // draw: the fist rises from below the frame, blade swinging up into the guard
   equip: () => [
-    K(0.0, [0.22, -0.95, -0.32], [0.15, -0.85, 0.5], 'lin', { e: [0, 0.4, -1] }),
-    K(0.42, [0.42, -0.12, -0.38], [0.5, 0.72, 0.45], 'out', { trail: 1 }),
-    K(1, 'REST', null, 'back'),
+    K(0.0, [0.26, -0.75, -0.34], [0.35, 0.3, -0.88], 'lin'),
+    K(0.5, [0.3, -0.12, -0.46], [0.45, 0.85, 0.2], 'out', { trail: 1 }),
+    REST('back'),
   ],
-  // camera-facing flourish used by the dagger flurry (one quick stab with a twist)
+  // one quick stab with a twist (dagger flurry)
   stab: () => [
-    K(0.25, [0.3, -0.28, -0.36], [-0.15, 0.2, -1], 'out', { e: [0, -1, 0] }),
-    K(0.5, [0.05, -0.16, -0.86], [-0.05, 0.08, -1], 'out5', { trail: 1, hit: 1 }),
-    K(1, 'REST', null, 'inOut'),
+    K(0.25, [0.26, -0.2, -0.38], [0.0, 0.5, -0.86], 'out'),
+    K(0.5, [0.05, -0.1, -0.72], [-0.15, 0.36, -0.92], 'out5', { trail: 1, hit: 1 }),
+    REST(),
   ],
 };
+
+// Blade orientation from the arm: +Y = d, the spine side (+Z) turned toward the forearm so the wrist never bends sideways,
+// then rolled toward the cut (motion = where the blade is heading) within ROLL_MAX.
+const ARM_L = [0.27, 0.27], ROLL_MAX = 0.75;
+const _T = new THREE.Vector3(), _D = new THREE.Vector3(), _F = new THREE.Vector3(), _pv = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
+function armQuat(P, d, side, motion, out = new THREE.Quaternion()) {
+  const s = side < 0 ? 'L' : 'R', sh = MELEE_ARM.sh[s], pole = MELEE_ARM.pole[s];
+  _D.set(d[0], d[1], d[2]).normalize();
+  // elbow of the two-bone arm (wrist ~ hilt)
+  _T.set(P[0], P[1], P[2]).sub(sh); const D = Math.min(_T.length(), (ARM_L[0] + ARM_L[1]) * 0.98); _T.normalize();
+  const a = D / 2, h = Math.sqrt(Math.max(0, ARM_L[0] ** 2 - a * a));
+  _pv.copy(pole).addScaledVector(_T, -pole.dot(_T)).normalize();
+  _F.copy(_T).multiplyScalar(-a).addScaledVector(_pv, h).normalize();   // wrist -> elbow
+  _z.copy(_F).addScaledVector(_D, -_F.dot(_D));
+  const sure = Math.min(1, _z.length() * 1.6);                           // forearm along the blade: its roll says little
+  if (_z.lengthSq() < 1e-5) _z.set(0, 0, 1).addScaledVector(_D, -_D.z);
+  _z.normalize();
+  if (motion) {                                                          // edge (-Z) toward the motion
+    _c.copy(motion).negate().addScaledVector(_D, motion.dot(_D));
+    if (_c.lengthSq() > 1e-4) {
+      _c.normalize(); _n.crossVectors(_z, _c);
+      const ang = Math.atan2(_n.dot(_D), _z.dot(_c)), lim = ROLL_MAX + (1 - sure) * 0.8;
+      _z.applyAxisAngle(_D, Math.max(-lim, Math.min(lim, ang)) * (Math.abs(ang) > 2.6 ? (Math.PI - Math.abs(ang)) / 0.54 : 1));
+    }
+  }
+  _x.crossVectors(_D, _z);
+  return out.setFromRotationMatrix(_m.makeBasis(_x, _D, _z));
+}
+
 // camera reaction at contact: roll (rad, + = follow a right->left cut), pitch kick, yaw nudge, fov punch
 const CAM = {
   slashDown: [0.045, -0.02, 0.01, 1.5], slashUp: [-0.04, 0.018, -0.01, 1.2], horizR2L: [0.03, -0.006, 0.022, 1.2], horizL2R: [-0.03, -0.006, -0.022, 1.2],
@@ -159,25 +180,26 @@ const CAM = {
 };
 
 // ---------------------------------------------------------------- per-weapon specs
-// rest: [p, d, e]; sprint; charge (spin|cleave); set: combo shapes; fin; heavy; off: key offset; dur: strike length ×1/rate
-const R = (p, d, e) => ({ p, d, e });
+// rest: hand position + blade direction; charge (spin|cleave); set: combo shapes; fin; heavy; off: key offset; dur: strike length ×1/rate
+const R = (p, d) => ({ p, d });
 const SPEC = {
-  katana: { rest: R([0.3, -0.34, -0.5], [-0.22, 0.8, -0.56], [-0.4, 0.1, -0.9]), sprint: R([0.36, -0.42, -0.36], [0.3, 0.25, 0.92], [0, -1, 0.2]),
+  katana: { rest: R([0.25, -0.2, -0.56], [-0.26, 0.88, -0.4]),
     set: ['slashDown', 'slashUp'], fin: 'iai', heavy: 'cleave', trail: [0xff2a48, 0xffffff], width: 1 },
-  daggers: { dual: true, rest: R([0.27, -0.3, -0.46], [-0.18, 0.5, -0.85], [0, 0.8, 0.5]), sprint: R([0.3, -0.4, -0.34], [0.1, -0.6, 0.8], [0, -0.8, -0.6]),
+  daggers: { dual: true, rest: R([0.23, -0.18, -0.5], [-0.22, 0.86, -0.46]),
     set: ['thrust', 'horizR2L'], fin: 'slashDown', heavy: 'spin', trail: [0xff1e3c, 0xffe0e6], width: 0.8 },
-  twinkatana: { dual: true, rest: R([0.3, -0.33, -0.5], [-0.12, 0.72, -0.68], [-0.4, 0.1, -0.9]), sprint: R([0.36, -0.42, -0.36], [0.3, 0.25, 0.92], [0, -1, 0.2]),
+  twinkatana: { dual: true, rest: R([0.27, -0.21, -0.56], [0.05, 0.9, -0.42]),
     set: ['slashDown', 'slashDown'], fin: 'slashDown', heavy: 'cleave', trail: [0xc8d4ff, 0xffffff], trailB: [0xffa030, 0xfff0c0], width: 1 },
-  waveblade: { rest: R([0.32, -0.36, -0.5], [-0.25, 0.76, -0.6], [-0.4, 0.1, -0.9]), sprint: R([0.38, -0.44, -0.36], [0.3, 0.22, 0.93], [0, -1, 0.2]),
+  waveblade: { rest: R([0.27, -0.21, -0.56], [-0.24, 0.88, -0.4]),
     set: ['horizR2L', 'slashUp'], fin: 'spin', heavy: 'spin', trail: [0x3ab0ff, 0xe8f8ff], width: 1.15 },
-  maul: { big: true, rest: R([0.3, -0.44, -0.44], [0.06, 0.85, 0.5], [0, 0.4, -0.92]), sprint: R([0.3, -0.46, -0.4], [0.1, 0.8, 0.6], [0, 0.6, -0.8]),
-    set: ['overhead', 'horizR2L'], fin: 'cleave', heavy: 'cleave', trail: [0xff6a1a, 0xffe0b0], width: 1.3, off: [0, -0.04, 0.02], durK: 1.0 },
-  reaper: { big: true, rest: R([0.3, -0.4, -0.5], [-0.12, 0.93, -0.33], [-1, 0, -0.2]), sprint: R([0.32, -0.46, -0.42], [0.1, 0.85, 0.5], [-1, 0, 0]),
-    set: ['horizR2L', 'horizL2R'], fin: 'spin', heavy: 'spin', trail: [0x9040ff, 0xf0e0ff], width: 1.4, off: [0, -0.12, -0.04] },
-  nocturne: { big: true, rest: R([0.24, -0.34, -0.6], [-0.16, 0.85, -0.5], [-0.4, 0.1, -0.9]), sprint: R([0.3, -0.48, -0.38], [0.2, 0.5, 0.84], [0, -1, 0.2]),
-    set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xff1e3c, 0xffd890], width: 1.6, off: [0, -0.06, -0.06] },
+  maul: { big: true, rest: R([0.2, -0.13, -0.56], [0.42, 0.85, -0.3]),
+    set: ['overhead', 'horizR2L'], fin: 'cleave', heavy: 'cleave', trail: [0xff6a1a, 0xffe0b0], width: 1.3, off: [0, 0.03, 0], durK: 1.0 },
+  reaper: { big: true, rest: R([0.25, -0.2, -0.56], [-0.12, 0.93, -0.33]),
+    set: ['horizR2L', 'horizL2R'], fin: 'spin', heavy: 'spin', trail: [0x9040ff, 0xf0e0ff], width: 1.4, off: [0, 0, 0] },
+  nocturne: { big: true, rest: R([0.2, -0.14, -0.58], [0.4, 0.84, -0.36]),
+    set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xff1e3c, 0xffd890], width: 1.6, off: [0, 0.03, -0.02] },
 };
-const CHARGE = { spin: R([0.48, -0.25, -0.32], [0.9, -0.03, 0.45], [0, 0, -1]), cleave: R([0.34, 0.09, -0.43], [0.32, 0.72, 0.6], [-0.2, 0.8, -0.6]) };
+Object.assign(SHAPES, ARSENAL_SHAPES); Object.assign(CAM, ARSENAL_CAM); Object.assign(SPEC, ARSENAL_SPEC);
+const CHARGE = { spin: R([0.36, -0.1, -0.42], [0.85, 0.35, 0.4]), cleave: R([0.22, 0.12, -0.42], [0.24, 0.72, 0.65]) };
 
 // ---------------------------------------------------------------- textures
 function starTex() {
@@ -195,9 +217,9 @@ function starTex() {
 }
 
 // ---------------------------------------------------------------- trail ribbon
-const TN = 30;
-const trailVS = `attribute vec2 aT; varying vec2 vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT;
+const TN = 112;
+const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT; varying float vZ;
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
   float life = pow(1.0 - age, 2.2) * uK;
@@ -205,7 +227,7 @@ void main(){
   float core = (1.0 - smoothstep(0.0, 0.14, v)) * pow(1.0 - age, 4.0);
   float rim = (1.0 - smoothstep(0.0, 0.05, abs(v - 0.02))) * pow(1.0 - age, 1.5);
   vec3 c = uCol * body * life * 0.9 + uCore * (core * 1.4 + rim * 0.5) * uK;
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c * smoothstep(0.3, 0.55, vZ), 1.0);   // fades out next to the camera: a cut passing behind the eye must not paint the screen
 }`;
 function makeTrail(scene) {
   const pos = new Float32Array(TN * 2 * 3), at = new Float32Array(TN * 2 * 2), idx = [];
@@ -240,27 +262,28 @@ export function makeMeleeAnim(scene) {
     cam: { r: 0, p: 0, y: 0, vr: 0, vp: 0, vy: 0, fov: 0 }, sprintK: 0, rate: 2.5, rateMap: {} };
   const tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), restP = new THREE.Vector3(), restQ = new THREE.Quaternion();
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
-  const AX_X = new THREE.Vector3(1, 0, 0);
+  const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0);
 
   // ---- hand state
-  function mkHand(i) { return { i, p: new THREE.Vector3(), q: new THREE.Quaternion(), seq: null, tipL: new THREE.Vector3(), baseL: new THREE.Vector3() }; }
+  function mkHand(i) { return { i, aside: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), seq: null, tipL: new THREE.Vector3(), baseL: new THREE.Vector3() }; }
   const hands = [mkHand(0), mkHand(1)];
 
   function restPose(h, outP, outQ) {
     const sp = S.spec, side = h.i === 1 ? -1 : 1;
     const base = sp.rest;
-    const ch = S.chargeShown, cp = ch > 0 ? CHARGE[SPEC[S.cur.id].heavy === 'spin' ? 'spin' : 'cleave'] : null;
+    const ch = S.chargeShown, cp = ch > 0 ? CHARGE[S.spec.chargeAs ?? (S.spec.heavy === 'spin' ? 'spin' : 'cleave')] : null;
     const tp = (v) => (side < 0 ? mir(v) : v);
     const k = S.sprintK;
     // v0.11: running keeps the blade IN VIEW — a lowered, slightly dipped guard instead of the old over-the-shoulder
-    // carry (its blade pointed back past the camera and read as the sword "flying away"). spec.sprint is unused now.
+    // carry (its blade pointed back past the camera and read as the sword "flying away").
     const P0 = tp(base.p);
     outP.set(P0[0] + 0.02 * side * k, P0[1] - 0.06 * k, P0[2] + 0.03 * k);
-    quatFrom(tp(base.d), tp(base.e), outQ);
+    armQuat(P0, tp(base.d), side, null, outQ);
+    outQ.multiply(qB.setFromAxisAngle(AX_Y, side * (sp.roll ?? 0.55)));   // turn the flat of the blade to the eye
     if (k > 0.01) outQ.premultiply(qB.setFromAxisAngle(AX_X, -0.28 * k));
     if (cp) {
       const cP = offsetP(tp(cp.p));
-      outP.lerp(vC.set(cP[0], cP[1], cP[2]), ch); outQ.slerp(quatFrom(tp(cp.d), tp(cp.e), qB), ch);
+      outP.lerp(vC.set(cP[0], cP[1], cP[2]), ch); outQ.slerp(armQuat(cP, tp(cp.d), side, null, qB), ch);
       if (ch >= 1) { outP.x += Math.sin(S.t * 90) * 0.003; outP.y += Math.cos(S.t * 77) * 0.003; }
       else { outP.x += Math.sin(S.t * 60) * 0.0015 * ch; }
     }
@@ -269,15 +292,15 @@ export function makeMeleeAnim(scene) {
     outP.y += Math.sin(br) * 0.005 * (1 - k); outP.x += Math.sin(br * 0.5) * 0.002;
     qA.setFromAxisAngle(vA.set(0, 0, 1), Math.sin(br * 0.7) * 0.02 * (1 - k)); outQ.premultiply(qA);
   }
-  // Keep the blade in frame (v0.15): project the blade's middle into the vm camera (fov 70, 16:9); if a keyframe
+  // Keep the blade in frame (v0.15): project the blade's middle into the vm camera (VM_FOV.melee, 16:9); if a keyframe
   // carries it past the screen edge (follow-throughs that ended below/left of the frame), slide the hand back in with a
   // soft knee. Applied to the live pose and to the trail samples alike, so the ribbon stays glued to the steel.
-  const TAN = Math.tan((70 / 2) * Math.PI / 180), ASP = 1.6, gInvQ = new THREE.Quaternion(), fM = new THREE.Vector3(), fD = new THREE.Vector3();
+  const TAN = Math.tan((60 / 2) * Math.PI / 180), ASP = 1.6, gInvQ = new THREE.Quaternion(), fM = new THREE.Vector3(), fD = new THREE.Vector3();
   const soft = (x, lim) => (x > lim ? (x - lim) * 0.85 : x < -lim ? (x + lim) * 0.85 : 0);
   function keepInFrame(h, P, Q, g) {
     fM.copy(h.baseL).lerp(h.tipL, 0.4).applyQuaternion(Q).add(P).applyMatrix4(g.matrix);
     const d = Math.max(0.2, -fM.z), nx = fM.x / (d * TAN * ASP), ny = fM.y / (d * TAN);
-    const ex = soft(nx, 0.78), ey = ny < -0.62 ? (ny + 0.62) * 0.85 : ny > 0.8 ? (ny - 0.8) * 0.85 : 0;
+    const ex = soft(nx, 1.05), ey = ny < -0.62 ? (ny + 0.62) * 0.85 : ny > 0.8 ? (ny - 0.8) * 0.85 : 0;
     if (!ex && !ey) return;
     fD.set(-ex * d * TAN * ASP, -ey * d * TAN, 0).applyQuaternion(gInvQ.copy(g.quaternion).invert());
     P.add(fD);
@@ -290,12 +313,15 @@ export function makeMeleeAnim(scene) {
     const tp = (v) => (side < 0 ? mir(v) : v);
     const seq = { name, dur, t: -(opts.delay ?? 0), keys: [], hold: !!opts.hold, cam: CAM[name], contact: -1, hit: !!opts.hit, big: !!opts.big, camDone: false, hsDone: false };
     seq.keys.push({ t: 0, p: h.p.clone(), q: h.q.clone(), ease: 'lin' });
-    let prevQ = h.q;
-    for (const k of keys) {
+    const tips = keys.map((k) => k.d && new THREE.Vector3(...tp(k.d)).normalize()), start = new THREE.Vector3(0, 1, 0).applyQuaternion(h.q);
+    for (let ki = 0; ki < keys.length; ki++) {
+      const k = keys[ki];
       if (k.p === 'REST') { seq.keys.push({ t: k.t * dur, rest: true, ease: k.ease }); continue; }
-      const P = offsetP(tp(k.p)), d = tp(k.d);
-      const q = k.e ? quatFrom(d, tp(k.e)) : swingTo(prevQ, d);
-      prevQ = q;
+      const P = offsetP(tp(k.p)), d = tp(k.d); P[1] += opts.dy ?? 0;
+      if (S.cur.blades.length > 1 && P[0] * side < 0) P[0] *= 0.4;   // a pair crosses blades, not wrists
+      // where the blade is heading at this key (wind-up keys look ahead to the cut)
+      const before = ki > 0 && k.trail ? tips[ki - 1] ?? start : tips[ki], after = tips[ki + 1] ?? tips[ki];
+      const q = armQuat(P, d, side, new THREE.Vector3().subVectors(k.trail && !keys[ki + 1]?.trail ? tips[ki] : after, before));
       seq.keys.push({ t: k.t * dur, p: new THREE.Vector3(P[0], P[1], P[2]), q, ease: k.ease, trail: !!k.trail, judder: !!k.judder });
       if (k.hit && seq.contact < 0) seq.contact = k.t * dur;
     }
@@ -307,6 +333,7 @@ export function makeMeleeAnim(scene) {
     h.seq = seq;
     return seq;
   }
+  const QS = [null, null, null, null], QW = [0, 0, 0, 0], QSG = [1, 1, 1, 1];
   // Evaluate hand pose at local sequence time t (Catmull-Rom positions, slerped orientation, eased per segment)
   function evalSeq(h, seq, t, outP, outQ) {
     const ks = seq.keys, n = ks.length;
@@ -323,7 +350,14 @@ export function makeMeleeAnim(scene) {
       .addScaledVector(p1, 1.5 * e3 - 2.5 * e2 + 1)
       .addScaledVector(p2, -1.5 * e3 + 2 * e2 + 0.5 * e)
       .addScaledVector(p3, 0.5 * e3 - 0.5 * e2);
-    outQ.copy(Q(a)).slerp(Q(b), e);
+    // orientation: the same spline on sign-aligned quaternions, so the tip draws one smooth arc through the keys
+    const qs = QS, w = QW;
+    qs[0] = Q(ks[Math.max(0, i - 1)]); qs[1] = Q(a); qs[2] = Q(b); qs[3] = Q(ks[Math.min(n - 1, i + 2)]);
+    w[0] = -0.5 * e3 + e2 - 0.5 * e; w[1] = 1.5 * e3 - 2.5 * e2 + 1; w[2] = -1.5 * e3 + 2 * e2 + 0.5 * e; w[3] = 0.5 * e3 - 0.5 * e2;
+    let x = 0, y = 0, z = 0, ww = 0; const sg = QSG;
+    sg[0] = qs[0].dot(qs[1]) < 0 ? -1 : 1; sg[2] = qs[1].dot(qs[2]) < 0 ? -1 : 1; sg[3] = qs[2].dot(qs[3]) < 0 ? -sg[2] : sg[2];
+    for (let j = 0; j < 4; j++) { const m = w[j] * sg[j]; x += qs[j].x * m; y += qs[j].y * m; z += qs[j].z * m; ww += qs[j].w * m; }
+    outQ.set(x, y, z, ww).normalize();
     if (b.judder && u > 0.0) { const j = (1 - u) * 0.012 * (seq.big ? 1.6 : 1); outP.y += Math.sin(u * 40) * j; outP.x += Math.sin(u * 53) * j * 0.5; }
   }
 
@@ -369,6 +403,7 @@ export function makeMeleeAnim(scene) {
       S.cur = cur; S.spec = SPEC[cur.id]; S.charge = S.chargeShown = 0; S.hsT = 0; S.hsPend = 0;
       S.rate = S.rateMap[cur.id] ?? 2.5;
       cur.group.updateMatrixWorld(true);
+      if (cur.id === 'chakram') for (const b of cur.blades) (b.ring ??= makeRingHand(b)).cancel();
       cur.blades.forEach((ch, i) => {
         const h = hands[i];
         // tip/base in hand space (the model sits under the hand object, maybe mirrored)
@@ -378,10 +413,11 @@ export function makeMeleeAnim(scene) {
         // start in the sheath pose so the draw plays
         const side = i === 1 ? -1 : 1;
         const P = side < 0 ? mir(SHAPES.equip()[0].p) : SHAPES.equip()[0].p;
-        h.p.set(P[0], P[1], P[2]); quatFrom(side < 0 ? mir([0.15, -0.85, 0.5]) : [0.15, -0.85, 0.5], [0, 0.4, -1], h.q);
+        h.p.set(P[0], P[1], P[2]); armQuat(P, side < 0 ? mir(SHAPES.equip()[0].d) : SHAPES.equip()[0].d, side, null, h.q);
         play(h, 'equip', 0.42 + i * 0.06, side);
         h.seq.keys.splice(0, 1); h.seq.keys[0].t = 0;
       });
+      if (cur.chain) { cur.chain.tipL = hands[0].tipL; (cur.chain.sim ??= makeFlailSim(cur.chain)).reset(); }
     },
     setRate(id, rate) { S.rateMap[id] = rate; if (S.cur?.id === id) S.rate = rate; },
     setCharge(k) { S.charge = k; },
@@ -405,18 +441,19 @@ export function makeMeleeAnim(scene) {
       if (mode === 'strike') {
         if (info.fin) {
           const n = sp.fin;
-          if (dual) { go(0, n, durFor(1.25), { big: true }); go(1, n, durFor(1.25), { big: true, delay: 0.03 }); }
-          else go(0, n, durFor(n === 'spin' || n === 'cleave' ? 1.7 : 1.45), { big: true });
+          if (n === 'toss') { go(0, n, sp.tossDur, { big: true }); go(1, n, sp.tossDur, { big: true, delay: 0.03 }); for (const b of S.cur.blades) b.ring?.cast(info.weapon?.thrown?.back); }
+          else if (dual) { go(0, n, durFor(1.25), { big: true }); go(1, n, durFor(1.25), { big: true, delay: 0.03, dy: -0.05 }); }
+          else go(0, n, durFor(sp.finK ?? (n === 'spin' || n === 'cleave' ? 1.7 : 1.45)), { big: true });
         } else {
           const n = sp.set[info.combo % sp.set.length];
-          go(main, n, durFor(1));
+          go(main, n, n === 'toss' ? sp.tossDur : durFor(1)); if (n === 'toss') S.cur.blades[main].ring?.cast(info.weapon?.thrown?.back);
         }
       } else if (mode === 'heavy') {
         const n = sp.heavy, d = n === 'spin' ? 0.62 : 0.72;
-        go(0, n, d, { big: true, skip: 0.75 }); if (dual) go(1, n, d, { big: true, skip: 0.75, delay: 0.05 });
-        S.chargeShown = 0;
+        go(0, n, d, { big: true, skip: 0.75 }); if (dual) go(1, n, d, { big: true, skip: 0.75, delay: 0.05, dy: -0.07 });
+        S.chargeShown = 0; for (const b of S.cur.blades) b.ring?.cancel();
       } else if (mode === 'dash') {
-        go(0, 'dash', 0.42, { big: true }); if (dual) go(1, 'dash', 0.42, { big: true, delay: 0.04 });
+        go(0, 'dash', 0.42, { big: true, dy: dual ? 0.05 : 0 }); if (dual) go(1, 'dash', 0.42, { big: true, delay: 0.04, dy: -0.07 });
       } else if (mode === 'plunge') {
         go(0, 'plungeAir', 0.22, { hold: true, hit: false }); if (dual) go(1, 'plungeAir', 0.22, { hold: true, hit: false });
       } else if (mode === 'plungeLand') {
@@ -442,7 +479,11 @@ export function makeMeleeAnim(scene) {
       g.updateMatrix();
       for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
+        // a pair: while one hand cuts across, the other tucks out of its way
+        const o = S.cur.blades.length > 1 ? hands[1 - i].seq : null;
+        h.aside += ((o && !seq && o.contact >= 0 && o.t < o.trail1 ? 1 : 0) - h.aside) * (1 - Math.exp(-dt * 14));
         restPose(h, restP, restQ);
+        const sd = i === 1 ? -1 : 1; restP.x += sd * 0.07 * h.aside; restP.y -= 0.07 * h.aside; restP.z += 0.06 * h.aside;
         if (seq) {
           const t0 = seq.t; seq.t += adt;
           const end = seq.keys[seq.keys.length - 1].t;
@@ -485,6 +526,16 @@ export function makeMeleeAnim(scene) {
         }
         obj.position.copy(h.p); obj.quaternion.copy(h.q);
         keepInFrame(h, obj.position, obj.quaternion, g);
+        const ring = S.cur.blades[i].ring;
+        if (ring && ring.update(adt, S.cur.armSockets?.[i ? 'L' : 'R'])) { S.gleamT = Math.max(S.gleamT, 0.5); S.cam.vr += (i ? 1 : -1) * 0.12; S.cam.vp -= 0.1; }
+      }
+      const sim = S.cur.chain?.sim;
+      if (sim) {
+        const sq = hands[0].seq, ob = S.cur.blades[0].obj, swing = sq && sq.name !== 'equip' && sq.trail1 > 0 ? clamp01((sq.t - sq.trail0 * 0.55) / 0.06) * clamp01(1 - (sq.t - sq.trail1) / 0.1) : 0;
+        sim.step(ob.position, ob.quaternion, Math.max(1e-4, adt), Math.max(swing, S.chargeShown * 0.8), g);
+        const tr = trails[0], f = clamp01((sim.swing - 0.1) / 0.5), n = f > 0 && swing > 0 ? sim.trail(tr, TN, sq.big ? 0.24 : 0.18, g) : 0;
+        if (n) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = f; }
+        tr.mesh.visible = n > 0;
       }
       for (let i = S.cur.blades.length; i < 2; i++) trails[i].mesh.visible = false;
       void swapK;

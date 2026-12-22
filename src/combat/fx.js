@@ -8,7 +8,7 @@ const particleFS = `varying vec4 vC; void main(){ vec2 p = gl_PointCoord - 0.5; 
 
 export function makeFx(scene) {
   // ---------- particles (sparks, smoke puffs, muzzle glow in world)
-  const NP = 900;
+  const NP = 1600;
   const pPos = new Float32Array(NP * 3), pSize = new Float32Array(NP), pCol = new Float32Array(NP * 4);
   const parts = Array.from({ length: NP }, () => ({ life: 0 }));
   const pg = new THREE.BufferGeometry();

@@ -155,8 +155,8 @@ export function applyOverlay(sh, { type, amount = 1 }) {
         sootK_ = smoothstep( 0.32, 0.72, f * 0.8 + g * 0.3 ) * ${A};
         diffuseColor.rgb *= mix( 1.0, 0.22, sootK_ );
         if ( n.y > 0.8 ) { float r = 1.0 - abs( ovN_( vOvlP_.xz * 0.35 ) * 2.0 - 1.0 ), r2 = 1.0 - abs( ovN_( vOvlP_.xz * 0.8 + 11.0 ) * 2.0 - 1.0 );
-          emberK_ = ( smoothstep( 0.982, 0.998, r ) + smoothstep( 0.985, 0.998, r2 ) * 0.6 ) * smoothstep( 0.62, 0.85, f ) * ${A}; } }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3( 1.0, 0.3, 0.05 ) * emberK_ * 1.6;')
+          emberK_ = smoothstep( 0.988, 0.999, r ) * smoothstep( 0.62, 0.85, f ) * ${A}; } }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3( 1.0, 0.16, 0.02 ) * emberK_ * 0.45;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 1.0, sootK_ );');
   } else if (type === 'wet') {
     frag = frag.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>

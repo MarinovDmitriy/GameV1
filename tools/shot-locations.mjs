@@ -1,4 +1,4 @@
-// Location screenshots + budgets: NODE_PATH=$(npm root -g) node tools/shot-locations.mjs [locId|all] [--mem]
+// Location screenshots + budgets: NODE_PATH=$(npm root -g) node tools/shot-locations.mjs [locId|all] [--mem] [--noglb]
 // Bundles tools/preview-locations.entry.js, renders several views per location into tests/out/locations/,
 // prints build time, draw calls / triangles per view, and (with --mem, or by default for "all") runs a
 // build → dispose → rebuild cycle checking renderer.info.memory stays flat.
@@ -19,14 +19,21 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message|GPU stall|Automatic fallback/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
-await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--noglb') ? '#noglb' : ''));
+await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--noglb') ? '?noglb' : ''));
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 
 // [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
+const G = 2.25;
 const VIEWS = {
-  default: [
-    ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
-    ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
+  cathedral: [
+    ['spawn', 0, 1.65, 34, 0, 0.12, true], ['nave', -2, 1.65, 58, 0.05, 0.18], ['choir', 6, 1.65, -36, 0.05, 0.14], ['onchoir', 8, 4.15, -58, Math.PI + 0.2, 0.05, true], ['mound', 30, 1.65, 12, -1.45, 0.06], ['gallery', 64, 6.15, -4, 1.2, -0.12],
+    ['west', -20, 1.65, 28, 1.1, 0.06, true], ['crater', 10, 1.65, -8, 0.35, -0.12], ['south', 4, 1.65, -10, Math.PI + 0.3, 0.12], ['eastback', 70, 1.65, 70, 0.8, 0.08], ['nwcorner', -70, 1.65, -62, Math.PI * 1.25, 0.1], ['up', 0, 1.65, -8, 0.4, 0.7], ['top', 0, 120, 60, 0, -1.15],
+  ],
+  foundry: [
+    ['spawn', 0, 1.65, 30, 0, 0.12, true], ['furnace', 12, 1.65, -46, -0.2, 0.05, true], ['pit', -14, 1.65, 12, -0.85, 0.12], ['runnel', 6, 1.65, -14, 0.25, -0.12], ['gallery', 46, 1.65, 34, -0.5, 0.1], ['back', 0, 1.65, -60, Math.PI, 0.08, true],
+  ],
+  hangedwood: [
+    ['spawn', -6, 1.65, 34, 0, 0.08, true], ['gallows', 7, 4.6, 9, 0.6, 0.12], ['pyre', -10, 1.65, -15, 0, 0, true], ['chapel', 30, 2.2, 0, 0, 0.1], ['graves', 22, 1.65, 46, 0.1, 0.02], ['path', -26, 1.65, 32, -0.6, 0.08],
   ],
   ossuary: [
     ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.7], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true], ['floor', 7, 1.65, 14, 0.5, -0.4],
@@ -34,7 +41,17 @@ const VIEWS = {
     ['tomb', 32, 2.65, 61, Math.PI, 0.05], ['tomb-in', 32, 2.75, 72, Math.PI - 0.5, -0.1], ['gallery', 66, 4.15, 66, Math.PI * 0.25, -0.08], ['podium', -40, 2.65, 68, Math.PI * 0.5, 0.08], ['corner', -52, 1.65, 52, Math.PI * 0.75, 0.05],
     ['q-ne', 28, 1.65, -28, -Math.PI * 0.25, 0], ['q-nw', -28, 1.65, -28, Math.PI * 0.25, 0], ['q-sw', -28, 1.65, 28, Math.PI * 0.75, 0], ['q-se', 28, 1.65, 28, -Math.PI * 0.75, 0], ['fall', 10, 1.65, -12, -0.5, 0.25], ['dome', 0, 2.15, 12, 0, 1.0],
   ],
+  default: [
+    ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
+    ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
+  ],
 };
+// the great church: nave from the west door, choir, crossing, transept, the four halls, the galleries, the vault
+VIEWS.monastery = [
+  ['wide', 0, 1.65, 44, 0, 0.16, true], ['west', 2, 1.65, 74, 0, 0.2], ['choir', -3, 1.65, -40, 0, 0.2], ['altar', 6, 4.65, -57.6, 0.55, 0.12], ['crossing', 8, 1.65, 10, 0.7, 0.35], ['vault', 0, 1.65, 22, 0, 1.0],
+  ['back', 0, 3.65, -54, Math.PI, 0.12, true], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['tribune', 74, G + 1.65, 4, Math.PI / 2, 0.08], ['aisle', 19, 2.1, 76, 0.05, 0.08],
+  ['breach', -34, 1.65, 34, Math.PI * 0.75, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 34, 1.65, -34, -0.75, 0.04], ['script', -34, 2.1, -32, 0.75, 0.04], ['font', 33, 1.65, 33, -2.36, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
+];
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);

@@ -3,9 +3,10 @@
 // Hold-guard like cardsUi: confirm is ignored until confirm + fire have been released once after opening.
 import { RARITY } from '../data/balance.js';
 
+import { SERIF } from './fonts.js';
 const CSS = `
 #spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
-  background:radial-gradient(ellipse at center,rgba(30,14,6,.74),rgba(0,0,0,.94));font-family:'Trebuchet MS',system-ui,sans-serif;color:#efe6d6;overflow:hidden;
+  background:radial-gradient(ellipse at center,rgba(30,14,6,.74),rgba(0,0,0,.94));font-family:${SERIF};color:#efe6d6;overflow:hidden;
   --ch:clamp(38px,12vh,104px);--rw:clamp(62px,13vh,128px)}
 #spin.on{display:flex}
 #spin .wrap{display:flex;flex-direction:column;align-items:center;will-change:transform}

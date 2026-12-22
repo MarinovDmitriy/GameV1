@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import { M, parts } from './kit.js';
 import { pbrMaterial } from '../pbr.js';
 import { perimeter, platform } from './shell.js';
-import { env, std, fireMat, addFire, skyDome } from './common.js';
+import { env, std, skyDome } from './common.js';
+import { flames, smoke } from './flames.js';
+import { lightPools } from './dressing.js';
 import { bannerTex } from './art.js';
 import { autoTickMats } from './monastery.js';
 import * as P from './props.js';
@@ -30,9 +32,8 @@ export function buildFoundry(kit, H) {
     wax: std({ color: 0xd8c4a4, roughness: 0.9, emissive: 0x2a1408 }),
     cloth: std({ color: 0x4a1a0c, roughness: 0.95 }),
     coal: std({ color: 0x141210, roughness: 0.7, metalness: 0.2, flatShading: true }),
-    molten: new THREE.MeshBasicMaterial({ color: 0xff7a1a }),
-    glow: new THREE.MeshBasicMaterial({ color: 0xffb040 }),
-    fire: fireMat(0xff6a14, 0.9),
+    molten: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xff8a30 }),
   };
   // molten metal: a slow crawling crust over the glow (unlit, animated)
   const mu = { uT: { value: 0 } };
@@ -45,8 +46,8 @@ export function buildFoundry(kit, H) {
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 p = vW_.xz * 0.9; float n = n2(p + vec2(uT * 0.25, uT * 0.12)) * 0.6 + n2(p * 2.7 - vec2(uT * 0.4, 0.0)) * 0.4;
-        float crust = smoothstep(0.55, 0.75, n);
-        diffuseColor.rgb = mix(vec3(1.4, 0.75, 0.25), vec3(0.18, 0.06, 0.03), crust) * (0.85 + 0.15 * sin(uT * 2.0 + n * 6.0)); }`);
+        float crust = smoothstep(0.5, 0.66, n);
+        diffuseColor.rgb = mix(mix(vec3(0.95, 0.36, 0.06), vec3(0.62, 0.11, 0.01), smoothstep(0.2, 0.55, n)), vec3(0.1, 0.025, 0.012), crust) * (0.85 + 0.15 * sin(uT * 2.0 + n * 6.0)); }`);
   };
   mats.molten.customProgramCacheKey = () => 'molten';
   mats.molten.userData.tick = (t) => { mu.uT.value = t; };
@@ -71,6 +72,7 @@ export function buildFoundry(kit, H) {
     kit.add(mats.pier, new THREE.BoxGeometry(2.2, WH, 2.2), M(x, WH / 2, z)); kit.add(mats.dark, new THREE.BoxGeometry(2.8, 1.2, 2.8), M(x, 0.6, z)); kit.box(x, z, 2.8, 2.8, WH); kit.occupy(x, z, 3.5);
   }
 
+  const fires = [], smokes = [], pools = [];
   // the casting pit: a ring wall round a glowing mould, the last bell hung over it from a timber gantry
   const PR = 7.5;
   kit.add(mats.stone, new THREE.CylinderGeometry(PR + 1, PR + 1.4, 1.3, 28, 1, true), M(0, 0.65, 0));
@@ -85,14 +87,31 @@ export function buildFoundry(kit, H) {
   kit.occupy(0, 0, PR + 6);
   kit.torchSpots.push({ x: 0, z: PR + 1.2, y: 1.6, nx: 0, nz: 1, big: true }, { x: 0, z: -PR - 1.2, y: 1.6, nx: 0, nz: -1, big: true });
 
+  // the pour that never ended: a tilted ladle on the gantry feeding the mould
+  const lx = 5.4, lz = 0;
+  kit.add(mats.iron, new THREE.CylinderGeometry(1.7, 1.15, 2.4, 14, 1, true), M(lx + 1.2, 12.2, lz, 0, 1, 1, 1, 0, 0.75)); kit.add(mats.bronze, new THREE.TorusGeometry(1.72, 0.14, 6, 18), M(lx + 0.4, 13.05, lz, 0, 1, 1, 1, Math.PI / 2, 0).multiply(new THREE.Matrix4().makeRotationY(0.75)));
+  kit.add(mats.molten, new THREE.CircleGeometry(1.5, 14), M(lx + 0.55, 12.9, lz, 0, 1, 1, 1, -Math.PI / 2, 0));
+  for (const q of [-1, 1]) kit.add(mats.iron, new THREE.CylinderGeometry(0.08, 0.08, 5.8, 5), M(lx + 1.2, 15.5, lz + q * 1.6));
+  kit.add(mats.molten, new THREE.CylinderGeometry(0.2, 0.34, 11.6, 8), M(lx - 0.75, 7.0, lz)); kit.add(mats.glow, new THREE.CylinderGeometry(0.09, 0.17, 11.6, 6), M(lx - 0.75, 7.0, lz + 0.2));
+  fires.push([lx - 0.75, 1.1, lz, 3, 2.6], [lx - 1.6, 1.1, 1.2, 2, 1.7], [-3, 1.1, 3, 2.4, 1.8], [-4, 1.1, -2.5, 2.2, 1.7], [1, 1.1, -5, 2.4, 1.9]); smokes.push([0, 2, 0, 16, 16], [lx, 3, 0, 8, 12]); pools.push([0, 0.05, 0, 40]);
+  // finished bells hung from the tie beams, waiting for towers that burned down
+  const hung = [P.bell(1.1), P.bell(1.6), P.bell(2.1)];
+  for (let z = -H + 24; z < H - 8; z += 16) for (const x of [-26, -13, 13, 26, -66, 66]) {
+    if (Math.abs(z) < 12 && Math.abs(x) < 20 || rng.next() < 0.3) continue;
+    const k = rng.int(0, 2), y = rng.range(8.5, 13); kit.place(hung[k], mats, M(x, y, z, rng.next() * 6)); const L = WH - 0.9 - y - [2.2, 3.2, 4.2][k];
+    if (L > 0) kit.add(mats.iron, new THREE.CylinderGeometry(0.05, 0.05, L, 5), M(x, y + [2.2, 3.2, 4.2][k] + L / 2, z));
+  }
   // the great furnaces: brick kilns on the north wall, glowing mouths, chimneys through the roof
   for (const x of [-48, -16, 16, 48]) {
     const z = -H + 7;
     kit.add(mats.pier, new THREE.BoxGeometry(12, 11, 10), M(x, 5.5, z)); kit.box(x, z, 12, 10, 11);
     kit.add(mats.pier, new THREE.CylinderGeometry(2.2, 3, WH + 12, 8), M(x, (WH + 12) / 2 + 5, z - 1));
-    kit.add(mats.glow, new THREE.PlaneGeometry(4.2, 3.2), M(x, 2.1, z + 5.02));
-    kit.add(mats.dark, new THREE.BoxGeometry(5.6, 0.7, 0.8), M(x, 4.1, z + 5.2));
-    addFire(kit, mats.fire, rng, x, 0.3, z + 4.6, 1.5);
+    // the mouth: a deep brick arch with the melt burning inside, iron doors thrown open
+    const arch = (r, d) => new THREE.TorusGeometry(r, d, 5, 14, Math.PI);
+    kit.add(mats.dark, arch(2.5, 0.42), M(x, 2.2, z + 5.05)); kit.add(mats.stone, arch(3.1, 0.28), M(x, 2.2, z + 5.0));
+    for (const s of [-1, 1]) { kit.add(mats.dark, new THREE.BoxGeometry(0.84, 2.2, 0.9), M(x + s * 2.5, 1.1, z + 5.05)); kit.add(mats.iron, new THREE.BoxGeometry(2.3, 3.7, 0.18), M(x + s * 3.9, 2.0, z + 5.9, s * -0.75)); kit.add(mats.bronze, new THREE.TorusGeometry(0.28, 0.05, 5, 12), M(x + s * 3.8, 2.0, z + 6.05, s * -0.75)); }
+    kit.add(mats.molten, new THREE.CircleGeometry(2.45, 18, 0, Math.PI), M(x, 2.2, z + 5.02)); kit.add(mats.molten, new THREE.PlaneGeometry(4.9, 2.2), M(x, 1.1, z + 5.02));
+    fires.push([x, 0.1, z + 5.5, 4.2, 4.6], [x - 1.1, 0.1, z + 5.7, 2.2, 3.2], [x + 1.2, 0.1, z + 5.7, 2.0, 2.8]); smokes.push([x, 4.2, z + 5.6, 5, 12]); pools.push([x, 0.05, z + 11, 22, 20]);
     kit.torchSpots.push({ x, z: z + 6.2, y: 2.2, nx: 0, nz: 1, big: true });
     // runnel: a grated channel of molten bronze from the furnace toward the pit
     const z0 = z + 5.5, z1 = -PR - 1.5, len = Math.hypot(x, z1 - z0), yaw = Math.atan2(x, z0 - z1);
@@ -100,6 +119,7 @@ export function buildFoundry(kit, H) {
     kit.add(mats.molten, new THREE.PlaneGeometry(1.1, len), M(mx, 0.03, mz, yaw, 1, 1, 1, -Math.PI / 2));
     kit.add(mats.dark, new THREE.BoxGeometry(0.35, 0.16, len), M(mx + Math.cos(yaw) * 0.72, 0.08, mz - Math.sin(yaw) * 0.72, yaw));
     kit.add(mats.dark, new THREE.BoxGeometry(0.35, 0.16, len), M(mx - Math.cos(yaw) * 0.72, 0.08, mz + Math.sin(yaw) * 0.72, yaw));
+    pools.push([mx, 0.045, mz, 9, len * 1.12, yaw]);
     for (let t = -len / 2 + 0.6; t < len / 2; t += 1.2) kit.add(mats.iron, new THREE.BoxGeometry(1.5, 0.08, 0.12), M(mx - Math.sin(yaw) * t, 0.12, mz - Math.cos(yaw) * t, yaw));
   }
   // pouring galleries: two raised timber-and-stone decks (east / west) with stairs, crucibles on rails above
@@ -137,14 +157,15 @@ export function buildFoundry(kit, H) {
   const bg = new THREE.PlaneGeometry(2.6, 7);
   for (let t = -H + 24; t < H - 16; t += 32) for (const [x, z, yaw] of [[t, H - 1.0, Math.PI], [-H + 1.0, t, Math.PI / 2], [H - 1.0, t, -Math.PI / 2]]) kit.add(ban, bg, M(x, 9, z, yaw));
   for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; kit.candleSpots.push([Math.cos(a) * (PR + 2.6), null, Math.sin(a) * (PR + 2.6)]); }
-  autoTickMats(kit, mats.fire, mats.molten);
+  smoke(kit, smokes, { a: 0x6a2c10, b: 0x140c0a, opacity: 0.45 }); flames(kit, fires); lightPools(kit, pools, 0xff6a1c, 0.8);
+  autoTickMats(kit, mats.molten);
   return {
     spawnPoint: { x: 0, y: 0, z: 30 }, waxMat: mats.wax,
     lightingPalette: {
-      background: 0x0a0503, fog: { color: 0x2a140a, density: 0.012 }, hemi: { sky: 0xd08a50, ground: 0x2a1408, intensity: 2.0 },
-      key: { color: 0xffa050, intensity: 0.8, pos: [0, 40, 0] }, fill: { color: 0x4a3a5a, intensity: 0.45, pos: [-30, 15, 40] },
+      background: 0x0a0503, fog: { color: 0x2a140a, density: 0.012 }, hemi: { sky: 0xb08468, ground: 0x3a1c0e, intensity: 2.3 },
+      key: { color: 0xffa868, intensity: 1.3, pos: [12, 40, 18] }, fill: { color: 0x6a6484, intensity: 0.9, pos: [-30, 15, 40] },
       torch: { color: 0xff7a20, flame: 0xffa040, halo: 0xff7a20, intensity: 52, range: 24 }, candle: 0xffa048,
-      particles: { kind: 'embers', color: 0xff8a30, count: 900, size: 0.08 }, exposure: 1.15,
+      particles: { kind: 'embers', color: 0xff8a30, count: 900, size: 0.08 }, exposure: 1.7,
     },
   };
 }

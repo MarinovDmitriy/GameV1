@@ -39,6 +39,17 @@ export function guardMul(m, sx, sz) {
   m.blockT = 1; return 0.1;
 }
 
+// Weapon / card statuses. burn: stacks × dps, jumps to neighbours when the host dies; root: pinned in place;
+// brand: +damage taken per stack (Penance); nails: Hexnail counter.
+export const NO_STATUS = { burnT: 0, burnN: 0, burnPer: 0, burnR: 0, burnW: null, rootT: 0, brand: 0, brandT: 0, brandPer: 0, nails: 0 };
+function tickStatus(m, dt, ctx) {
+  if (m.brandT > 0 && (m.brandT -= dt) <= 0) m.brand = 0;
+  if (!(m.burnT > 0)) return false;
+  m.burnT -= dt; ctx.damageMob(m, m.burnN * m.burnPer * dt, { dot: true, weapon: m.burnW });
+  if (m.burnT <= 0) m.burnN = 0;
+  return true;
+}
+
 export function makeMobs() {
   const list = Array.from({ length: MAX_MOBS }, (_, i) => ({ i, active: false }));
   const free = list.map((_, i) => MAX_MOBS - 1 - i);
@@ -59,7 +70,7 @@ export function makeMobs() {
         scale, variant: rng.int(0, 2), accent: rng.int(0, 2), tint: rng.range(0.75, 1.1), elite: opts.elite ?? null, boss: !!opts.boss,
         state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, lastD: 1e9,
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
-        custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0,
+        custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
       });
       m.hp = m.maxHp; m.gen = ++api.gen; api.alive++;
       m.diving = false; m.frenzy = false; m.burst = false; m.phT = rng.range(0, 2); m.blockT = 0; m.bastion = false; m.hp0 = m.hp;
@@ -79,7 +90,7 @@ export function makeMobs() {
       const i = free.pop(); if (i === undefined) return null;
       const m = list[i];
       Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
-        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
+        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
         warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
       m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; m.gen = ++api.gen; api.alive++;   // pooled objects keep stale fields
       return m;
@@ -89,7 +100,7 @@ export function makeMobs() {
       const m = list[i]; if (!m) return null;
       if (!m.active) { const k = free.indexOf(i); if (k >= 0) free.splice(k, 1); api.alive++; }
       Object.assign(m, { active: true, vx: 0, vy: 0, vz: 0, t: 0, spawnT: 0.6, hitFlash: 0, dieT: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
-        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn' }, props);
+        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn', ...NO_STATUS }, props);
       m.hp = props.hp ?? m.maxHp; m.tx = m.x; m.ty = m.y; m.tz = m.z; m.tyaw = m.yaw;
       return m;
     },
@@ -114,6 +125,7 @@ export function makeMobs() {
         m.hitFlash = Math.max(0, m.hitFlash - dt * 6); m.netAge = (m.netAge ?? 0) + dt;
         if (m.state === 'dead') { m.dieT -= dt; if (m.dieT <= 0) api.release(m); continue; }
         if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); }
+        tickStatus(m, dt, ctx);
         const ox = m.x, oz = m.z;
         if (Math.hypot(m.tx - m.x, m.tz - m.z) > 6) { m.x = m.tx; m.y = m.ty; m.z = m.tz; }
         else { m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k; m.z += (m.tz - m.z) * k; }
@@ -139,6 +151,7 @@ export function makeMobs() {
           continue;
         }
         if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); if (m.state === 'dead') continue; }
+        if (tickStatus(m, dt, ctx) && m.state === 'dead') continue;
         if (m.custom) continue;   // boss / boss part: moved by bossAI
         const P = ctx.targetFor ? ctx.targetFor(m) : player;   // co-op: nearest living player
         if (m.state === 'spawn') { m.spawnT -= dt; if (m.spawnT <= 0) m.state = 'move'; continue; }
@@ -146,6 +159,9 @@ export function makeMobs() {
         const nx = dx / dist, nz = dz / dist;
         m.cd -= dt; m.t += dt; m.blockT = Math.max(0, (m.blockT ?? 0) - dt * 4);
         let wantX = 0, wantZ = 0, face = Math.atan2(dx, dz);
+        const rooted = m.rootT > 0;
+        if (rooted) { m.rootT -= dt; m.cd = Math.max(m.cd, 0.25); if (m.state !== 'move') { m.state = 'move'; m.t = 0; m.diving = false; } }   // pinned / hauled: the attack is broken off
+        if (m.flee) { m.cd = 1; if (m.state !== 'move') { m.state = 'move'; m.t = 0; } }   // the Tollkeeper never fights, it runs
 
         if (ai.mode === 'beam' || ai.mode === 'lob') {   // ranged: keep distance, strafe, fire with line of sight
           if (m.state === 'move') {
@@ -237,6 +253,12 @@ export function makeMobs() {
           } else if (m.state === 'recover' && m.t > ai.done) m.state = 'move';
         }
 
+        if (rooted) { wantX = 0; wantZ = 0; }
+        else if (m.flee) {   // away from the hunter, sliding along the walls instead of into the corner
+          const w = Math.sin(m.t * 1.3 + m.i) * 0.7, H = world.half - 6;
+          wantX = -nx - nz * w - (m.x > H ? 2 : m.x < -H ? -2 : 0); wantZ = -nz + nx * w - (m.z > H ? 2 : m.z < -H ? -2 : 0);
+          face = Math.atan2(wantX, wantZ);
+        }
         // separation
         let sx = 0, sz = 0;
         for (const o of api.near(m.x, m.z, 2.5, tmp)) {

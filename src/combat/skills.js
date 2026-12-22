@@ -4,6 +4,7 @@ import { PLAYER } from '../data/balance.js';
 import { cooldown } from '../progression/cards.js';
 import { heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
+import { omenK } from '../progression/omens.js';
 
 export const WAVE_BASE_DMG = 120;   // ×player level scaling ×Sin
 
@@ -20,8 +21,9 @@ export function tickSkills(sk, dt, input, ctx) {
   const { run } = ctx;
   const free = (run.noCdT ?? 0) > 0;                         // Unholy Frenzy: elite kill → no cooldowns
   const auto = (run.stats.cursed_heresy ?? 0) > 0;           // Heretic's Pact: skills fire themselves
-  sk.waveCd = free ? 0 : Math.max(0, sk.waveCd - dt);
-  if (sk.sandeT <= 0) sk.sandeCd = free ? 0 : Math.max(0, sk.sandeCd - dt);
+  const cdt = dt * omenK(run, 'cd');                         // The Witching Hour
+  sk.waveCd = free ? 0 : Math.max(0, sk.waveCd - cdt);
+  if (sk.sandeT <= 0) sk.sandeCd = free ? 0 : Math.max(0, sk.sandeCd - cdt);
 
   if ((input.wave || auto) && sk.waveCd <= 0) {
     castWave(ctx, 1);
@@ -52,6 +54,8 @@ export function castWave(ctx, power) {
     hits++;
   }
   if (hits) heal(run, maxHp(run) * PLAYER.wave.healPerHitPct * hits * power);
+  if (hits && run.stats.waveBarrier) run.barrier = Math.min(maxHp(run), run.barrier + run.stats.waveBarrier * hits * power);   // Crimson Tithe
+  if (hits) ctx.onWave?.(hits);
   ctx.fx?.wave?.(player.x, player.y, player.z, R, power);
   return hits;
 }

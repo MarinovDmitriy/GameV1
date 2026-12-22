@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { LOCATIONS, buildLocation } from '../src/world/locations.js';
 import { buildLighting } from '../src/world/lighting.js';
-import { loadGlbProps, glbReady } from '../src/world/glbProps.js';
-const NOGLB = location.hash === '#noglb';   // --noglb: check the procedural fallbacks
+import { loadGlbProps, glbAllReady } from '../src/world/glbProps.js';
+const NOGLB = location.search.includes('noglb');   // --noglb: look at the procedural fallbacks
 if (!NOGLB) loadGlbProps();
 
 const W = 1280, H = 720;
@@ -47,7 +47,7 @@ window.__view = (x, y, z, yaw, pitch, actorsAt) => {
 };
 window.__mem = () => ({ ...renderer.info.memory, programs: renderer.info.programs.length });
 renderer.info.autoReset = false;
-const waitProps = () => (NOGLB || ['oakBare', 'oakBent', 'angel', 'cryptTomb', 'cryptApse', 'cryptTablets', 'warrior', 'skull', 'femur'].every(glbReady) ? (window.__ready = true) : setTimeout(waitProps, 100));
+const waitProps = () => (NOGLB || glbAllReady() ? (window.__ready = true) : setTimeout(waitProps, 100));
 waitProps();
 // per-mesh render cost (SwiftShader-relative): time a frame with each top-level mesh hidden
 window.__profile = (x, y, z, yaw, pitch) => {

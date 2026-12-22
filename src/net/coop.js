@@ -10,7 +10,7 @@ import { MOVE_NAMES, BOSS_CFG, bossForIndex } from '../enemies/bossAI.js';
 export const TURN_KEY = 'lastbell.turn';
 export const COOP_CREDIT_MUL = 1.5, COOP_BOSS_HP = 2, COOP_MOB_HP = 1.5;   // two players: bosses ×2 HP, every mob ×1.5
 const SPAWN_KEYS = ['i', 'gen', 'type', 'x', 'y', 'z', 'yaw', 'maxHp', 'radius', 'height', 'scale', 'variant', 'accent', 'tint', 'cost', 'dmg',
-  'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax'];
+  'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax', 'thief'];
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
 // Hazards travel as plain data: functions (onBoom, getOrigin, getHome) are dropped and rebuilt from tags on the client.
 const plain = (o) => { const out = {}; for (const k in o) { const v = o[k]; if (typeof v !== 'function') out[k] = typeof v === 'object' && v ? { ...v } : r2(v); } return out; };
@@ -20,6 +20,7 @@ export function makeCoop(G) {
   let net = null;
   const remote = { present: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hpK: 1, alive: true, firing: false, onGround: true, dash: { iframes: 0 }, remote: true };
   const sentGen = new Int32Array(512).fill(-1);
+  const stOut = new Map();    // client: i → [gen, dx, dz, root] shoves / pins (the host owns movement)
   const dmgOut = new Map();   // client: i → [gen, dmg] batched hits
   const co = {
     get net() { return net; }, remote,
@@ -44,7 +45,7 @@ export function makeCoop(G) {
     },
     startLocal(difficulty, seed) {
       co.active = true; co.partnerBusy = false; co.localBusy = false; co.remoteScale = 1; co.localDead = false; co.chestSeq = 0;
-      remote.alive = true; remote.hpK = 1; sentGen.fill(-1); dmgOut.clear();
+      remote.alive = true; remote.hpK = 1; sentGen.fill(-1); dmgOut.clear(); stOut.clear();
       G.startRun(difficulty, seed);
     },
     send(type, data) { if (co.active) net?.send(type, data); },
@@ -63,12 +64,14 @@ export function makeCoop(G) {
         const bs = b ? { phase: b.phase, move: b.move ? MOVE_NAMES.indexOf(b.move) : -1, mt: b.mt, intro: Math.max(0, b.intro), cx: b.cx, cz: b.cz, glaiveOut: b.glaiveOut } : null;
         net.sendU(encodeSnap(run.t, run.stage, G.dark, G.mobs.list, bs));
         if ((bellAcc += 0.05) >= 0.5) { bellAcc = 0; sendBell(); }
-      } else if (dmgOut.size) {
+      } else if (stOut.size || dmgOut.size) {
+        if (stOut.size) { net.send('st', [...stOut].map(([i, a]) => [i, ...a.map(r2)])); stOut.clear(); }
         net.send('d', [...dmgOut].map(([i, [gen, d]]) => [i, gen, Math.round(d * 10) / 10])); dmgOut.clear();
       }
     },
     // client: report a hit on an enemy (combatCtx.remoteHit)
     remoteHit(m, dmg) { const e = dmgOut.get(m.i); if (e && e[0] === m.gen) e[1] += dmg; else dmgOut.set(m.i, [m.gen, dmg]); },
+    remoteStatus(m, dx, dz, root) { stOut.set(m.i, [m.gen, dx, dz, root]); },
     // host: a kill made by the host player (after world effects)
     hostKilled(m) { co.send('k', killMsg(m, 'h')); },
     flushSpawns,
@@ -136,6 +139,8 @@ export function makeCoop(G) {
         if (m.hp <= 0) { G.mobs.kill(m); G.sharedKill(m); n.send('k', killMsg(m, 'c')); }
       }
     });
+    on('st', (list) => { if (co.isHost) for (const [i, gen, dx, dz, root] of list) { const m = G.mobs.list[i]; if (m?.active && m.gen === gen && m.state !== 'dead') G.shove(m, +dx || 0, +dz || 0, Math.min(3, +root || 0)); } });
+    on('omen', ({ id, t }) => { if (co.isClient) G.netOmen(id, t); });
     on('claim', (id) => { if (co.isHost) G.claimChest(id); });
     on('ring', () => { if (co.isHost) G.ringFromRemote(); });
     on('dead', (d) => { remote.alive = !d; if (co.isHost) G.checkWipe(); });

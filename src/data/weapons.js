@@ -1,25 +1,27 @@
-// slot: 1 revolvers / 2 melee / 3 heavy. All hitscan. dps reference values from DESIGN.md
+// slot: 1 revolvers / 2 melee / 3 heavy. All hitscan. Every weapon has a trait of its own (see TRAIT for the player-facing text):
+//   knell: the last round of the drum hits ×n · push: point-blank knockback · splinter: chance to hit neighbours
+//   crescendo: +n damage per body already pierced · feast: kills speed up the gun · burn: stacking fire that jumps on death
+//   farewell: more damage to the nearly dead · pin: roots what it hits
 export const WEAPONS = {
-  sayo:      { name: 'SaYo',       slot: 1, tier: 0, kind: 'ray',    dmg: 30, rate: 4,   mag: 9,  spread: 0.6 },
+  sayo:      { name: 'SaYo',       slot: 1, tier: 0, kind: 'ray',    dmg: 30, rate: 4,   mag: 9,  spread: 0.6, knell: 3 },
   katana:    { name: 'Katana',     slot: 2, tier: 0, kind: 'melee',  dmg: 45, rate: 2.5, mag: 4,  arc: 100, range: 3.2, finisher: { mul: 2.4, arc: 70, line: 9, dash: 6, name: 'IAIDO' }, heavy: { kind: 'cleave', mul: 2.6, line: 8 } },
-  shotgun:   { name: 'Gravecaller',slot: 3, tier: 1, kind: 'pellets',dmg: 14, rate: 1.4, mag: 6,  pellets: 8, spread: 5 },
-  smg:       { name: 'Rattler',    slot: 3, tier: 1, kind: 'ray',    dmg: 12, rate: 14,  mag: 40, spread: 2.2 },
-  rifle:     { name: 'Iron Psalm', slot: 3, tier: 2, kind: 'ray',    dmg: 28, rate: 9,   mag: 30, spread: 1.0, pierce: 1 },
+  shotgun:   { name: 'Gravecaller',slot: 3, tier: 1, kind: 'pellets',dmg: 14, rate: 1.4, mag: 6,  pellets: 8, spread: 5, push: { d: 2.2, range: 9 } },
+  smg:       { name: 'Rattler',    slot: 3, tier: 1, kind: 'ray',    dmg: 12, rate: 14,  mag: 40, spread: 2.2, splinter: { p: 0.25, n: 2, r: 4.5, mul: 0.6 } },
+  rifle:     { name: 'Iron Psalm', slot: 3, tier: 2, kind: 'ray',    dmg: 28, rate: 9,   mag: 30, spread: 1.0, pierce: 2, crescendo: 0.4 },
   waveblade: { name: 'Wave Blade', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.6, range: 22, width: 2.5 }, finisher: { mul: 1.8, arc: 360, range: 1, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'spin', mul: 2.4 } },
-  skullmg:   { name: 'Ossuary',    slot: 3, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1 },
-  flamer:    { name: 'Dragonmaw',  slot: 3, tier: 3, kind: 'cone',   dmg: 25, rate: 12,  mag: 60, coneDeg: 28, range: 9 },
+  skullmg:   { name: 'Ossuary',    slot: 3, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
+  flamer:    { name: 'Dragonmaw',  slot: 3, tier: 3, kind: 'cone',   dmg: 25, rate: 12,  mag: 60, coneDeg: 28, range: 9, burn: { mul: 0.2, max: 10, t: 2.5, spread: 4 } },
   victoria:  { name: 'Victoria',   slot: 3, tier: 4, kind: 'ray',    dmg: 70, rate: 10,  mag: 45, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 } },
-  sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1 },
+  sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1, farewell: { below: 0.3, mul: 1.4 } },
   // ---- v0.8 arsenal
   // Gravemaul: slow overhead slam; the head hits the arc, then a ground shockwave rolls out in front of you
   maul:      { name: 'Gravemaul',  slot: 2, tier: 1, kind: 'melee',  dmg: 95, rate: 1.15, mag: 4, arc: 130, range: 3.8, quake: { dmg: 0.55, r: 5.5, ahead: 2.6, delay: 0.16 }, finisher: { mul: 2.2, arc: 200, range: 0.5, quake: true, name: 'SUNDER' }, heavy: { kind: 'cleave', mul: 2.8, line: 7 } },
   // Bolt Thrower: heavy crossbow quarrels that punch through a line of enemies
-  crossbow:  { name: 'Bolt Thrower', slot: 3, tier: 1, kind: 'ray',  dmg: 44, rate: 3.2, mag: 8,  spread: 0.25, pierce: 2, tracer: 0xd8c8a0 },
+  crossbow:  { name: 'Bolt Thrower', slot: 3, tier: 1, kind: 'ray',  dmg: 44, rate: 3.2, mag: 8,  spread: 0.25, pierce: 2, pin: 0.9, tracer: 0xd8c8a0 },
   // Censer Arc: a lightning beam that leaps from enemy to enemy (falloff per jump)
   censer:    { name: 'Censer Arc', slot: 3, tier: 2, kind: 'chain',  dmg: 24, rate: 8,   mag: 32, range: 34, chain: { jumps: 4, range: 7.5, falloff: 0.72 }, tracer: 0x9fe0ff },
   // Runebreaker: rune-shell hand cannon; every shot detonates where it lands (enemy or wall)
   runecannon:{ name: 'Runebreaker', slot: 3, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xc090ff },
-  // Soul Reaper: a wide reaping arc; each soul cut mends you, each kill sends a wisp after the next victim
   // ---- Blade arsenal II
   // Twin Daggers: dual-wield, hands alternate; quick stabs, finisher = a flurry of extra cuts on everything in front
   daggers:   { name: 'Twin Fangs',  slot: 2, tier: 1, kind: 'melee', dmg: 24, rate: 6.0, mag: 4, arc: 90, range: 2.9, dual: true, finisher: { mul: 1.3, arc: 110, flurry: 5, flurryMul: 0.55, name: 'THOUSAND CUTS' }, heavy: { kind: 'spin', mul: 2.2 } },
@@ -29,9 +31,26 @@ export const WEAPONS = {
   nocturne:  { name: 'Nocturne',    slot: 2, tier: 4, kind: 'melee', dmg: 250, rate: 2.0, mag: 4, arc: 165, range: 5.0, finisher: { mul: 3.0, arc: 120, line: 16, lineW: 2.2, rift: { delay: 0.28, r: 6.5, mul: 1.6 }, name: 'LAST RITES' }, heavy: { kind: 'cleave', mul: 3.0, line: 12 } },
   // Requiem: organ-pipe gatling; the rotor spins up while you hold the trigger (rate ×0.3 -> ×1 over spinT s)
   organ:     { name: 'Requiem',    slot: 3, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
+  // ---- v0.16 arsenal: every weapon asks for a different way to play
+  // Hexnail: each hit drives a cursed nail; the 5th nail on one body detonates the hex (blast around it)
+  hexnail:   { name: 'Hexnail',    slot: 1, tier: 2, kind: 'ray',    dmg: 32, rate: 5,   mag: 10, spread: 0.4, nails: { max: 5, mul: 3.5, r: 3.5 }, tracer: 0xff5a78 },
+  // Carillon: the bullet rings from body to body, louder with every bounce
+  carillon:  { name: 'Carillon',   slot: 1, tier: 3, kind: 'ray',    dmg: 75, rate: 4,   mag: 8,  spread: 0.2, ricochet: { jumps: 3, range: 11, gain: 1.2 }, tracer: 0xffd890 },
+  // Penance: chain flail, sweeps the full circle and drags the horde in; each hit brands (+8% damage taken per brand), the finisher burns the brands
+  flail:     { name: 'Penance',    slot: 2, tier: 3, kind: 'melee',  dmg: 130, rate: 1.5, mag: 4, arc: 360, range: 5.2, pull: 2.6, brand: { max: 5, per: 0.08, t: 6 }, finisher: { mul: 1.6, arc: 360, range: 1.2, confess: 0.6, name: 'CONFESSION' } },
+  // Corvid Rings: razor rings thrown down a line; they cut on the way out and again on the way back
+  chakram:   { name: 'Corvid Rings', slot: 2, tier: 3, kind: 'melee', dmg: 85, rate: 2.2, mag: 4, arc: 100, range: 3.0, dual: true, thrown: { mul: 0.55, range: 18, width: 1.7, back: 0.34 }, finisher: { mul: 1.6, arc: 140, rings: 5, name: 'MURDER OF CROWS' } },
+  // Leviathan: harpoon gun; the lance runs through the line and hauls everything on it to your feet (bosses: +60% damage instead)
+  harpoon:   { name: 'Leviathan',  slot: 3, tier: 2, kind: 'ray',    dmg: 130, rate: 1.5, mag: 5, spread: 0, pierce: 3, haul: { to: 3.2, max: 22, boss: 1.6, root: 0.7 }, tracer: 0xd8d0c0 },
+  // Cinderhail: scattergun loaded with embers; every pellet stacks fire, and the fire jumps when its host dies
+  cinder:    { name: 'Cinderhail', slot: 3, tier: 2, kind: 'pellets', dmg: 13, rate: 1.5, mag: 6, pellets: 8, spread: 6, burn: { mul: 0.5, max: 12, t: 3, spread: 5 }, tracer: 0xff8a30 },
+  // Longinus: hold to charge, release to loose a lance through every body AND every wall on the line
+  rail:      { name: 'Longinus',   slot: 3, tier: 3, kind: 'rail',   dmg: 130, rate: 2.6, mag: 5, charge: { t: 0.85, mul: 3.2 }, width: 0.35, range: 120, tracer: 0xffe6b0 },
+  // Monstrance: a held beam that burns hotter the longer it stays on the same body
+  beam:      { name: 'Monstrance', slot: 3, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xffd27a },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana'], 3: ['skullmg', 'flamer', 'runecannon'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder'], 3: ['skullmg', 'flamer', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
@@ -45,3 +64,33 @@ export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard
   plunge: { minH: 1.6, vy: -36, mul: 2.2, r: 4.8, perM: 0.12, maxBonus: 1.0, rPerM: 0.25 },
   // hitstop (ms) on a connecting hit
   hitstop: { strike: 55, finisher: 110, heavy: 120, dash: 70, plunge: 130, fast: 32 } };
+
+// Player-facing one-liners (inventory, reel)
+export const TRAIT = {
+  sayo: 'Death knell: the last round of every drum hits for ×3.',
+  sayonara: 'Farewell: +40% damage to anything below 30% HP. Pierces one body.',
+  hexnail: 'Each hit drives a nail. The 5th on one body detonates the hex: 350% around it.',
+  carillon: 'The bullet rings on to 3 more bodies within 11 m, +20% louder with every bounce.',
+  katana: 'IAIDO: the third strike cuts a 9 m line.',
+  daggers: 'THOUSAND CUTS: the third strike is a flurry of five.',
+  maul: 'Every blow sends a shockwave out ahead; the third one is huge.',
+  twinkatana: 'CROSS REQUIEM: the third strike leaves an X that detonates along 10 m.',
+  waveblade: 'Every swing throws a crescent 22 m; the third throws three.',
+  flail: 'Full-circle swings drag the horde in and brand it (+8% damage taken, up to 5). CONFESSION burns the brands: +60% each.',
+  chakram: 'Rings cut on the way out and again on the way back to wherever you are standing by then.',
+  nocturne: 'LAST RITES: the third strike splits the ground for 16 m, and the rift erupts.',
+  shotgun: 'Point-blank blasts throw the small ones back.',
+  smg: 'One hit in four bursts into splinters that find two neighbours.',
+  crossbow: 'Bolts run through three bodies and pin them to the floor.',
+  rifle: 'Crescendo: goes through three bodies, +40% damage for each one behind.',
+  censer: 'Lightning leaps to four more enemies.',
+  harpoon: 'Runs four bodies through and hauls them to your feet, stunned. Bosses take +60% instead.',
+  cinder: 'Every pellet stacks fire. When a burning body dies, the fire jumps.',
+  skullmg: 'Feast: each kill speeds it up by 4%, up to +40%.',
+  flamer: 'A cone of fire that keeps burning after you let go.',
+  runecannon: 'Every shell detonates where it lands.',
+  rail: 'Hold to charge, release to loose: up to ×3.2, through every body and every wall.',
+  beam: 'The longer the beam stays on one body, the hotter it burns: ×0.6 to ×1.6.',
+  victoria: 'VERDICT: every 8th round is a golden lance, ×3 through the whole line.',
+  organ: 'Spins up while you hold the trigger. Then it does not stop.',
+};
