@@ -24,6 +24,17 @@ if (process.env.CLIPS) {   // CLIPS=all | a,b,c : strip of 8 frames over each ra
     for (const cl of names) {
       const dur = await page.evaluate(([t, c]) => window.__setupClip(t, c), [type, cl]); if (!dur) continue;
       await page.evaluate(() => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(-1e-9); });
+      const CAM = process.env.CAM ? JSON.parse(process.env.CAM) : null;   // CAM='[[px,py,pz],[lx,ly,lz]]' in body heights: close-up 2×4 sheet
+      if (CAM) {
+        const files = [];
+        for (let f = 0; f < 8; f++) {
+          await page.evaluate((d) => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(d / sub); }, f === 0 ? 0.0001 : dur / 8);
+          await page.evaluate((c) => window.__cam(c[0], c[1]), CAM);
+          const p = `${OUT}/_c${f}.png`; await page.screenshot({ path: p }); files.push(p);
+        }
+        execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nfs=sys.argv[2:]\nims=[Image.open(f) for f in fs]\nW=Image.new('RGB',(1920,540))\nfor i,im in enumerate(ims): W.paste(im.resize((480,270)),((i%4)*480,(i//4)*270))\nW.save(sys.argv[1])`, `${OUT}/${type}_zoom_${cl}.png`, ...files]);
+        continue;
+      }
       const files = [];
       for (let f = 0; f < 8; f++) {
         await page.evaluate((d) => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(d / sub); }, f === 0 ? 0.0001 : dur / 8);
@@ -33,6 +44,7 @@ if (process.env.CLIPS) {   // CLIPS=all | a,b,c : strip of 8 frames over each ra
     }
     console.log('clips', type);
   }
+  console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].slice(0, 6).join(' | ') : 'no page errors');
   await browser.close(); process.exit(0);
 }
 const KINDS = VIEW ? { stand: [4, 0.4], atk: [6, 0.2] } : { walk: [8, 0.1], atk: [10, 0.16], die: [10, 0.3] };

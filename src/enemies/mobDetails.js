@@ -20,12 +20,28 @@ function bell(h) {
   const g = lathe([[0.001, h], [0.18 * h, h], [0.26 * h, 0.9 * h], [0.3 * h, 0.55 * h], [0.38 * h, 0.2 * h], [0.5 * h, 0.04 * h], [0.52 * h, 0], [0.44 * h, 0.02 * h], [0.001, 0.05 * h]], 16);
   g.translate(0, -h, 0); return g;
 }
-function bellMace(len, h) {   // haft along +Y (grip at the origin), a bronze bell for a head, mouth to the front
-  const haft = new THREE.CylinderGeometry(0.012, 0.014, len, 6); haft.translate(0, len * 0.35, 0);
-  const head = bell(h); head.rotateX(Math.PI / 2); head.translate(0, len * 0.85, h * 0.45);
-  const cap = new THREE.SphereGeometry(h * 0.2, 8, 6); cap.translate(0, len * 0.85, -h * 0.55);
-  return [haft, head, cap];
+// Hand weapons for frame: 'grip' (handle along +Y through the origin = the middle of the fist; edges along ±Z = the
+// knuckle direction). Sizes are fractions of the mob's height (a 1.8 m man: grip 0.055 ≈ 10 cm).
+function sword({ grip = 0.055, blade = 0.42, w = 0.028, t = 0.006, guard = 0.1, r = 0.0085 } = {}) {
+  const g = grip / 2;
+  const handle = new THREE.CylinderGeometry(r, r * 1.08, grip, 8); // leather-wrapped grip filling the fist
+  const pommel = new THREE.SphereGeometry(r * 1.9, 8, 6); pommel.translate(0, -g - r * 1.4, 0);
+  const cross = new THREE.BoxGeometry(t * 2.6, r * 1.6, guard); cross.translate(0, g + r * 0.8, 0);
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w * 0.38, blade * 0.85); sh.lineTo(0, blade); sh.lineTo(-w * 0.38, blade * 0.85); sh.closePath();
+  const bl = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelThickness: t * 0.45, bevelSize: t * 0.3, bevelSegments: 1 });
+  bl.translate(0, 0, -t / 2); bl.rotateY(Math.PI / 2); bl.translate(0, g + r * 1.6, 0);   // blade plane = Y/Z: edges forward and back
+  const fuller = new THREE.BoxGeometry(t * 1.9, blade * 0.6, w * 0.18); fuller.translate(0, g + r * 1.6 + blade * 0.36, 0);
+  return { wood: [handle], steel: [bl], iron: [cross, pommel], gold: [fuller] };
 }
+function bellMaceW({ grip = 0.06, haft = 0.36, h = 0.1, r = 0.009 } = {}) {   // a bronze bell on an iron haft, the haft held a third up
+  const below = grip * 0.9, wrap = new THREE.CylinderGeometry(r * 1.05, r * 1.05, grip, 8);
+  const shaft = new THREE.CylinderGeometry(r * 0.8, r * 0.8, haft, 6); shaft.translate(0, haft / 2 - below, 0);
+  const butt = new THREE.SphereGeometry(r * 1.6, 8, 6); butt.translate(0, -below - r, 0);
+  const head = bell(h); head.translate(0, haft - below + h * 0.92, 0);   // mouth down onto the haft top: the head IS the bell
+  const ring = new THREE.TorusGeometry(h * 0.3, r * 0.5, 5, 12); ring.rotateX(Math.PI / 2); ring.translate(0, haft - below + 0.004, 0);
+  return { wood: [wrap], iron: [shaft, butt, ring], gold: [head] };
+}
+const held = (fac, opt, extra = {}) => Object.entries(fac(opt)).flatMap(([mat, gs]) => gs.map((g) => ({ frame: 'grip', hand: 'r', bone: 'hand_r', geo: () => g.clone(), mat, ...extra })));
 function chain(n, link, dir = [0, -1, 0]) {   // alternating torus links hanging along dir
   const parts = [], d = new THREE.Vector3(...dir).normalize();
   for (let i = 0; i < n; i++) {
@@ -89,6 +105,7 @@ function merge(list) {
 
 // ---------------------------------------------------------------- materials (cloned + patched per type by skinnedMobs)
 export const DETAIL_MATS = {
+  steel: () => new THREE.MeshStandardMaterial({ name: 'D_steel', color: 0x9a9894, roughness: 0.32, metalness: 0.55 }),
   iron: () => new THREE.MeshStandardMaterial({ name: 'D_iron', color: 0x2a2624, roughness: 0.45, metalness: 0.9 }),
   gold: () => new THREE.MeshStandardMaterial({ name: 'D_gold', color: 0xb08840, roughness: 0.32, metalness: 1.0 }),
   bone: () => new THREE.MeshStandardMaterial({ name: 'D_bone', color: 0xb8a888, roughness: 0.8, metalness: 0.0 }),
@@ -109,11 +126,13 @@ const both = (fn) => [fn(1), fn(-1)];
 export const DETAILS = {
   // Shieldbearer: a real kite shield on the left forearm (iron rim, bowed bone-white face with a blood cross)
   shieldbearer: [
+    ...held(sword, { blade: 0.4 }),   // arming sword in the fist
     { bone: UE.larm, frame: 'bone', geo: () => shield(0.2, 0.3, 0.01), at: R(0, 0.075, 0.035), rot: R(0, 0, Math.PI), mat: 'iron' },
     { bone: UE.larm, frame: 'bone', geo: () => shieldRim(0.2, 0.3, 0.01), at: R(0, 0.075, 0.035), rot: R(0, 0, Math.PI), mat: 'gold' },
   ],
   // Warden (giant knight): iron crown of thorns + hanging chains from the belt
   warden: [
+    ...held(sword, { grip: 0.075, blade: 0.5, w: 0.04, t: 0.008, guard: 0.13, r: 0.0095 }),   // the executioner's broad blade
     { bone: UE.head, geo: () => crown(0.062, 9, 0.055), at: R(0, 0.07, 0.0), mat: 'iron' },
     ...both((s) => ({ bone: UE.pelvis, geo: () => chain(6, 0.035), at: R(s * 0.1, -0.02, 0.06), mat: 'iron' })),
   ],
@@ -123,10 +142,7 @@ export const DETAILS = {
     { bone: UE.pelvis, geo: () => bell(0.08), at: R(0, -0.06, -0.13), mat: 'gold' },
     ...both((s) => ({ bone: s > 0 ? UE.lsh : UE.rsh, geo: () => bell(0.06), at: R(s * 0.12, 0.06, -0.02), mat: 'gold' })),
     ...both((s) => ({ bone: UE.pelvis, geo: () => chain(3, 0.03), at: R(s * 0.15, 0.03, 0.1), mat: 'iron' })),
-    // the bell-mace in the right fist: its punches are hammer blows
-    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[0], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'iron' },
-    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[1], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'gold' },
-    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[2], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'iron' },
+    ...held(bellMaceW),   // the bell-mace in the right fist: its punches land as hammer blows
   ],
   // Hollow Bishop: a crown of candles over the mitre-head and one on each shoulder (wax + flame)
   bishop: [
@@ -179,7 +195,10 @@ export function buildDetails(type, baked, bakeH) {
     if (j < 0) { console.warn('mob detail: no bone', type, d.bone); continue; }
     Mb.copy(sk.boneInverses[j]).invert().premultiply(norm); o.setFromMatrixPosition(Mb);   // bone origin, baked space
     const g = d.geo(); const at = d.at ?? [0, 0, 0], s = (d.s ?? 1) * bakeH;
-    if (d.frame === 'bone') {   // at/rot in the bone's own bind frame (orthonormalised), e.g. Y along a limb
+    if (d.frame === 'grip') {   // in the fist (see bakeGrips): +Y along the handle, origin mid-grip; at/rot in that frame
+      const G = baked.grips?.[d.hand ?? 'r']; if (!G) { console.warn('mob detail: no grip', type); continue; }
+      L.compose(S.set(at[0] * bakeH, at[1] * bakeH, at[2] * bakeH), q.setFromEuler(e.set(...(d.rot ?? [0, 0, 0]))), new THREE.Vector3(s, s, s)).premultiply(G);
+    } else if (d.frame === 'bone') {   // at/rot in the bone's own bind frame (orthonormalised), e.g. Y along a limb
       const bq = new THREE.Quaternion(); Mb.decompose(new THREE.Vector3(), bq, new THREE.Vector3());
       const off = S.set(at[0] * bakeH, at[1] * bakeH, at[2] * bakeH).applyQuaternion(bq);
       L.compose(o.clone().add(off), bq.multiply(q.setFromEuler(e.set(...(d.rot ?? [0, 0, 0])))), S.set(s, s, s));

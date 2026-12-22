@@ -40,6 +40,7 @@ window.__setupClip = (type, clip) => {
   window.__setup(type, 'stand', null);
   const T = sk._types[type]; return T.baked.clips[clip]?.dur ?? 0;
 };
+window.__cam = (p, l) => { const h = cur.h; camera.position.set(p[0] * h, p[1] * h, p[2] * h); camera.lookAt(l[0] * h, l[1] * h, l[2] * h); };
 window.__clips = (type) => Object.keys(sk._types[type].baked.clips);
 window.__ready = () => Object.keys(sk._types).length;
 // set up one mob: kind 'walk' | 'atk' | 'die'; returns the frame times to film (seconds) — the page is then stepped by __step

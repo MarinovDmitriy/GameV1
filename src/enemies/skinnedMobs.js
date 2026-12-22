@@ -120,7 +120,7 @@ export const SKINNED_BOSS = {
   // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
   bellwarden: { ...KNIGHT, height: 5.0, girth: 1.12, veins: 1.0, rim: [0.55, 0.1, 0.08, 0.18], variants: [[1, 1, 1]], pat: 5, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.78, 0.72, 0.66] }, Helmet: { tint: [0.7, 0.62, 0.55] }, Gauntlet: { tint: [0.55, 0.2, 0.18] }, Longsword: { tint: [0.6, 0.55, 0.5] } },
-    move: { idle: 'bw_idle', run: ['sprint', 4.6], sprint: ['sprint', 4.6] }, moves: { glaiveDash: 'bw_charge', boomerang: 'bw_riposte', swipe: 'bw_combo' }, die: ['dieB'], hit: 'w_hit' },
+    move: { idle: 'bw_idle', run: ['sprint', 4.6], sprint: ['sprint', 4.6] }, moves: { glaiveDash: 'bw_charge', boomerang: 'bw_riposte', swipe: 'bw_combo' }, gripClip: 'bw_combo', die: ['dieB'], hit: 'w_hit' },
   // The Hollow Bishop: a towering levitating prelate in bone and gold (witch): summoning circle, overhead storm, push
   bishop: { ...WITCH, height: 5.4, girth: 1.1, veins: 0.9, rim: [0.8, 0.6, 0.25, 0.2], variants: [[1, 1, 1]], pat: 7, veinC: [0.9, 0.5, 0.15],
     mats: { Body: { tint: [0.82, 0.76, 0.62] }, Helmet: { tint: [0.9, 0.82, 0.62] }, Gauntlet: { tint: [0.6, 0.45, 0.2] }, Staff: { tint: [0.7, 0.55, 0.25] },
@@ -439,7 +439,41 @@ function bake(gltf, cfg) {
     for (let i = 0; i < si.count; i++) for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === j && swt.getComponent(i, c) > bw) { bw = swt.getComponent(i, c); best = i; }
     return { j, p: best < 0 ? new THREE.Vector3() : new THREE.Vector3().fromBufferAttribute(ps, best) };
   });
-  return { tex, clips, mesh, geo, mats, bones: nb, restM, norm, sk, bindInv: mesh.bindMatrixInverse.clone(), feet, W };
+  const grips = bakeGrips(gltf, cfg, mixer, root, sk, mesh, norm, pre, restM);
+  return { tex, clips, mesh, geo, mats, bones: nb, restM, norm, sk, bindInv: mesh.bindMatrixInverse.clone(), feet, W, grips };
+}
+// Where a closed fist actually holds a handle, per hand: sampled in a gripping frame of the clip the type fights with,
+// from the finger joints (knuckle line = handle axis, the hollow between palm and curled first phalanges = its centre),
+// then carried back into rest space through that frame's hand-bone skinning matrix. A prop authored with its handle
+// on +Y through the origin and attached with frame: 'grip' is therefore skinned rigidly to the hand and sits IN the
+// fist in every frame of every clip — no floating, no handle through the fingers.
+function bakeGrips(gltf, cfg, mixer, root, sk, mesh, norm, pre, restM) {
+  const out = {}, clip = gltf.animations.find((a) => a.name === cfg.gripClip) ?? gltf.animations.find((a) => a.name === (cfg.atk?.[0] ?? '')) ?? null;
+  if (!clip) return out;
+  const bone = (re) => sk.bones.find((b) => re.test(b.name));
+  mixer.stopAllAction(); const act = mixer.clipAction(clip); act.play();
+  mixer.setTime(clip.duration * (cfg.gripT ?? 0.5)); root.updateMatrixWorld(true); sk.update();
+  const P = (b) => b.getWorldPosition(new THREE.Vector3()).applyMatrix4(norm);
+  for (const side of ['r', 'l']) {
+    const hand = bone(new RegExp(`^hand_${side}$`, 'i')); if (!hand) continue;
+    const f = (n, k) => bone(new RegExp(`^${n}_0${k}_${side}$`, 'i'));
+    const k1 = ['index', 'middle', 'ring', 'pinky'].map((n) => f(n, 1)), k2 = ['index', 'middle', 'ring', 'pinky'].map((n) => f(n, 2));
+    if (k1.some((b) => !b) || k2.some((b) => !b)) continue;
+    const H = P(hand), K = k1.map(P), Q = k2.map(P), avg = (a) => a.reduce((s, v) => s.add(v), new THREE.Vector3()).multiplyScalar(1 / a.length);
+    const Kc = avg(K), Qc = avg(Q);
+    const y = new THREE.Vector3().subVectors(K[0], K[3]).normalize();                       // pinky → index: the handle axis (blade side)
+    const fwd = new THREE.Vector3().subVectors(Kc, H); const z = fwd.sub(y.clone().multiplyScalar(fwd.dot(y))).normalize();   // wrist → knuckles
+    const x = new THREE.Vector3().crossVectors(y, z).normalize();
+    // centre: between the knuckle line and the curled first phalanges, a little back toward the palm
+    const c = Kc.clone().lerp(Qc, 0.5).lerp(H, 0.18);
+    const G = new THREE.Matrix4().makeBasis(x, y, z).setPosition(c);
+    const j = sk.bones.indexOf(hand), S = new THREE.Matrix4().fromArray(sk.boneMatrices, j * 16);
+    S.premultiply(pre).multiply(mesh.bindMatrix);                                            // = this frame's bone-texture matrix
+    out[side] = new THREE.Matrix4().multiplyMatrices(restM, S.invert()).multiply(G);
+    out[side + 'w'] = K[0].distanceTo(K[3]);                                                // palm width (to size handles)
+  }
+  act.stop();
+  return out;
 }
 
 const TEX = new Map();
