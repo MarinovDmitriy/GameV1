@@ -177,7 +177,7 @@ export function makeArsenalAnim(scene) {
         if (R.pump) R.pump.position.z = R.pumpZ + s * 0.062;
         if (R.hammer) R.hammer.rotation.x = -0.75 * smooth(clamp01(A.shotT < 0.13 ? 1 : 1 - p * 2));
         g.rotation.z += s * 0.13; g.rotation.x += s * 0.045; g.position.y -= s * 0.012;
-        lK = 0.35 + A.coal * 0.9; lC = 0xff6a20; hAt = R.grate ?? mz; hK = clamp01(A.coal * 0.2); hS = 0.16; hC = 0xff5a18;
+        lK = 0.06 + A.coal * 0.26; lC = 0xff6a20; hAt = R.grate ?? mz; hK = clamp01(A.coal * 0.2); hS = 0.16; hC = 0xff5a18;
         moteT -= dt;
         if (moteT <= 0) { moteT = A.flare > 0.2 ? 0.03 : 0.22; g.updateMatrixWorld(true); (R.grate ?? mz).getWorldPosition(v); v.x += (Math.random() - 0.5) * 0.05; v.z += (Math.random() - 0.5) * 0.09; v.y += 0.02;
           w.set((Math.random() - 0.5) * 0.06, 0.1 + Math.random() * 0.14, 0.02); spawn(v, w, A.flare > 0.2 ? 0xffa040 : 0xff6018, 0.5 + Math.random() * 0.5); }
