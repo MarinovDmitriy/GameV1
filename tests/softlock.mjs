@@ -25,6 +25,7 @@ async function confirmThrough(states, max = 30) {   // press ✕ until the state
 const fresh = (diff = 'requiem') => G((d) => { const S = window.__SAYO; S.startRun(d); S.setGod(true); S.director.credits = -1e12; S.input.state.mode = 'gamepad'; }, diff);
 const killBoss = () => G(() => { const S = window.__SAYO, m = S.bell.boss.m; m.invuln = false; S.mobs.kill(m); });
 
+await G(() => { window.__SAYO.renderer.render = () => {}; });   // state logic only: at 5 FPS in software the in-game delays outlast the waits
 await G(() => window.__btn(0, true)); await wait(150); await G(() => window.__btn(0, false)); await wait(300);
 
 // 1. difficulty menu starts the chosen difficulty
@@ -36,8 +37,8 @@ check((await G(() => window.__SAYO.run.difficulty)) === 'damnation' && (await st
 await fresh(); await G(() => { window.__SAYO.summonBoss(0); });
 await G(() => { window.__btn(4, true); window.__btn(5, true); }); await wait(250); await G(() => { window.__btn(4, false); window.__btn(5, false); });
 const sandeOn = await G(() => window.__SAYO.skills.sandeT > 0);
-await killBoss();
-check(await until(() => window.__SAYO.fsm.state === 'spin', 12000), 'boss kill during Sandevistan opens the spin', 'state ' + (await st()));
+await killBoss(); const tk = Date.now();
+check(await until(() => window.__SAYO.fsm.state === 'spin', 12000), `boss kill during Sandevistan opens the spin (${((Date.now() - tk) / 1000).toFixed(1)} s)`, 'state ' + (await st()));
 await confirmThrough(['spin']); await confirmThrough(['levelup']);
 check((await st()) === 'playing', 'rewards chain returns to play', await st());
 await G(() => { window.__SAYO.skills.sandeT = 0.01; }); await wait(600);

@@ -18,10 +18,12 @@ async function open(name) {
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|net::|favicon/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
   await page.goto('file://' + resolve('docs/index.html') + `?peer=127.0.0.1:${PORT}`);
-  await page.waitForFunction(() => window.__SAYO, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__SAYO, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__SAYO.loop.fps > 0, null, { timeout: 60000 });   // first frames (shader compile) block for seconds in software
+  await page.evaluate(() => { window.__SAYO.renderer.render = () => {}; });   // this test is about the network: two software-rendered arenas starve it
   return page;
 }
-const until = (page, fn, arg, ms = 10000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+const until = (page, fn, arg, ms = 20000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 const H = await open('host'), C = await open('client');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
