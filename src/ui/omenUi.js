@@ -6,6 +6,7 @@ const CSS = `
 #vow,#omen{position:absolute;pointer-events:none;text-shadow:0 1px 2px #000,0 0 6px #000;transition:opacity .4s}
 #vow{left:26px;top:128px;width:min(250px,28vw);padding-left:12px;border-left:2px solid #8e0e1c}
 #vow.co{top:168px}
+#hud.cine #vow,#hud.titled #vow,#hud.titled #omen{opacity:0}
 #vow .n{font:600 10px/1 ${SERIF};letter-spacing:.24em;color:#c79a4e;text-transform:uppercase}
 #vow .d{font:italic 500 15px/1.25 ${BOOK};color:#e8dcc6;margin:4px 0 5px}
 #vow .b{height:3px;background:#0009;box-shadow:0 0 0 1px #4a3620}#vow .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8e0e1c,#ff4a52);transition:width .2s}

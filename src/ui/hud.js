@@ -187,7 +187,7 @@ export function makeHud(root) {
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
-  let banT = 0, lastBoss = '', cineT = 0, storyT = 0;
+  let banT = 0, lastBoss = '', cineT = 0, storyT = 0, lastModal = false;
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastRelic = '';
@@ -203,7 +203,7 @@ export function makeHud(root) {
     toggleDebug() { dbg.classList.toggle('on'); },
     cinema(secs = 2.8) { cineT = secs; el.classList.add('cine'); },
     // a location's legend, line by line under the title card (pure text: never blocks input)
-    story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyEl.classList.add('on'); },
+    story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyEl.classList.add('on'); el.classList.add('titled'); },
     banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
@@ -217,7 +217,7 @@ export function makeHud(root) {
       }
       d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
     },
-    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); cineT = 0; el.classList.remove('cine'); },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
       // dash
@@ -258,8 +258,9 @@ export function makeHud(root) {
       } else bellEl.style.opacity = 0;
       tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
       if (cineT > 0) { cineT -= dt; if (cineT <= 0) el.classList.remove('cine'); }
-      if (banT > 0) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
-      if (storyT > 0) { storyT -= dt; if (storyT <= 0) storyEl.classList.remove('on'); }
+      const modal = !!g.modal; if (modal !== lastModal) { lastModal = modal; banEl.style.visibility = storyEl.style.visibility = modal ? 'hidden' : ''; }   // cards / reel on screen: the banner waits its turn
+      if (banT > 0 && !modal) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
+      if (storyT > 0) { storyT -= dt; if (storyT <= 0) { storyEl.classList.remove('on'); el.classList.remove('titled'); } }
       if (g.boss) eliteEl.style.opacity = 0;
       else eliteEl.style.opacity = 0; // HP bars: bosses only (user request v0.11)
       // hp / barrier

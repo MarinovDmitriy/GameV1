@@ -1,0 +1,113 @@
+// Generates СПРАВОЧНИК.md (Russian player/designer reference) from the live game data, so numbers can never drift.
+// Run: node tools/make-codex.mjs
+import { writeFileSync, readFileSync } from 'node:fs';
+import { WEAPONS, START_LOADOUT, TIER_POOL, MAG_RAMP, MELEE } from '../src/data/weapons.js';
+import { CARDS, CURSED } from '../src/data/cards.js';
+import * as B from '../src/data/balance.js';
+import { MOBS, AFFIXES } from '../src/data/enemies.js';
+import { RELICS } from '../src/progression/relics.js';
+import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
+import { OMENS, OMEN } from '../src/progression/omens.js';
+import { VOWS } from '../src/progression/vows.js';
+import { DEEDS } from '../src/progression/deeds.js';
+import { SHRINE } from '../src/world/shrines.js';
+import { HORDE, MAX_ALIVE } from '../src/enemies/director.js';
+import { IMPLEMENTED_CARDS } from '../src/combat/combat.js';
+import { mobHpMul, mobDmgMul, coeff, mobLevel } from '../src/progression/difficulty.js';
+import { xpToNext } from '../src/progression/xp.js';
+import { RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
+
+const P = B.PLAYER, pct = (x, d = 1) => `${+(x * 100).toFixed(d)}%`, need = (map, id, what) => { if (!map[id]) throw new Error(`codex-ru: нет описания ${what} «${id}»`); return map[id]; };
+const out = [], w = (...l) => out.push(...l, ''), row = (...c) => out.push(`| ${c.join(' | ')} |`), head = (...c) => { row(...c); row(...c.map(() => '---')); };
+const version = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
+
+w(`# LAST BELL: справочник`, `Версия ${version}. Все числа вытащены из данных игры скриптом \`node tools/make-codex.mjs\`: поменял баланс, перегенерил, справочник снова правдив. Названия английские, потому что в игре они такие.`);
+w('**Что внутри:** 1. Суть · 2. Скиллы и управление · 3. Оружие · 4. Карты навыков · 5. Ковенанты · 6. Реликвии · 7. Знамения · 8. Обеты · 9. Подвиги и Оружейная · 10. Локации · 11. Враги и боссы · 12. Баланс · 13. Кооп');
+
+w('## 1. Суть за минуту');
+w('- Рогалик-шутер от первого лица: волны нежити идут бесконечно, угроза растёт со временем. Умер, начал заново.',
+  `- Убийства дают опыт, уровень даёт выбор 1 из 3 карт. В сундуках (реликвариях) барабан 777 выдаёт оружие.`,
+  `- Через ${B.BELL.appearAfter / 60} мин появляется Колокол. Позвонил, получил босса. Не позвонил за ${B.BELL.autoRingAfter / 60} мин, зазвонит сам. Следующий колокол приходит через ${B.BELL.reappear / 60} мин после босса.`,
+  `- Второй босс каждой локации особый (Grand, ×2 HP): его смерть открывает портал в следующую локацию.`,
+  '- Патроны бесконечные, перезарядки нет, всё оружие бьёт мгновенно по лучу. «Магазин» существует только как разгон урона.');
+
+w('## 2. Скиллы и управление');
+head('Скилл', 'Геймпад', 'Клавиатура', 'Что делает', 'Откат');
+row('Dash', 'L1 ×2', 'Shift', `рывок на ${P.dash.dist} м за ${P.dash.time} с, неуязвимость ${P.dash.iframes} с; удар клинком во время рывка режет всё по пути (×${MELEE.dashStrike.mul})`, `${P.dash.cd} с`);
+row('Vampiric Wave', 'R1', 'E', `кровавая волна радиусом ${P.wave.radius} м: 120 урона (растёт с уровнем) и лечение ${pct(P.wave.healPerHitPct)} макс. HP за каждого задетого`, `${P.wave.cd} с`);
+row('Sandevistan', 'L1 + R1', 'Q', `мир замедляется на ${pct(P.sande.slow)} на ${P.sande.duration} с, ты нет`, `${P.sande.cd} с`);
+row('Реликвия', 'L2', 'G', 'активный предмет, см. раздел 6', 'у каждой свой');
+row('Прыжок / удар сверху', '✕, потом R2', 'Пробел, потом ЛКМ', `с клинком в воздухе выше ${MELEE.plunge.minH} м: удар в землю, ×${MELEE.plunge.mul} урона в радиусе ${MELEE.plunge.r} м`, 'нет');
+out.push('');
+w(`- Ниже ${pct(P.cdFloor)} от базы откаты не падают, сколько карт ни собери.`, '- Прочее: △ / R смена слота, □ / F взаимодействие и **реролл карт**, D-pad ↑ / Tab инвентарь, Options / Esc пауза.',
+  `- Базово: ${P.baseHp} HP, скорость ${P.moveSpeed} м/с, крит 5% с множителем ×2.`);
+
+w('## 3. Оружие');
+w(`Три слота: I револьверы, II клинки, III тяжёлое. Старт: ${Object.values(START_LOADOUT).filter(Boolean).map((k) => WEAPONS[k].name).join(' и ')}. DPS в таблицах «на бумаге»: одна цель, 1 уровень, без карт, критов и особенностей.`,
+  `Разгон: каждый выстрел подряд в магазине бьёт на ${pct(MAG_RAMP.perShot)} сильнее, в конце магазина счётчик сбрасывается.`,
+  `Клинки: +${pct(MELEE.baseMove)} к скорости, −${pct(MELEE.baseGuard)} входящего урона ${MELEE.guardT} с после взмаха, лечение ${pct(MELEE.leech)} урона (не больше ${pct(MELEE.leechCap)} макс. HP за взмах). Каждый третий удар подряд добивающий.`);
+const KIND = { ray: 'пули', pellets: 'дробь', melee: 'клинок', cone: 'конус огня', chain: 'молния', rail: 'заряжаемое копьё', beam: 'луч' }, SLOT = { 1: 'Слот I: револьверы', 2: 'Слот II: клинки', 3: 'Слот III: тяжёлое' };
+for (const s of [1, 2, 3]) {
+  w(`### ${SLOT[s]}`); head('Оружие', 'Тир', 'Тип', 'Урон', 'Темп, /с', 'DPS', 'Магазин', 'Фишка');
+  for (const [id, x] of Object.entries(WEAPONS).filter(([, x]) => x.slot === s).sort((a, b) => a[1].tier - b[1].tier)) row(`**${x.name}**`, x.tier || 'старт', KIND[x.kind], x.pellets ? `${x.dmg}×${x.pellets}` : x.dmg, x.rate, Math.round(x.dmg * x.rate * (x.pellets ?? 1)), x.kind === 'melee' ? '' : x.mag, need(RU_WEAPONS, id, 'оружия'));
+  out.push('');
+}
+const R = B.SPIN_TABLES;
+w('**Откуда берётся.** Барабан сначала ищет то, чего у тебя нет, дубликатов не бывает. Проигравшее оружие лежит в инвентаре.');
+head('Источник', 'T1', 'T2', 'T3', 'T4'); row('Обычный реликварий', ...[1, 2, 3, 4].map((t) => R.random[t] + '%')); row('После босса', ...[1, 2, 3, 4].map((t) => R.boss[t] + '%')); out.push('');
+w(`T3 открывается с ${R.unlockT3Stage + 1}-й стадии, T4 с ${R.unlockT4Stage + 1}-й (стадия = убитые боссы + 1). Каждый десятый реликварий вместо оружия даёт реликвию. Нет сундука ${B.CHEST.pity / 60} мин: следующее убийство выронит гарантированно.`);
+
+const RAR = B.RARITY, RN = { white: 'белая', blue: 'синяя', purple: 'фиолетовая', gold: 'золотая' };
+const live = CARDS.filter((c) => IMPLEMENTED_CARDS.has(c.id));
+w('## 4. Карты навыков');
+w(`Всего ${live.length} обычных и ${CURSED.length} проклятых. Шансы редкости: ${RAR.order.map((r) => `${RN[r]} ${RAR.weights[r]}%`).join(', ')}. После босса и за обет: фиолетовая ${RAR.bossWeights.purple}%, золотая ${RAR.bossWeights.gold}%. Проклятая подменяет одну из карт с шансом ${pct(RAR.cursedChance)}.`,
+  'Рероллы: 2 на старте и +1 за каждого босса. Одинаковые карты складываются. Карты клинков чаще приходят тем, кто клинками и бьёт.',
+  'Прочерк в столбце значит, что такой редкости у карты нет.');
+const val = (c, r) => { const x = c.v[r]; if (x == null) return '—'; return c.fmt.includes('{p}') || c.id === 'saintward' ? pct(x) : String(x); };
+const table = (list) => { head('Карта', 'Что делает', 'Белая', 'Синяя', 'Фиол.', 'Золото', 'Потолок'); for (const c of list) row(`**${c.name}**`, need(RU_CARDS, c.id, 'карты'), ...RAR.order.map((r) => val(c, r)), c.capStacks ? `${c.capStacks} шт.` : c.cap ? (c.fmt.includes('{p}') ? pct(c.cap) : c.cap) : 'нет'); out.push(''); };
+for (const id in COVENANTS) { w(`### ${COVENANTS[id].icon} Семья: ${RU_COV[id].name}`); table(live.filter((c) => familyOf[c.id] === id)); }
+w('### Вне семей'); table(live.filter((c) => !familyOf[c.id]));
+w('### ☾ Проклятые'); head('Карта', 'Сделка'); for (const c of CURSED) row(`**${c.name}**`, need(RU_CURSED, c.id, 'проклятой')); out.push('');
+
+w('## 5. Ковенанты: бонусы за сборку');
+w(`Каждая карта принадлежит семье. Собрал ${COV_AT[0]} **разные** карты одной семьи, получил первый бонус, ${COV_AT[1]} карт дают второй. Копии одной карты не считаются. Прогресс виден прямо на карте при выборе и в инвентаре.`);
+head('Ковенант', `${COV_AT[0]} карты`, `${COV_AT[1]} карт`); for (const id in COVENANTS) row(`${COVENANTS[id].icon} **${COVENANTS[id].name}** (${RU_COV[id].name})`, ...RU_COV[id].tiers); out.push('');
+
+w('## 6. Реликвии'); w('Одна активная за раз. Берутся с алтаря, из реликвария или как подарок из Оружейной.');
+head('Реликвия', 'Эффект', 'Откат'); for (const id in RELICS) row(`${RELICS[id].icon} **${RELICS[id].name}**`, need(RU_RELICS, id, 'реликвии'), `${RELICS[id].cd} с`); out.push('');
+
+w('## 7. Знамения: случайные события'); w(`Первое около ${OMEN.first} с забега, дальше каждые ${OMEN.every.join('–')} с. Во время босса не приходят.`);
+head('Знамение', 'Длится', 'Что происходит'); for (const id in OMENS) row(`**${OMENS[id].name}**`, `${OMENS[id].t} с`, need(RU_OMENS, id, 'знамения')); out.push('');
+w('**Орда** приходит отдельно: ' + `первая на ${HORDE.first}-й секунде, потом каждые ${HORDE.every.join('–')} с, от ${HORDE.base} до ${HORDE.max} врагов со всех сторон (у них ×${HORDE.hpMul} HP).`);
+
+w('## 8. Обеты: испытание на локацию'); w('Один обет на локацию, новый после босса, если прошлый выполнен. Награда: карта босс-уровня. С каждым выполненным обетом число растёт на 15% (для элиты +1).');
+head('Обет', 'Условие на старте'); for (const id in VOWS) row(`**${VOWS[id].name}**`, need(RU_VOWS, id, 'обета').replace('{n}', VOWS[id].need)); out.push('');
+
+w('## 9. Подвиги и Оружейная'); w('Копятся между забегами. Подвиг открывает другой старт, а не прибавку к силе. Выбор: титульный экран → Armoury & Deeds.');
+head('Подвиг', 'Условие', 'Открывает'); for (const d of DEEDS) { const g = d.give; row(`**${d.name}**`, need(RU_DEEDS, d.id, 'подвига'), g.gun ? `первый револьвер ${WEAPONS[g.gun].name}` : g.blade ? `первый клинок ${WEAPONS[g.blade].name}` : g.keep === 'rerolls' ? 'два лишних реролла на старте' : `реликвия ${RELICS[g.keep].name} на старте`); } out.push('');
+
+w('## 10. Локации'); w('Идут по кругу в этом порядке, все 160×160 м.');
+const src = readFileSync(new URL('../src/world/locations.js', import.meta.url), 'utf8'), locs = [...src.matchAll(/\{ id: '(\w+)', name: (["'])(.+?)\2/g)].map((m) => ({ id: m[1], name: m[3] }));
+head('№', 'Локация', 'Что там'); locs.forEach((l, i) => row(i + 1, `**${l.name}**`, need(RU_LOCS, l.id, 'локации'))); out.push('');
+w('### Алтари на карте', `Первый на ${SHRINE.first}-й секунде, дальше каждые ${SHRINE.every} с, одновременно до ${SHRINE.maxAlive}.`,
+  `- **Relic Altar:** забираешь реликвию (старая остаётся на алтаре).`, `- **Shrine of Chance:** платишь ${pct(SHRINE.chanceCost)} HP, с шансом ${pct(SHRINE.chanceP)} получаешь карту. Дарит ${SHRINE.chanceGifts} раза.`,
+  '- **Shrine of Combat:** призывает пачку элиты, за победу реликварий.', '- **Shrine of the Mountain:** у следующего босса вдвое больше HP и вдвое больше наград.');
+
+w('## 11. Враги и боссы'); head('Враг', 'HP', 'Урон', 'Скорость', 'Со стадии', 'Повадки');
+for (const [id, m] of Object.entries(MOBS)) row(`**${m.name}**`, m.hp, m.dmg, m.speed, m.eliteOnly ? 'элита' : m.fromStage + 1, need(RU_MOBS, id, 'врага')); out.push('');
+w('### Элита', `Обычная: HP ×${B.ELITES.t1.hp}, урон ×${B.ELITES.t1.dmg}. Старшая с ${B.ELITES.t2.fromStage + 1}-й стадии: HP ×${B.ELITES.t2.hp}, урон ×${B.ELITES.t2.dmg}.`);
+head('Аффикс', 'Ступень', 'Эффект'); for (const id in AFFIXES) row(`**${AFFIXES[id].name}**`, AFFIXES[id].tier, need(RU_AFFIX, id, 'аффикса')); out.push('');
+w('### Боссы', `Базовые HP: ${(B.BELL.bossHpBase * B.BELL.bossHpMul).toLocaleString('ru')}, дальше умножаются на уровень врагов. На половине здоровья звереют. Пройдёшь весь список, пойдут по кругу: +60% HP и +25% урона за круг.`);
+head('Босс', 'Чем убивает'); for (const [name, d] of RU_BOSSES) row(`**${name}**`, d); out.push('');
+
+w('## 12. Баланс: как растёт угроза');
+w(`- Угроза = (1 + ${B.SCALING.timeK} × сложность × минуты) × ${B.SCALING.stageMul}^(убитые боссы).`, `- Каждые ${B.SCALING.levelPerCoeff} угрозы дают врагам уровень: +${pct(B.SCALING.mobHpPerLevel)} HP, +${pct(B.SCALING.mobDmgPerLevel)} урона.`,
+  `- Твой уровень даёт только +${pct(B.SCALING.playerDmgPerLevel)} урона и +${pct(B.SCALING.playerHpPerLevel)} HP. Остальное должны дать карты, оружие и реликвии.`,
+  `- Опыт до 2-го уровня ${xpToNext(1)}, каждый следующий дороже на ${pct(B.XP.growth - 1)}. Броня: урон × 100 / (100 + броня).`, `- Врагов на карте одновременно не больше ${MAX_ALIVE}.`);
+w('Пример: во сколько раз враги сильнее (HP / урон), если убивать босса каждые 6 минут:');
+const mins = [0, 5, 10, 20, 30]; head('Сложность', ...mins.map((m) => `${m} мин`));
+for (const d of Object.values(B.DIFFICULTIES)) row(`**${d.name}** (×${d.D})`, ...mins.map((m) => { const l = mobLevel(coeff(m * 60, Math.floor(m / 6), d.D)); return `×${mobHpMul(l).toFixed(1)} / ×${mobDmgMul(l).toFixed(1)}`; })); out.push('');
+
+w('## 13. Кооп на двоих', '- Хост создаёт комнату, второй заходит по коду или ссылке. Опыт общий, карты, оружие и обеты у каждого свои.', '- Мобы ×1,5 HP, боссы ×2 HP, волны в полтора раза плотнее. Знамения общие.', '- Упал: ждёшь, пока напарник добьёт босса, и встаёшь с половиной HP. Упали оба, конец.');
+writeFileSync(new URL('../СПРАВОЧНИК.md', import.meta.url), out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(\| --- \|\n)\n/g, '$1'));
+console.log(`СПРАВОЧНИК.md: ${live.length} карт, ${Object.keys(WEAPONS).length} стволов, ${locs.length} локаций`);

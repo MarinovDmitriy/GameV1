@@ -17,6 +17,7 @@ import { RARITY } from '../data/balance.js';
 import { CARDS, CURSED } from '../data/cards.js';
 import { ICON, fmtVal } from './cardsUi.js';
 import { TRAIT } from '../data/weapons.js';
+import { SERIF, BOOK } from './fonts.js';
 import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
 const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
@@ -26,7 +27,7 @@ const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME 
 const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
 const CSS = `
 #inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;
-  background:radial-gradient(ellipse at center,rgba(20,6,14,.8),rgba(0,0,0,.95));font-family:'Trebuchet MS',system-ui,sans-serif;color:#efe6d6;padding:3vh 3vw;box-sizing:border-box}
+  background:radial-gradient(ellipse at center,rgba(20,6,14,.8),rgba(0,0,0,.95));font-family:${SERIF};color:#efe6d6;padding:3vh 3vw;box-sizing:border-box}
 #inv.on{display:flex}
 #inv h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,3.6vh,26px);margin:0 0 .4vh}
 #inv .sub{opacity:.5;letter-spacing:.25em;font-size:11px;margin-bottom:2.2vh}
@@ -47,10 +48,10 @@ const CSS = `
 #inv .c .i{font-size:clamp(18px,4vh,30px);color:var(--c);text-shadow:0 0 12px var(--c)}
 #inv .c .x{position:absolute;right:4px;bottom:2px;font-size:11px;letter-spacing:.05em}
 #inv .sel{opacity:1;box-shadow:0 0 22px var(--c);outline:1px solid #fff8}
-#inv .info{width:min(1100px,94vw);min-height:7vh;margin-top:1.6vh;padding:10px 14px;border:1px solid #ffffff1a;background:#0008;font-size:clamp(11px,1.9vh,13px);line-height:1.5}
+#inv .info{width:min(1100px,94vw);min-height:7vh;margin-top:1.6vh;padding:10px 14px;border:1px solid #ffffff1a;background:#0008;font:500 clamp(13px,2.3vh,17px)/1.35 ${BOOK}}
 #inv .info b{letter-spacing:.15em;text-transform:uppercase}
 #inv .cvs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(1100px,94vw)}
-#inv .cv{border-left:2px solid #555;padding:5px 9px;background:#0d0a10aa;font-size:10px;line-height:1.45;color:#a89c8a}#inv .cv b{color:var(--k);letter-spacing:.12em;text-transform:uppercase;font-size:11px}#inv .cv i{font-style:normal;float:right;opacity:.8}#inv .cv.on{border-color:var(--k)}#inv .cv .got{color:#fff}
+#inv .cv{border-left:2px solid #555;padding:5px 9px;background:#0d0a10aa;font:500 13px/1.25 ${BOOK};color:#b8ab96}#inv .cv b{color:var(--k);letter-spacing:.12em;text-transform:uppercase;font-size:11px}#inv .cv i{font-style:normal;float:right;opacity:.8}#inv .cv.on{border-color:var(--k)}#inv .cv .got{color:#fff}
 #inv .none{opacity:.4;letter-spacing:.2em;font-size:11px;width:min(1100px,94vw)}
 #inv .hint{opacity:.45;font-size:11px;letter-spacing:.2em;margin-top:1.6vh}
 `;

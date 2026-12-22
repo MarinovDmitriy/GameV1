@@ -64,7 +64,7 @@ export function makeWeaponFx({ fx, vm, scene, camera, rig, hud, getPlayer }) {
         fx.emit(x, y, z, 0, 0.2, 0, 0.16, k < 1 ? 0xffe0e6 : 0xd01830, 0.2, { a: 0.6 });
         if (k >= 2) { scene.remove(r.mesh); pool.push(r.mesh); rings.splice(i, 1); }
       }
-      let budget = 24;   // flames on burning bodies: the nearest frames of the list win, never more than 24 sprites a frame
+      let budget = 8;    // flames on burning bodies: at most 8 new sprites a frame, the pool is shared with everything else
       for (const m of mobs.list) {
         if (budget <= 0) break;
         if (!m.active || m.state === 'dead' || m.hidden || !(m.burnT > 0)) continue;

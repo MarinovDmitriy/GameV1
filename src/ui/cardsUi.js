@@ -4,14 +4,16 @@
 import { RARITY } from '../data/balance.js';
 import { COVENANTS, COV_AT, familyOf, covCount } from '../progression/covenants.js';
 
+import { SERIF, BOOK } from './fonts.js';
+
 const CSS = `
 #cards{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
-  background:radial-gradient(ellipse at 50% 55%,rgba(40,8,20,.55),rgba(0,0,0,.94) 75%);font-family:'Trebuchet MS',system-ui,sans-serif;perspective:1200px}
+  background:radial-gradient(ellipse at 50% 55%,rgba(40,8,20,.55),rgba(0,0,0,.94) 75%);font-family:${BOOK};perspective:1200px}
 #cards.on{display:flex;animation:cdFade .25s ease-out}
 #cards::before{content:'';position:absolute;left:50%;top:55%;width:90vh;height:90vh;margin:-45vh 0 0 -45vh;border-radius:50%;pointer-events:none;opacity:.16;
   background:repeating-conic-gradient(from 0deg,#e8b75a 0 1deg,transparent 1deg 15deg);mask:radial-gradient(circle,transparent 52%,#000 53%,#000 55%,transparent 56%,transparent 66%,#000 67%,transparent 68%);
   -webkit-mask:radial-gradient(circle,transparent 52%,#000 53%,#000 55%,transparent 56%,transparent 66%,#000 67%,transparent 68%);animation:cdSpin 60s linear infinite}
-#cards h2{font:italic 400 clamp(22px,5.4vh,38px) Georgia,serif;letter-spacing:.32em;margin:0;color:#f1e3c4;text-shadow:0 0 24px #e8b75a55,0 2px 0 #000;animation:cdDrop .45s cubic-bezier(.2,1.4,.4,1)}
+#cards h2{font:600 clamp(20px,4.8vh,34px) ${SERIF};letter-spacing:.32em;margin:0;color:#f1e3c4;text-shadow:0 0 24px #e8b75a55,0 2px 0 #000;animation:cdDrop .45s cubic-bezier(.2,1.4,.4,1)}
 #cards .sub{color:#e8b75a;letter-spacing:.5em;font-size:clamp(10px,1.7vh,12px);margin:.8vh 0 4.2vh;display:flex;align-items:center;gap:14px;opacity:.8}
 #cards .sub::before,#cards .sub::after{content:'';width:9vw;height:1px;background:linear-gradient(90deg,transparent,#e8b75a)}
 #cards .sub::after{transform:scaleX(-1)}
@@ -29,6 +31,7 @@ const CSS = `
   clip-path:polygon(0 3%,3% 0,97% 0,100% 3%,100% 97%,97% 100%,3% 100%,0 97%)}
 #cards .card.sel{transform:translateY(-14px) scale(1.06);filter:none;z-index:2}
 #cards .card.sel::before{opacity:1;animation:cdPulse 1.2s ease-in-out infinite}
+#cards .card .rar,#cards .card .own,#cards .card .cov,#cards .rr,#cards .hint,#cards .sub{font-family:${SERIF}}
 #cards .card .rar{margin-top:18px;font-size:10px;letter-spacing:.45em;color:var(--c);display:flex;align-items:center;gap:6px}
 #cards .card .pips{display:flex;gap:4px;margin-top:6px}
 #cards .card .pips i{width:6px;height:6px;transform:rotate(45deg);background:var(--c);box-shadow:0 0 6px var(--c)}
@@ -38,8 +41,8 @@ const CSS = `
 #cards .card .med::after{content:'';position:absolute;inset:7px;border-radius:50%;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 #cards .card .ico{font-size:clamp(28px,6.4vh,46px);color:#fff;text-shadow:0 0 10px var(--c),0 0 26px var(--c)}
 #cards .card.sel .ico{animation:cdBob 1.6s ease-in-out infinite}
-#cards .card .name{font:700 clamp(13px,2.4vh,17px) Georgia,serif;letter-spacing:.1em;text-align:center;color:#fff;text-transform:uppercase;text-shadow:0 2px 0 #000}
-#cards .card .desc{font-size:clamp(11px,1.9vh,13px);line-height:1.5;text-align:center;color:#d4c9ba;margin-top:1.4vh}
+#cards .card .name{font:700 clamp(12px,2.2vh,16px) ${SERIF};letter-spacing:.1em;text-align:center;color:#fff;text-transform:uppercase;text-shadow:0 2px 0 #000}
+#cards .card .desc{font-size:clamp(13px,2.4vh,17px);line-height:1.28;text-align:center;color:#d4c9ba;margin-top:1.4vh}
 #cards .card .desc b{color:var(--c);font-weight:700}
 #cards .card .own{position:absolute;bottom:14px;font-size:10px;letter-spacing:.25em;color:var(--c);opacity:.8}
 #cards .card.gold .shine,#cards .card.cursed .shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#fff6 48%,transparent 60%);

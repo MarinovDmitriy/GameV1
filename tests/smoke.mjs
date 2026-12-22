@@ -55,7 +55,10 @@ s = await P(); check(maxY > 0.6 && s.g, `jump failed maxY=${maxY.toFixed(2)} gro
 const zd = s.z;
 // double tap L1; a slow software-rendered frame (>110 ms) can swallow a tap, so retry (the game itself polls every frame)
 for (let k = 0; k < 4; k++) {
-  await page.evaluate(() => window.__seq(4, [[0, true], [110, false], [200, true], [310, false]]));
+  await page.evaluate(async () => {   // frame-synced: every phase lasts until a rendered frame has polled it, a slow renderer cannot swallow a tap
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const v of [true, false, true, false]) { window.__btn(4, v); await frame(); }
+  });
   if ((await P()).ch === 0) break;
   await page.waitForTimeout(400);
 }
