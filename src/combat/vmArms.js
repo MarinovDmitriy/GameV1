@@ -1,63 +1,85 @@
-// First-person arms (fps-arms: long black leather sleeves, fingerless gloves) for the gun viewmodels.
-// One skinned mesh in the viewmodel scene (camera space). Every frame each arm is posed by an analytic
-// two-bone IK: the shoulder stays fixed beside the camera, the wrist goes to the weapon's grip socket
-// (so the hands ride every recoil kick, pump stroke, inspect flourish and swap animation of the gun),
-// the hand takes the socket's orientation and the fingers curl to the grip preset.
-// Sockets are authored per weapon in its model space (see GRIPS) and parented to the model root, so they
-// follow the root's scale and all animated parents. A weapon with no socket for a hand hides that arm.
+// First-person arms for the viewmodels: realistic hands in black fingerless gloves, long leather coat sleeves with
+// gold-piped cuffs (src/assets/weapons/arms.glb, built by tools/pipeline/py/fps_arms.py).
+// One skinned mesh in the viewmodel scene (camera space). Every frame each arm is posed by an analytic two-bone IK:
+// the shoulder stays fixed beside the camera, the wrist goes to the weapon's grip socket (so the hands ride every recoil
+// kick, pump stroke, inspect flourish and swing), the hand takes the socket's orientation, the forearm rolls with it.
+// Fingers = an authored grip pose (armPoses.js: trigger hand / fore-end hand / fist) + small per-weapon curls `k`.
+//
+// HOW TO ADD A WEAPON: author p/f/b/c for each hand in GRIPS (rough is fine), then
+//   NODE_PATH=$(npm root -g) node tools/arms-fingers.mjs <id> && node tools/arms-apply.mjs <id>
+// which seats the hand on the real surface and bakes p, f, b, k; look at it with tools/arms-check.mjs <id>.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetBuffer } from '../core/assets.js';
+import { POSES } from './armPoses.js';
 import armsGlb from '../assets/weapons/arms.glb';
 
-const SCALE = 1.45;                                   // the guns are drawn ~1.5x life size; the arms follow
-const SHOULDER = { R: new THREE.Vector3(0.2, -0.32, 0.06), L: new THREE.Vector3(-0.14, -0.34, 0.02) };
-const POLE = { R: new THREE.Vector3(0.9, -1.0, 0.25).normalize(), L: new THREE.Vector3(-0.9, -1.0, 0.25).normalize() };
-// finger curl presets (rad per joint 1..3) — pistol: index on the trigger, the rest wrapped round the grip
-export const CURL = {
-  pistol: { point: [0.35, 0.6, 0.35], middle: [1.2, 1.4, 0.6], ring: [1.25, 1.4, 0.6], pink: [1.3, 1.35, 0.6], thumb: [0.25, 0.35, 0.2], spread: 0.05 },
-  trigger:{ point: [0.6, 0.95, 0.5], middle: [1.2, 1.4, 0.6], ring: [1.25, 1.4, 0.6], pink: [1.3, 1.35, 0.6], thumb: [0.25, 0.35, 0.2], spread: 0.05 },
-  fore:   { point: [0.75, 0.85, 0.5], middle: [0.9, 0.95, 0.55], ring: [0.95, 0.95, 0.55], pink: [1.0, 0.95, 0.55], thumb: [0.45, 0.3, 0.2], spread: 0.08 },
-  cup:    { point: [0.75, 0.85, 0.5], middle: [0.9, 0.95, 0.55], ring: [0.95, 0.95, 0.55], pink: [1.0, 0.95, 0.55], thumb: [-0.6, -0.4, -0.2], spread: 0.08 },
-  wrap:   { point: [1.05, 1.15, 0.6], middle: [1.15, 1.2, 0.65], ring: [1.2, 1.2, 0.65], pink: [1.25, 1.15, 0.6], thumb: [0.55, 0.45, 0.3], spread: 0.06 },   // fingers round a fore-end
-  palm:   { point: [0.25, 0.3, 0.2], middle: [0.3, 0.35, 0.2], ring: [0.35, 0.35, 0.2], pink: [0.4, 0.35, 0.2], thumb: [0.2, 0.15, 0.1], spread: 0.12 },
-  fist:   { point: [1.3, 1.4, 0.8], middle: [1.35, 1.4, 0.8], ring: [1.35, 1.4, 0.8], pink: [1.35, 1.35, 0.8], thumb: [0.5, 0.6, 0.4], spread: 0 },
-};
-const FINGERS = ['thumb', 'point', 'middle', 'ring', 'pink'];
+export const ARM_SCALE = { gun: 1.12, melee: 1.0 };   // the guns are drawn ~1.5x life size; the arms follow
+// shoulders beside and below the eye; the elbow poles point down and slightly out, so forearms rise from the bottom corners
+const SHOULDER = { R: new THREE.Vector3(0.3, -0.42, 0.1), L: new THREE.Vector3(-0.26, -0.44, 0.06) };
+const POLE = { R: new THREE.Vector3(0.45, -1.0, 0.1).normalize(), L: new THREE.Vector3(-0.45, -1.0, 0.1).normalize() };
+export const FINGERS = ['thumb', 'point', 'middle', 'ring', 'pink'];
 
-// Per-weapon grip sockets, in the weapon model's own space (u forward = -Z, y up, origin = the shooting hand):
-// p = wrist position, f = finger direction (wrist -> knuckles, flat hand), b = back-of-hand normal, c = curl preset.
-// hands: which hand group (dual weapons) a socket belongs to.
+// Per-weapon grip sockets, in the weapon model's own space (forward = -Z, y up, origin near the shooting hand):
+// p = wrist position, f = finger direction (wrist -> knuckles, flat hand), b = back-of-hand normal,
+// c = base pose: 'pistol' (trigger hand), 'fore' (support hand under a fore-end), 'fist' (hilt, vertical foregrip),
+// k = extra curl per finger joint (rad, + = close; thumb: [sweep, bend, bend], thumbAbd = opposition) solved on the surface.
 export const GRIPS = {
-  sayo:      { R: { p: [0.053, -0.0336, 0.1248], f: [0, -0.5, -1], b: [1, 0, 0.1], c: 'pistol', k: { thumb: [0.66, 0.2, 0.06], point: [0.49, 1.7, 0.51], middle: [0.65, 1.75, 0], ring: [0.49, 1.7, 0], pink: [1.45, 1.6, 1.14], thumbAbd: 0.5 } } },
-  sayonara:  { dual: true, R: { p: [0.0676, 0.0089, 0.13], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [0.4, 0.15, 0.06], point: [1.35, 1.5, 0.03], middle: [1.05, 1.25, 0.15], ring: [1.17, 0.85, 0], pink: [1.07, 0.725, 0], thumbAbd: 0.5 } } },
-  shotgun:   { R: { p: [0.0266, 0.0416, 0.1052], f: [0, -0.5, -1], b: [1, 0, 0.1], c: 'trigger', k: { thumb: [0.9, 0.45, 0], point: [-0.01, 1.375, 1.2], middle: [0.55, 1.25, 0.9], ring: [-0.15, 1.05, 1.2], pink: [-0.19, 0.55, 0.75], thumbAbd: 0.25 } }, L: { p: [-0.0222, 0.0593, -0.1547], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [0.66, -0.3, 0.03], point: [1.5, 1, 0.45], middle: [1.5, 0.75, 0.18], ring: [1.45, 0.95, 0.21], pink: [1.5, 0.95, 0.21], thumbAbd: -0.75 } } },
-  smg:       { R: { p: [0.0371, -0.0188, 0.1054], f: [0, -0.5, -1], b: [1, 0, 0.1], c: 'trigger', k: { thumb: [0.04, 0.025, 0.6], point: [0.89, 1.125, 0.54], middle: [0.63, 1, 0.63], ring: [0.05, 0.8, 0.93], pink: [0.45, 1, 0.99], thumbAbd: -0.25 } }, L: { p: [-0.018, 0, -0.25], f: [0, -0.5, -1], b: [-1, 0, 0.1], c: 'pistol', k: { thumb: [-0.22, -0.175, 0.03], point: [0.45, 0, 0], middle: [0.35, 0.05, 0.03], ring: [0.45, 0.125, 0.3], pink: [-0.05, 0, 0.24], thumbAbd: -0.5 } } },
-  rifle:     { R: { p: [0.045, 0.0258, 0.0826], f: [0, -0.5, -1], b: [1, 0, 0.1], c: 'trigger', k: { thumb: [0.86, -0.3, 0], point: [0.95, 1.75, 1.2], middle: [1.27, 1.1, 0.63], ring: [0.99, 1.125, 0.48], pink: [1.35, 0.675, 0.09], thumbAbd: -0.25 } }, L: { p: [-0.0132, -0.0372, -0.1898], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [-0.12, 0.225, 0.6], point: [1.45, 0.675, 0.39], middle: [1.35, 0.575, 0.3], ring: [1.21, 0.5, 0.21], pink: [1.15, 0.45, 0.15], thumbAbd: -0.75 } } },
-  skullmg:   { R: { p: [0.0323, 0.0419, 0.06], f: [0, -0.5, -1], b: [1, 0, 0.1], c: 'pistol', k: { thumb: [-0.4, -0.175, 0], point: [-0.25, 0.125, 0.81], middle: [0.35, 0.875, 1.11], ring: [0.45, 0.875, 0.51], pink: [0.41, 1.375, 1.14], thumbAbd: -0.75 } }, L: { p: [-0.0651, -0.0505, -0.129], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [0.76, 0.05, 0], point: [1.35, 0.875, 0.36], middle: [1.15, 0.925, 0.54], ring: [1.09, 1.7, 0.36], pink: [0.13, 0.2, 0.18] } } },
-  flamer:    { R: { p: [0.0714, 0.001, 0.1186], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [0.46, 0, 0], point: [1.5, 1.15, 0.42], middle: [1.41, 0.925, 0.06], ring: [1.15, 0.825, 0.12], pink: [1.15, 0.75, 0], thumbAbd: 0.5 } }, L: { p: [-0.0464, -0.0681, -0.2193], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [0.64, -0.075, 0.03], point: [1.5, 0.75, 0.24], middle: [1.5, 0.525, 0.15], ring: [1.09, 0.575, 0.24], pink: [1.21, 0.475, 0.09], thumbAbd: -0.5 } } },
-  victoria:  { R: { p: [0.0476, -0.0117, 0.1618], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [-0.14, 0.125, 0.63], point: [0.49, 1.175, 0.69], middle: [0.29, 0.375, 0], ring: [0.55, 0.5, 0.3], pink: [0.41, 0.425, 0.09], thumbAbd: -0.5 } }, L: { p: [-0.0511, 0.0075, -0.1592], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [-0.06, -0.275, 0.3], point: [1.5, 0.75, 0.45], middle: [1.45, 0.575, 0.3], ring: [1.31, 0.5, 0.21], pink: [1.5, 1.3, 0.54], thumbAbd: -0.75 } } },
-  crossbow:  { R: { p: [0.0719, 0.0006, 0.1419], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [0.66, -0.3, 0], point: [1.25, 1.5, 0.45], middle: [1.03, 1.325, 0.09], ring: [0.93, 1.025, 0.21], pink: [0.75, 0.55, 0] } }, L: { p: [-0.0083, 0.0273, -0.1899], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [0.8, 0.7, 0.15], point: [0.01, 0, 0], middle: [0.01, 0, 0], ring: [0.01, 0, 0], pink: [0.01, 0, 0], thumbAbd: -0.75 } } },
-  censer:    { R: { p: [0.0719, 0.0006, 0.1419], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [0.46, 0.075, 0], point: [1.25, 1.625, 0.24], middle: [0.99, 1.325, 0.15], ring: [0.81, 1.125, 0.21], pink: [0.55, 0.55, 0], thumbAbd: 0.25 } }, L: { p: [-0.0095, 0.0462, -0.1599], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [-0.1, 0.9, 0.57], point: [1.5, 1, 0.6], middle: [1.5, 0.775, 0.39], ring: [1.5, 0.65, 0.21], pink: [1.49, 0.625, 0.24] } } },
-  runecannon:{ R: { p: [0.0508, -0.0316, 0.1209], f: [0, -0.55, -1], b: [1, 0, 0.1], c: 'pistol', k: { thumb: [0.76, 0.025, 0.12], point: [-0.25, 0, 0.15], middle: [-0.21, 0.025, 0.72], ring: [-0.15, 0.125, 0.24], pink: [1.15, 0, 0] } }, L: { p: [-0.035, -0.096, 0.0842], f: [0.75, 0.45, -0.5], b: [-0.6, -0.75, 0.1], c: 'cup', k: { thumb: [0.06, -0.3, 0], point: [1.13, 1.125, 0.45], middle: [1.15, 1.125, 0.12], ring: [0.95, 1.65, 0.96], pink: [1.5, 1.55, 0.84] } } },
-  // blades (melee/models.js space: grip at the origin, blade +Y, edge -Z): hammer grip, knuckles toward the edge.
-  // Two-handers (maul, reaper, Nocturne) stay arm-less: their overhead arcs would fill the screen with sleeve.
-  katana:    { melee: true, R: { p: [0.02, -0.05, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist', k: { thumb: [0.76, 0.625, 0.09], point: [1.29, 1.55, 1.14], middle: [0.65, 1.625, 0.81], ring: [0.09, 1.55, 1.14], pink: [-0.05, 1.45, 1.2], thumbAbd: 0.25 } } },
-  waveblade: { melee: true, R: { p: [0.048, -0.04, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist', k: { thumb: [0.82, 0, 0], point: [0.79, 0.875, 0.9], middle: [0.59, 0.7, 1.02], ring: [0.01, 0.475, 0.78], pink: [0.71, 0.25, 0.3] } } },
-  daggers:   { melee: true, dual: true, R: { p: [0.0484, -0.005, 0.115], f: [0, 0, -1], b: [1, 0, 0], c: 'fist', k: { thumb: [0.64, 0.175, 0], point: [0.93, 1.75, 1.2], middle: [1.01, 1.625, 0], ring: [0.85, 1.375, 0], pink: [0.65, 1.25, 0], thumbAbd: 0.75 } } },
-  twinkatana:{ melee: true, dual: true, R: { p: [0.044, -0.04, 0.12], f: [0, 0, -1], b: [1, 0, 0], c: 'fist', k: { thumb: [0.8, 0.075, 0.09], point: [0.83, 1.075, 0.87], middle: [0.41, 0.975, 0.84], ring: [-0.05, 0.55, 1.05], pink: [-0.11, 0.5, 0.81] } } },
-  organ:     { R: { p: [0.0747, 0.001, 0.1404], f: [-0.05, -0.62, -0.78], b: [1, 0.05, -0.05], c: 'trigger', k: { thumb: [0.5, 0.025, 0], point: [1.25, 1.625, 0.06], middle: [1.03, 1.325, 0.09], ring: [0.89, 1.075, 0.21], pink: [0.55, 0.75, 0], thumbAbd: 0.25 } }, L: { p: [-0.0238, 0.0329, -0.1596], f: [0.55, -0.6, -0.45], b: [-0.75, -0.6, 0.05], c: 'wrap', k: { thumb: [0.9, 0.25, 0.51], point: [1.5, 0.875, 0.54], middle: [1.49, 0.875, 0.63], ring: [1.39, 0.675, 0.48], pink: [1.45, 0.575, 0.36], thumbAbd: -0.75 } } },
+  sayo:      { R: { p: [0.0244, -0.0564, 0.1157], f: [0.071, -0.079, -0.994], b: [0.995, 0.079, 0.065], c: 'pistol', k: { thumb: [-0.05, 0, 0], point: [0.21, 0.185, 0.005], middle: [0, 0, 0], ring: [0.09, 0, 0], pink: [0.24, 0.15, 0], thumbAbd: -0.03 } } },
+  sayonara:  { dual: true, R: { p: [0.0474, -0.0411, 0.1659], f: [-0.011, -0.007, -1], b: [0.979, 0.204, -0.012], c: 'pistol', k: { thumb: [0.6, 0.04, 0.025], point: [0.33, -0.03, 0], middle: [-0.135, -0.585, -0.12], ring: [-0.12, -0.52, -0.19], pink: [-0.15, -0.4, -0.145], thumbAbd: -0.32 } } },
+  shotgun:   { R: { p: [0.0268, -0.0183, 0.1174], f: [0.061, -0.012, -0.998], b: [0.979, 0.196, 0.057], c: 'pistol', k: { thumb: [-0.14, -0.06, 0], point: [0.045, 0, 0], middle: [-0.165, 0, 0], ring: [-0.24, 0.09, 0], pink: [0, 0.03, 0], thumbAbd: 0.17 } }, L: { p: [-0.0576, 0.0151, -0.0725], f: [0.6, 0.014, -0.8], b: [-0.454, -0.817, -0.355], c: 'fore', k: { thumb: [-0.12, 0.03, 0], point: [-0.285, -0.2, -0.14], middle: [-0.27, -0.23, -0.11], ring: [0.15, -0.14, -0.155], pink: [0.6, 0.185, -0.04], thumbAbd: 0.35 } } },
+  smg:       { R: { p: [0.0404, -0.0705, 0.1199], f: [0.022, 0.093, -0.995], b: [0.977, 0.211, 0.042], c: 'pistol', k: { thumb: [0.47, 0.16, -0.035], point: [0.195, -0.005, -0.005], middle: [-0.345, -0.26, -0.005], ring: [-0.075, -0.2, -0.26], pink: [0.03, -0.4, -0.115], thumbAbd: -0.275 } }, L: { p: [-0.0506, -0.0468, -0.181], f: [0.051, -0.001, -0.999], b: [-0.99, 0.134, -0.051], c: 'fist', k: { thumb: [0.17, 0.37, 0.01], point: [-0.45, -0.28, -0.07], middle: [-0.18, -0.4, -0.175], ring: [-0.12, -0.4, -0.16], pink: [-0.27, -0.28, -0.16], thumbAbd: -0.23 } } },
+  rifle:     { R: { p: [0.0541, 0.0117, 0.1066], f: [-0.173, -0.119, -0.978], b: [0.975, 0.118, -0.187], c: 'pistol', k: { thumb: [0.26, 0.22, 0.19], point: [-0.18, -0.025, -0.01], middle: [-0.6, -0.355, 0.005], ring: [-0.3, -0.09, 0], pink: [-0.45, -0.26, -0.05], thumbAbd: -0.23 } }, L: { p: [-0.0506, -0.0524, -0.074], f: [0.657, 0.047, -0.753], b: [-0.235, -0.936, -0.264], c: 'fore', k: { thumb: [-0.2, 0, 0], point: [-0.24, -0.25, -0.28], middle: [-0.45, -0.4, -0.16], ring: [-0.06, -0.17, -0.05], pink: [0.09, -0.215, -0.02], thumbAbd: 0.305 } } },
+  skullmg:   { R: { p: [0.0487, -0.0237, 0.1367], f: [-0.182, -0.18, -0.967], b: [0.983, -0.031, -0.179], c: 'pistol', k: { thumb: [-0.35, 0, 0], point: [0.015, 0.12, 0], middle: [-0.195, 0, 0], ring: [0, -0.05, -0.02], pink: [0.12, 0.09, 0], thumbAbd: 0.275 } }, L: { p: [-0.0706, -0.0088, -0.1617], f: [0.476, -0.141, -0.868], b: [-0.507, -0.851, -0.14], c: 'fore', k: { thumb: [0.35, 0, 0], point: [0.48, 0.185, 0.02], middle: [0.54, 0.26, 0.08], ring: [0.36, 0.6, 0.15], pink: [0.585, 0.655, 0.045], thumbAbd: 0.56 } } },
+  flamer:    { R: { p: [0.0362, -0.0373, 0.177], f: [0.082, 0.07, -0.994], b: [0.965, 0.243, 0.096], c: 'pistol', k: { thumb: [-0.23, -0.23, -0.11], point: [0.12, 0.05, 0.05], middle: [-0.3, -0.4, -0.16], ring: [-0.285, -0.4, -0.04], pink: [-0.06, -0.54, -0.33], thumbAbd: 0.35 } }, L: { p: [-0.063, -0.1063, -0.0731], f: [0.74, 0.098, -0.666], b: [-0.152, -0.94, -0.306], c: 'fore', k: { thumb: [0.15, 0.045, 0], point: [-0.165, -0.385, -0.1], middle: [-0.33, -0.4, -0.145], ring: [0, -0.4, -0.28], pink: [0, -0.28, -0.205], thumbAbd: 0.075 } } },
+  victoria:  { R: { p: [0.0374, -0.0446, 0.1766], f: [0.071, 0.028, -0.997], b: [0.969, 0.234, 0.076], c: 'pistol', k: { thumb: [-0.245, -0.215, -0.17], point: [0.09, 0.095, 0.005], middle: [-0.18, -0.43, -0.22], ring: [-0.18, -0.4, -0.28], pink: [-0.135, -0.4, -0.22], thumbAbd: 0.35 } }, L: { p: [-0.0628, 0.0018, -0.1224], f: [0.673, 0.038, -0.738], b: [-0.228, -0.94, -0.256], c: 'fore', k: { thumb: [0.06, -0.23, -0.005], point: [-0.27, -0.23, -0.125], middle: [-0.39, -0.32, -0.035], ring: [0.15, -0.4, -0.28], pink: [0.27, -0.4, -0.28], thumbAbd: 0.26 } } },
+  crossbow:  { R: { p: [0.0428, -0.0325, 0.1729], f: [0.025, 0.064, -0.998], b: [0.969, 0.244, 0.04], c: 'pistol', k: { thumb: [-0.23, -0.32, -0.005], point: [0.33, 0.105, 0], middle: [-0.06, -0.415, -0.25], ring: [-0.15, -0.4, -0.28], pink: [0.09, -0.54, -0.375], thumbAbd: 0.35 } }, L: { p: [-0.0695, 0.0039, -0.0682], f: [0.697, 0.024, -0.716], b: [-0.293, -0.902, -0.316], c: 'fore', k: { thumb: [0.26, 0.105, 0], point: [-0.165, -0.09, 0], middle: [-0.15, -0.2, -0.005], ring: [0.15, -0.185, -0.005], pink: [0.15, -0.08, -0.14], thumbAbd: 0.105 } } },
+  censer:    { R: { p: [0.0395, -0.0329, 0.1769], f: [0.047, -0.003, -0.999], b: [0.976, 0.213, 0.045], c: 'pistol', k: { thumb: [-0.23, -0.23, -0.275], point: [0.285, -0.005, -0.02], middle: [-0.165, -0.4, -0.28], ring: [-0.3, -0.37, -0.085], pink: [-0.135, -0.465, -0.27], thumbAbd: 0.35 } }, L: { p: [-0.0689, 0.0008, -0.1123], f: [0.645, 0.155, -0.748], b: [-0.223, -0.899, -0.378], c: 'fore', k: { thumb: [0.35, 0, 0], point: [-0.33, 0, 0], middle: [-0.105, 0, 0], ring: [0.135, 0, 0], pink: [0.21, 0.015, 0], thumbAbd: 0.365 } } },
+  runecannon:{ R: { p: [0.0498, -0.0211, 0.0971], f: [-0.125, -0.104, -0.987], b: [0.974, 0.179, -0.142], c: 'pistol', k: { thumb: [0.56, 0.1, -0.05], point: [0.15, -0.16, -0.115], middle: [-0.3, -0.4, -0.145], ring: [-0.3, -0.4, -0.25], pink: [-0.15, -0.6, -0.27], thumbAbd: -0.29 } }, L: { p: [-0.048, -0.0227, -0.17], f: [0.704, 0.072, -0.707], b: [-0.246, -0.909, -0.337], c: 'fore', k: { thumb: [0.06, 0, 0], point: [-0.18, -0.14, -0.035], middle: [-0.3, -0.2, -0.125], ring: [0, -0.2, -0.05], pink: [0.15, -0.2, -0.05], thumbAbd: 0.03 } } },
+  // blades (melee/models.js space: grip at the origin, blade +Y, edge -Z)
+  katana:    { melee: true, R: { p: [0.0358, 0.0314, 0.1155], f: [0.004, 0.038, -0.999], b: [0.999, 0.034, 0.005], c: 'fist', k: { thumb: [0.11, 0.16, 0.01], point: [0.135, 0, 0], middle: [0.06, 0, 0], ring: [0.03, 0, 0], pink: [0.09, 0.015, 0], thumbAbd: 0 } } },
+  waveblade: { melee: true, R: { p: [0.0483, -0.0001, 0.1093], f: [-0.053, 0.083, -0.995], b: [0.996, 0.078, -0.047], c: 'fist', k: { thumb: [-0.245, -0.35, -0.08], point: [0.075, -0.08, -0.02], middle: [0.135, -0.2, -0.02], ring: [0.15, -0.14, -0.005], pink: [0.255, -0.2, -0.08], thumbAbd: 0.26 } } },
+  daggers:   { melee: true, dual: true, R: { p: [0.0458, 0.0138, 0.1242], f: [-0.088, 0.011, -0.996], b: [0.996, 0.005, -0.088], c: 'fist', k: { thumb: [-0.35, -0.275, -0.005], point: [0.045, 0, 0], middle: [0.105, -0.155, -0.02], ring: [0.15, -0.2, -0.005], pink: [0.12, -0.08, -0.065], thumbAbd: 0.35 } } },
+  twinkatana:{ melee: true, dual: true, R: { p: [0.039, -0.013, 0.1294], f: [0.003, 0.06, -0.998], b: [0.997, 0.075, 0.008], c: 'fist', k: { thumb: [0.23, 0.4, 0.055], point: [-0.18, 0.075, 0.09], middle: [-0.12, 0, 0], ring: [-0.285, 0.075, 0], pink: [-0.225, -0.015, -0.045], thumbAbd: 0.06 } } },
+  organ:     { R: { p: [0.0416, -0.0432, 0.1758], f: [0.043, 0.053, -0.998], b: [0.975, 0.217, 0.053], c: 'pistol', k: { thumb: [0.335, 0.28, 0.055], point: [0.135, 0, 0], middle: [-0.105, -0.4, -0.37], ring: [-0.255, -0.325, -0.145], pink: [-0.15, -0.4, -0.175], thumbAbd: -0.29 } }, L: { p: [-0.0722, -0.0272, -0.039], f: [0.668, 0.078, -0.74], b: [-0.189, -0.944, -0.27], c: 'fore', k: { thumb: [0.06, -0.045, 0], point: [-0.45, -0.4, -0.1], middle: [-0.6, -0.57, 0.015], ring: [-0.3, -0.4, -0.13], pink: [-0.135, -0.295, -0.145], thumbAbd: 0.29 } } },
+  maul:      { melee: true, R: { p: [0.0438, 0.0662, 0.1281], f: [-0.03, 0, -1], b: [0.997, 0.069, -0.03], c: 'fist', k: { thumb: [0.32, 0.37, -0.005], point: [-0.105, 0.03, 0], middle: [-0.195, 0, 0], ring: [-0.33, 0, 0.06], pink: [-0.27, -0.08, -0.08], thumbAbd: 0.09 } }, L: { p: [-0.0345, -0.1615, 0.1142], f: [-0.013, 0.005, -1], b: [-0.998, 0.059, 0.013], c: 'fist', k: { thumb: [-0.32, 0, 0], point: [0.18, 0.08, 0.005], middle: [0.12, 0, 0], ring: [0.075, 0, 0], pink: [0.03, 0, 0], thumbAbd: -0.045 } } },
+  nocturne:  { melee: true, R: { p: [0.0343, 0.0778, 0.0879], f: [-0.017, 0.105, -0.994], b: [0.999, 0.05, -0.011], c: 'fist', k: { thumb: [-0.26, 0, 0], point: [-0.06, 0, 0], middle: [-0.12, -0.015, 0], ring: [-0.12, 0, 0], pink: [-0.03, -0.08, -0.035], thumbAbd: -0.35 } }, L: { p: [-0.028, -0.0176, 0.09], f: [-0.034, 0.085, -0.996], b: [-0.993, 0.113, 0.043], c: 'fist', k: { thumb: [0.185, 0.385, 0.01], point: [-0.03, 0.03, 0.06], middle: [-0.045, 0, 0], ring: [-0.12, 0, 0], pink: [0, -0.08, -0.005], thumbAbd: -0.26 } } },
+  // v0.16 arsenal
+  rail:      { R: { p: [0.039, -0.0351, 0.1765], f: [0.063, 0.066, -0.996], b: [0.977, 0.199, 0.075], c: 'pistol', k: { thumb: [-0.165, -0.305, -0.005], point: [0.15, 0.2, 0.125], middle: [-0.24, -0.34, -0.22], ring: [-0.165, -0.34, -0.07], pink: [0.03, -0.4, -0.28], thumbAbd: 0.35 } }, L: { p: [-0.0595, -0.029, -0.1283], f: [0.579, 0.053, -0.814], b: [-0.364, -0.876, -0.316], c: 'fore', k: { thumb: [0, 0, 0], point: [-0.345, 0, 0], middle: [-0.285, 0, 0], ring: [0.15, -0.065, -0.005], pink: [0.3, 0, -0.015], thumbAbd: 0.35 } } },
+  beam:      { R: { p: [0.0346, -0.0219, 0.173], f: [0.095, 0.017, -0.995], b: [0.974, 0.207, 0.097], c: 'pistol', k: { thumb: [0.2, 0.4, 0.055], point: [0.315, 0.17, 0.005], middle: [-0.15, -0.4, -0.115], ring: [-0.135, -0.4, -0.04], pink: [0.03, -0.48, -0.27], thumbAbd: -0.29 } }, L: { p: [-0.0589, -0.0016, -0.1241], f: [0.601, 0.062, -0.797], b: [-0.32, -0.895, -0.311], c: 'fore', k: { thumb: [0, 0, 0], point: [-0.3, -0.02, -0.005], middle: [-0.3, 0, 0], ring: [0.075, 0, 0], pink: [0.3, -0.08, -0.11], thumbAbd: 0.455 } } },
+  harpoon:   { R: { p: [0.0446, -0.0296, 0.1745], f: [0.02, 0.02, -1], b: [0.99, 0.137, 0.023], c: 'pistol', k: { thumb: [0.335, 0.28, -0.005], point: [0.3, 0, 0], middle: [-0.33, -0.4, -0.295], ring: [-0.3, -0.385, -0.085], pink: [0, -0.585, -0.315], thumbAbd: -0.215 } }, L: { p: [-0.0668, -0.0323, -0.1453], f: [0.644, 0.096, -0.759], b: [-0.265, -0.903, -0.339], c: 'fore', k: { thumb: [-0.045, 0.03, 0], point: [-0.54, -0.23, -0.005], middle: [-0.54, -0.4, 0.005], ring: [-0.18, -0.2, -0.095], pink: [0, -0.08, -0.095], thumbAbd: 0.425 } } },
 };
 
 let TPL = null;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+// hinge axes in the right hand's bind-aligned bone frames (fingers -X, back +Y, thumb +Z)
+const HINGE = new THREE.Vector3(0, 0, 1), THUMB = [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0.4, -0.88, -0.2).normalize(), new THREE.Vector3(0.45, -0.85, -0.25).normalize()];
+const OPPOSE = new THREE.Vector3(0.5, 0, 0.77).normalize();
 
-function basis(f, b, out) {   // orthonormal frame from a finger direction and a back-of-hand normal
+const _dq = new THREE.Quaternion();
+/** Local joint quaternions of one hand: base pose c + curls k → { finger: [q1, q2, q3] }, mirrored for the left. */
+export function fingerQuats(c, k, side, out = {}, only = null) {
+  const base = POSES[c] ?? POSES.pistol, dq = _dq;
+  for (const fn of only ? [only] : FINGERS) {
+    const a = k?.[fn] ?? [0, 0, 0]; out[fn] ??= [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+    for (let j = 0; j < 3; j++) {
+      const q = out[fn][j].fromArray(base[fn][j]).multiply(dq.setFromAxisAngle(fn === 'thumb' ? THUMB[j] : HINGE, a[j] ?? 0));
+      if (j === 0 && fn === 'thumb' && k?.thumbAbd) q.multiply(dq.setFromAxisAngle(OPPOSE, k.thumbAbd));
+      if (side === 'L') { q.y = -q.y; q.z = -q.z; }
+    }
+  }
+  return out;
+}
+
+export function basis(f, b, out) {   // orthonormal frame from a finger direction and a back-of-hand normal
   const x = _v.copy(f).normalize(), y = _w.copy(b);
   y.addScaledVector(x, -y.dot(x)).normalize();
   const z = new THREE.Vector3().crossVectors(x, y);
   return out.makeBasis(x, y, z);
 }
+// wrist bone orientation of a socket frame: the bone's own hand axes are fingers = -X (right) / +X (left), back = +Y
+const HAND_OFF = { R: new THREE.Quaternion().setFromRotationMatrix(basis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Matrix4())).invert(),
+  L: new THREE.Quaternion().setFromRotationMatrix(basis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Matrix4())).invert() };
 
 /** Start parsing the arms GLB (inlined asset); `onReady` fires once. */
 export function loadArms(onReady) {
@@ -69,50 +91,30 @@ export function loadArms(onReady) {
 
 /** Arms rig instance for the viewmodel scene. `attach(cur, id)` binds sockets of a viewmodel; `update()` poses. */
 export function makeArms(scene, env) {
-  let rig = null, mesh = null, bones = null, rest = null, sockets = { R: null, L: null };
-  const root = new THREE.Group(); root.rotation.y = Math.PI; root.scale.setScalar(SCALE); scene.add(root);
+  let rig = null, bones = null, rest = null, sockets = { R: null, L: null };
+  const meshes = [], squeeze = { R: 0, L: 0 };
+  const root = new THREE.Group(); root.rotation.y = Math.PI; root.scale.setScalar(ARM_SCALE.gun); scene.add(root);
   root.visible = false;
 
   function build() {
     if (rig || !TPL) return;
     rig = TPL.scene; root.add(rig);
+    const LOOK = {
+      skin: { roughness: 1, sheen: 0.35, sheenColor: new THREE.Color(0x7a3a30), sheenRoughness: 0.5, envMapIntensity: 0.55 },
+      glove: { roughness: 0.8, clearcoat: 0.25, clearcoatRoughness: 0.45, envMapIntensity: 0.9 },
+      sleeve: { roughness: 1.0, clearcoat: 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.9 },
+      gold: { roughness: 0.3, metalness: 1, envMapIntensity: 2.6 },
+    };
     rig.traverse((o) => {
-      if (o.isSkinnedMesh) {
-        mesh = o; o.frustumCulled = false;
-        const m = o.material;
-        // black leather sleeve, fingerless gloves; the texture keeps the stitching and bare finger tips
-        o.material = new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, color: 0xd8d0d0, roughness: 0.5, metalness: 0,
-          sheen: 0.4, sheenColor: new THREE.Color(0x6a5a60), sheenRoughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.35, envMap: env, envMapIntensity: 0.7, side: THREE.DoubleSide });
-        if (o.material.map) o.material.map.anisotropy = 4;
-      }
+      if (!o.isSkinnedMesh) return;
+      meshes.push(o); o.frustumCulled = false;
+      const m = o.material, L = LOOK[m.name] ?? {};
+      o.material = new THREE.MeshPhysicalMaterial({ name: m.name, map: m.map, normalMap: m.normalMap, color: m.color, metalness: 0, roughnessMap: m.roughnessMap, envMap: env, ...L });
+      for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = 4;
     });
     bones = {};
-    mesh.skeleton.bones.forEach((b) => { bones[b.name] = b; });
-    rest = new Map(mesh.skeleton.bones.map((b) => [b, { q: b.quaternion.clone(), p: b.position.clone() }]));
-    // shoulders: arm bones are skeleton roots → place them where the camera's shoulders are
-    root.updateMatrixWorld(true);
-    // knuckle axis / finger frame of each hand in rest pose (world), and each finger joint's hinge axis (bone-local)
-    rig.updateMatrixWorld(true);
-    const P = (n) => bones[n].getWorldPosition(new THREE.Vector3());
-    for (const s of ['R', 'L']) {
-      const wr = P(`${s}_wrist`), f = P(`${s}_middle1`).sub(wr).normalize(), k = P(`${s}_point1`).sub(P(`${s}_pink1`)).normalize();
-      const back = new THREE.Vector3().crossVectors(f, k).multiplyScalar(s === 'R' ? 1 : -1);
-      const H0 = basis(f, back, new THREE.Matrix4());
-      const q0 = bones[`${s}_wrist`].getWorldQuaternion(new THREE.Quaternion());
-      // wristOff: maps a socket frame onto the wrist bone rotation
-      rest[s] = { off: new THREE.Quaternion().setFromRotationMatrix(H0).invert().multiply(q0) };
-      // hinge axes: fingers curl toward the palm (= -back) around the knuckle axis; the thumb around its own bend axis
-      const palm = back.clone().negate();
-      for (const fn of FINGERS) for (let j = 1; j <= 3; j++) {
-        const b = bones[`${s}_${fn}${j}`];
-        const bq = b.getWorldQuaternion(new THREE.Quaternion()).invert();
-        const d = P(`${s}_${fn}${j + 1}`).sub(P(`${s}_${fn}${j}`)).normalize();
-        const ax = new THREE.Vector3().crossVectors(d, palm).normalize();   // +angle bends d toward the palm
-        if (fn === 'thumb') ax.copy(new THREE.Vector3().crossVectors(d, f).normalize().multiplyScalar(s === 'R' ? 1 : -1));
-        rest.get(b).ax = ax.applyQuaternion(bq).normalize();
-        rest.get(b).sp = new THREE.Vector3().copy(palm).applyQuaternion(bq).normalize();   // spread axis
-      }
-    }
+    meshes[0].skeleton.bones.forEach((b) => { bones[b.name] = b; });
+    rest = new Map(meshes[0].skeleton.bones.map((b) => [b, { q: b.quaternion.clone(), p: b.position.clone() }]));
   }
 
   function setWorldQ(b, qw) {
@@ -121,68 +123,61 @@ export function makeArms(scene, env) {
     b.updateMatrixWorld(true);
   }
   const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Vector3();
-  const dir = new THREE.Vector3(), pv = new THREE.Vector3(), u0 = new THREE.Vector3(), v0 = new THREE.Vector3(), tq = new THREE.Quaternion();
-  const sockM = new THREE.Matrix4(), sockQ = new THREE.Quaternion(), ss = new THREE.Vector3();
+  const dir = new THREE.Vector3(), pv = new THREE.Vector3(), tq = new THREE.Quaternion(), qW = new THREE.Quaternion();
+  const sockM = new THREE.Matrix4(), sockQ = new THREE.Quaternion(), ss = new THREE.Vector3(), ax = new THREE.Vector3();
   const sh = new THREE.Vector3(), rootInv = new THREE.Matrix4();
+  const aim = (b, from, to, goal) => { tq.setFromUnitVectors(_v.subVectors(to, from).normalize(), _w.subVectors(goal, from).normalize()); b.getWorldQuaternion(_q); setWorldQ(b, _q.premultiply(tq)); };
+  const twistOf = (q, axis) => { const d = q.x * axis.x + q.y * axis.y + q.z * axis.z; let a = 2 * Math.atan2(d, q.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return a; };
 
   function solve(s, sock) {
     const A = bones[`${s}_arm`], B = bones[`${s}_elbow`], C = bones[`${s}_wrist`];
-    // shoulder in rig space
     rootInv.copy(A.parent.matrixWorld).invert();
-    A.position.copy(sh.copy(SHOULDER[s])).applyMatrix4(rootInv);
+    A.position.copy(sh.copy(sock.userData.sh ?? SHOULDER[s])).applyMatrix4(rootInv);
     A.quaternion.copy(rest.get(A).q); B.quaternion.copy(rest.get(B).q); C.quaternion.copy(rest.get(C).q);
     A.updateMatrixWorld(true);
     A.getWorldPosition(pA); B.getWorldPosition(pB); C.getWorldPosition(pC);
     const l1 = pA.distanceTo(pB), l2 = pB.distanceTo(pC);
     sock.updateWorldMatrix(true, false);
     sock.matrixWorld.decompose(T, sockQ, ss);
+    qW.copy(sockQ).multiply(HAND_OFF[s]);
+    // out of reach: the shoulder follows (the hand must never leave the weapon)
     dir.subVectors(T, pA); let d = dir.length(); dir.divideScalar(d || 1);
-    d = Math.min(Math.max(d, Math.abs(l1 - l2) + 1e-3), (l1 + l2) * 0.9995);
+    const reach = (l1 + l2) * 0.985;
+    if (d > reach) { pA.addScaledVector(dir, d - reach); A.position.copy(_v.copy(pA).applyMatrix4(rootInv)); A.updateMatrixWorld(true); d = reach; }
+    d = Math.max(d, Math.abs(l1 - l2) + 0.02);
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     pv.copy(POLE[s]).addScaledVector(dir, -POLE[s].dot(dir)).normalize();
     E.copy(pA).addScaledVector(dir, a).addScaledVector(pv, h);
-    T.copy(pA).addScaledVector(dir, d);
-    // upper arm: frame (shoulder->wrist axis, elbow offset) from rest onto the target, then swing the elbow onto E
-    u0.subVectors(pC, pA).normalize(); v0.subVectors(pB, pA); v0.addScaledVector(u0, -v0.dot(u0));
-    if (v0.lengthSq() < 1e-10) v0.copy(POLE[s]).addScaledVector(u0, -POLE[s].dot(u0));
-    v0.normalize();
-    _m.makeBasis(u0, v0, new THREE.Vector3().crossVectors(u0, v0));
-    _m2.makeBasis(dir, pv, new THREE.Vector3().crossVectors(dir, pv));
-    tq.setFromRotationMatrix(_m2.multiply(_m.transpose()));
-    A.getWorldQuaternion(_q); setWorldQ(A, _q.premultiply(tq));
-    B.getWorldPosition(pB);
-    tq.setFromUnitVectors(_v.subVectors(pB, pA).normalize(), _w.subVectors(E, pA).normalize());
-    A.getWorldQuaternion(_q); setWorldQ(A, _q.premultiply(tq));
-    // forearm onto the wrist target
-    B.getWorldPosition(pB); C.getWorldPosition(pC);
-    tq.setFromUnitVectors(_v.subVectors(pC, pB).normalize(), _w.subVectors(T, pB).normalize());
-    B.getWorldQuaternion(_q); setWorldQ(B, _q.premultiply(tq));
-    // hand: socket frame (sockets are built so their local X = fingers, Y = back of the hand)
-    setWorldQ(C, _q.copy(sockQ).multiply(rest[s].off));
+    B.getWorldPosition(pB); aim(A, pA, pB, E);
+    B.getWorldPosition(pB); C.getWorldPosition(pC); aim(B, pB, pC, T);
+    // the forearm rolls with the hand (radius over ulna); the upper arm takes the same roll,
+    // so the sleeve never wrings at the elbow
+    B.getWorldQuaternion(_q); tq.copy(_q).invert().multiply(qW); ax.copy(C.position).normalize();
+    const tw = twistOf(tq, ax);
+    A.quaternion.multiply(tq.setFromAxisAngle(_v.copy(B.position).normalize(), tw)); A.updateMatrixWorld(true);
+    B.quaternion.copy(rest.get(B).q); B.updateMatrixWorld(true); C.getWorldPosition(pC); B.getWorldPosition(pB); aim(B, pB, pC, T);
+    B.getWorldQuaternion(_q); tq.copy(_q).invert().multiply(qW);
+    B.quaternion.multiply(tq.setFromAxisAngle(ax, twistOf(tq, ax))); B.updateMatrixWorld(true);
+    setWorldQ(C, _q.copy(qW));
     // fingers
-    const cp = sock.userData.k ?? CURL[sock.userData.c] ?? CURL.pistol;   // k: per-weapon angles solved against the gun surface (tools/arms-fingers.mjs)
-    for (const fn of FINGERS) {
-      const ang = cp[fn], spr = fn === 'point' ? -cp.spread : fn === 'ring' ? cp.spread * 0.6 : fn === 'pink' ? cp.spread * 1.3 : 0;
-      for (let j = 1; j <= 3; j++) {
-        const b = bones[`${s}_${fn}${j}`], r = rest.get(b);
-        b.quaternion.copy(r.q).multiply(_q.setFromAxisAngle(r.ax, ang[j - 1]));
-        if (j === 1 && spr) b.quaternion.multiply(_q.setFromAxisAngle(r.sp, spr * (s === 'R' ? 1 : -1)));
-        if (j === 1 && fn === 'thumb' && cp.thumbAbd) b.quaternion.multiply(_q.setFromAxisAngle(r.sp, cp.thumbAbd * (s === 'R' ? 1 : -1)));
-      }
+    const fq = sock.userData.fq, sq = squeeze[s];
+    for (const fn of FINGERS) for (let j = 0; j < 3; j++) {
+      const b = bones[`${s}_${fn}${j + 1}`]; b.quaternion.copy(fq[fn][j]);
+      if (sq && fn === 'point' && j > 0) b.quaternion.multiply(_q.setFromAxisAngle(HINGE, (s === 'R' ? 1 : -1) * sq * 0.22));
     }
+    C.updateMatrixWorld(true);
   }
 
-  function makeSocket(parent, g) {
+  function makeSocket(parent, g, side) {
     const o = new THREE.Object3D();
     o.position.fromArray(g.p);
-    const f = new THREE.Vector3().fromArray(g.f), b = new THREE.Vector3().fromArray(g.b);
-    o.quaternion.setFromRotationMatrix(basis(f, b, sockM));
-    o.userData.c = g.c; o.userData.k = g.k ? { spread: 0, ...g.k } : null;
+    o.quaternion.setFromRotationMatrix(basis(new THREE.Vector3().fromArray(g.f), new THREE.Vector3().fromArray(g.b), sockM));
+    o.userData = { c: g.c, k: g.k, fq: fingerQuats(g.c, g.k, side), sh: g.sh ? new THREE.Vector3().fromArray(g.sh) : null };
     parent.add(o);
     return o;
   }
   // mirror a right-hand socket for the left gun of a dual pair
-  const MIRROR = (g) => ({ ...g, p: [-g.p[0], g.p[1], g.p[2]], f: [-g.f[0], g.f[1], g.f[2]], b: [-g.b[0], g.b[1], g.b[2]] });
+  const MIRROR = (g) => ({ ...g, p: [-g.p[0], g.p[1], g.p[2]], f: [-g.f[0], g.f[1], g.f[2]], b: [-g.b[0], g.b[1], g.b[2]], sh: g.sh && [-g.sh[0], g.sh[1], g.sh[2]] });
 
   return {
     /** Bind (or unbind with null) a viewmodel; sockets are created once per viewmodel and cached on it. */
@@ -197,23 +192,23 @@ export function makeArms(scene, env) {
           // sockets live on the animated hand object (not the possibly mirrored model), positions scaled like the model
           const sc = (g, k) => ({ ...g, p: g.p.map((v) => v * k) });
           const b0 = cur.blades[0], k0 = Math.abs(b0.model.scale.y);
-          cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0));
-          if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)));
-          else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0));
+          cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0), 'R');
+          if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)), 'L');
+          else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L');
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
           const roots = cur.hands.map((h) => h.children[0]);
           const right = cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1;
-          cur.armSockets.R = makeSocket(roots[right], G.R);
-          cur.armSockets.L = makeSocket(roots[1 - right], MIRROR(G.R));
+          cur.armSockets.R = makeSocket(roots[right], G.R, 'R');
+          cur.armSockets.L = makeSocket(roots[1 - right], MIRROR(G.R), 'L');
         } else {
           const r = cur.pivot.children[0];
-          if (G.R) cur.armSockets.R = makeSocket(r, G.R);
-          if (G.L) cur.armSockets.L = makeSocket(G.L.on && cur[G.L.on] ? cur[G.L.on] : r, G.L);
+          if (G.R) cur.armSockets.R = makeSocket(r, G.R, 'R');
+          if (G.L) cur.armSockets.L = makeSocket(G.L.on && cur[G.L.on] ? cur[G.L.on] : r, G.L, 'L');
         }
       }
       sockets = cur.armSockets;
-      root.scale.setScalar(G.melee ? SCALE * 0.82 : SCALE);   // slimmer sleeves for blades: big arcs pass close to the eye
+      root.scale.setScalar(G.melee ? ARM_SCALE.melee : ARM_SCALE.gun);
       root.visible = true;
     },
     get ready() { return !!TPL; },
@@ -229,8 +224,9 @@ export function makeArms(scene, env) {
         solve(s, sock);
       }
     },
+    squeeze,   // 0..1 trigger pull per hand
     set visible(v) { root.visible = v && !!(sockets.R || sockets.L); },
     root,
-    get _dbg() { return { bones, rest, FINGERS }; },   // tools/arms-fingers.mjs
+    get _dbg() { return { bones, rest, meshes, FINGERS }; },   // tools/arms-solve.js
   };
 }

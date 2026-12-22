@@ -7,9 +7,10 @@
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell or blade trail). No per-frame allocations.
 import * as THREE from 'three';
-import { buildViewmodel, buildGlbViewmodel, mat, envTex } from './viewmodels.js';
+import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeArms, loadArms } from './vmArms.js';
+import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
 
 // kick = push back (z), rise = barrel pitch up (rad), up = lift (y), roll = rad (sign alternates/random),
@@ -29,6 +30,13 @@ const FEEL = {
   censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0x9fe0ff, burst: 0xe8f8ff, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
   runecannon:{ kick: 0.16, rise: 0.48,  up: 0.03,  roll: 0.09, jit: 0.02,  k: 80,  c: 10, flash: 0xb060ff, burst: 0xff80ff, size: 0.44, stretch: 1.4, light: 2.6, heat: 0, mass: 1.6 },
   organ:    { kick: 0.016, rise: 0.028, up: 0.003, roll: 0.0,  jit: 0.035, k: 330, c: 24, flash: 0xff5030, burst: 0xffc050, size: 0.17, stretch: 1.6, light: 0.5, heat: 0.025, mass: 2.0, casing: 0.6 },
+  // v0.16 arsenal
+  rail:     { kick: 0.15,  rise: 0.3,   up: 0.02,  roll: 0.05, jit: 0.01,  k: 90,  c: 12, flash: 0xffd890, burst: 0xfff0c8, size: 0.34, stretch: 2.8, light: 2.2, heat: 0, mass: 1.6 },
+  beam:     { kick: 0,     rise: 0,     up: 0,     roll: 0.0,  jit: 0,     k: 320, c: 24, flash: 0, size: 0, stretch: 1, light: 0, heat: 0, mass: 1.5 },
+  harpoon:  { kick: 0.14,  rise: 0.26,  up: 0.018, roll: 0.06, jit: 0.015, k: 95,  c: 12, flash: 0xc8b8a0, burst: 0xffc070, size: 0.24, stretch: 1.5, light: 1.1, heat: 0, mass: 1.7 },
+  cinder:   { kick: 0.15,  rise: 0.36,  up: 0.024, roll: 0.07, jit: 0.02,  k: 90,  c: 11, flash: 0xff6a14, burst: 0xffa030, size: 0.46, stretch: 1.25, light: 2.8, heat: 0, mass: 1.6 },
+  hexnail:  { kick: 0.075, rise: 0.21,  up: 0.014, roll: 0.06, jit: 0.012, k: 150, c: 14, flash: 0xff2040, burst: 0xff6a80, size: 0.2,  stretch: 1.6, light: 0.9, heat: 0, mass: 0.9 },
+  carillon: { kick: 0.09,  rise: 0.26,  up: 0.016, roll: 0.05, jit: 0.01,  k: 130, c: 13, flash: 0xffd070, burst: 0xfff0c0, size: 0.24, stretch: 1.9, light: 1.1, heat: 0, mass: 1.0 },
   maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xff9a50, mass: 1.8, swing: 'slam', swingT: 0.62 },
   reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xb070ff, mass: 1.4, big: 1.25, swingT: 0.4 },
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xffd0d4, mass: 0.9 },
@@ -103,7 +111,7 @@ const backOut = (x) => { const s = 1.6; x -= 1; return x * x * ((s + 1) * x + s)
 
 export function makeViewmodelLayer() {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
+  const camera = new THREE.PerspectiveCamera(VM_FOV.gun, 1, 0.01, 10);
   const hasDom = typeof document !== 'undefined';
   // torch-lit rig: cool fill from above, warm key from the lower right (the torch in your hand side),
   // a cold rim from behind-left so silhouettes separate from the dark arena
@@ -115,6 +123,7 @@ export function makeViewmodelLayer() {
   const root = new THREE.Group(); scene.add(root);
   const mel = makeMeleeAnim(scene);
   const arms = makeArms(scene, hasDom ? envTex() : null);
+  const ars = makeArsenalAnim(scene);
   const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
 
   // muzzle flash: barrel tongue + front burst (additive), smoke puff (normal blend)
@@ -197,7 +206,7 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; camera.fov = VM_FOV[cur.kind] ?? VM_FOV.gun; camera.updateProjectionMatrix(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   function startInspect(id) {
@@ -247,6 +256,8 @@ export function makeViewmodelLayer() {
     obj.position.z += p[0]; obj.position.y += p[1];
     obj.rotation.x += p[2]; obj.rotation.z += p[3] * sx; obj.rotation.y += p[4];
   }
+  // extra shove from moving parts (the lance slamming home, a pump stroke): a small velocity impulse on the main spring
+  function applyRecoilPulse(back, rise = 0, roll = 0) { const v = rv[0], om = Math.sqrt(feel.k) * E; v[0] += back * om; v[2] += rise * om; v[3] += roll * om; }
   function ejectCase() {
     if (!cur?.eject || !feel.casing) return;
     const c = cs[caseIdx]; caseIdx = (caseIdx + 1) % NCASE;
@@ -289,7 +300,8 @@ export function makeViewmodelLayer() {
       const dual = !!cur.hands;
       if (dual) st.hand = (st.hand + 1) % cur.muzzles.length; else st.hand = 0;
       kick(dual ? st.hand : 0, weapon);
-      if (cur.hammers?.[st.hand]) { hammerT[st.hand] = 1; drumTo[st.hand] += Math.PI / 3; }
+      if (cur.hammers?.[st.hand]) { hammerT[st.hand] = 1; drumTo[st.hand] += cur.drumStep ?? Math.PI / 3; }
+      if (cur.arsenal) ars.shot(weapon);
       if (cur.pump) { st.pumpDelay = 0.11; }
       if (cur.bolts) { st.bolt = 1; st.boltRate = Math.max(6, (weapon?.rate ?? 8) * 1.25); ejectCase(); }
       if (cur.string) { st.reload = 1; st.reloadRate = Math.max(2, (weapon?.rate ?? 3) * 1.15); }
@@ -299,6 +311,10 @@ export function makeViewmodelLayer() {
       st.heat = Math.min(1, st.heat + feel.heat); st.firing = 0.12;
       if (feel.flash) { st.flashF = 2; st.smokeT = 1; }
     },
+    /** Longinus: charge 0..1, every frame while the trigger is held (0 = idle). */
+    setCharge(k) { ars.setCharge(k); },
+    /** Monstrance: beam heat 0..1; `firing` keeps the sun open. */
+    setFocus(k, firing) { ars.setFocus(k, firing); },
     cycle() {
       st.cycle = 1;
       for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 2;   // revolvers: full cylinder spin flourish
@@ -466,6 +482,7 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
+      ars.update(cur, g, dt, st, applyRecoilPulse);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;
