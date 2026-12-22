@@ -91,12 +91,12 @@ export const SKINNED = {
     variants: [[1, 1, 1], [0.8, 0.75, 0.8]],
     mats: { Body: { tint: [0.24, 0.2, 0.22] }, Helmet: { tint: [0.5, 0.42, 0.4] }, Gauntlet: { tint: [0.3, 0.25, 0.25] }, Staff: { tint: [0.35, 0.28, 0.26] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.5, 0.1, 0.1] } },
-    move: { idle: 'idle', run: ['run', 2.0], sprint: ['sprint', 4.0] }, atk: ['beam'], impact: 0.55, die: ['dieA', 'dieB', 'dieC'], hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 2.0], sprint: ['sprint', 4.0] }, atk: ['bi_ring', 'p_throw'], impacts: { bi_ring: 0.85, p_throw: 0.42 }, impact: 0.55, die: ['dieA', 'dieB', 'dieC'], hit: 'hit' },   // arm overhead, then thrust as the beam fires
   // priest: a hooded plague necromancer with a scythe-staff (own clip set; walk = FengMao legs + its own staff arm)
   priest: { glb: necroGlb, lod: necroLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.4, girth: 1.0, veins: 1.0, rim: [0.45, 0.08, 0.1, 0.18], pat: 10, veinC: [0.55, 0.02, 0.09],
     variants: [[1, 1, 1], [0.85, 0.82, 0.78]],
     mats: { phong1: { tint: [0.3, 0.26, 0.24], rough: 0.85, metal: 0 }, phong3: { tint: [0.75, 0.62, 0.42], rough: 0.4, metal: 0.6 } },
-    move: { idle: 'idle', run: ['run', 2.0], sprint: ['run', 2.0] }, atk: ['atkA', 'cast'], impacts: { atkA: 0.6, cast: 0.45 }, impact: 0.5, die: ['die'], dieSkip: { die: 2.3 }, hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 2.0], sprint: ['run', 2.0] }, atk: ['atkA', 'cast'], impacts: { atkA: 0.86, cast: 0.45 }, impact: 0.5, die: ['die'], dieSkip: { die: 2.3 }, hit: 'hit' },
   // wraith: a drowned-bride ghost in ash-grey with a pale blood rim; stalks, then dives. Always floats → dies as mist (no death clip)
   wraith: { glb: ghostGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 2.2, girth: 1, veins: 0.55, rim: [0.55, 0.55, 0.62, 0.3], pat: 8, veinC: [0.34, 0.35, 0.4],
     variants: [[1, 1, 1], [0.8, 0.8, 0.9]],
@@ -130,7 +130,7 @@ export const SKINNED_BOSS = {
   verdigris: { ...WITCH, height: 4.8, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.15, 0.45, 0.25],
     mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },
       LipRim: { tint: [0.2, 0.3, 0.25] }, Mouth: { tint: [0.3, 0.1, 0.1] } },
-    move: { idle: 'v_idle', run: ['v_run', 1.6], sprint: ['v_run', 1.6] }, moves: { flasks: 'v_sweep', poisonPools: 'v_curse', orbs: 'v_ritual' }, die: ['dieC'], hit: 'v_hit' },
+    move: { idle: 'v_idle', run: ['v_run', 1.6], sprint: ['v_run', 1.6] }, moves: { flasks: 'p_throw', poisonPools: 'v_curse', orbs: 'p_fling' }, impacts: { p_throw: 1.03 }, die: ['dieC'], hit: 'v_hit' },
   // Carrion Matriarch: the vampiric blight queen spider: leap, egg-laying brood, abdomen sweep; burrows away when slain
   matriarch: { glb: queenGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 4.2, girth: 1, veins: 1.0, rim: [0.6, 0.08, 0.05, 0.2], variants: [[1, 1, 1]], pat: 2, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.75, 0.6, 0.6] }, Legs: { tint: [0.6, 0.5, 0.5] } },
@@ -141,7 +141,7 @@ export const SKINNED_BOSS = {
     variants: [[1, 1, 1], [0.92, 0.86, 0.8], [0.84, 0.78, 0.76]],
     mats: { Body: { tint: [0.86, 0.8, 0.72] }, Helmet: { tint: [0.5, 0.08, 0.08] }, Gauntlet: { tint: [0.7, 0.55, 0.3] }, Staff: { tint: [0.75, 0.6, 0.3] },
       LipRim: { tint: [0.35, 0.05, 0.05] }, Mouth: { tint: [0.3, 0.02, 0.02] } }, stride: false,
-    move: { idle: 'bi_idle', run: ['bi_idle', 3], sprint: ['bi_idle', 3] }, moves: { crossBeams: 'beam', harmony: 'v_ritual', orbs: 'bolt' }, die: ['dieC'], hit: 'hit' },
+    move: { idle: 'bi_idle', run: ['bi_idle', 3], sprint: ['bi_idle', 3] }, moves: { crossBeams: 'bi_storm', harmony: 'bi_ring', orbs: 'p_fling' }, impacts: { bi_ring: 3.8 }, die: ['dieC'], hit: 'hit' },
   // Mother of Moths: the winged reaper rig gone dusty ash-ivory and brown, hovering high (Serath clips)
   moths: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 5.0, girth: 1.05, veins: 0.6, rim: [0.75, 0.6, 0.4, 0.25], variants: [[1, 1, 1]], pat: 3, veinC: [0.55, 0.4, 0.2],
     mats: { Material: { tint: [0.92, 0.82, 0.66] } }, stride: false,

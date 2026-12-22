@@ -20,6 +20,12 @@ function bell(h) {
   const g = lathe([[0.001, h], [0.18 * h, h], [0.26 * h, 0.9 * h], [0.3 * h, 0.55 * h], [0.38 * h, 0.2 * h], [0.5 * h, 0.04 * h], [0.52 * h, 0], [0.44 * h, 0.02 * h], [0.001, 0.05 * h]], 16);
   g.translate(0, -h, 0); return g;
 }
+function bellMace(len, h) {   // haft along +Y (grip at the origin), a bronze bell for a head, mouth to the front
+  const haft = new THREE.CylinderGeometry(0.012, 0.014, len, 6); haft.translate(0, len * 0.35, 0);
+  const head = bell(h); head.rotateX(Math.PI / 2); head.translate(0, len * 0.85, h * 0.45);
+  const cap = new THREE.SphereGeometry(h * 0.2, 8, 6); cap.translate(0, len * 0.85, -h * 0.55);
+  return [haft, head, cap];
+}
 function chain(n, link, dir = [0, -1, 0]) {   // alternating torus links hanging along dir
   const parts = [], d = new THREE.Vector3(...dir).normalize();
   for (let i = 0; i < n; i++) {
@@ -117,6 +123,10 @@ export const DETAILS = {
     { bone: UE.pelvis, geo: () => bell(0.08), at: R(0, -0.06, -0.13), mat: 'gold' },
     ...both((s) => ({ bone: s > 0 ? UE.lsh : UE.rsh, geo: () => bell(0.06), at: R(s * 0.12, 0.06, -0.02), mat: 'gold' })),
     ...both((s) => ({ bone: UE.pelvis, geo: () => chain(3, 0.03), at: R(s * 0.15, 0.03, 0.1), mat: 'iron' })),
+    // the bell-mace in the right fist: its punches are hammer blows
+    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[0], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'iron' },
+    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[1], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'gold' },
+    { bone: UE.rhand, frame: 'bone', geo: () => bellMace(0.62, 0.2)[2], at: R(0.09, -0.01, 0), rot: R(Math.PI / 2, 0, 0), mat: 'iron' },
   ],
   // Hollow Bishop: a crown of candles over the mitre-head and one on each shoulder (wax + flame)
   bishop: [

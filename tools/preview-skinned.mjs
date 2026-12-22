@@ -18,6 +18,23 @@ await page.goto('file://' + resolve(`${OUT}/index.html`));
 await page.waitForFunction(() => window.__ready && window.__ready() >= 20, null, { timeout: 180000 }).catch(() => {});
 const types = (await page.evaluate(() => window.__types())).filter((t) => !only || only.test(t));
 const VIEW = process.env.VIEW;
+if (process.env.CLIPS) {   // CLIPS=all | a,b,c : strip of 8 frames over each raw clip -> <type>_clip_<name>.png
+  for (const type of types) {
+    const names = process.env.CLIPS === 'all' ? await page.evaluate((t) => window.__clips(t), type) : process.env.CLIPS.split(',');
+    for (const cl of names) {
+      const dur = await page.evaluate(([t, c]) => window.__setupClip(t, c), [type, cl]); if (!dur) continue;
+      await page.evaluate(() => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(-1e-9); });
+      const files = [];
+      for (let f = 0; f < 8; f++) {
+        await page.evaluate((d) => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(d / sub); }, f === 0 ? 0.0001 : dur / 8);
+        const p = `${OUT}/_c${f}.png`; await page.screenshot({ path: p }); files.push(p);
+      }
+      execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nfs=sys.argv[2:]\nims=[Image.open(f) for f in fs]\nW=Image.new('RGB',(240*len(ims),160))\nfor i,im in enumerate(ims): W.paste(im.resize((240,160)),(i*240,0))\nW.save(sys.argv[1])`, `${OUT}/${type}_clip_${cl}.png`, ...files]);
+    }
+    console.log('clips', type);
+  }
+  await browser.close(); process.exit(0);
+}
 const KINDS = VIEW ? { stand: [4, 0.4], atk: [6, 0.2] } : { walk: [8, 0.1], atk: [10, 0.16], die: [10, 0.3] };
 for (const type of types) {
   for (const [kind, [n, dt]] of Object.entries(KINDS)) {

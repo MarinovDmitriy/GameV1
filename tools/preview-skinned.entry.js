@@ -30,8 +30,17 @@ const list = Array.from({ length: 8 }, (_, i) => ({ i, active: false }));
 const mobs = { list };
 let boss = null;
 
+window.__sk = sk;
 window.__types = () => Object.keys(sk._types);
 window.__imps = () => Object.fromEntries(Object.entries(sk._types).filter(([t]) => t.startsWith('boss_')).map(([t, T]) => [t, Object.fromEntries(Object.entries(T.cfg.moves ?? {}).map(([mv, cl]) => [mv, cl + ' ' + (T.baked.clips[cl]?.imp ?? -1).toFixed(2) + '/' + (T.baked.clips[cl]?.dur ?? -1).toFixed(2)]))]));
+// play one raw clip as the idle loop (CLIPS env in preview-skinned.mjs); returns its duration
+window.__setupClip = (type, clip) => {
+  const isBoss = type.startsWith('boss_'), cfg = isBoss ? SKINNED_BOSS[type.slice(5)] : SKINNED[type];
+  cfg.__idle ??= cfg.move.idle; cfg.move.idle = clip;
+  window.__setup(type, 'stand', null);
+  const T = sk._types[type]; return T.baked.clips[clip]?.dur ?? 0;
+};
+window.__clips = (type) => Object.keys(sk._types[type].baked.clips);
 window.__ready = () => Object.keys(sk._types).length;
 // set up one mob: kind 'walk' | 'atk' | 'die'; returns the frame times to film (seconds) — the page is then stepped by __step
 let cur = null;
