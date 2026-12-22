@@ -87,8 +87,8 @@ w('## 9. Подвиги и Оружейная'); w('Копятся между з
 head('Подвиг', 'Условие', 'Открывает'); for (const d of DEEDS) { const g = d.give; row(`**${d.name}**`, need(RU_DEEDS, d.id, 'подвига'), g.gun ? `первый револьвер ${WEAPONS[g.gun].name}` : g.blade ? `первый клинок ${WEAPONS[g.blade].name}` : g.keep === 'rerolls' ? 'два лишних реролла на старте' : `реликвия ${RELICS[g.keep].name} на старте`); } out.push('');
 
 w('## 10. Локации'); w('Идут по кругу в этом порядке, все 160×160 м.');
-const src = readFileSync(new URL('../src/world/locations.js', import.meta.url), 'utf8'), locs = [...src.matchAll(/\{ id: '(\w+)', name: (["'])(.+?)\2/g)].map((m) => ({ id: m[1], name: m[3] }));
-head('№', 'Локация', 'Что там'); locs.forEach((l, i) => row(i + 1, `**${l.name}**`, need(RU_LOCS, l.id, 'локации'))); out.push('');
+const src = readFileSync(new URL('../src/world/locations.js', import.meta.url), 'utf8'), locs = [...src.matchAll(/\{ id: '(\w+)',(?: portal: \w+,)? name: (["'])(.+?)\2/g)].map((m) => ({ id: m[1], name: m[3] }));
+if (locs.length < 7) throw new Error('локации не прочитались'); head('№', 'Локация', 'Что там'); locs.forEach((l, i) => row(i + 1, `**${l.name}**`, need(RU_LOCS, l.id, 'локации'))); out.push('');
 w('### Алтари на карте', `Первый на ${SHRINE.first}-й секунде, дальше каждые ${SHRINE.every} с, одновременно до ${SHRINE.maxAlive}.`,
   `- **Relic Altar:** забираешь реликвию (старая остаётся на алтаре).`, `- **Shrine of Chance:** платишь ${pct(SHRINE.chanceCost)} HP, с шансом ${pct(SHRINE.chanceP)} получаешь карту. Дарит ${SHRINE.chanceGifts} раза.`,
   '- **Shrine of Combat:** призывает пачку элиты, за победу реликварий.', '- **Shrine of the Mountain:** у следующего босса вдвое больше HP и вдвое больше наград.');
