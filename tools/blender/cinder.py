@@ -32,6 +32,10 @@ box('bed', -HW + 0.006, HW - 0.006, F0 + 0.006, F1 - 0.006, Y0 + 0.007, WY + 0.0
 for k in range(56):
     u = F0 + 0.010 + (F1 - F0 - 0.02) * rng.random(); x = (HW - 0.011) * (2 * rng.random() - 1); r = 0.0058 + 0.0036 * rng.random()
     sphere(f'c{k}', (x, u, WY + 0.014 + 0.008 * rng.random() - abs(x) * 0.12), r, ('coal', 'ember', 'ember')[k % 3], scale=(1, 0.85 + 0.4 * rng.random(), 0.75 + 0.3 * rng.random()), seg=7, rings=5)
+for s in (-1, 1):       # coals heaped against the grates, so the fire shows at a glancing angle
+    for k in range(46):
+        u = F0 + 0.010 + (F1 - F0 - 0.02) * rng.random(); y = WY + (WH - 0.012) * rng.random() ** 1.15; r = 0.0044 + 0.0026 * rng.random()
+        sphere(f'cw{s}{k}', (s * (HW - 0.0085), u, y), r, 'ember' if k % 5 < 2 else 'coal', scale=(0.8, 1, 0.85 + 0.3 * rng.random()), seg=7, rings=5)
 box('backglow', -0.004, 0.004, F0 + 0.007, F1 - 0.007, WY, WY + WH - 0.006, 'ember', bevel=0.001)
 # end plates, ridge, three little chimneys breathing sparks
 for u, w in ((F0, 1.09), (F1, 1.09)):

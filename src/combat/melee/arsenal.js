@@ -127,9 +127,9 @@ export function makeFlailSim(rig) {
     get swing() { return wsm; }, get head() { return h; },
     /** Fill a trail ribbon (TN pairs) with the last `win` seconds of the head's path. */
     trail(tr, TN, win, g) {
-      const n = Math.min(hn - 1, NH - 2, Math.round(win * 240)); if (n < 4) return 0;
+      const n = Math.min(hn - 1, NH - 2, Math.round(win * 240)); if (n < 10) return 0;
       for (let j = 0; j < TN; j++) {
-        const f = (j / (TN - 1)) * n, i0 = Math.floor(f), k = f - i0, H0 = hist[(hn - 1 - i0) % NH], H1 = hist[(hn - 2 - i0 + NH) % NH];
+        const f = 5 + (j / (TN - 1)) * (n - 5), i0 = Math.floor(f), k = f - i0, H0 = hist[(hn - 1 - i0) % NH], H1 = hist[(hn - 2 - i0 + NH) % NH];
         a.copy(H0.h).lerp(H1.h, k); b.copy(H0.i).lerp(H1.i, k); b.sub(a).multiplyScalar(0.55).add(a); a.y += 0.05; b.y -= 0.085;   // the ribbon stands as tall as the head: a flat sweep is seen edge-on
         a.applyMatrix4(g.matrix); b.applyMatrix4(g.matrix);
         if (a.z > -0.16) a.z = -0.16; if (b.z > -0.16) b.z = -0.16;
