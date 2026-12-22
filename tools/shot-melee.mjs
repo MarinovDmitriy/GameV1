@@ -41,7 +41,7 @@ if (!flags.has('--no-game')) {
   const game = {};
   for (const wid of IDS) {
     await page.evaluate((wid) => { const S = window.__SAYO; S.startRun('requiem'); S.setGod(true); S.input.state.mode = 'kbm'; S.director.hordeT = 1e9; S.director.credits = -1e9;
-      S.run.loadout[2] = wid; S.run.slot = 2; Object.assign(S.player, { x: 0, z: 12, yaw: 0, pitch: -0.05 });
+      S.run.loadout[2] = wid; S.run.slot = 2; Object.assign(S.player, { x: 0, z: 8.5, yaw: 0, pitch: -0.05 });
       for (let i = 0; i < 14; i++) { const m = S.spawnMob('ghoul', -3 + (i % 5) * 1.5, 6 - Math.floor(i / 5) * 2.2); if (m) { m.state = 'move'; m.spawnT = 0; m.speed = 0; m.maxHp = m.hp = 1e6; } }
       window.__seen = []; window.__modes = []; let last = -1;
       clearInterval(window.__poll); window.__poll = setInterval(() => { const c = S.combat.combo; if (c !== last) { window.__seen.push(c); last = c; } }, 5); }, wid);

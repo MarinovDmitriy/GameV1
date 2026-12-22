@@ -81,5 +81,5 @@ export const CURSED = [
   { id: 'rot',     name: 'Rotting Chalice',  fmt: 'Healing x2, but applied over time (max 10% HP/s).' },
   { id: 'heresy',  name: "Heretic's Pact",   fmt: 'Cooldowns -50%. Skills auto-cast the moment they are ready.' },
   { id: 'gesture', name: 'Gesture of the Drowned', fmt: 'Relic cooldown -40%. Your relic fires itself the moment it is ready.' },
-  { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'Bell holdout is twice as fast. Boss has +50% HP.' },
+  { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'The Bell comes 45% sooner (stacks). Bosses +40% HP per Eye.' },
 ];

@@ -1,47 +1,73 @@
-// The partner, as seen by the other player: a hooded hunter in a long coat with a floating crimson sigil overhead.
+// The partner, as seen by the other player: a vampire huntress in a long trench coat with a rifle (asset model),
+// a small crimson sigil overhead so she reads at range. No rig — the stride is a vertex-shader shear of the legs/coat
+// below the hips, plus body bob and lean; a fallen partner lies down, faded.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assetBuffer } from '../core/assets.js';
+import partnerGlb from '../assets/partner.glb';
+
+const HEIGHT = 1.8, HIP = 0.5;   // HIP: fraction of the height where the stride shear fades out
 
 export function makeAvatar(scene) {
   const g = new THREE.Group(); g.visible = false;
-  const coat = new THREE.MeshStandardMaterial({ color: 0x4a3540, roughness: 0.8, flatShading: true, emissive: 0x24101a });
-  const trim = new THREE.MeshStandardMaterial({ color: 0xc0283a, roughness: 0.5, flatShading: true, emissive: 0x7a0c18 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x8a8f9a, roughness: 0.35, metalness: 0.8, flatShading: true });
-  const glow = new THREE.MeshBasicMaterial({ color: 0xff3048 });
-  const add = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
-  add(new THREE.ConeGeometry(0.5, 1.25, 7), coat, 0, 0.62, 0);                       // coat skirt
-  add(new THREE.CylinderGeometry(0.26, 0.36, 0.6, 7), coat, 0, 1.32, 0);             // torso
-  add(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 7), trim, 0, 1.02, 0);              // sash
-  add(new THREE.CylinderGeometry(0.52, 0.52, 0.05, 7), trim, 0, 0.04, 0);            // coat hem
-  add(new THREE.BoxGeometry(0.06, 0.62, 0.02), trim, 0, 1.32, -0.33);                // chest stripe
-  const head = new THREE.Group(); head.position.set(0, 1.72, 0); g.add(head);
-  add(new THREE.ConeGeometry(0.27, 0.56, 6), coat, 0, 0.06, 0.02, head);             // hood
-  add(new THREE.BoxGeometry(0.08, 0.03, 0.02), glow, -0.07, -0.02, -0.2, head);     // eyes
-  add(new THREE.BoxGeometry(0.08, 0.03, 0.02), glow, 0.07, -0.02, -0.2, head);
-  const arm = new THREE.Group(); arm.position.set(0.3, 1.45, 0); g.add(arm);
-  add(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 5), coat, 0, -0.2, -0.1, arm).rotation.x = 1.1;
-  add(new THREE.BoxGeometry(0.09, 0.14, 0.55), metal, 0, -0.32, -0.45, arm);          // gun
-  const sigil = add(new THREE.OctahedronGeometry(0.22), glow, 0, 2.45, 0);
-  const ring = add(new THREE.TorusGeometry(0.55, 0.025, 4, 24), glow, 0, 0.05, 0); ring.rotation.x = Math.PI / 2;
+  const body = new THREE.Group(); g.add(body);
+  const glow = new THREE.MeshBasicMaterial({ color: 0xff3048, transparent: true, opacity: 0.9, depthWrite: false });
+  const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), glow); sigil.position.y = 2.25; g.add(sigil);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 4, 24), glow); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; ring.visible = false; g.add(ring);
+  // stand-in until the GLB arrives: a dark silhouette of the same size
+  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, HEIGHT, 8), new THREE.MeshStandardMaterial({ color: 0x2a2428, roughness: 0.9 }));
+  stub.position.y = HEIGHT / 2; body.add(stub);
+  const U = { uPhase: { value: 0 }, uAmp: { value: 0 } };
+  const mats = [];
+  assetBuffer(partnerGlb).then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', (gltf) => {
+    const s = gltf.scene, box = new THREE.Box3().setFromObject(s), sz = box.getSize(new THREE.Vector3());
+    const k = HEIGHT / sz.y;
+    s.scale.setScalar(k); s.rotation.y = Math.PI; s.position.set((box.min.x + sz.x / 2) * k, -box.min.y * k, (box.min.z + sz.z / 2) * k);   // model faces +Z; the avatar looks down -Z
+    const hip = (box.min.y + sz.y * HIP);   // in model units (the shader sees pre-scale positions)
+    s.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material; if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0x6a5a5a); }   // readable in the dark naves
+      m.transparent = false; m.alphaTest = 0; m.depthWrite = true; m.side = THREE.FrontSide; mats.push(m);
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'uniform float uPhase, uAmp;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          { float hip = ${hip.toFixed(4)}, below = clamp((hip - transformed.y) / ${(hip - box.min.y).toFixed(4)}, 0.0, 1.0);
+            float side = smoothstep(-0.03, 0.03, transformed.x) * 2.0 - 1.0;   // left/right leg (the coat follows)
+            float sw = sin(uPhase + (side > 0.0 ? 0.0 : 3.14159));
+            transformed.z += sw * uAmp * below * ${(sz.y * 0.32).toFixed(4)};
+            transformed.y += max(0.0, -cos(uPhase + (side > 0.0 ? 0.0 : 3.14159))) * uAmp * below * below * ${(sz.y * 0.05).toFixed(4)}; }`);
+      };
+      m.customProgramCacheKey = () => 'partner-stride';
+      o.frustumCulled = false; o.castShadow = true;
+    });
+    body.remove(stub); body.add(s);
+  }));
   scene.add(g);
-  const s = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, dead: null };
+  const s = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, dead: null, ph: 0, sp: 0 };
   return {
     group: g,
     // target pose comes from the network; smooth towards it every frame
     update(dt, P) {
       if (!P || !P.present) { g.visible = false; return; }
       g.visible = true; s.t += dt;
-      const k = Math.min(1, dt * 14);
+      const k = Math.min(1, dt * 14), px = s.x, pz = s.z;
       if (Math.hypot(P.x - s.x, P.z - s.z) > 8) Object.assign(s, { x: P.x, y: P.y, z: P.z });
       s.x += (P.x - s.x) * k; s.y += (P.y - s.y) * k; s.z += (P.z - s.z) * k;
       let dy = P.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += dy * k; s.pitch += (P.pitch - s.pitch) * k;
-      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw;
-      head.rotation.x = s.pitch * 0.6; arm.rotation.x = s.pitch + (P.firing ? Math.sin(s.t * 40) * 0.05 : 0);
-      sigil.rotation.y = s.t * 2; sigil.position.y = 2.45 + Math.sin(s.t * 2.5) * 0.08;
+      const v = dt > 0 ? Math.hypot(s.x - px, s.z - pz) / dt : 0;
+      s.sp += (Math.min(1, v / 7) - s.sp) * Math.min(1, dt * 8);
+      s.ph += dt * (4 + 6 * s.sp);
       const dead = !P.alive;
+      U.uPhase.value = s.ph; U.uAmp.value = dead ? 0 : s.sp * 0.55;
+      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw;
+      body.position.y = dead ? 0.2 : Math.abs(Math.sin(s.ph)) * 0.05 * s.sp;
+      body.rotation.x = dead ? -Math.PI / 2 : -0.12 * s.sp + (P.firing ? Math.sin(s.t * 40) * 0.01 : 0);   // lean into the run
+      sigil.rotation.y = s.t * 2; sigil.position.y = 2.25 + Math.sin(s.t * 2.5) * 0.06; sigil.visible = !dead;
       if (dead !== s.dead) {
         s.dead = dead;
-        for (const mt of [coat, trim, metal, glow]) { mt.transparent = dead; mt.opacity = dead ? 0.35 : 1; }
-        glow.color.setHex(dead ? 0x8a8f9a : 0xff3048); ring.visible = dead;
+        for (const mt of mats) { mt.transparent = dead; mt.opacity = dead ? 0.4 : 1; mt.depthWrite = !dead; }
+        ring.visible = dead;
       }
     },
   };

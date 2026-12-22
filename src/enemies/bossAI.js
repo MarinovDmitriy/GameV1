@@ -34,7 +34,7 @@ export function bossForIndex(i) { const b = BOSSES[i % BOSSES.length]; return { 
 export function spawnBoss(ctx, index, x, z) {
   const { run, mobs } = ctx, def = bossForIndex(index), cfg = BOSS_CFG[def.id];
   const lvl = run.mobLevel, loopMul = 1 + 0.6 * def.loop;
-  const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * (ctx.eclipse ? 1.5 : 1) * (ctx.hpMul ?? 1);
+  const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * 1.4 ** (ctx.eclipse ?? 0) * (ctx.hpMul ?? 1);
   const y = groundAt(ctx.world, x, z, cfg.radius, 30);
   const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
     cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });

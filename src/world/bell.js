@@ -11,8 +11,9 @@ const SPOTS = [[0, -30], [30, 0], [0, 30], [-30, 0], [26, -26], [-26, 26], [26, 
 // ctx: { rng, run, player, groundY(x,z), spawnBoss(index, x, z) → boss, eclipse:boolean, onToll(), onClear(boss) }
 export function tickBell(b, dt, ctx) {
   b.t += dt; b.toll = Math.max(0, b.toll - dt);
-  if (b.phase === 'idle' && b.t >= (b.rung === 0 ? BELL.appearAfter : BELL.reappear)) placeBell(b, ctx);
-  else if (b.phase === 'ready' && b.t >= BELL.autoRingAfter) ringBell(b, ctx);
+  const w = bellWaitMul(ctx);
+  if (b.phase === 'idle' && b.t >= (b.rung === 0 ? BELL.appearAfter : BELL.reappear) * w) placeBell(b, ctx);
+  else if (b.phase === 'ready' && b.t >= BELL.autoRingAfter * w) ringBell(b, ctx);
   else if (b.phase === 'tolling') {
     b.holdT = Math.max(0, b.holdT - dt);
     if (b.boss?.m && (b.boss.m.state === 'dead' || !b.boss.m.active)) {
@@ -37,7 +38,7 @@ export function ringBell(b, ctx) {
   if (b.phase === 'idle') placeBell(b, ctx);
   if (b.phase !== 'ready') return false;
   b.phase = 'tolling'; b.t = 0; b.rung++; b.toll = 2.5;
-  b.holdT = BELL.holdout * (ctx.eclipse ? 0.5 : 1);
+  b.holdT = BELL.holdout * bellWaitMul(ctx);
   const a = ctx.rng.next() * Math.PI * 2;
   b.grand = b.here + 1 === (ctx.grandAt ?? 0);   // the location's Grand boss: its death opens the portal onward
   b.boss = ctx.spawnBoss(b.bossIndex, b.x + Math.sin(a) * 9, b.z + Math.cos(a) * 9, b.grand);
@@ -45,5 +46,8 @@ export function ringBell(b, ctx) {
   return true;
 }
 
+// Eclipse Eye (cursed, stacks): every wait of the Bell — first appearance, return, auto-toll, holdout — ×0.55 per copy
+export const bellWaitMul = (ctx) => 0.55 ** (+ctx.eclipse || 0);
+export const bellWait = (b, ctx) => (b.phase === 'idle' ? (b.rung === 0 ? BELL.appearAfter : BELL.reappear) : b.phase === 'ready' ? BELL.autoRingAfter : 0) * bellWaitMul(ctx) - b.t;
 export const bellCreditMul = (b) => (b.phase === 'tolling' && b.holdT > 0 ? BELL.creditMul : 1);
 export const canRing = (b, px, pz) => b.phase === 'ready' && Math.hypot(px - b.x, pz - b.z) < 3.4;

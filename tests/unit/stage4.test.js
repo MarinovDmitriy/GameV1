@@ -92,12 +92,18 @@ test('bell: appears, auto-rings, doubles credits while tolling, clears on boss d
   ringBell(bell, bctx); assert.equal(bell.boss.def.id, 'matriarch');
 });
 
-test('eclipse: half holdout, +50% boss HP', () => {
-  const S = setup(); S.ctx.eclipse = true;
+test('eclipse: the Bell comes sooner per stack, bosses tougher', () => {
+  const S = setup(); S.ctx.eclipse = 1;
   const bell = makeBell(); bell.phase = 'ready';
-  ringBell(bell, { rng: S.rng, run: S.run, player: S.player, groundY: () => 0, eclipse: true, spawnBoss: (i, x, z) => spawnBoss(S.ctx, i, x, z) });
-  assert.equal(bell.holdT, BELL.holdout / 2);
-  assert.ok(Math.abs(bell.boss.m.maxHp - BELL.bossHpBase * BELL.bossHpMul * 1.5) < 1e-6);
+  ringBell(bell, { rng: S.rng, run: S.run, player: S.player, groundY: () => 0, eclipse: 1, spawnBoss: (i, x, z) => spawnBoss(S.ctx, i, x, z) });
+  assert.ok(Math.abs(bell.holdT - BELL.holdout * 0.55) < 1e-9);
+  assert.ok(Math.abs(bell.boss.m.maxHp - BELL.bossHpBase * BELL.bossHpMul * 1.4) < 1e-6);
+  // waits: one Eye → 0.55×, two → 0.3025×, and the idle Bell actually appears that much sooner
+  for (const n of [0, 1, 2]) {
+    const b = makeBell(), ctx = { rng: S.rng, run: S.run, player: S.player, groundY: () => 0, eclipse: n, spawnBoss: () => ({}) };
+    let t = 0; while (b.phase === 'idle' && t < 400) { tickBell(b, 0.5, ctx); t += 0.5; }
+    assert.ok(Math.abs(t - BELL.appearAfter * 0.55 ** n) <= 0.5, `eclipse ×${n}: appeared at ${t}`);
+  }
 });
 
 test('director honours the bell credit multiplier', () => {

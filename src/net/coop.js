@@ -8,7 +8,7 @@ import { absorb } from '../enemies/affixes.js';
 import { MOVE_NAMES, BOSS_CFG, bossForIndex } from '../enemies/bossAI.js';
 
 export const TURN_KEY = 'lastbell.turn';
-export const COOP_CREDIT_MUL = 1.5, COOP_BOSS_HP = 1.6;
+export const COOP_CREDIT_MUL = 1.5, COOP_BOSS_HP = 2, COOP_MOB_HP = 1.5;   // two players: bosses ×2 HP, every mob ×1.5
 const SPAWN_KEYS = ['i', 'gen', 'type', 'x', 'y', 'z', 'yaw', 'maxHp', 'radius', 'height', 'scale', 'variant', 'accent', 'tint', 'cost', 'dmg',
   'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax'];
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
@@ -157,6 +157,7 @@ export function makeCoop(G) {
     });
     on('hz', ({ kind, o }) => { if (co.isClient) mirrorHazard(G.hazards, kind, o, G.originOf); });
     on('hzx', (id) => { const h = G.hazards; const i = h.projs.findIndex((p) => p.id === id); if (i >= 0) h.projs.splice(i, 1); });
+    on('xp', (v) => G.remoteXp?.(+v));
     on('c+', (c) => { if (co.isClient) G.spawnChestNet(c); });
     on('c-', ({ id, by }) => G.chestOpened(id, by === (n.role === 'host' ? 'h' : 'c')));
     on('bell', (b) => { if (co.isClient) G.applyBell(b); });

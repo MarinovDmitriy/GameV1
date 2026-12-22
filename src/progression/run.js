@@ -105,6 +105,6 @@ export function passives(run, dt, standingStill) {
   if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
 }
 export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
-export const moveBonus = (run) => (run.stats.movePct ?? 0) + (weaponOf(run)?.kind === 'melee' ? MELEE.baseMove + (run.stats.meleeMove ?? 0) : 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0);
+export const moveBonus = (run) => (run.stats.movePct ?? 0) + (weaponOf(run)?.kind === 'melee' ? MELEE.baseMove + (run.stats.meleeMove ?? 0) : 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0) + (run.stats.oocMove && outOfCombat(run) ? run.stats.oocMove : 0);   // Hunter's Haste
 export const dashCooldownMul = (run) => cooldown(1, run.stats);
 export { xpToNext };

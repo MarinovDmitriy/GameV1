@@ -54,7 +54,7 @@ export function makeMobs() {
       const scale = opts.scale ?? rng.range(0.88, 1.15);
       Object.assign(m, {
         active: true, type, x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: rng.range(0, 6.28),
-        maxHp: d.hp * mobHpMul(lvl) * (opts.hpMul ?? 1), dmg: d.dmg * mobDmgMul(lvl) * (opts.dmgMul ?? 1),
+        maxHp: d.hp * mobHpMul(lvl) * (opts.hpMul ?? 1) * (run.mobHpK ?? 1), dmg: d.dmg * mobDmgMul(lvl) * (opts.dmgMul ?? 1),
         cost: d.cost * (opts.costMul ?? 1) / pack, speed: d.speed * rng.range(0.92, 1.08), radius: d.radius * scale, height: HEIGHT[type] * scale,
         scale, variant: rng.int(0, 2), accent: rng.int(0, 2), tint: rng.range(0.75, 1.1), elite: opts.elite ?? null, boss: !!opts.boss,
         state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, lastD: 1e9,

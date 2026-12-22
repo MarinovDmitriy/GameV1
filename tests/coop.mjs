@@ -72,7 +72,8 @@ check(await until(C, () => window.__SAYO.reliq.list.length === 1), 'chest appear
 await C.evaluate(() => window.__SAYO.coop.send('claim', window.__SAYO.reliq.list[0].netId));
 check(await until(C, () => window.__SAYO.fsm.state === 'spin'), 'client won the chest and spins');
 check(await until(H, () => window.__SAYO.reliq.list[0]?.state !== 'idle'), 'chest opened for the host too');
-await C.evaluate(() => { window.__SAYO.spinUi.hide(); window.__SAYO.fsm.go('playing'); });
+check(await until(H, () => window.__SAYO.fsm.state === 'spin'), 'a reliquary pays out to both (host spins too)');
+for (const P of [C, H]) await P.evaluate(() => { window.__SAYO.spinUi.hide(); window.__SAYO.fsm.go('playing'); });
 
 // boss: summoned on the host, mirrored on the client with hazards
 await H.evaluate(() => window.__SAYO.summonBoss(1));
@@ -95,7 +96,9 @@ check(await until(H, () => window.__SAYO.run.stage === 1) && await until(C, () =
 await C.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.cards.hide(); S.fsm.go('playing'); S.run.hp = 0; });
 await until(H, () => window.__SAYO.coop.remote.alive === false);
 await H.evaluate(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.cards.hide(); if (S.fsm.state !== 'playing') S.fsm.go('playing'); S.setGod(false); S.run.hp = 0; });
-check(await until(H, () => window.__SAYO.fsm.state === 'gameover') && await until(C, () => window.__SAYO.fsm.state === 'gameover'), 'both fallen → game over for both');
+const go = await until(H, () => window.__SAYO.fsm.state === 'gameover') && await until(C, () => window.__SAYO.fsm.state === 'gameover');
+if (!go) console.log('states', await Promise.all([H, C].map((p) => p.evaluate(() => { const S = window.__SAYO; return [S.fsm.state, S.run.hp, S.run.pendingLevels, S.rewards.length, S.coop.partnerBusy, S.coop.localDead, S.coop.remote.alive]; }))));
+check(go, 'both fallen → game over for both');
 
 const rate = await H.evaluate(() => window.__SAYO.coop.net?.stats?.upRate ?? 0);
 console.log(`host upstream ≈ ${(rate / 1024).toFixed(1)} KB/s (after game over: idle)`);
