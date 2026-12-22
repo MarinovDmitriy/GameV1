@@ -42,6 +42,7 @@ const WALKS = {
   cathedral: [[33, 4, 64, 4, 4.5], [0, -44, 2, -62, 2.5], [38, -62, 20, -62, 2.5], [-50, -6, -50, -26, 3.25], [-46, 28, -46, 46, 2.75]],
   throne: [[0, -30, 0, -58, 5], [-30, -60, -12, -58, 5], [44, 5, 74, 7.5, 4], [-44, -15.4, -74, -15.4, 4]],
 };
+const CHASE = { cathedral: [[65, 4, 4.5], [66, 17, 4.5], [0, -60, 2.5]], throne: [[0, -57, 5], [72, 10, 4], [-60, 40, 2]] };   // + raised spots [x, z, y]
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);
@@ -49,6 +50,7 @@ for (const id of ids) {
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
   for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
+  if (process.argv.includes('--chase')) for (const t of [[0, 5], [0, 40], [-35, -5], [35, 5], ...(CHASE[id] ?? [])]) { const r = await page.evaluate((a) => window.__chase(...a), t); console.log(`  chase to ${t}: ${r.pct}% arrive; stuck at ${r.at}`); }
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);

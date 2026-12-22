@@ -27,6 +27,18 @@ for (let k = 0; k < 6; k++) {
   const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), orbMat); o.position.set(-4 + k * 1.6, 0.5, -6); actors.add(o);
 }
 
+// mobs steer straight at the player: from every free cell of an 8 m grid, does a beeline (sliding along walls) arrive?
+window.__chase = (tx, tz, ty = 0) => {
+  const H = loc.world.half - 3, stuck = []; let n = 0; const y1 = groundAt(loc.world, tx, tz, 0.4, ty);
+  for (let x0 = -H; x0 <= H; x0 += 7) for (let z0 = -H; z0 <= H; z0 += 7) {
+    if (loc.colliders.some((c) => c.top > 0.55 && (c.bottom ?? 0) < 1.8 && pushOut(c, x0, z0, 0.55))) continue;
+    const p = { x: x0, y: groundAt(loc.world, x0, z0, 0.5, 0), z: z0 }, L = Math.hypot(tx - x0, tz - z0); let ok = false; n++;
+    for (let i = 0; i < L / 0.1 * 2 + 200; i++) { const d = Math.hypot(tx - p.x, tz - p.z); if (d < 2.5 && Math.abs(p.y - y1) < 1.2) { ok = true; break; } p.x += (tx - p.x) / d * 0.1; p.z += (tz - p.z) / d * 0.1; resolve(loc.world, p, 0.5, 1.8); p.y = groundAt(loc.world, p.x, p.z, 0.5, p.y); }
+    if (!ok) stuck.push([Math.round(p.x), Math.round(p.z)].join());
+  }
+  const by = {}; for (const k of stuck) by[k] = (by[k] ?? 0) + 1;
+  return { pct: +(100 * (n - stuck.length) / n).toFixed(1), at: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => k + '×' + v).join(' ') };
+};
 window.__locs = LOCATIONS.map((l) => l.id);
 window.__build = (id, seed = 1337) => {
   if (loc) { loc.dispose(); light.dispose(); }
