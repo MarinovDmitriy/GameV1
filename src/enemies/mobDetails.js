@@ -138,10 +138,10 @@ export const DETAILS = {
   ],
   // Bellwarden: three bells on chains at the belt + one on each pauldron
   bellwarden: [
-    ...both((s) => ({ bone: UE.pelvis, geo: () => bell(0.09), at: R(s * 0.15, -0.06, 0.1), mat: 'gold' })),
+    ...both((s) => ({ bone: UE.pelvis, geo: () => bell(0.09), at: R(s * 0.125, -0.025, 0.075), mat: 'gold' })),
     { bone: UE.pelvis, geo: () => bell(0.08), at: R(0, -0.06, -0.13), mat: 'gold' },
     ...both((s) => ({ bone: s > 0 ? UE.lsh : UE.rsh, geo: () => bell(0.06), at: R(s * 0.12, 0.06, -0.02), mat: 'gold' })),
-    ...both((s) => ({ bone: UE.pelvis, geo: () => chain(3, 0.03), at: R(s * 0.15, 0.03, 0.1), mat: 'iron' })),
+    ...both((s) => ({ bone: UE.pelvis, geo: () => chain(4, 0.026), at: R(s * 0.125, 0.045, 0.075), mat: 'iron' })),
     ...held(bellMaceW),   // the bell-mace in the right fist: its punches land as hammer blows
   ],
   // Hollow Bishop: a crown of candles over the mitre-head and one on each shoulder (wax + flame)
