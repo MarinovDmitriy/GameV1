@@ -34,7 +34,8 @@ const VIEWS = {
 VIEWS.monastery = [
   ['wide', 0, 1.65, 44, 0, 0.16, true], ['west', 2, 1.65, 74, 0, 0.2], ['choir', -3, 1.65, -40, 0, 0.2], ['altar', 6, 4.65, -57.6, 0.55, 0.12], ['crossing', 8, 1.65, 10, 0.7, 0.35], ['vault', 0, 1.65, 22, 0, 1.0],
   ['back', 0, 3.65, -54, Math.PI, 0.12, true], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['tribune', 74, G + 1.65, 4, Math.PI / 2, 0.08], ['aisle', 19, 2.1, 76, 0.05, 0.08],
-  ['breach', -34, 1.65, 34, Math.PI * 0.75, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 34, 1.65, -34, -0.75, 0.04], ['script', -34, 2.1, -32, 0.75, 0.04], ['font', 33, 1.65, 33, -2.36, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
+  ['angel', 18.5, 3.65, -49.5, -0.62, 0.05], ['organ', -60, 1.65, 3, Math.PI / 2, 0.22], ['stairs', 60, 1.65, 46, -Math.PI / 2, 0.02], ['door', 0, 1.65, 62, Math.PI, 0.3],
+  ['breach', -44, 1.65, 34, Math.PI * 0.9, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 36, 1.65, -36, -0.68, 0.06], ['script', -43, 2.1, -29, 0.45, 0.04], ['font', 33, 1.65, 44, -1.75, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
 ];
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
@@ -48,6 +49,7 @@ for (const id of ids) {
     maxCalls = Math.max(maxCalls, r.calls); maxTris = Math.max(maxTris, r.tris);
     await page.screenshot({ path: `${OUT}/${id}-${name}.png` });
   }
+  if (args.includes('--meshes')) console.log(JSON.stringify(await page.evaluate(() => { const o = []; window.__scene.traverse((m) => { if (m.isMesh && m.geometry) { const g = m.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); o.push([Math.round(t / 1000), m.count ?? 1, m.name || m.material.type, m.material.color?.getHexString()]); } }); return o.sort((a, b) => b[0] - a[0]).slice(0, 14); })));
   console.log(`  max draw calls ${maxCalls}, max tris ${(maxTris / 1000).toFixed(1)}k, memory ${JSON.stringify(await page.evaluate(() => window.__mem()))}`);
 }
 if (memCheck) {

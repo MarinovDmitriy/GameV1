@@ -8,7 +8,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const [src, out, size = '1024', ratio = '1', small = '', smallSize = '512'] = process.argv.slice(2);
 const doc = await io.read(src);
 await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
-const steps = [prune(), dedup(), weld()];
+// KEEP_UV=1: keep UVs on untextured parts (the game puts its own PBR sets on them)
+const steps = [prune({ keepAttributes: !!process.env.KEEP_UV }), dedup(), weld()];
 if (+ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: +ratio, error: 0.0008 }));
 if (small) steps.push(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [+smallSize, +smallSize], quality: 86, pattern: new RegExp(small) }));
 steps.push(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [+size, +size], quality: 86 }), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
