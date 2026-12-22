@@ -215,7 +215,7 @@ function starTex() {
 }
 
 // ---------------------------------------------------------------- trail ribbon
-const TN = 56;
+const TN = 110;
 const trailVS = `attribute vec2 aT; varying vec2 vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT;
 void main(){
