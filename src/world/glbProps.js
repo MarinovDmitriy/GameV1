@@ -111,7 +111,7 @@ import femur from '../assets/env/femur.glb';
 Object.assign(SRC, { cryptTomb, cryptApse, cryptTablets, warrior, skull, femur });
 // --- the church modules (Monastery Nave): bay pieces cut from the supplied church by tools/pipeline/py/church_cut.py
 const CHURCH = { chPier, chBay, chNaveVault, chNaveArch, chAisleVault, chAisleArch, chAisleWall, chAislePier, chApse, chAltar, chCross, chPew, chChandelier, chGlassB };
-// decimated twins for far bays (church_cut.py --lod=0.28)
+// decimated twins for far bays (church_cut.py --lod=0.28, the nave bay 0.65: its window heads must stay round)
 import chPierLo from '../assets/env/ch_pier_lo.glb';
 import chBayLo from '../assets/env/ch_bay_lo.glb';
 import chNaveVaultLo from '../assets/env/ch_navevault_lo.glb';
