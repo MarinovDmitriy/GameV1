@@ -9,7 +9,7 @@ import { makeRng } from '../../core/rng.js';
 
 const TAU = Math.PI * 2;
 export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
-function tex(c, { srgb = true, repeat = false, aniso = 8 } = {}) {
+export function tex(c, { srgb = true, repeat = false, aniso = 8 } = {}) {
   const t = new THREE.CanvasTexture(c);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace;

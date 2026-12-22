@@ -150,6 +150,9 @@ const CSS = `
 #hud .banner .b3{width:min(40vw,520px);height:18px;margin:8px auto 0;display:flex;justify-content:center}
 #hud .banner .b3 .fl{width:50%;height:18px}#hud .banner .b3 .fr{transform:scaleX(-1)}
 #hud .banner.go .b1{animation:hban 1.1s cubic-bezier(.2,.8,.2,1)}
+#hud .story{position:absolute;left:50%;top:61%;transform:translateX(-50%);width:min(64vw,780px);text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:6}#hud .story.on{opacity:1}
+#hud .story p{font:italic 500 clamp(13px,2.3vh,19px)/1.5 ${BOOK};letter-spacing:.04em;color:#dccaa2;text-shadow:0 2px 6px #000,0 0 16px rgba(0,0,0,.95);margin:0 0 .55em;opacity:0;animation:stin 1.6s ease forwards}
+@keyframes stin{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
 @keyframes hban{from{letter-spacing:.7em;opacity:0;filter:blur(6px)}to{letter-spacing:.2em;opacity:1}}
 #hud .elite{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:12px;letter-spacing:.3em;opacity:0;transition:opacity .2s;text-align:center}
 #hud .elite .eb{width:26vw;height:5px;margin-top:5px;background:rgba(255,255,255,.12)}
@@ -184,7 +187,8 @@ export function makeHud(root) {
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
-  let banT = 0, lastBoss = '', cineT = 0;
+  let banT = 0, lastBoss = '', cineT = 0, storyT = 0;
+  const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastRelic = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
@@ -198,6 +202,8 @@ export function makeHud(root) {
     setCrosshair(style, color, size) { $('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
     cinema(secs = 2.8) { cineT = secs; el.classList.add('cine'); },
+    // a location's legend, line by line under the title card (pure text: never blocks input)
+    story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyEl.classList.add('on'); },
     banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
@@ -211,7 +217,7 @@ export function makeHud(root) {
       }
       d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
     },
-    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; cineT = 0; el.classList.remove('cine'); },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
       // dash
@@ -253,6 +259,7 @@ export function makeHud(root) {
       tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
       if (cineT > 0) { cineT -= dt; if (cineT <= 0) el.classList.remove('cine'); }
       if (banT > 0) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
+      if (storyT > 0) { storyT -= dt; if (storyT <= 0) storyEl.classList.remove('on'); }
       if (g.boss) eliteEl.style.opacity = 0;
       else eliteEl.style.opacity = 0; // HP bars: bosses only (user request v0.11)
       // hp / barrier

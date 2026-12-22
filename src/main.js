@@ -5,6 +5,7 @@ import { makeLoop } from './core/loop.js';
 import { makeInput, PAD } from './input/input.js';
 import { buildArena } from './world/arena.js';
 import { LOCATIONS, buildLocation } from './world/locations.js';
+import { loadGlbProps } from './world/glbProps.js';
 import { buildLighting } from './world/lighting.js';
 import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
@@ -126,6 +127,7 @@ const events = makeEvents();
 const fsm = makeFsm(events);
 const input = makeInput(renderer.domElement);
 let arena = buildArena(scene);
+loadGlbProps();   // oaks / angel for the outdoor locations (ready long before the first portal)
 let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots, arena.lightingPalette);
 locExposure = arena.lightingPalette?.exposure ?? 1; applyBrightness();
 let locIndex = 0, portal = null;   // portal: {x,y,z,t} once the location's Grand boss falls
@@ -408,6 +410,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
   hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
   fsm.go(S.PLAYING);
+  hud.banner(locName(0).toUpperCase(), (LOCATIONS[0].subtitle ?? '').toUpperCase(), 5); hud.story(LOCATIONS[0].story, 8);
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
@@ -782,7 +785,7 @@ const nextLoc = () => (locIndex + 1) % locCount();
 function openPortal(x, z) {
   const H = arena.world.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
   portal = { x, z, y: groundAt(arena.world, x, z, 1.5, 30), t: 0 };
-  portalRender.setColor([0xd9a2ff, 0x50ffb8, 0xff5a3a, 0x9fd8ff][nextLoc() % 4]);
+  portalRender.setColor([0xd9a2ff, 0x50ffb8, 0xff5a3a, 0x9fd8ff, 0xffa050, 0xff7a20][nextLoc() % 6]);
   fx.ring(x, portal.y + 0.2, z, 1, 0xb46cff, 0.9, 18); fx.blast(x, portal.y + 2, z, 4, 0xb46cff);
   hud.banner('THE WAY OPENS', `A PORTAL TO ${locName(nextLoc()).toUpperCase()} · ENTER WHEN READY`, 4);
 }
@@ -812,7 +815,8 @@ function switchLocation(i, seed) {
   const bi = bell.bossIndex; bell = makeBell(); bell.bossIndex = bi;
   const sp = arena.spawnPoint; player.x = sp.x + (coop.isClient ? 2.5 : 0); player.z = sp.z; player.y = sp.y ?? 0; player.vy = 0; player.dash.iframes = 2;
   if (coop.isHost) coop.sendBell();
-  hud.banner(locName(i).toUpperCase(), `${(LOCATIONS[i].subtitle ?? '').toUpperCase()} · STAGE ${run.stage + 1}`, 4.5);
+  hud.banner(locName(i).toUpperCase(), `${(LOCATIONS[i].subtitle ?? '').toUpperCase()} · STAGE ${run.stage + 1}`, 6);
+  hud.story(LOCATIONS[i].story, 9);
 }
 function revive() {
   coop.localDead = false; run.hp = Math.max(1, maxHp(run) * 0.5); player.dash.iframes = 2;
@@ -1136,4 +1140,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

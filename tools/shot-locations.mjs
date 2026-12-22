@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = 'tests/out/locations';
 mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2), only = args.find((a) => !a.startsWith('--')) || 'all', memCheck = args.includes('--mem') || only === 'all';
-const res = await build({ entryPoints: ['tools/preview-locations.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.png': 'dataurl' } });
+const res = await build({ entryPoints: ['tools/preview-locations.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.glb': 'base64' } });
 writeFileSync(`${OUT}/index.html`, `<!doctype html><html><body style="margin:0;background:#000"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
@@ -45,11 +45,11 @@ for (const id of ids) {
 }
 if (memCheck) {
   const seq = [];
-  for (let c = 0; c < 3; c++) for (const id of ['monastery', 'ossuary', 'cathedral', 'cloister']) { await page.evaluate((id) => window.__build(id), id); await page.evaluate(() => window.__view(0, 1.65, 40, 0, 0.1)); seq.push([id, await page.evaluate(() => window.__mem())]); }
+  for (let c = 0; c < 3; c++) for (const id of ids) { await page.evaluate((id) => window.__build(id), id); await page.evaluate(() => window.__view(0, 1.65, 40, 0, 0.1)); seq.push([id, await page.evaluate(() => window.__mem())]); }
   await page.evaluate(() => window.__dispose()); await page.evaluate(() => window.__view(0, 1.65, 40, 0, 0.1));
   seq.push(['(empty)', await page.evaluate(() => window.__mem())]);
   for (const [id, m] of seq) console.log(`  mem after ${id.padEnd(10)} geometries ${m.geometries} textures ${m.textures} programs ${m.programs}`);
-  const a = seq.slice(0, 4).map(([, m]) => m.geometries + '/' + m.textures).join(' '), b = seq.slice(8, 12).map(([, m]) => m.geometries + '/' + m.textures).join(' ');
+  const a = seq.slice(0, ids.length).map(([, m]) => m.geometries + '/' + m.textures).join(' '), b = seq.slice(ids.length * 2, ids.length * 3).map(([, m]) => m.geometries + '/' + m.textures).join(' ');
   console.log(a === b ? `MEMORY FLAT (cycle 1 == cycle 3: ${a})` : `MEMORY GROWS: ${a}  vs  ${b}`);
 }
 await browser.close();

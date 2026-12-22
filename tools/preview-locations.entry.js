@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { LOCATIONS, buildLocation } from '../src/world/locations.js';
 import { buildLighting } from '../src/world/lighting.js';
+import { loadGlbProps, glbReady } from '../src/world/glbProps.js';
+loadGlbProps();
 
 const W = 1280, H = 720;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -44,7 +46,8 @@ window.__view = (x, y, z, yaw, pitch, actorsAt) => {
 };
 window.__mem = () => ({ ...renderer.info.memory, programs: renderer.info.programs.length });
 renderer.info.autoReset = false;
-window.__ready = true;
+const waitProps = () => (['oakBare', 'oakBent', 'angel'].every(glbReady) ? (window.__ready = true) : setTimeout(waitProps, 100));
+waitProps();
 // per-mesh render cost (SwiftShader-relative): time a frame with each top-level mesh hidden
 window.__profile = (x, y, z, yaw, pitch) => {
   camera.position.set(x, y, z); camera.rotation.set(pitch, yaw, 0, 'YXZ'); actors.visible = false;
@@ -72,3 +75,5 @@ window.__reach = () => {
   for (let k = 0; k < N * N; k++) if (free[k]) { tot++; if (seen[k]) got++; else if (lost.length < 12) lost.push([((k / N) | 0) - H, (k % N) - H]); }
   return { free: tot, reachable: got, pockets: tot - got, sample: lost };
 };
+window.__scene = scene;
+import * as T_ from 'three'; window.__THREE = T_;

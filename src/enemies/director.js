@@ -29,10 +29,12 @@ export function findSpawnPoint(rng, world, player, yaw, half) {
     // angle between camera forward (-sin yaw, -cos yaw) and direction to point
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), dx = (x - player.x) / r, dz = (z - player.z) / r;
     if (Math.acos(Math.max(-1, Math.min(1, fx * dx + fz * dz))) < cone && tries < 20) continue;
+    // climb the stepped ground under the point (hill tiers, stairs), then refuse anything taller than a step around it
+    let g = 0; for (let k = 0; k < 40; k++) { const n = groundAt(world, x, z, 1, g); if (n <= g) break; g = n; }
     let blocked = false;
-    for (const c of world.near(x, z, 2)) if (c.top > 0.6 && pushOut(c, x, z, 1.4)) { blocked = true; break; }
+    for (const c of world.near(x, z, 2)) if (c.top > g + 0.6 && (c.bottom ?? 0) < g + 2 && pushOut(c, x, z, 1.4)) { blocked = true; break; }
     if (blocked) continue;
-    return { x, z, y: groundAt(world, x, z, 1, 0.5) };
+    return { x, z, y: g };
   }
   return null;
 }

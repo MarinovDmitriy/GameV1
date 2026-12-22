@@ -4,6 +4,8 @@
 //   2 Drowned Ossuary  — flooded bone crypt, green-cyan witchlight, skull mosaics     (loc/ossuary.js)
 //   3 Burning Cathedral — broken roof under a blood moon, embers, charred murals      (loc/cathedral.js)
 //   4 Frozen Cloister  — moonlit snowy courtyard, star-map vaults, pale blue lanterns  (loc/cloister.js)
+//   5 Hanged Wood      — open sky, dead oaks on walkable hills, gallows knoll, roofless chapel (loc/hangedwood.js)
+//   6 Bell Foundry     — soot-black casting hall, molten runnels, the last bell over its mould (loc/foundry.js)
 // All are 160 m square (half = 80). Switch: oldLoc.dispose(); lighting.dispose(); then build the next location and
 // buildLighting(scene, loc.torchSpots, loc.candleSpots, loc.lightingPalette).
 import * as THREE from 'three';
@@ -13,15 +15,25 @@ import { buildMonastery } from './loc/monastery.js';
 import { buildOssuary } from './loc/ossuary.js';
 import { buildCathedral } from './loc/cathedral.js';
 import { buildCloister } from './loc/cloister.js';
+import { buildHangedWood } from './loc/hangedwood.js';
+import { buildFoundry } from './loc/foundry.js';
 
 export const LOC_HALF = 80;
 export const LOCATIONS = [
-  { id: 'monastery', name: 'The Monastery Nave', subtitle: 'Where the first bell was cast' },
-  { id: 'ossuary', name: 'The Drowned Ossuary', subtitle: 'Ten thousand skulls keep the count' },
-  { id: 'cathedral', name: 'The Burning Cathedral', subtitle: 'The roof gave way to a blood moon' },
-  { id: 'cloister', name: 'The Frozen Cloister', subtitle: 'The stars were mapped here, then forgotten' },
+  { id: 'monastery', name: 'The Monastery Nave', subtitle: 'Where the first bell was cast',
+    story: ['The brothers rang for the dead, and the dead began to answer.', 'One bell rang back. They kept it, and kept ringing it, until there was no one left to pull the rope.'] },
+  { id: 'ossuary', name: 'The Drowned Ossuary', subtitle: 'Ten thousand skulls keep the count',
+    story: ['When the graves were full, the monks stacked the bones beneath the nave and let the river in.', 'Every skull was given a number. The water has been counting them ever since. It has reached yours.'] },
+  { id: 'cathedral', name: 'The Burning Cathedral', subtitle: 'The roof gave way to a blood moon',
+    story: ['The bishop set his own cathedral alight to silence the bell in the tower.', 'It has burned for a hundred years, and the bell has not stopped ringing once.'] },
+  { id: 'cloister', name: 'The Frozen Cloister', subtitle: 'The stars were mapped here, then forgotten',
+    story: ['The astronomer-monks charted the night to learn when the bell would wake.', 'They found the hour. Then the cold came down from their star map and found them.'] },
+  { id: 'hangedwood', name: 'The Hanged Wood', subtitle: 'Every oak remembers a name',
+    story: ['Here the village hanged those who would not ring.', 'The ropes still sway when there is no wind. The angel in the chapel has been weeping since the first one.'] },
+  { id: 'foundry', name: 'The Bell Foundry', subtitle: 'Bronze, and what was poured into it',
+    story: ['Every bell in the land was cast here, in bronze and in blood.', 'For the last one the founders ran short of metal, and gave themselves to the mould. It is still cooling.'] },
 ];
-const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister };
+const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister, hangedwood: buildHangedWood, foundry: buildFoundry };
 
 export function buildLocation(scene, id = 'monastery', seed = 1337) {
   if (typeof id === 'number') id = LOCATIONS[id % LOCATIONS.length].id;
@@ -56,7 +68,7 @@ export function buildLocation(scene, id = 'monastery', seed = 1337) {
     bellSpots.push(best ?? [Math.cos(a) * H * 0.5, Math.sin(a) * H * 0.5]);
   }
   return {
-    id: desc.id, name: desc.name, subtitle: desc.subtitle, group: kit.group, world, colliders: kit.colliders, half: H,
+    id: desc.id, name: desc.name, subtitle: desc.subtitle, story: desc.story, group: kit.group, world, colliders: kit.colliders, half: H,
     torchSpots: kit.torchSpots, candleSpots: kit.candleSpots, spawnPoint: sp, bellSpots, lightingPalette: r.lightingPalette,
     runeRing: kit.group.getObjectByName('runeRing') ?? null,
     dispose() { kit.dispose(); wax.dispose(); },
