@@ -55,9 +55,9 @@ s = await P(); check(maxY > 0.6 && s.g, `jump failed maxY=${maxY.toFixed(2)} gro
 const zd = s.z;
 // double tap L1; a slow software-rendered frame (>110 ms) can swallow a tap, so retry (the game itself polls every frame)
 for (let k = 0; k < 4; k++) {
-  await page.evaluate(async () => {   // frame-synced: every phase lasts exactly one polled frame (the game's own rAF callback runs before ours), so a slow renderer neither swallows a tap nor stretches it past the double-tap window
-    const frame = () => new Promise((r) => requestAnimationFrame(r));
-    await frame(); for (const v of [true, false, true, false]) { window.__btn(4, v); await frame(); }
+  await page.evaluate(async () => {   // frame-synced taps. At 6 FPS in software two taps can never fit the 260 ms window, so drawing (only drawing) is off meanwhile
+    const frame = () => new Promise((r) => requestAnimationFrame(r)), R = window.__SAYO.renderer, draw = R.render; R.render = () => {};
+    try { await frame(); await frame(); for (const v of [true, false, true, false]) { window.__btn(4, v); await frame(); } await new Promise((r) => setTimeout(r, 250)); } finally { R.render = draw; }
   });
   if ((await P()).ch === 0) break;
   await page.waitForTimeout(400);
