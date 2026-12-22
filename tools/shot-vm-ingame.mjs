@@ -11,7 +11,7 @@ await p.waitForFunction(() => window.__SAYO);
 await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; G.director.credits = -1e12; const P = G.player; P.x = 0; P.z = 40; P.yaw = 0; P.pitch = -0.05; });
 for (const id of ids) {
   await p.evaluate((id) => { const G = window.__SAYO, slot = { sayo: 1, sayonara: 1, katana: 2, waveblade: 2 }[id] ?? 3; G.run.loadout[slot] = id; G.run.slot = slot; }, id);
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(+(process.env.WAIT ?? 1500));
   await p.screenshot({ path: `tests/out/vm-ingame-${id}.png` });
 }
 console.log('errors', errs); await b.close();
