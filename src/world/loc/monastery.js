@@ -3,16 +3,18 @@
 // throws coloured light across the crossing where the first bell hangs, a polygonal apse closes the raised choir.
 // The four corners between the arms are low vaulted halls: the Scriptorium (NW), the Lady Chapel (NE), the
 // Baptistery (SE) and the Breach (SW), where the vault came down and an oak grows on the rubble under open sky.
-// Relief: choir +2 m (+3 m at the altar) on broad steps, nave aisles +0.45 m, tribune galleries at 2.25 m (stairs on
+// Relief: choir +2 m (+3 m at the altar) on broad steps, nave aisles +0.45 m, tribune galleries at 1.8 m (stairs on
 // every side; mobs can also leap up), the rubble hill 3.25 m.
 //
 // Colliders, light and candle spots are laid out here from constants and never depend on the models. This is the first
 // location, so it is normally built BEFORE the GLBs arrive: plain stand-ins are shown and swapped when they load.
 import * as THREE from 'three';
-import { M, prep } from './kit.js';
+import { M, prep, parts } from './kit.js';
 import { pbrMaterial } from '../pbr.js';
-import { env, std, shaftMat, fireMat, autoTick, addFire, skyDome, moon } from './common.js';
+import { env, std, shaftMat, autoTick, skyDome, moon } from './common.js';
 import { canvas, fbm, tex, reliefFrieze, bannerTex, runeTex } from './art.js';
+import { flames, smoke } from './flames.js';
+import { lightPools } from './dressing.js';
 import { hill, earthMaterial } from './terrain.js';
 import { CHURCH_KEYS, glbParts, whenGlb, stamp } from '../glbProps.js';
 import { makeRng } from '../../core/rng.js';
@@ -23,7 +25,7 @@ const C0 = 13.11, C1 = 24.92;             // arcade pier line, aisle outer pier 
 const LINES = [C1, 38.69, 52.46, 66.23, 80], CHOIR = [C1, 40.86, 56.8], APSE = 56.8;
 const NLINES = [C1, 40.86, 56.8, 68.4, 80];   // hall grid beside the choir / apse
 const SPRING = 33.8, TOP = 43.7, LOW = 15.8;   // nave vault springing / crown, aisle vault crown
-const G = 2.25;                           // gallery height (5 steps of 0.45; a ghoul's leap just makes it)
+const G = 1.8;                            // gallery height: 4 steps of 0.45; low enough that a ghoul's leap (even at 30 fps) clears the parapet
 const ARMS = [
   { d: [0, 1], lines: LINES }, { d: [1, 0], lines: LINES }, { d: [-1, 0], lines: LINES }, { d: [0, -1], lines: CHOIR, choir: true },
 ];
@@ -37,9 +39,9 @@ export function buildMonastery(kit, H) {
   const e = env(kit, { sky: '#2a2248', ground: '#0d0a08', spot: '#ffb060' });
   const mats = {
     floor: pbrMaterial('floor', { color: 0x8a8694, worldUV: true, breakup: 0.3, normalScale: 1.3 }),
-    hall: pbrMaterial('cloif', { color: 0x8c8078, worldUV: true, breakup: 0.3, normalScale: 1.2 }),
+    hall: pbrMaterial('cloif', { color: 0xaca2a8, worldUV: true, breakup: 0.3, normalScale: 1.2 }),
     marb: pbrMaterial('marb', { color: 0x9a8c94, worldUV: true, breakup: 0.25 }),
-    wall: pbrMaterial('wall', { color: 0xb8aeb4, worldUV: true, breakup: 0.2, normalScale: 1.1 }),
+    wall: pbrMaterial('slab', { color: 0xc8bcc4, worldUV: true, breakup: 0.3, normalScale: 0.9 }),
     slab: pbrMaterial('slab', { color: 0x9a929c, worldUV: true, breakup: 0.2 }),
     dark: pbrMaterial('slab', { color: 0x6e6874, worldUV: true, normalScale: 1.1 }),
     stone: Object.assign(pbrMaterial('slab', { color: 0xa89ea2, worldUV: true }), { flatShading: true }),
@@ -50,11 +52,10 @@ export function buildMonastery(kit, H) {
     bronze: std({ color: 0x94703c, metalness: 0.92, roughness: 0.36, envMap: e, envMapIntensity: 1.5, emissive: 0x140a03 }),
     bone: std({ color: 0xcdbf9e, roughness: 0.85 }),
     wax: std({ color: 0xe0d2b4, roughness: 0.9, emissive: 0x2a1a08 }),
-    cloth: std({ color: 0x5a1a22, roughness: 0.95 }),
+    cloth: std({ color: 0x461620, roughness: 0.95 }),
     void: new THREE.MeshBasicMaterial({ color: 0x07060a }),
     roof: pbrMaterial('slate', { color: 0x4a4658, worldUV: true }),
-    fire: fireMat(0xff7a1a),
-    shaftGold: shaftMat(kit, 0xd8a050, 0.13), shaftVio: shaftMat(kit, 0x9a86e0, 0.16), shaftMoon: shaftMat(kit, 0x8a84d8, 0.13),
+    shaftGold: shaftMat(kit, 0xc88a4c, 0.075), shaftVio: shaftMat(kit, 0x9a86e0, 0.16),
   };
   const box = (mat, x0, x1, z0, z1, top, bottom = 0) => { kit.add(mats[mat] ?? mat, new THREE.BoxGeometry(x1 - x0, top - bottom, z1 - z0), M((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2)); };
   const solid = (mat, x0, x1, z0, z1, top, bottom = 0) => { box(mat, x0, x1, z0, z1, top, bottom); kit.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, top, bottom); };
@@ -73,7 +74,7 @@ export function buildMonastery(kit, H) {
       const nx = -px * side, nz = -pz * side;
       for (let i = 0; i + 1 < ls.length; i++) {
         const s = (ls[i] + ls[i + 1]) / 2, L = ls[i + 1] - ls[i], [x, z] = pos(s, side * C0);
-        put('chBay', M(x, 0, z, yawTo(nx, nz), L / 16));
+        put('chBay', M(x, 0, z, yawTo(nx, nz), L / 16, 1, 1));
         windows.push({ x: x - nx * 0.53, z: z - nz * 0.53, nx, nz, y: 20.9, w: 6.1 * L / 16, h: 16.8, kind: 'clere', v: windows.length });
         bays.push([x + nx * 0.3, z + nz * 0.3, nx, nz, L - 3.1]);
       }
@@ -82,10 +83,10 @@ export function buildMonastery(kit, H) {
       const [ax, az] = pos(ls[0], side * C0), [bx, bz] = pos(lines.at(-1), side * C0);
       kit.box((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) + 1.2, Math.abs(bz - az) + 1.2, 40, 13.5);
     }
-    for (let i = 0; i + 1 < ls.length; i++) { const [x, z] = pos((ls[i] + ls[i + 1]) / 2, 0); put('chNaveVault', M(x, 0, z, dx ? 0 : Math.PI / 2, (ls[i + 1] - ls[i]) / 16)); }
+    for (let i = 0; i + 1 < ls.length; i++) { const [x, z] = pos((ls[i] + ls[i + 1]) / 2, 0); put('chNaveVault', M(x, 0, z, dx ? 0 : Math.PI / 2, (ls[i + 1] - ls[i]) / 16, 1, 1)); }
     for (const s of choir ? ls.slice(0, -1) : ls) { const [x, z] = pos(s, 0); put('chNaveArch', M(x, 0, z, dx ? 0 : Math.PI / 2)); }
   }
-  put('chNaveVault', M(0, 0, 0, 0, 2 * C0 / 15.2));
+  put('chNaveVault', M(0, 0, 0, 0, 2 * C0 / 16, 1, 1));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pierAt(sx * C0, sz * C0, -sx, 0); pierAt(sx * C0, sz * C0, 0, -sz); kit.box(sx * C0, sz * C0, 4.6, 4.6, 40); }
   put('chApse', M(0, 0, -APSE, Math.PI / 2));
 
@@ -118,7 +119,7 @@ export function buildMonastery(kit, H) {
   // outer walls: one niche-and-window module per cell
   const glassLow = ['120a', '84', '120b', '84', '120c', '84'];
   const wallBay = (x, z, L, nx, nz, blind = false) => {
-    put('chAisleWall', M(x, 0, z, yawTo(nx, nz), L / 13.9));
+    put('chAisleWall', M(x, 0, z, yawTo(nx, nz), L / 13.9, 1, 1));
     if (!blind) windows.push({ x: x - nx * 0.62, z: z - nz * 0.62, nx, nz, y: 2.0, w: 7.9 * L / 13.9, h: 12.2, kind: glassLow[windows.length % 6], low: true });
     else kit.add(mats.dark, new THREE.PlaneGeometry(8, 13), M(x - nx * 0.5, 7, z - nz * 0.5, Math.atan2(nx, nz)));
   };
@@ -163,17 +164,17 @@ export function buildMonastery(kit, H) {
   // choir: four broad steps the full width of the church, then the altar dais inside the apse
   for (let i = 0; i < 4; i++) {
     const top = 0.5 * (i + 1), z1 = -48.5 - 1.25 * i, w = C1 + 0.8 + 1.2 * (3 - i);
-    solid(i === 3 ? 'marb' : 'slab', -w, w, -57.2, z1, top);
-    if (i === 3) solid('marb', -C1, C1, -H - 0.2, -57.2, top);
+    solid('slab', -w, w, -57.2, z1, top);
+    if (i === 3) { solid('slab', -C1, C1, -H - 0.2, -57.2, top); plane('marb', -C1, C1, -H, z1 - 0.9, top + 0.012); }
   }
-  solid('slab', -8, 8, -69, -57.4, 2.5); solid('marb', -7, 7, -68, -58.6, 3.0);
+  solid('slab', -8, 8, -69, -57.4, 2.5); solid('slab', -7, 7, -68, -58.6, 3.0); plane('marb', -6.5, 6.5, -67.5, -59.1, 3.012);
   // nave aisles stand one kerb above the nave
   for (const s of [-1, 1]) { const x = [s * 12.2, s * 26.1].sort((a, b) => a - b); solid('slab', x[0], x[1], 27.2, H, 0.45); }
   // the Scriptorium floor (one step up)
   solid('slab', -69, -27.6, -79.4, -27.2, 0.45);
 
   // galleries: solid tribunes with an arcaded face, a parapet and stairs
-  const arcade = (() => {   // 2 m of blind arcade (two pointed niches), G high; and of pierced parapet, 1 m high
+  const arcade = (() => {   // 2 m of blind arcade (two pointed niches), G high; and of pierced parapet, knee high
     const mk = (W, Ht, n, m0, sill, dep) => { const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, Ht); sh.lineTo(-W / 2, Ht); sh.closePath();
       for (let k = 0; k < n; k++) { const c = -W / 2 + (k + 0.5) * W / n, w = W / n / 2 - m0, h = new THREE.Path(), a = Ht - 0.22, sp = a - w * 1.3; h.moveTo(c - w, sill); h.lineTo(c + w, sill); h.lineTo(c + w, sp); h.quadraticCurveTo(c + w * 0.95, sp + (a - sp) * 0.7, c, a); h.quadraticCurveTo(c - w * 0.95, sp + (a - sp) * 0.7, c - w, sp); h.closePath(); sh.holes.push(h); }
       const g = prep(new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: false, curveSegments: 4 })); g.isPrepared = true; return g; };
@@ -185,23 +186,22 @@ export function buildMonastery(kit, H) {
     for (let k = 0; k < n; k++) {
       const x = ax + (bx - ax) * (k + 0.5) / n, z = az + (bz - az) * (k + 0.5) / n;
       kit.add(mats.stone, arcade.face, M(x + nx * 0.02, 0, z + nz * 0.02, yaw, L / n / 2, 1, 1));
-      if (rail) kit.add(mats.stone, arcade.rail, M(x - nx * 0.05, G, z - nz * 0.05, yaw, L / n / 2, 1, 1));
+      if (rail) kit.add(mats.stone, arcade.rail, M(x - nx * 0.05, G, z - nz * 0.05, yaw, L / n / 2, 0.38, 1));
     }
     const cx = (ax + bx) / 2, cz = (az + bz) / 2, w = nz ? L : 0.5, d = nz ? 0.5 : L;
     kit.add(mats.dark, new THREE.PlaneGeometry(L, G - 0.3), M(cx + nx * 0.06, G / 2, cz + nz * 0.06, yaw));
     kit.add(mats.stone, new THREE.BoxGeometry(w, 0.28, d), M(cx + nx * 0.2, G - 0.13, cz + nz * 0.2));
-    if (rail) { kit.add(mats.stone, new THREE.BoxGeometry(nz ? L : 0.36, 0.16, nz ? 0.36 : L), M(cx + nx * 0.05, G + 0.92, cz + nz * 0.05)); kit.box(cx + nx * 0.05, cz + nz * 0.05, nz ? L : 0.36, nz ? 0.36 : L, G + 1.0, G - 0.3); }
+    if (rail) { kit.add(mats.stone, new THREE.BoxGeometry(nz ? L : 0.36, 0.12, nz ? 0.36 : L), M(cx + nx * 0.05, G + 0.36, cz + nz * 0.05)); kit.box(cx + nx * 0.05, cz + nz * 0.05, nz ? L : 0.36, nz ? 0.36 : L, G + 0.42, G - 0.3); }
   };
-  // stairs: 4 steps below a gallery edge; centre (x,z) on the edge, running out along (nx,nz), width w
+  // stairs: 3 steps below a gallery edge; centre (x,z) on the edge, running out along (nx,nz), width w
   const stairs = (x, z, nx, nz, w) => {
-    for (let i = 1; i < 5; i++) { const o = (5 - i) * 1.05 / 2, len = (5 - i) * 1.05; const hw = nz ? w / 2 : len / 2, hd = nz ? len / 2 : w / 2; solid('slab', x + nx * o - hw, x + nx * o + hw, z + nz * o - hd, z + nz * o + hd, 0.45 * i); }
+    for (let i = 1; i < 4; i++) { const o = (4 - i) * 1.05 / 2, len = (4 - i) * 1.05; const hw = nz ? w / 2 : len / 2, hd = nz ? len / 2 : w / 2; solid('slab', x + nx * o - hw, x + nx * o + hw, z + nz * o - hd, z + nz * o + hd, 0.45 * i); }
   };
   for (const s of [-1, 1]) {
     // transept tribune + the long gallery under the outer windows of the hall beside the choir
     const X = (x) => s * x, rect = (a, b, z0, z1) => { const x = [X(a), X(b)].sort((p, q) => p - q); solid('slab', x[0], x[1], z0, z1, G); };
     rect(68, H + 0.2, -C1, C1); rect(70.5, H + 0.2, -H - 0.2, -C1);
-    for (const [a, b] of [[-C1 + 1, -8], [8, C1 - 1]]) dress(X(68), a, X(68), b, -s, 0, true);
-    stairs(X(68), 0, -s, 0, 16);
+    stairs(X(68), 0, -s, 0, 2 * C1);   // full-width steps: a horde running straight at the tribune always finds a way up
     for (const [a, b] of [[-79.6, -54], [-43.5, -C1 - 0.2]]) dress(X(70.5), a, X(70.5), b, -s, 0, true);
     stairs(X(70.5), -48.75, -s, 0, 10.5);
   }
@@ -237,6 +237,9 @@ export function buildMonastery(kit, H) {
   const roof = (ax, az, bx, bz, cx, cz, dx_, dz_) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([ax, 17.2, az, bx, 17.2, bz, dx_, 20.6, dz_, ax, 17.2, az, dx_, 20.6, dz_, cx, 20.6, cz], 3)); g.computeVertexNormals(); kit.add(mats.roof, g); };
   mats.roof.side = THREE.DoubleSide;
   roof(-38.5, H, -38.5, C1, -13.6, H, -13.6, C1); roof(-H, 38.5, -C1, 38.5, -H, 13.6, -C1, 13.6);
+  // lean-to roof over the ambulatory
+  mats.lead = kit.track(new THREE.MeshLambertMaterial({ color: 0x3a3444, side: THREE.DoubleSide }));
+  for (const s of [-1, 1]) kit.add(mats.lead, new THREE.PlaneGeometry(17, 28), M(s * 20.8, 16.4, -70, 0, 1, 1, 1, Math.PI / 2)); kit.add(mats.lead, new THREE.PlaneGeometry(26, 10), M(0, 16.4, -79.5, 0, 1, 1, 1, Math.PI / 2));
   const sky = skyDome(kit, { top: '#0b0820', horizon: '#5a3a6a', moonEl: -1, clouds: 'rgba(90,60,110,0.55)', stars: 900, seed: 18 });
   moon(kit, sky, [-0.62, 0.62, 0.48], { color: 0xe8d8ff, glow: 0x9a80ff, size: 7, glowSize: 60 });
   // toppled fluted column across the mouth of the breach
@@ -248,7 +251,20 @@ export function buildMonastery(kit, H) {
   // altar, the hanging cross, candles thick on every step of the dais
   put('chAltar', M(0, 3.0, -62.2)); kit.box(0, -62.2, 5.4, 3.0, 4.75);
   put('chCross', M(0, 9, -61)); kit.add(mats.iron, new THREE.CylinderGeometry(0.03, 0.03, 26, 4), M(0, 28.8, -61.05));
-  for (let k = 0; k < 11; k++) { cand(-2.2 + k * 0.44, 4.95 + (k % 3) * 0.12, -62.9); kit.add(mats.wax, new THREE.CylinderGeometry(0.05, 0.06, 0.3 + (k % 3) * 0.12, 5), M(-2.2 + k * 0.44, 4.85 + (k % 3) * 0.06, -62.9)); }
+  // the frontal, a house-shaped reliquary with lit niches, six gilt candlesticks; two tall standards on the dais
+  const frontal = std({ map: kit.tex(frontalTex()), roughness: 0.95, side: THREE.DoubleSide, emissive: 0x1c0608 });
+  kit.add(frontal, new THREE.PlaneGeometry(3.7, 1.25), M(0, 3.97, -60.62)); kit.add(mats.cloth, new THREE.BoxGeometry(3.7, 0.025, 0.95), M(0, 4.6, -61.09));
+  const ridge = new THREE.CylinderGeometry(0.5, 0.5, 1.7, 3, 1); ridge.rotateX(-Math.PI / 2); ridge.rotateY(Math.PI / 2);   // triangular prism, ridge up, along X
+  kit.add(mats.gold, parts([[new THREE.BoxGeometry(2.0, 0.12, 0.95), M(0, 4.66, -62.75)], [new THREE.BoxGeometry(1.8, 0.1, 0.8), M(0, 4.77, -62.75)], [new THREE.BoxGeometry(1.6, 0.62, 0.62), M(0, 5.13, -62.75)], [new THREE.BoxGeometry(1.74, 0.07, 0.8), M(0, 5.47, -62.75)],
+    [ridge, M(0, 5.72, -62.75, 0, 1, 0.9, 0.86)], ...[-0.8, 0, 0.8].map((x) => [new THREE.OctahedronGeometry(0.1), M(x, 6.24, -62.75, 0, 1, 1.5, 1)]), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => [new THREE.CylinderGeometry(0.035, 0.045, 0.62, 6), M(x, 5.13, -62.42)])]));
+  const relic = kit.track(new THREE.MeshBasicMaterial({ color: 0x9a3a14 }));
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) { const a = new THREE.Shape(); a.moveTo(-0.11, -0.22); a.lineTo(0.11, -0.22); a.lineTo(0.11, 0.08); a.quadraticCurveTo(0.1, 0.18, 0, 0.25); a.quadraticCurveTo(-0.1, 0.18, -0.11, 0.08); kit.add(relic, new THREE.ShapeGeometry(a), M(x, 5.12, -62.435)); }
+  const stick = (x, y, z, h) => {
+    const g = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.16, 0.05], [0.06, 0.1], [0.035, 0.18], [0.075, 0.24], [0.03, 0.3], [0.028, h * 0.6], [0.06, h * 0.64], [0.028, h * 0.68], [0.03, h - 0.07], [0.12, h], [0, h]].map(([a, b]) => new THREE.Vector2(a, b)), 10);
+    kit.add(mats.gold, g, M(x, y, z)); kit.add(mats.wax, new THREE.CylinderGeometry(0.035, 0.042, 0.34, 7), M(x, y + h + 0.16, z)); cand(x, y + h + 0.4, z);
+  };
+  for (const s of [-1, 1]) { [1.35, 1.78, 2.2].forEach((x, k) => stick(s * x, 4.59, -62.7, 0.95 - k * 0.14)); stick(s * 3.9, 3.0, -60.4, 1.9); kit.cyl(s * 3.9, -60.4, 0.25, 5.2); }
+  for (const s of [-1, 1]) kit.torchSpots.push({ x: s * 3.9, z: -60.4, y: 5.05, nx: 0, nz: 0, big: true });
   for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { cand(s * (4 + k * 0.42 + rng.range(-0.1, 0.1)), null, -59.4 - rng.range(0, 1.2)); cand(s * (9 + k * 0.7), null, -53.4 - rng.range(0, 0.8)); }
   // red runner from the west door through the crossing up to the altar
   const runner = std({ map: kit.tex(runnerTex()), roughness: 1, emissive: 0x180406 });
@@ -268,9 +284,17 @@ export function buildMonastery(kit, H) {
     kit.torchSpots.push({ x, z, y: y - 0.4, nx: 0, nz: 0, big: true });
   }
   // braziers: crossing corners, the foot of the choir steps, the galleries
-  const br = P.brazier();
-  for (const [x, z, y] of [[9.4, 9.4, 0], [-9.4, 9.4, 0], [9.4, -9.4, 0], [-9.4, -9.4, 0], [6.2, -47.2, 0], [-6.2, -47.2, 0], [71, 10, G], [71, -10, G], [-71, 10, G], [-71, -10, G], [-48, 49, 0]]) {
-    const yy = y || hillY(x, z); kit.place(br, mats, M(x, yy, z)); addFire(kit, mats.fire, rng, x, yy + 1.4, z); kit.cyl(x, z, 0.9, yy + 1.5); kit.torchSpots.push({ x, z, y: yy + 2.2, nx: 0, nz: 0, big: true });
+  const coals = std({ color: 0x1a0a06, roughness: 1, emissive: 0xc83a08, emissiveIntensity: 0.9, flatShading: true });
+  const br = P.brazier(), fires = [], smokes = [], pools = [];
+  for (const [x, z, y] of [[9.4, 9.4, 0], [-9.4, 9.4, 0], [9.4, -9.4, 0], [-9.4, -9.4, 0], [6.2, -47.2, 0], [-6.2, -47.2, 0], [71, 10, G], [71, -10, G], [-71, 10, G], [-71, -10, G], [-45, 55.5, null]]) {
+    const yy = y || hillY(x, z); kit.place(br, mats, M(x, yy, z)); 
+    fires.push([x, yy + 1.22, z, 1.75, 2.1], [x + 0.2, yy + 1.2, z - 0.15, 1.1, 1.3]); smokes.push([x, yy + 2.6, z, 1.7, 4.6]); if (y !== null) pools.push([x, yy + 0.045, z, yy ? 6.5 : 10]);
+    kit.add(coals, new THREE.IcosahedronGeometry(0.62, 1), M(x, yy + 1.3, z, 0, 1, 0.3, 1)); kit.cyl(x, z, 0.9, yy + 1.5); kit.torchSpots.push({ x, z, y: yy + 2.2, nx: 0, nz: 0, big: true });
+  }
+  // iron candle crowns under the hall vaults (what lights the four corners)
+  const crown = P.chandelier(1.5, 8.6, 8);
+  for (const [x, z] of [[45.6, -34], [45.6, -62.6], [31.8, -48.8], [59.4, -48.8], [-45.6, -44], [-59.4, -62.6], [-31.8, -48.8], [-45.6, -74], [31.8, 45.6], [59.4, 45.6], [45.6, 59.3], [-31.8, 31.8]]) {
+    kit.place(crown, mats, M(x, 6.0, z)); for (const [a, b, c] of crown.tips) cand(x + a, 6.0 + b, z + c); kit.torchSpots.push({ x, z, y: 5.6, nx: 0, nz: 0, big: true });
   }
   // sconces on the nave piers and in the halls
   for (const s of [-1, 1]) {
@@ -279,6 +303,10 @@ export function buildMonastery(kit, H) {
     kit.torchSpots.push({ x: s * (C0 - 2.0), z: -40.86, y: 4.6, nx: -s, nz: 0 }, { x: s * 36.9, z: -40.86, y: 4, nx: -s, nz: 0 }, { x: s * 54.3, z: -56.8, y: 4, nx: s, nz: 0 }, { x: s * 38.69, z: -70.2, y: 4, nx: 0, nz: -1 });
   }
   kit.torchSpots.push({ x: 40.5, z: 38.69, y: 4, nx: 1, nz: 0 }, { x: 52.46, z: 54.3, y: 4, nx: 0, nz: 1 }, { x: 36.9, z: 66.23, y: 4, nx: -1, nz: 0 }, { x: -38.69, z: 36.9, y: 4, nx: 0, nz: -1 });
+  // our own iron cups with living flames instead of the shared sconce cones
+  const cup = parts([[new THREE.CylinderGeometry(0.2, 0.09, 0.42, 7), M(0, -0.12, 0)], [new THREE.TorusGeometry(0.21, 0.025, 4, 10), M(0, 0.09, 0, 0, 1, 1, 1, Math.PI / 2)], [new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), M(0, -0.3, 0.25, 0, 1, 1, 1, -0.9)]]);
+  for (const t of kit.torchSpots) if (t.nx || t.nz) { t.big = true; kit.add(mats.iron, cup, M(t.x, t.y, t.z, yawTo(t.nx, t.nz))); fires.push([t.x, t.y - 0.04, t.z, 0.62, 1.0]); }
+  smoke(kit, smokes, { a: 0x4a2416, b: 0x1a1420, opacity: 0.3 }); flames(kit, fires); lightPools(kit, pools, 0xff7a24, 0.55);
   // pews: two blocks in the nave, two in each transept (one jumpable collider per block)
   const pewBlock = (cx, cz, alongX, rows, face) => {
     for (let r = 0; r < rows; r++) for (const k of [-1, 1]) {
@@ -293,7 +321,7 @@ export function buildMonastery(kit, H) {
   // organ over the west tribune, a high seat of saints over the east one
   const org = P.organ(13, 7); kit.place(org, mats, M(-78.2, G, 0, Math.PI / 2)); kit.box(-78.2, 0, 2.2, 14, 13);
   // angels: tribune corners, the west door, the Lady Chapel
-  const angels = [[75.5, G, 12.5, -Math.PI / 2], [75.5, G, -12.5, -Math.PI / 2], [-75.5, G, 13.5, Math.PI / 2], [-75.5, G, -13.5, Math.PI / 2], [9.4, 0, 76.2, Math.PI], [-9.4, 0, 76.2, Math.PI], [45.6, 1.35, -48.8, 0.7], [21, 2, -53, 0.4], [-21, 2, -53, -0.4]];
+  const angels = [[75.5, G, 12.5, -Math.PI / 2], [75.5, G, -12.5, -Math.PI / 2], [-75.5, G, 13.5, Math.PI / 2], [-75.5, G, -13.5, Math.PI / 2], [9.4, 0, 76.2, Math.PI], [-9.4, 0, 76.2, Math.PI], [45.6, 1.35, -48.8, 0.7], [21, 2, -54.2, 0.4], [-21, 2, -54.2, -0.4]];
   for (const [x, y, z, yaw] of angels) {
     kit.add(mats.stone, new THREE.BoxGeometry(2.0, 1.0, 2.0), M(x, y + 0.5, z, yaw)); kit.add(mats.dark, new THREE.BoxGeometry(2.25, 0.2, 2.25), M(x, y + 1.0, z, yaw)); put('angel', M(x, y + 1.08, z, yaw, 1.05));
     kit.cyl(x, z, 1.2, y + 5.8); kit.occupy(x, z, 2.5); for (let c = 0; c < 5; c++) { const a = c * 1.26 + rng.next(); cand(x + Math.cos(a) * 1.55, null, z + Math.sin(a) * 1.55); }
@@ -308,9 +336,10 @@ export function buildMonastery(kit, H) {
   const tomb = (x, z, yaw, y = 0) => { kit.place(sarc, mats, M(x, y, z, yaw)); kit.box(x, z, yaw ? 1.6 : 2.9, yaw ? 2.9 : 1.6, y + 1.35); kit.occupy(x, z, 2.5); cand(x + (yaw ? 0 : 1.2), y + 1.5, z + (yaw ? 1.2 : 0)); };
   for (const [x, z, y] of [[31.8, -48.8, 1], [31.8, -33, 1], [59.4, -33, 0], [45.6, -63, 0], [31.8, -63, 1], [59.4, -63, 1], [45.6, -74.5, 0]]) tomb(x, z, y);
   // --- Scriptorium (NW): book presses back to back, reading desks
+  const spines = [mats.cloth, std({ color: 0x23304a, roughness: 0.9 }), std({ color: 0x5a4422, roughness: 0.9 })]; let sp = 0;
   const press = P.shelf(rng, 4.2, 3.4), desk = P.lectern();
   for (const [x, z, yaw] of [[-45.6, -33, 0], [-59.4, -36, 1], [-45.6, -52, 1], [-59.4, -52, 0], [-45.6, -66, 0], [-59.4, -70, 1], [-31.8, -62.6, 1]]) {
-    for (const f of [0, Math.PI]) { const a = f + (yaw ? Math.PI / 2 : 0); kit.place(press, mats, M(x + Math.sin(a) * 0.46, 0.45, z + Math.cos(a) * 0.46, a)); }
+    for (const f of [0, Math.PI]) { const a = f + (yaw ? Math.PI / 2 : 0); kit.place(press, { ...mats, cloth: spines[(sp++) % 3] }, M(x + Math.sin(a) * 0.46, 0.45, z + Math.cos(a) * 0.46, a)); }
     kit.box(x, z, yaw ? 1.9 : 4.4, yaw ? 4.4 : 1.9, 3.9); kit.occupy(x, z, 4);
   }
   for (const [x, z, yaw] of [[-52.4, -46, 0.3], [-34, -52, 2], [-52.4, -62.5, 1.1], [-34, -36, -0.6], [-65, -44, 1.7]]) { kit.place(desk, mats, M(x, 0.45, z, yaw)); kit.cyl(x, z, 0.4, 1.75); cand(x + 0.3, 1.82, z + 0.1); }
@@ -332,14 +361,14 @@ export function buildMonastery(kit, H) {
   for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { cand(s * (68.5 + rng.next() * 0.6), null, 9 + k * 1.6); cand(s * (68.5 + rng.next() * 0.6), null, -9 - k * 1.6); }
 
   // ------------------------------------------------------------------ light through the glass
-  const P0 = new THREE.Vector3(), clereShafts = [];
+  const clereShafts = [];
   const quad = (pts, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => pts[i].toArray()), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => uv[i]), 2)); g.computeVertexNormals(); return g; };
   const fall = (p, d, y = 0.05) => p.clone().addScaledVector(d, (p.y - y) / -d.y);
   const UV = [[0, 0.242], [0.242, 0.496], [0.496, 0.759], [0.759, 1]];
   for (const w of windows) {
     const tx = -w.nz, tz = w.nx, c = (u, v) => new THREE.Vector3(w.x + tx * u * w.w, w.y + v * w.h, w.z + tz * u * w.w);
     w.uv = w.kind === 'clere' ? UV[w.v % 4] : [0, 1]; if (w.kind === 'clere') w.tex = w.v % 8 < 4 ? '98a' : '98b'; else w.tex = w.kind;
-    w.geo = quad([c(-0.5, 0), c(0.5, 0), c(0.5, 1), c(-0.5, 1)], [[w.uv[0], 0], [w.uv[1], 0], [w.uv[1], 1], [w.uv[0], 1]]);
+    w.geo = quad([c(-0.5, 0), c(0.5, 0), c(0.5, 1), c(-0.5, 1)], [[w.uv[0], 1], [w.uv[1], 1], [w.uv[1], 0], [w.uv[0], 0]]);
     if (SUN.x * w.nx + SUN.z * w.nz < 0.2) continue;   // only the glass the dusk stands behind throws light
     const mat = w.low ? null : w.big ? mats.shaftVio : mats.shaftGold; if (!mat) continue;
     const d = SUN.clone(); if (w.big) d.x *= 1.3, d.z *= 1.3;
@@ -349,41 +378,48 @@ export function buildMonastery(kit, H) {
     }
     if (!w.big) { const cs = [c(-0.5, 0), c(0.5, 0), c(0.5, 1), c(-0.5, 1)].map((p) => fall(p, d, 0.06)); clereShafts.push([w, cs]); }
   }
-  // moonlight into the breach
-  for (let k = 0; k < 6; k++) { const o = -10 + k * 4, a = new THREE.Vector3(-88 + o * 0.4, 34, 84 + o), b = a.clone().add(P0.set(6, 4, -6)), d = new THREE.Vector3(0.62, -1, -0.48).multiplyScalar(1); kit.add(mats.shaftMoon, quad([a, b, fall(b, d, 0), fall(a, d, 0)], [[0.1, 0.9], [0.9, 0.9], [0.9, 0], [0.1, 0]])); }
 
   // ------------------------------------------------------------------ the models (now, or when they arrive)
-  const fresco = new THREE.MeshStandardMaterial({ map: kit.tex(starVaultTex()), roughness: 0.8, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.42 }); fresco.emissiveMap = fresco.map;
+  const fresco = new THREE.MeshStandardMaterial({ map: kit.tex(starVaultTex()), roughness: 0.8, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.34 }); fresco.emissiveMap = fresco.map;
   const V = (m, side) => { m.vertexColors = true; if (side) m.side = THREE.DoubleSide; return kit.track(m); };   // carries the baked AO
   const slot = {
     col: V(pbrMaterial('slab', { color: 0xc4bac0, breakup: 0.15, normalScale: 0.8 })), base: V(pbrMaterial('slab', { color: 0x8c848e, breakup: 0.15 })),
-    mould: V(pbrMaterial('slab', { color: 0xd0c2bc, normalScale: 0.7 }), true), wall: V(pbrMaterial('wall', { color: 0xc6bcc2, breakup: 0.25, normalScale: 0.9 }), true),
-    web: kit.track(fresco), webLow: V(pbrMaterial('wall', { color: 0x9a8a94, breakup: 0.3, normalScale: 0.7 }), true),
-    stone: V(pbrMaterial('slab', { color: 0xa89ea2 })), marble: V(std({ color: 0xc8bcb4, roughness: 0.4, envMap: e, envMapIntensity: 0.5 })), wood: V(pbrMaterial('wood', { color: 0x9a7050, normalScale: 0.8 })),
+    mould: V(pbrMaterial('slab', { color: 0xd0c2bc, normalScale: 0.7 }), true), wall: V(pbrMaterial('slab', { color: 0xc8bcc4, breakup: 0.3, normalScale: 0.9 }), true),
+    web: kit.track(fresco), webLow: V(pbrMaterial('slab', { color: 0xe0ccd0, breakup: 0.3, normalScale: 0.7 }), true),
+    stone: V(pbrMaterial('slab', { color: 0xa89ea2 })), marble: V(std({ color: 0x8c8078, roughness: 0.4, envMap: e, envMapIntensity: 0.5 })), wood: V(pbrMaterial('wood', { color: 0x9a7050, normalScale: 0.8 })),
     gold: V(std({ color: 0xd8a23c, metalness: 1, roughness: 0.34, envMap: e, envMapIntensity: 1.6, emissive: 0x3a2408 })), bulb: kit.track(new THREE.MeshBasicMaterial({ color: 0xffc878 })),
   };
+  slot.mould.emissive = new THREE.Color(0x2a2430); slot.mould.emissiveMap = slot.mould.map;
+  slot.webLow.emissive = new THREE.Color(0x5a4a5c); slot.webLow.emissiveMap = slot.webLow.map;   // the low vaults face away from every light: lift them out of black
   // instanced per quarter of the map, so the quarters behind the camera are culled
+  const aoLift = (g) => { const c = g.attributes.color; if (c) for (let i = 0; i < c.count; i++) { const v = 0.42 + 0.58 * c.getX(i); c.setXYZ(i, v, v, v); } return g; };
   const place = (k, list) => {
-    const parts = glbParts(k), low = k === 'chAisleVault', q = new Map(), p = new THREE.Vector3();
+    const parts = glbParts(k).map(({ g, m }) => ({ g: aoLift(g.clone()), m })), low = k === 'chAisleVault', q = new Map(), p = new THREE.Vector3();
     for (const m of list) { p.setFromMatrixPosition(m); const key = list.length < 6 ? 0 : (p.x > 0 ? 1 : 0) + (p.z > 0 ? 2 : 0); q.has(key) ? q.get(key).push(m) : q.set(key, [m]); }
     for (const { g, m } of parts) {
-      const s = m.name.replace('ch_', ''); if (/^glass(84|98)/.test(s)) continue;   // window glass is laid by us, one quad per window
+      const s = m.name.replace('ch_', ''); if (/^glass(84|98)/.test(s) || (s === 'web' && k !== 'chApse')) { g.dispose(); continue; }   // window glass is laid by us, one quad per window
       const mat = s.startsWith('glass') ? glassMat(m.map) : s === 'carpet' ? kit.track(new THREE.MeshStandardMaterial({ map: m.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 })) : slot[low && s === 'web' ? 'webLow' : s] ?? slot.stone;
       for (const ms of q.values()) {
         const im = new THREE.InstancedMesh(g.clone(), mat, ms.length); ms.forEach((mx, i) => im.setMatrixAt(i, mx)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
         if (s === 'web' || s === 'wall') im.renderOrder = 1; kit.obj(im);
       }
+      g.dispose();
     }
   };
+  // the vault webs themselves: true groin vaults fitted to the modules' ribs
+  const webs = (k, base, rise, halfAcross, mat) => {
+    const g = webGeo(base, rise, halfAcross), im = new THREE.InstancedMesh(g, mat, at[k].length);
+    at[k].forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.renderOrder = 1; kit.obj(im);
+  };
   const gm = new Map();
-  const glassMat = (map) => { if (!gm.has(map)) gm.set(map, kit.track(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.55, 1.45, 1.65), fog: false, side: THREE.DoubleSide }))); return gm.get(map); };
+  const glassMat = (map) => { if (!gm.has(map)) gm.set(map, kit.track(new THREE.MeshBasicMaterial({ map, color: map === mapOf('84') ? new THREE.Color(0.42, 0.4, 0.78) : new THREE.Color(1.25, 1.15, 1.35), fog: false, side: THREE.DoubleSide }))); return gm.get(map); };
   const mapOf = (t) => (t === '98b' ? glbParts('chGlassB') : t === '98a' ? glbParts('chBay') : t === '84' ? glbParts('chAisleWall') : glbParts('chApse')).find((p) => p.m.name === 'ch_glass' + t)?.m.map;
   const dressModels = () => {
     for (const [k, list] of Object.entries(at)) if (k !== 'angel') place(k, list);
-    place('chAislePier', [lying]);
+    place('chAislePier', [lying]); webs('chNaveVault', SPRING, TOP - SPRING + 0.12, C0, slot.web); webs('chAisleVault', 9.0, 7.2, 5.91, slot.webLow);
     const byTex = new Map(), pools = new Map(); for (const w of windows) byTex.has(w.tex) ? byTex.get(w.tex).push(w.geo) : byTex.set(w.tex, [w.geo]);
     for (const [t, gs] of byTex) kit.mesh(join(gs), glassMat(mapOf(t)), null, 'glass');
-    for (const [w, cs] of clereShafts) { const g = quad(cs, [[w.uv[0], 0], [w.uv[1], 0], [w.uv[1], 1], [w.uv[0], 1]]); pools.has(w.tex) ? pools.get(w.tex).push(g) : pools.set(w.tex, [g]); }
+    for (const [w, cs] of clereShafts) { const g = quad(cs, [[w.uv[0], 1], [w.uv[1], 1], [w.uv[1], 0], [w.uv[0], 0]]); pools.has(w.tex) ? pools.get(w.tex).push(g) : pools.set(w.tex, [g]); }
     for (const [t, gs] of pools) { const o = kit.mesh(join(gs), kit.track(new THREE.MeshBasicMaterial({ map: mapOf(t), color: 0xa08cc0, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), null, 'lightpool'); o.renderOrder = 2; }
     stamp(kit, 'angel', at.angel, { tint: 0xc8bcc0, rough: 0.75 });
     stamp(kit, 'oakBare', [M(hx + 1.5, hillY(hx + 1.5, hz) - 0.2, hz, 0.9, 1.05)], { tint: 0x9a8a88, emissive: [0x181220, 0.4] });
@@ -407,16 +443,29 @@ export function buildMonastery(kit, H) {
   }
   kit.late(mats.floor, mats.hall, mats.marb, mats.wall, mats.frieze, mats.earth);
   rub.dispose(); arcade.face.dispose(); arcade.rail.dispose();
-  autoTickMats(kit, mats.fire);
   return {
     spawnPoint: { x: 4, y: 0, z: 26 }, fresco,
     lightingPalette: {
-      background: 0x0d0b12, fog: { color: 0x1a1426, density: 0.0085 }, hemi: { sky: 0x9a8cc8, ground: 0x3a2a22, intensity: 2.3 },
+      background: 0x0d0b12, fog: { color: 0x1a1426, density: 0.0085 }, hemi: { sky: 0x9a8cc8, ground: 0x584446, intensity: 2.7 },
       key: { color: 0xa79ae8, intensity: 1.15, pos: [-30, 60, 20] }, fill: { color: 0xc07040, intensity: 0.55, pos: [30, 12, -25] },
-      torch: { color: 0xffa048, flame: 0xffb050, halo: 0xffa048, intensity: 48, range: 24 }, candle: 0xffa048,
+      torch: { color: 0xffa048, flame: 0xffb050, halo: 0xffa048, intensity: 58, range: 25 }, candle: 0xffa048,
       particles: { kind: 'dust', color: 0xd8b890, count: 700, size: 0.07 }, exposure: 1.1,
     },
   };
+}
+
+// altar frontal: crimson damask, gold orphreys and fringe, a bell in a quatrefoil
+function frontalTex() {
+  const W = 768, H = 256, [c, x] = canvas(W, H), gold = '#c8983a';
+  x.fillStyle = '#4a0c16'; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(150,40,44,0.35)'; for (let j = 0; j < 5; j++) for (let i = 0; i < 13; i++) { const u = i * 64 + (j % 2) * 32, v = j * 56 + 16; x.beginPath(); for (let k = 0; k <= 8; k++) { const a = k / 8 * 6.283, q = k % 2 ? 7 : 22; x.lineTo(u + Math.cos(a) * q, v + Math.sin(a) * q); } x.fill(); }
+  x.strokeStyle = gold; x.lineWidth = 5; x.strokeRect(10, 10, W - 20, H - 50); x.lineWidth = 2; x.strokeRect(20, 20, W - 40, H - 70);
+  for (const u of [170, W - 170]) { x.fillStyle = '#2c060c'; x.fillRect(u - 24, 20, 48, H - 70); x.strokeRect(u - 24, 20, 48, H - 70); x.fillStyle = gold; for (let k = 0; k < 4; k++) { const v = 46 + k * 45; x.beginPath(); x.moveTo(u, v - 15); x.lineTo(u + 11, v); x.lineTo(u, v + 15); x.lineTo(u - 11, v); x.fill(); } }
+  x.lineWidth = 5; for (const [a, b] of [[0, -34], [34, 0], [0, 34], [-34, 0]]) { x.beginPath(); x.arc(W / 2 + a, 113 + b, 38, 0, 6.283); x.stroke(); }
+  x.fillStyle = '#4a0c16'; x.beginPath(); x.arc(W / 2, 113, 50, 0, 6.283); x.fill();
+  x.fillStyle = gold; x.beginPath(); x.moveTo(W / 2, 72); x.bezierCurveTo(W / 2 + 26, 74, W / 2 + 22, 122, W / 2 + 34, 138); x.lineTo(W / 2 - 34, 138); x.bezierCurveTo(W / 2 - 22, 122, W / 2 - 26, 74, W / 2, 72); x.fill(); x.beginPath(); x.arc(W / 2, 146, 7, 0, 6.283); x.fill();
+  for (let u = 0; u < W; u += 4) { x.fillStyle = u % 8 ? '#8a6424' : gold; x.fillRect(u, H - 34, 3, 34); }
+  return tex(c, { aniso: 8 });
 }
 
 // merge prepared/plain geometries (position, normal, uv) into one non-indexed buffer
@@ -426,16 +475,27 @@ function join(list) {
   list.forEach((g) => g.dispose()); return out;
 }
 
+// One groin-vault bay (16 m along X, 2·hz across Z): crown profile sampled from the church's own ribs, metre UVs,
+// vertex shade darkening toward the springers.
+function webGeo(base, rise, hz) {
+  const T = [0, 0.02, 0.06, 0.135, 0.24, 0.376, 0.54, 0.74, 1], HT = [0, 0.064, 0.25, 0.458, 0.603, 0.735, 0.836, 0.925, 1];
+  const ax = [...T.map((t, i) => [t - 1, HT[i]]), ...T.slice(0, -1).map((t, i) => [1 - t, HT[i]]).reverse()], n = ax.length, pos = [], uv = [], col = [], idx = [];
+  for (const [u, hu] of ax) for (const [v, hv] of ax) { const h = Math.max(hu, hv), y = base + rise * h, k = 0.45 + 0.55 * h; pos.push(u * 8, y, v * hz); uv.push(u * 8, v * hz); col.push(k, k, k); }
+  for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < n; j++) { const a = i * n + j, b = a + n; if (i < n / 2 - 1 === j < n / 2 - 1) idx.push(a, b, b + 1, a, b + 1, a + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g = g.toNonIndexed(); g.computeVertexNormals(); return g;
+}
+
 // Lapis vault sown with gold stars, worn plaster showing through (tiles every 8 m; the modules carry metre UVs).
 function starVaultTex() {
   const S = 1024, rng = makeRng(31), N = fbm(256, 256, 5, 5, rng), [c, x] = canvas(S), [sc, sx] = canvas(256), img = sx.createImageData(256, 256);
-  for (let i = 0; i < 65536; i++) { const n = N[i], w = Math.max(0, Math.min(1, (n - 0.63) * 9)), k = 0.6 + n * 0.75; img.data.set([(22 + 70 * w) * k, (30 + 56 * w) * k, (92 - 6 * w) * k, 255], i * 4); }
+  for (let i = 0; i < 65536; i++) { const n = N[i], w = Math.max(0, Math.min(1, (n - 0.63) * 9)), k = 0.6 + n * 0.75; img.data.set([(24 + 60 * w) * k, (30 + 46 * w) * k, (74 + 4 * w) * k, 255], i * 4); }
   sx.putImageData(img, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(sc, 0, 0, S, S);
   const star = (px, py, r, a) => { x.beginPath(); for (let k = 0; k <= 16; k++) { const q = a + k / 16 * Math.PI * 2, rr = k % 2 ? r * 0.36 : k % 4 ? r * 0.72 : r; x.lineTo(px + Math.cos(q) * rr, py + Math.sin(q) * rr); } x.fill(); };
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-    const px = (i + (j % 2) * 0.5 + 0.25) * S / 8, py = (j + 0.5) * S / 8, worn = rng.next();
-    for (const ox of [0, -S]) { x.fillStyle = `rgba(232,178,72,${worn < 0.12 ? 0.25 : 0.95})`; star(px + ox, py, 30 + rng.next() * 4, 0.39); }
-    x.fillStyle = 'rgba(220,170,80,0.7)'; x.beginPath(); x.arc((px + S / 16) % S, py + rng.range(-20, 20), 4, 0, 7); x.fill();
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 6; j++) {
+    const px = (i + (j % 2) * 0.5 + 0.25) * S / 5, py = (j + 0.5) * S / 6, worn = rng.next();
+    for (const ox of [0, -S]) { x.fillStyle = `rgba(232,178,72,${worn < 0.12 ? 0.25 : 0.95})`; star(px + ox, py, 44 + rng.next() * 6, 0.39); }
+    x.fillStyle = 'rgba(220,170,80,0.7)'; x.beginPath(); x.arc((px + S / 10) % S, py + rng.range(-30, 30), 7, 0, 7); x.fill();
   }
   const t = tex(c, { repeat: true }); t.repeat.set(1 / 8, 1 / 8); return t;
 }

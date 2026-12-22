@@ -84,3 +84,29 @@ window.__reach = () => {
 };
 window.__scene = scene;
 import * as T_ from 'three'; window.__THREE = T_;
+
+// Chase check: n walkers spawned like the director does run straight at a player standing at (px, pz) with the mobs'
+// own rules (radius 0.5, leap when stuck below): how many arrive within `secs`, and where the rest got stuck.
+import { groundAt, resolve } from '../src/world/collision.js';
+import { findSpawnPoint } from '../src/enemies/director.js';
+import { makeRng } from '../src/core/rng.js';
+window.__chase = (px, pz, { n = 200, secs = 30, speed = 5, leap = 9, r = 0.5, h = 1.7 } = {}) => {
+  const w = loc.world, rng = makeRng(5); const py = groundAt(w, px, pz, 0.4, 30), pl = { x: px, y: py, z: pz }; for (let k = 0; k < 8; k++) resolve(w, pl, 0.4, 1.8); px = pl.x; pz = pl.z;
+  let got = 0, spawned = 0; const lost = [], dt = 1 / 30;
+  for (let i = 0; i < n; i++) {
+    const p = findSpawnPoint(rng, w, { x: px, z: pz }, 0, w.half); if (!p) continue; spawned++;
+    const m = { ...p, vx: 0, vz: 0, vy: 0, stuck: 0 }, wob = rng.range(-0.5, 0.5); let ok = false;
+    for (let t = 0; t < secs; t += dt) {
+      const dx = px - m.x, dz = pz - m.z, d = Math.hypot(dx, dz) || 1; if (d < 1.9 && Math.abs(py - m.y) < 1.8) { ok = true; break; }
+      const a = Math.sin(t * 1.1 + i) * wob, nx = (dx * Math.cos(a) - dz * Math.sin(a)) / d, nz = (dz * Math.cos(a) + dx * Math.sin(a)) / d;   // the crowd jostles
+      if (m.y < py - 0.8 && d < 8 && m.stuck > 0.8 && m.vy === 0) { m.vy = leap; m.vx = nx * 6; m.vz = nz * 6; m.stuck = 0; }
+      const k = Math.min(1, dt * 6); m.vx += (nx * speed - m.vx) * k; m.vz += (nz * speed - m.vz) * k;
+      const ox = m.x, oz = m.z; m.x += m.vx * dt; m.z += m.vz * dt; m.vy -= 22 * dt; m.y += m.vy * dt;
+      resolve(w, m, r, h); const g = groundAt(w, m.x, m.z, r, m.y); if (m.y <= g) { m.y = g; m.vy = 0; }
+      m.stuck = Math.hypot(m.x - ox, m.z - oz) / dt < speed * 0.25 ? m.stuck + dt : Math.max(0, m.stuck - dt);
+    }
+    if (ok) got++; else lost.push([Math.round(m.x), Math.round(m.z), +m.y.toFixed(1)]);
+  }
+  return { at: [+px.toFixed(1), +py.toFixed(2), +pz.toFixed(1)], spawned, got, lost: lost.slice(0, 14) };
+};
+window.__near = (x, z, r = 1.2) => [...loc.world.near(x, z, r)].map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v])));

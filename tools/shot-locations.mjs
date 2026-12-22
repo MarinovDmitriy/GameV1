@@ -23,7 +23,7 @@ await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--nog
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 
 // [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
-const G = 2.25;
+const G = 1.8;
 const VIEWS = {
   cathedral: [
     ['spawn', 0, 1.65, 34, 0, 0.12, true], ['nave', -2, 1.65, 58, 0.05, 0.18], ['choir', 6, 1.65, -36, 0.05, 0.14], ['onchoir', 8, 4.15, -58, Math.PI + 0.2, 0.05, true], ['mound', 30, 1.65, 12, -1.45, 0.06], ['gallery', 64, 6.15, -4, 1.2, -0.12],
@@ -52,9 +52,10 @@ const VIEWS = {
 };
 // the great church: nave from the west door, choir, crossing, transept, the four halls, the galleries, the vault
 VIEWS.monastery = [
-  ['wide', 0, 1.65, 44, 0, 0.16, true], ['west', 2, 1.65, 74, 0, 0.2], ['choir', -3, 1.65, -40, 0, 0.2], ['altar', 6, 4.65, -57.6, 0.55, 0.12], ['crossing', 8, 1.65, 10, 0.7, 0.35], ['vault', 0, 1.65, 22, 0, 1.0],
+  ['wide', 0, 1.65, 44, 0, 0.16, true], ['west', 2, 1.65, 74, 0, 0.2], ['choir', -3, 1.65, -40, 0, 0.2], ['altarfront', 1.6, 4.65, -57.6, 0.25, 0.0], ['altar', 6, 4.65, -57.6, 0.55, 0.12], ['crossing', 8, 1.65, 10, 0.7, 0.35], ['vault', 0, 1.65, 22, 0, 1.0],
   ['back', 0, 3.65, -54, Math.PI, 0.12, true], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['tribune', 74, G + 1.65, 4, Math.PI / 2, 0.08], ['aisle', 19, 2.1, 76, 0.05, 0.08],
-  ['breach', -34, 1.65, 34, Math.PI * 0.75, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 34, 1.65, -34, -0.75, 0.04], ['script', -34, 2.1, -32, 0.75, 0.04], ['font', 33, 1.65, 33, -2.36, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
+  ['angel', 18.5, 3.65, -49.5, -0.62, 0.05], ['organ', -60, 1.65, 3, Math.PI / 2, 0.22], ['stairs', 60, 1.65, 46, -Math.PI / 2, 0.02], ['door', 0, 1.65, 62, Math.PI, 0.3],
+  ['breach', -44, 1.65, 34, Math.PI * 0.9, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 36, 1.65, -36, -0.68, 0.06], ['script', -43, 2.1, -29, 0.45, 0.04], ['font', 33, 1.65, 44, -1.75, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
 ];
 // climbs that must work without jumping: [from x, z, to x, z, height to reach]
 const WALKS = {
@@ -68,12 +69,14 @@ for (const id of ids) {
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
   for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
+  if (args.includes('--chase')) for (const [x, z] of [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]]) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);
     maxCalls = Math.max(maxCalls, r.calls); maxTris = Math.max(maxTris, r.tris);
     await page.screenshot({ path: `${OUT}/${id}-${name}.png` });
   }
+  if (args.includes('--meshes')) console.log(JSON.stringify(await page.evaluate(() => { const o = []; window.__scene.traverse((m) => { if (m.isMesh && m.geometry) { const g = m.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); o.push([Math.round(t / 1000), m.count ?? 1, m.name || m.material.type, m.material.color?.getHexString()]); } }); return o.sort((a, b) => b[0] - a[0]).slice(0, 14); })));
   console.log(`  max draw calls ${maxCalls}, max tris ${(maxTris / 1000).toFixed(1)}k, memory ${JSON.stringify(await page.evaluate(() => window.__mem()))}`);
 }
 if (memCheck) {
