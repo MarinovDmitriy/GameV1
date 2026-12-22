@@ -87,7 +87,6 @@ import * as T_ from 'three'; window.__THREE = T_;
 
 // Chase check: n walkers spawned like the director does run straight at a player standing at (px, pz) with the mobs'
 // own rules (radius 0.5, leap when stuck below): how many arrive within `secs`, and where the rest got stuck.
-import { groundAt, resolve } from '../src/world/collision.js';
 import { findSpawnPoint } from '../src/enemies/director.js';
 import { makeRng } from '../src/core/rng.js';
 window.__chase = (px, pz, { n = 200, secs = 30, speed = 5, leap = 9, r = 0.5, h = 1.7 } = {}) => {
