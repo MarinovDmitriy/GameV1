@@ -1130,27 +1130,30 @@ function buildOrgan() {
 // ================================================================= assembly
 // Global hold adjustment: keep weapons in the lower-right corner, barrels nearly parallel to the view,
 // so nothing crowds the crosshair. (Engravings still read: the left flank is visible through perspective.)
-const HOLD = { dx: 0.02, dy: 0.06, dz: 0.14, yawK: 0.3, scaleK: 0.85 };   // v0.11: bigger, closer, a touch more flank (Apex-like)
+const HOLD = { dx: 0, dy: 0, dz: 0, yawK: 1, scaleK: 0.85 };
 // hold poses (camera space)
-const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
-  sayo:    { p: [0.27, -0.3, -0.58], r: [0.1, 0.28, -0.12], s: 1.75 },
-  shotgun: { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.55 },
-  smg:     { p: [0.3, -0.27, -0.58], r: [0.06, 0.3, -0.1], s: 1.45 },
-  rifle:   { p: [0.31, -0.28, -0.6], r: [0.06, 0.32, -0.1], s: 1.7 },
-  skullmg: { p: [0.32, -0.29, -0.62], r: [0.06, 0.3, -0.1], s: 1.8 },
-  flamer:  { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
-  victoria:{ p: [0.31, -0.28, -0.6], r: [0.06, 0.34, -0.1], s: 1.45 },
-  crossbow:{ p: [0.31, -0.29, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
-  censer:  { p: [0.31, -0.3, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
-  runecannon:{ p: [0.28, -0.3, -0.6], r: [0.08, 0.3, -0.11], s: 1.85 },
-  organ:   { p: [0.32, -0.3, -0.62], r: [0.06, 0.3, -0.1], s: 1.45 },
+// Framing (rendered with VM_FOV.gun, a narrow lens: no fish-eye stretch): the grip sits right of and below the crosshair,
+// the barrel converges on it with a few degrees of yaw / pitch, the stock runs back under the eye.
+export const VM_FOV = { gun: 52, melee: 60 };
+const GUN_POSE = { // p = grip position, r = base rotation (yaw + shows the left flank), s = model scale
+  sayo:    { p: [0.205, -0.15, -0.7], r: [0.05, 0.1, -0.05], s: 1.75 },
+  shotgun: { p: [0.215, -0.205, -0.62], r: [0.03, 0.07, -0.04], s: 1.55 },
+  smg:     { p: [0.215, -0.19, -0.64], r: [0.035, 0.075, -0.045], s: 1.45 },
+  rifle:   { p: [0.22, -0.2, -0.62], r: [0.035, 0.075, -0.045], s: 1.7 },
+  skullmg: { p: [0.225, -0.215, -0.62], r: [0.03, 0.07, -0.04], s: 1.8 },
+  flamer:  { p: [0.23, -0.2, -0.64], r: [0.03, 0.07, -0.04], s: 1.45 },
+  victoria:{ p: [0.225, -0.215, -0.62], r: [0.03, 0.08, -0.045], s: 1.45 },
+  crossbow:{ p: [0.225, -0.21, -0.64], r: [0.03, 0.07, -0.04], s: 1.45 },
+  censer:  { p: [0.225, -0.205, -0.62], r: [0.03, 0.07, -0.04], s: 1.45 },
+  runecannon:{ p: [0.215, -0.18, -0.68], r: [0.045, 0.1, -0.05], s: 1.85 },
+  organ:   { p: [0.235, -0.215, -0.66], r: [0.03, 0.07, -0.04], s: 1.45 },
   // v0.16 arsenal (Blender-built)
-  rail:    { p: [0.31, -0.29, -0.6], r: [0.06, 0.34, -0.1], s: 1.4 },
-  beam:    { p: [0.32, -0.31, -0.6], r: [0.05, 0.32, -0.08], s: 1.4 },
-  harpoon: { p: [0.31, -0.29, -0.6], r: [0.05, 0.32, -0.1], s: 1.45 },
-  cinder:  { p: [0.31, -0.29, -0.58], r: [0.06, 0.32, -0.1], s: 1.45 },
-  hexnail: { p: [0.27, -0.29, -0.58], r: [0.09, 0.3, -0.12], s: 1.6 },
-  carillon:{ p: [0.27, -0.29, -0.58], r: [0.08, 0.3, -0.12], s: 1.55 },
+  rail:    { p: [0.225, -0.21, -0.62], r: [0.03, 0.08, -0.045], s: 1.4 },
+  beam:    { p: [0.23, -0.215, -0.62], r: [0.03, 0.08, -0.04], s: 1.4 },
+  harpoon: { p: [0.225, -0.215, -0.62], r: [0.03, 0.08, -0.045], s: 1.45 },
+  cinder:  { p: [0.225, -0.21, -0.62], r: [0.03, 0.08, -0.045], s: 1.45 },
+  hexnail: { p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.6 },
+  carillon:{ p: [0.205, -0.165, -0.7], r: [0.05, 0.1, -0.05], s: 1.55 },
 };
 export const ARSENAL_GUNS = ['rail', 'beam', 'harpoon', 'cinder', 'hexnail', 'carillon'];
 const BUILDERS = { sayo: buildSayo, shotgun: buildShotgun, smg: buildSmg, rifle: buildRifle, skullmg: buildSkullMg, flamer: buildFlamer, victoria: buildVictoria,
@@ -1211,8 +1214,8 @@ export function buildGlbViewmodel(id, tpl) {
       hammers.push(node(root, 'hammer')); drums.push(node(root, 'cylinder')); triggers.push(node(root, 'trigger')); muzzles.push(node(root, 'muzzle'));
       const h = new THREE.Group(); h.add(root);
       root.scale.setScalar(1.6 * HOLD.scaleK);
-      h.position.set(-side * (0.31 + HOLD.dx), -0.33 + HOLD.dy, -0.6);
-      h.rotation.set(0.1, -side * 0.26 * HOLD.yawK, side * 0.12);
+      h.position.set(-side * 0.225, -0.165, -0.7);
+      h.rotation.set(0.05, -side * 0.09, side * 0.06);
       group.add(h); hands.push(h);
     }
     return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, glb: { set: tpl.set, triggers } };
@@ -1243,8 +1246,8 @@ export function buildViewmodel(id) {
       mergeWeapon(root, [hammer, drum]); hammers.push(hammer); drums.push(drum);
       const h = new THREE.Group(); h.add(root);
       root.scale.setScalar(1.6 * HOLD.scaleK);
-      h.position.set(-side * (0.31 + HOLD.dx), -0.33 + HOLD.dy, -0.6);
-      h.rotation.set(0.1, -side * 0.26 * HOLD.yawK, side * 0.12);
+      h.position.set(-side * 0.225, -0.165, -0.7);
+      h.rotation.set(0.05, -side * 0.09, side * 0.06);
       group.add(h); hands.push(h); muzzles.push(muzzle);
     }
     return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums };
