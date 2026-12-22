@@ -1,112 +1,452 @@
-// I. THE MONASTERY NAVE — violet dusk, candlelight, lapis-and-gold frescoes. Nave of piers, pew blocks, a stepped
-// altar dais under the bell mandala, corner galleries, side lofts, saints, sarcophagi, fallen columns.
+// I. THE MONASTERY NAVE — a great cruciform church at violet dusk. Nave, choir and transepts stand 43 m high on moulded
+// piers (cut from the supplied church model, see tools/pipeline/py/church_cut.py + glbProps CHURCH), stained glass
+// throws coloured light across the crossing where the first bell hangs, a polygonal apse closes the raised choir.
+// The four corners between the arms are low vaulted halls: the Scriptorium (NW), the Lady Chapel (NE), the
+// Baptistery (SE) and the Breach (SW), where the vault came down and an oak grows on the rubble under open sky.
+// Relief: choir +2 m (+3 m at the altar) on broad steps, nave aisles +0.45 m, tribune galleries at 2.25 m (stairs on
+// every side; mobs can also leap up), the rubble hill 3.25 m.
+//
+// Colliders, light and candle spots are laid out here from constants and never depend on the models. This is the first
+// location, so it is normally built BEFORE the GLBs arrive: plain stand-ins are shown and swapped when they load.
 import * as THREE from 'three';
-import { M } from './kit.js';
+import { M, prep } from './kit.js';
 import { pbrMaterial } from '../pbr.js';
-import { perimeter, vault, pier, platform, BAY } from './shell.js';
-import { artMaterials, env, std, shaftMat, fireMat, autoTick, addFire, freeSpot } from './common.js';
-import { glassTex, roseTex, bannerTex, runeTex } from './art.js';
+import { env, std, shaftMat, fireMat, autoTick, addFire, skyDome, moon } from './common.js';
+import { canvas, fbm, tex, reliefFrieze, bannerTex, runeTex } from './art.js';
+import { hill, earthMaterial } from './terrain.js';
+import { CHURCH_KEYS, glbParts, whenGlb, stamp } from '../glbProps.js';
+import { makeRng } from '../../core/rng.js';
 import * as P from './props.js';
 
+// --- plan (metres). s = distance from the crossing along an arm, t = across it
+const C0 = 13.11, C1 = 24.92;             // arcade pier line, aisle outer pier line
+const LINES = [C1, 38.69, 52.46, 66.23, 80], CHOIR = [C1, 40.86, 56.8], APSE = 56.8;
+const NLINES = [C1, 40.86, 56.8, 68.4, 80];   // hall grid beside the choir / apse
+const SPRING = 33.8, TOP = 43.7, LOW = 15.8;   // nave vault springing / crown, aisle vault crown
+const G = 2.25;                           // gallery height (5 steps of 0.45; a ghoul's leap just makes it)
+const ARMS = [
+  { d: [0, 1], lines: LINES }, { d: [1, 0], lines: LINES }, { d: [-1, 0], lines: LINES }, { d: [0, -1], lines: CHOIR, choir: true },
+];
+const SUN = new THREE.Vector3(0.5, -1, -0.32);   // direction the dusk light falls through the glass
+const yawTo = (nx, nz) => Math.atan2(-nx, -nz);  // module's nave side (-Z) turned to face (nx, nz)
+const near = (a, b) => Math.abs(a - b) < 0.05;
+const isBreach = (x, z) => x < -38 && z > 38;    // the collapsed 3×3 cells
+
 export function buildMonastery(kit, H) {
-  const WH = 26, rng = kit.rng;
-  const e = env(kit, { sky: '#1c1830', ground: '#0d0a08', spot: '#ffb060' });
-  const art = artMaterials(kit, 'monastery', { env: e, frescoGlow: 0.45, frescoTint: 0xd8c8b8, seed: 3 });
+  const rng = kit.rng;
+  const e = env(kit, { sky: '#2a2248', ground: '#0d0a08', spot: '#ffb060' });
   const mats = {
-    floor: pbrMaterial('floor', { color: 0x7c7a86, worldUV: true, breakup: 0.25, normalScale: 1.3 }),
-    wall: pbrMaterial('wall', { color: 0xd0ccd8, worldUV: true, breakup: 0.18, normalScale: 1.2 }),
-    pier: pbrMaterial('wall', { color: 0xc8c4d0, worldUV: true, normalScale: 1.2 }),
-    dark: pbrMaterial('slab', { color: 0x8a8694, worldUV: true, normalScale: 1.1 }),
-    slab: pbrMaterial('slab', { color: 0x86828f, worldUV: true, breakup: 0.15 }),
-    wood: pbrMaterial('wood', { color: 0xb08a70, worldUV: true, normalScale: 1.3 }),
-    rib: new THREE.MeshLambertMaterial({ color: 0x8a8290, emissive: 0x2a2430 }),   // ribs are thin and high: no PBR needed
+    floor: pbrMaterial('floor', { color: 0x8a8694, worldUV: true, breakup: 0.3, normalScale: 1.3 }),
+    hall: pbrMaterial('cloif', { color: 0x8c8078, worldUV: true, breakup: 0.3, normalScale: 1.2 }),
+    marb: pbrMaterial('marb', { color: 0x9a8c94, worldUV: true, breakup: 0.25 }),
+    wall: pbrMaterial('wall', { color: 0xb8aeb4, worldUV: true, breakup: 0.2, normalScale: 1.1 }),
+    slab: pbrMaterial('slab', { color: 0x9a929c, worldUV: true, breakup: 0.2 }),
+    dark: pbrMaterial('slab', { color: 0x6e6874, worldUV: true, normalScale: 1.1 }),
+    stone: Object.assign(pbrMaterial('slab', { color: 0xa89ea2, worldUV: true }), { flatShading: true }),
+    earth: earthMaterial(kit, { seed: 12, dirt: [62, 54, 52], litter: [86, 62, 48], grass: [84, 88, 62] }),
+    wood: pbrMaterial('wood', { color: 0x8a6448, worldUV: true, normalScale: 1.3 }),
     iron: std({ color: 0x2c2622, metalness: 0.8, roughness: 0.45, envMap: e, flatShading: true }),
     gold: std({ color: 0xd8a23c, metalness: 1, roughness: 0.32, envMap: e, envMapIntensity: 1.6, emissive: 0x3a2408 }),
-    bronze: std({ color: 0x8a6a3a, metalness: 0.9, roughness: 0.4, envMap: e }),
-    stone: Object.assign(pbrMaterial('slab', { color: 0xa09aa4, worldUV: true }), { flatShading: true }),
+    bronze: std({ color: 0x94703c, metalness: 0.92, roughness: 0.36, envMap: e, envMapIntensity: 1.5, emissive: 0x140a03 }),
     bone: std({ color: 0xcdbf9e, roughness: 0.85 }),
     wax: std({ color: 0xe0d2b4, roughness: 0.9, emissive: 0x2a1a08 }),
-    cloth: std({ color: 0x6a1420, roughness: 0.95 }),
-    relief: art.relief, frieze: art.frieze,
-    glass: new THREE.MeshBasicMaterial({ map: kit.tex(glassTex(['#8a1022', '#b8243a', '#24308a', '#3a1f7a', '#c08a20', '#6a1a6a', '#1d5a6a'])), color: 0xd0c0d0, fog: false }),
-    rose: new THREE.MeshBasicMaterial({ map: kit.tex(roseTex(['#9a1428', '#2a3496', '#c8902a', '#4a2088', '#b02a4a'])), color: 0xd8c8d8, fog: false }),
-    shaft: shaftMat(kit, 0x9d86c8, 0.15),
+    cloth: std({ color: 0x5a1a22, roughness: 0.95 }),
+    void: new THREE.MeshBasicMaterial({ color: 0x07060a }),
+    roof: pbrMaterial('slate', { color: 0x4a4658, worldUV: true }),
     fire: fireMat(0xff7a1a),
+    shaftGold: shaftMat(kit, 0xd8a050, 0.13), shaftVio: shaftMat(kit, 0x9a86e0, 0.16), shaftMoon: shaftMat(kit, 0x8a84d8, 0.13),
   };
-  kit.late(mats.floor, mats.wall, mats.relief, mats.frieze, art.fresco);
-  kit.add(mats.floor, new THREE.PlaneGeometry(2 * H, 2 * H), M(0, 0, 0, 0, 1, 1, 1, -Math.PI / 2));
-  perimeter(kit, mats, { H, WH, windows: true, rose: true, roseY: 19.5 });
-  vault(kit, { H, WH, rise: 5, mat: art.fresco, ribMat: mats.rib, bossMat: mats.gold, rng });
+  const box = (mat, x0, x1, z0, z1, top, bottom = 0) => { kit.add(mats[mat] ?? mat, new THREE.BoxGeometry(x1 - x0, top - bottom, z1 - z0), M((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2)); };
+  const solid = (mat, x0, x1, z0, z1, top, bottom = 0) => { box(mat, x0, x1, z0, z1, top, bottom); kit.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, top, bottom); };
+  const plane = (mat, x0, x1, z0, z1, y = 0) => kit.add(mats[mat] ?? mat, new THREE.PlaneGeometry(x1 - x0, z1 - z0), M((x0 + x1) / 2, y, (z0 + z1) / 2, 0, 1, 1, 1, -Math.PI / 2));
 
-  // nave piers (rows at x = ±32) + aisle piers; gap at z = 0 for the transept
-  for (const sx of [-1, 1]) {
-    for (const z of [-64, -48, -32, -16, 16, 32, 48, 64]) pier(kit, mats, sx * 32, z, 1.5, WH);
-    for (const z of [-48, -16, 16, 48]) pier(kit, mats, sx * 56, z, 1.2, WH);
+  // ------------------------------------------------------------------ the shell: where every module goes
+  const at = {};   // module key → [{ m, ...}]
+  const put = (k, m) => (at[k] ??= []).push(m);
+  const pierAt = (x, z, nx, nz) => { put('chPier', M(x, 0, z, yawTo(nx, nz))); };
+  const windows = [];   // { x, z, nx, nz (inward), y, w, h, kind, v }
+  const bays = [];      // triforium panels
+  for (const { d: [dx, dz], lines, choir } of ARMS) {
+    const px = -dz, pz = dx, pos = (s, t) => [dx * s + px * t, dz * s + pz * t];
+    const ls = [C0, ...lines];
+    for (const side of [-1, 1]) {
+      const nx = -px * side, nz = -pz * side;
+      for (let i = 0; i + 1 < ls.length; i++) {
+        const s = (ls[i] + ls[i + 1]) / 2, L = ls[i + 1] - ls[i], [x, z] = pos(s, side * C0);
+        put('chBay', M(x, 0, z, yawTo(nx, nz), L / 16));
+        windows.push({ x: x - nx * 0.53, z: z - nz * 0.53, nx, nz, y: 20.9, w: 6.1 * L / 16, h: 16.8, kind: 'clere', v: windows.length });
+        bays.push([x + nx * 0.3, z + nz * 0.3, nx, nz, L - 3.1]);
+      }
+      for (const s of lines) { const [x, z] = pos(s, side * C0); pierAt(x, z, nx, nz); kit.box(x, z, 4.3, 4.3, 40); }
+      // the wall above the arcade (stops shots; nothing walks up there)
+      const [ax, az] = pos(ls[0], side * C0), [bx, bz] = pos(lines.at(-1), side * C0);
+      kit.box((ax + bx) / 2, (az + bz) / 2, Math.abs(bx - ax) + 1.2, Math.abs(bz - az) + 1.2, 40, 13.5);
+    }
+    for (let i = 0; i + 1 < ls.length; i++) { const [x, z] = pos((ls[i] + ls[i + 1]) / 2, 0); put('chNaveVault', M(x, 0, z, dx ? 0 : Math.PI / 2, (ls[i + 1] - ls[i]) / 16)); }
+    for (const s of choir ? ls.slice(0, -1) : ls) { const [x, z] = pos(s, 0); put('chNaveArch', M(x, 0, z, dx ? 0 : Math.PI / 2)); }
   }
-  // central dais with altar + rune ring
-  platform(kit, mats.slab, 0, 0, 16, 16, 0.5, []); platform(kit, mats.slab, 0, 0, 12, 12, 1.0, []); platform(kit, mats.slab, 0, 0, 7, 7, 1.5, []);
-  const alt = P.altar(4); kit.place(alt, mats, M(0, 1.5, -1.5)); kit.box(0, -1.5, 4.6, 2.1, 2.8);
-  for (const [x, y, z] of alt.tips) kit.candleSpots.push([x, 1.5 + y, -1.5 + z]);
+  put('chNaveVault', M(0, 0, 0, 0, 2 * C0 / 15.2));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { pierAt(sx * C0, sz * C0, -sx, 0); pierAt(sx * C0, sz * C0, 0, -sz); kit.box(sx * C0, sz * C0, 4.6, 4.6, 40); }
+  put('chApse', M(0, 0, -APSE, Math.PI / 2));
+
+  // low vaults: aisles + halls on one grid (nodes = fluted piers, edges = moulded arches)
+  const nodes = new Map(), edges = new Map();
+  const lowCell = (x0, x1, z0, z1) => {
+    if (isBreach((x0 + x1) / 2, (z0 + z1) / 2) && Math.min(Math.abs(x0), Math.abs(x1)) > 38 && Math.min(z0, z1) > 38) return;
+    put('chAisleVault', M((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, (x1 - x0) / 16, 1, (z1 - z0) / 11.81));
+    for (const z of [z0, z1]) edges.set(`x${x0.toFixed(1)}:${z.toFixed(1)}`, [(x0 + x1) / 2, z, x1 - x0, true]);
+    for (const x of [x0, x1]) edges.set(`z${z0.toFixed(1)}:${x.toFixed(1)}`, [x, (z0 + z1) / 2, z1 - z0, false]);
+  };
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const xs = [C0, ...LINES], zs = [C0, ...(sz < 0 ? NLINES : LINES)];
+    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+      if (sz < 0 && i === 0 && zs[j] > 56) continue;   // the apse has its own ambulatory
+      const x = [sx * xs[i], sx * xs[i + 1]].sort((a, b) => a - b), z = [sz * zs[j], sz * zs[j + 1]].sort((a, b) => a - b);
+      lowCell(x[0], x[1], z[0], z[1]);
+    }
+    for (const x of LINES) for (const z of sz < 0 ? NLINES : LINES) nodes.set(`${sx * x},${sz * z}`, [sx * x, sz * z]);
+  }
+  for (const [x, z, L, alongX] of edges.values()) {
+    if (near(Math.abs(alongX ? z : x), C0) || near(Math.abs(alongX ? z : x), 80)) continue;   // the nave arcade / the outer wall have their own
+    put('chAisleArch', M(x, 0, z, alongX ? Math.PI / 2 : 0, 1, 1, L / 11.7));
+  }
+  const stubs = [];
+  for (const [x, z] of nodes.values()) {
+    if (x < -39 && z > 39) { if (!(near(x, -80) || near(z, 80))) stubs.push([x, z]); continue; }   // inside the breach: broken stumps
+    put('chAislePier', M(x, 0, z)); kit.cyl(x, z, 1.55, 16);
+  }
+  // outer walls: one niche-and-window module per cell
+  const glassLow = ['120a', '84', '120b', '84', '120c', '84'];
+  const wallBay = (x, z, L, nx, nz, blind = false) => {
+    put('chAisleWall', M(x, 0, z, yawTo(nx, nz), L / 13.9));
+    if (!blind) windows.push({ x: x - nx * 0.62, z: z - nz * 0.62, nx, nz, y: 2.0, w: 7.9 * L / 13.9, h: 12.2, kind: glassLow[windows.length % 6], low: true });
+    else kit.add(mats.dark, new THREE.PlaneGeometry(8, 13), M(x - nx * 0.5, 7, z - nz * 0.5, Math.atan2(nx, nz)));
+  };
+  for (const s of [-1, 1]) {
+    for (const sz of [-1, 1]) { const zs = [C0, ...(sz < 0 ? NLINES : LINES)]; for (let j = 0; j + 1 < zs.length; j++) if (!(s < 0 && sz > 0 && j > 1)) wallBay(s * 79.9, sz * (zs[j] + zs[j + 1]) / 2, zs[j + 1] - zs[j], -s, 0); }
+    const xs = [C0, ...LINES];
+    for (let i = 0; i + 1 < xs.length; i++) { if (!(s < 0 && i > 1)) wallBay(s * (xs[i] + xs[i + 1]) / 2, 79.9, xs[i + 1] - xs[i], 0, -1); if (i > 0) wallBay(s * (xs[i] + xs[i + 1]) / 2, -79.9, xs[i + 1] - xs[i], 0, 1); }
+    // hall side of the apse: blind bays with solid masonry behind them, following the ambulatory's slant
+    for (const [a, b] of [[56.8, 68.4], [68.4, 80]]) wallBay(s * (C1 + 0.2), -(a + b) / 2, b - a, s, 0, true);
+    for (let z = 57.6; z < 80; z += 1.6) { const inner = z < 78 ? 24.2 - (z - 57.6) * 0.58 : 11; kit.box(s * (inner + 25.4) / 2, -z - 0.8, 25.4 - inner, 1.6, 40); }
+  }
+  // masonry skin behind the niches (closes every sliver of daylight; open along the breach)
+  box('wall', -H - 3, H + 3, -H - 4, -H - 2.2, 17); box('wall', H + 2.2, H + 4, -H - 3, H + 3, 17);
+  box('wall', -38, H + 3, H + 2.2, H + 4, 17); box('wall', -H - 4, -H - 2.2, -H - 3, 38, 17);
+
+  // great end walls (south, east, west): a giant traceried window over a dressed wall
+  const endWall = (nx, nz, tex, W, hh, y0) => {
+    const cx = -nx * 80, cz = -nz * 80, yaw = Math.atan2(nx, nz), hw = W * 0.47, sp = y0 + hh * 0.62, top = y0 + hh * 0.975;
+    const sh = new THREE.Shape(); sh.moveTo(-14, 0); sh.lineTo(14, 0); sh.lineTo(14, TOP + 1); sh.lineTo(-14, TOP + 1); sh.closePath();
+    const lancet = (k) => { const w = hw + k, h = new THREE.Path(); h.moveTo(-w, y0 + 0.3 - k); h.lineTo(w, y0 + 0.3 - k); h.lineTo(w, sp); h.quadraticCurveTo(w * 0.98, sp + (top - sp) * 0.66, 0, top + k * 1.3); h.quadraticCurveTo(-w * 0.98, sp + (top - sp) * 0.66, -w, sp); h.closePath(); return h; };
+    sh.holes.push(lancet(0.9)); kit.add(mats.wall, new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false, curveSegments: 10 }), M(cx - nx * 1.2, 0, cz - nz * 1.2, yaw));
+    for (const [k, k2, o] of [[0.95, 0.45, 0.28], [0.5, 0, -0.35]]) {   // stepped moulded reveal
+      const ring = new THREE.Shape(lancet(k).getPoints(10)); ring.holes.push(lancet(k2));
+      kit.add(mats.stone, new THREE.ExtrudeGeometry(ring, { depth: 0.6, bevelEnabled: false, curveSegments: 10 }), M(cx + nx * (o - 0.6), 0, cz + nz * (o - 0.6), yaw));
+    }
+    windows.push({ x: cx - nx * 0.9, z: cz - nz * 0.9, nx, nz, y: y0, w: W, h: hh, kind: tex, big: true });
+  };
+  endWall(0, -1, '120b', 17, 26.5, 12.5); endWall(-1, 0, '126a', 14, 27, 11.5); endWall(1, 0, '120a', 17, 26.5, 12.5);
+
+  // triforium: a gilded relief frieze between the arcade and the clerestory
+  const F = reliefFrieze('monastery', 14); for (const t of [F.map, F.normalMap, F.ormMap]) kit.tex(t);
+  mats.frieze = new THREE.MeshPhongMaterial({ map: F.map, normalMap: F.normalMap, normalScale: new THREE.Vector2(1.4, 1.4), specularMap: F.ormMap, specular: 0xffc070, shininess: 28, color: 0xffffff, emissiveMap: F.map, emissive: 0x3a3034 });
+  for (const [x, z, nx, nz, L] of bays) {
+    const g = new THREE.PlaneGeometry(L, 3.0), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 12);
+    kit.add(mats.frieze, g, M(x, 18.0, z, Math.atan2(nx, nz)));
+    box('stone', x - (nz ? L / 2 : 0.18), x + (nz ? L / 2 : 0.18), z - (nx ? L / 2 : 0.18), z + (nx ? L / 2 : 0.18), 19.85, 19.5);
+  }
+
+  // ------------------------------------------------------------------ floors and relief
+  plane('floor', -C1, C1, -H, H); plane('floor', -H - 2, -C1, -C1, C1); plane('floor', C1, H + 2, -C1, C1);
+  plane('marb', C1, H + 2, -H - 2, -C1); plane('hall', -H - 2, -C1, -H - 2, -C1); plane('hall', C1, H + 2, C1, H + 2); plane('earth', -H - 30, -C1, C1, H + 30);
+  // choir: four broad steps the full width of the church, then the altar dais inside the apse
+  for (let i = 0; i < 4; i++) {
+    const top = 0.5 * (i + 1), z1 = -48.5 - 1.25 * i, w = C1 + 0.8 + 1.2 * (3 - i);
+    solid(i === 3 ? 'marb' : 'slab', -w, w, -57.2, z1, top);
+    if (i === 3) solid('marb', -C1, C1, -H - 0.2, -57.2, top);
+  }
+  solid('slab', -8, 8, -69, -57.4, 2.5); solid('marb', -7, 7, -68, -58.6, 3.0);
+  // nave aisles stand one kerb above the nave
+  for (const s of [-1, 1]) { const x = [s * 12.2, s * 26.1].sort((a, b) => a - b); solid('slab', x[0], x[1], 27.2, H, 0.45); }
+  // the Scriptorium floor (one step up)
+  solid('slab', -69, -27.6, -79.4, -27.2, 0.45);
+
+  // galleries: solid tribunes with an arcaded face, a parapet and stairs
+  const arcade = (() => {   // 2 m of blind arcade (two pointed niches), G high; and of pierced parapet, 1 m high
+    const mk = (W, Ht, n, m0, sill, dep) => { const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, Ht); sh.lineTo(-W / 2, Ht); sh.closePath();
+      for (let k = 0; k < n; k++) { const c = -W / 2 + (k + 0.5) * W / n, w = W / n / 2 - m0, h = new THREE.Path(), a = Ht - 0.22, sp = a - w * 1.3; h.moveTo(c - w, sill); h.lineTo(c + w, sill); h.lineTo(c + w, sp); h.quadraticCurveTo(c + w * 0.95, sp + (a - sp) * 0.7, c, a); h.quadraticCurveTo(c - w * 0.95, sp + (a - sp) * 0.7, c - w, sp); h.closePath(); sh.holes.push(h); }
+      const g = prep(new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: false, curveSegments: 4 })); g.isPrepared = true; return g; };
+    return { face: mk(2, G - 0.25, 2, 0.13, 0.3, 0.28), rail: mk(2, 0.85, 4, 0.07, 0.12, 0.2) };
+  })();
+  // dress a vertical face from a→b (outward normal nx,nz); rails: parapet on top
+  const dress = (ax, az, bx, bz, nx, nz, rail) => {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 2)), yaw = Math.atan2(nx, nz);
+    for (let k = 0; k < n; k++) {
+      const x = ax + (bx - ax) * (k + 0.5) / n, z = az + (bz - az) * (k + 0.5) / n;
+      kit.add(mats.stone, arcade.face, M(x + nx * 0.02, 0, z + nz * 0.02, yaw, L / n / 2, 1, 1));
+      if (rail) kit.add(mats.stone, arcade.rail, M(x - nx * 0.05, G, z - nz * 0.05, yaw, L / n / 2, 1, 1));
+    }
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2, w = nz ? L : 0.5, d = nz ? 0.5 : L;
+    kit.add(mats.dark, new THREE.PlaneGeometry(L, G - 0.3), M(cx + nx * 0.06, G / 2, cz + nz * 0.06, yaw));
+    kit.add(mats.stone, new THREE.BoxGeometry(w, 0.28, d), M(cx + nx * 0.2, G - 0.13, cz + nz * 0.2));
+    if (rail) { kit.add(mats.stone, new THREE.BoxGeometry(nz ? L : 0.36, 0.16, nz ? 0.36 : L), M(cx + nx * 0.05, G + 0.92, cz + nz * 0.05)); kit.box(cx + nx * 0.05, cz + nz * 0.05, nz ? L : 0.36, nz ? 0.36 : L, G + 1.0, G - 0.3); }
+  };
+  // stairs: 4 steps below a gallery edge; centre (x,z) on the edge, running out along (nx,nz), width w
+  const stairs = (x, z, nx, nz, w) => {
+    for (let i = 1; i < 5; i++) { const o = (5 - i) * 1.05 / 2, len = (5 - i) * 1.05; const hw = nz ? w / 2 : len / 2, hd = nz ? len / 2 : w / 2; solid('slab', x + nx * o - hw, x + nx * o + hw, z + nz * o - hd, z + nz * o + hd, 0.45 * i); }
+  };
+  for (const s of [-1, 1]) {
+    // transept tribune + the long gallery under the outer windows of the hall beside the choir
+    const X = (x) => s * x, rect = (a, b, z0, z1) => { const x = [X(a), X(b)].sort((p, q) => p - q); solid('slab', x[0], x[1], z0, z1, G); };
+    rect(68, H + 0.2, -C1, C1); rect(70.5, H + 0.2, -H - 0.2, -C1);
+    for (const [a, b] of [[-C1 + 1, -8], [8, C1 - 1]]) dress(X(68), a, X(68), b, -s, 0, true);
+    stairs(X(68), 0, -s, 0, 16);
+    for (const [a, b] of [[-79.6, -54], [-43.5, -C1 - 0.2]]) dress(X(70.5), a, X(70.5), b, -s, 0, true);
+    stairs(X(70.5), -48.75, -s, 0, 10.5);
+  }
+  // the Baptistery: the gallery runs round two sides; the Breach: its gallery ends in ruin
+  solid('slab', 70.5, H + 0.2, C1, H + 0.2, G); solid('slab', 27, 70.5, 70.5, H + 0.2, G);
+  for (const [a, b] of [[C1 + 0.2, 40.3], [50.8, 70.5]]) dress(70.5, a, 70.5, b, -1, 0, true);
+  stairs(70.5, 45.55, -1, 0, 10.5);
+  for (const [a, b] of [[27, 40.3], [50.8, 70.5]]) dress(a, 70.5, b, 70.5, 0, -1, true);
+  stairs(45.55, 70.5, 0, -1, 10.5); dress(27, 70.7, 27, H, -1, 0, false);
+  solid('slab', -H - 0.2, -70.5, C1, 40.5, G); dress(-70.5, C1 + 0.2, -70.5, 40.5, 1, 0, false); stairs(-75.4, 40.5, 0, 1, 9.4);
+
+  // ------------------------------------------------------------------ the Breach
+  const hx = -58, hz = 59, hillY = hill(kit, mats.earth, hx, hz, 17, 3.25, { seed: 2 });
+  const rub = new THREE.DodecahedronGeometry(1, 0), chunk = prep(new THREE.BoxGeometry(1, 1, 1)); chunk.isPrepared = true;
+  for (let k = 0; k < 120; k++) {   // spill of dressed blocks over the mound
+    const a = rng.next() * 6.283, r = 3 + rng.next() * 17, x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r, s = rng.range(0.25, 0.75);
+    if (x < -79 || z > 79 || (x < -69 && z < 48)) continue;
+    kit.add(rng.next() < 0.6 ? mats.stone : mats.dark, chunk, M(x, hillY(x, z) + s * 0.15, z, rng.next() * 6, s * rng.range(1, 1.9), s, s * 1.2, rng.range(-0.4, 0.4), rng.range(-0.4, 0.4)));
+  }
+  for (const [x, z, s] of [[-46, 62, 1.5], [-66, 48, 1.4], [-52, 74, 1.6], [-72, 70, 1.8], [-44, 47, 1.2]]) { kit.add(mats.stone, rub, M(x, hillY(x, z) + s * 0.45, z, rng.next() * 6, s * 1.4, s, s * 1.2, 0.3)); kit.cyl(x, z, s * 1.15, hillY(x, z) + s * 1.3); }
+  for (const [x, z] of stubs) {   // stumps of the fallen piers
+    const h = rng.range(2.4, 5.5), y = hillY(x, z); if (Math.hypot(x - hx, z - hz) < 5) continue;
+    kit.add(mats.slab, new THREE.CylinderGeometry(1.3, 1.45, h + 1, 12), M(x, y + h / 2 - 0.5, z)); kit.add(mats.stone, rub, M(x + 0.2, y + h - 0.1, z, 1, 1.25, 0.7, 1.1, 0.3)); kit.cyl(x, z, 1.55, y + h);
+  }
+  for (const side of [0, 1]) for (let k = 0; k < 11; k++) {   // jagged outer wall, 4–11 m, the dusk behind it
+    const t = 40.5 + k * 4, h = k === 0 ? 14 : 4 + 6.5 * Math.abs(Math.sin(k * 2.3 + side)) + (k > 9 ? 3 : 0);
+    const x = side ? -t : -H - 1, z = side ? H + 1 : t; kit.add(mats.wall, new THREE.BoxGeometry(side ? 4.1 : 2, h, side ? 2 : 4.1), M(x, h / 2, z));
+    kit.add(mats.wall, new THREE.BoxGeometry(side ? 1.7 : 1.9, 1.6, side ? 1.9 : 1.7), M(x + (side ? 0.8 : 0), h + 0.6, z + (side ? 0 : 0.8), rng.range(-0.2, 0.2)));
+  }
+  // torn edge of the surviving vaults and the aisle lean-to roofs seen through the hole
+  box('wall', -H, -38.3, 38.0, 38.9, 17.4, 15.4); box('wall', -38.9, -38.0, 38.3, H, 17.4, 15.4);
+  for (let k = 0; k < 14; k++) { const a = rng.next() < 0.5, t = rng.range(40, 78); kit.add(mats.stone, chunk, M(a ? -t : -38.7, 15.2, a ? 38.7 : t, rng.next(), rng.range(0.8, 2.2), rng.range(0.5, 1.4), 1, rng.range(-0.3, 0.3))); }
+  const roof = (ax, az, bx, bz, cx, cz, dx_, dz_) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([ax, 17.2, az, bx, 17.2, bz, dx_, 20.6, dz_, ax, 17.2, az, dx_, 20.6, dz_, cx, 20.6, cz], 3)); g.computeVertexNormals(); kit.add(mats.roof, g); };
+  mats.roof.side = THREE.DoubleSide;
+  roof(-38.5, H, -38.5, C1, -13.6, H, -13.6, C1); roof(-H, 38.5, -C1, 38.5, -H, 13.6, -C1, 13.6);
+  const sky = skyDome(kit, { top: '#0b0820', horizon: '#5a3a6a', moonEl: -1, clouds: 'rgba(90,60,110,0.55)', stars: 900, seed: 18 });
+  moon(kit, sky, [-0.62, 0.62, 0.48], { color: 0xe8d8ff, glow: 0x9a80ff, size: 7, glowSize: 60 });
+  // toppled fluted column across the mouth of the breach
+  kit.box(-44, 42.4, 9, 2.8, 2.7);
+  const lying = M(-48.4, 1.25, 42.4, 0, 1, 1, 1, 0, -Math.PI / 2);
+
+  // ------------------------------------------------------------------ furnishing
+  const cand = (x, y, z) => kit.candleSpots.push([x, y, z]);
+  // altar, the hanging cross, candles thick on every step of the dais
+  put('chAltar', M(0, 3.0, -62.2)); kit.box(0, -62.2, 5.4, 3.0, 4.75);
+  put('chCross', M(0, 9, -61)); kit.add(mats.iron, new THREE.CylinderGeometry(0.03, 0.03, 26, 4), M(0, 28.8, -61.05));
+  for (let k = 0; k < 11; k++) { cand(-2.2 + k * 0.44, 4.95 + (k % 3) * 0.12, -62.9); kit.add(mats.wax, new THREE.CylinderGeometry(0.05, 0.06, 0.3 + (k % 3) * 0.12, 5), M(-2.2 + k * 0.44, 4.85 + (k % 3) * 0.06, -62.9)); }
+  for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { cand(s * (4 + k * 0.42 + rng.range(-0.1, 0.1)), null, -59.4 - rng.range(0, 1.2)); cand(s * (9 + k * 0.7), null, -53.4 - rng.range(0, 0.8)); }
+  // red runner from the west door through the crossing up to the altar
+  const runner = std({ map: kit.tex(runnerTex()), roughness: 1, emissive: 0x180406 });
+  const run = (z0, z1, y) => { const L = z1 - z0, g = new THREE.PlaneGeometry(3.4, L), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 3.4); kit.add(runner, g, M(0, y + 0.025, (z0 + z1) / 2, 0, 1, 1, 1, -Math.PI / 2)); };
+  run(12, 78.5, 0); run(-48.5, -12, 0);
+  for (let i = 0; i < 4; i++) { const z = -48.5 - 1.25 * i; run(i === 3 ? -57.4 : z - 1.25, z, 0.5 * (i + 1)); kit.add(runner, new THREE.PlaneGeometry(3.4, 0.5), M(0, 0.5 * i + 0.25, z + 0.025)); }
   const ring = new THREE.MeshBasicMaterial({ map: kit.tex(runeTex()), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-  kit.mesh(new THREE.PlaneGeometry(22, 22), ring, M(0, 0.04, 0, 0, 1, 1, 1, -Math.PI / 2), 'runeRing');
-  // braziers at the dais corners (big torches)
+  kit.mesh(new THREE.PlaneGeometry(21, 21), ring, M(0, 0.04, 0, 0, 1, 1, 1, -Math.PI / 2), 'runeRing');
+  // the first bell, hung over the crossing
+  kit.place(P.bell(3.4), mats, M(0, 15.5, 0)); kit.add(mats.iron, new THREE.CylinderGeometry(0.1, 0.1, 21, 6), M(0, 32.8, 0));
+  kit.add(mats.wood, new THREE.BoxGeometry(8, 0.7, 0.8), M(0, 22.7, 0)); for (const s of [-1, 1]) kit.add(mats.iron, new THREE.CylinderGeometry(0.06, 0.06, 13, 5), M(s * 1.9, 29, 0, 0, 1, 1, 1, 0, s * 0.29));
+  // chandeliers
+  const RING = [[2.14, -0.69], [2.0, 1.02], [0.69, 2.13], [-1.02, 2.0], [-2.14, 0.69], [-2.0, -1.02], [-0.7, -2.13], [1.01, -2.0]];
+  for (const [x, z, y] of [[0, 31.8, 10], [0, 59.3, 10], [31.8, 0, 10], [-31.8, 0, 10], [56, 0, 11], [-56, 0, 11], [0, -33, 10]]) {
+    put('chChandelier', M(x, y, z)); kit.add(mats.iron, new THREE.CylinderGeometry(0.05, 0.05, TOP - y - 13.4, 5), M(x, (TOP + y + 13.4) / 2, z));
+    for (const [a, b] of RING) { cand(x + a, y + 2.62, z + b); cand(x + a * 0.58, y + 1.44, z + b * 0.58); }
+    kit.torchSpots.push({ x, z, y: y - 0.4, nx: 0, nz: 0, big: true });
+  }
+  // braziers: crossing corners, the foot of the choir steps, the galleries
   const br = P.brazier();
-  for (const [x, z] of [[10, 10], [-10, 10], [10, -10], [-10, -10]]) { kit.place(br, mats, M(x, 0, z)); addFire(kit, mats.fire, rng, x, 1.4, z); kit.cyl(x, z, 0.9, 1.5); kit.torchSpots.push({ x, z, y: 2.2, nx: 0, nz: 0, big: true }); }
-  // corner galleries (3 m) + side lofts (2 m), stairs face the nave
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) platform(kit, mats.slab, sx * 68, sz * 68, 12, 12, 3, [sx > 0 ? 'x-' : 'x+', sz > 0 ? 'z-' : 'z+']);
-  for (const sx of [-1, 1]) platform(kit, mats.slab, sx * 68, 0, 10, 18, 2, [sx > 0 ? 'x-' : 'x+']);
-  // pew blocks in the nave (one collider per block, jumpable)
-  const pew = P.pew(6);
-  for (const sx of [-1, 1]) for (const z0 of [20, 36, -28, -44]) {
-    const x = sx * 13; for (let r = 0; r < 6; r++) kit.place(pew, mats, M(x, 0, z0 + r * 1.3, 0));
-    kit.box(x, z0 + 3.1, 6.4, 7.6, 1.05); kit.occupy(x, z0 + 3.5, 5);
+  for (const [x, z, y] of [[9.4, 9.4, 0], [-9.4, 9.4, 0], [9.4, -9.4, 0], [-9.4, -9.4, 0], [6.2, -47.2, 0], [-6.2, -47.2, 0], [71, 10, G], [71, -10, G], [-71, 10, G], [-71, -10, G], [-48, 49, 0]]) {
+    const yy = y || hillY(x, z); kit.place(br, mats, M(x, yy, z)); addFire(kit, mats.fire, rng, x, yy + 1.4, z); kit.cyl(x, z, 0.9, yy + 1.5); kit.torchSpots.push({ x, z, y: yy + 2.2, nx: 0, nz: 0, big: true });
   }
-  // lecterns + candelabra in front of the dais
-  const lec = P.lectern(); for (const x of [-5, 5]) { kit.place(lec, mats, M(x, 0, 11, Math.PI)); kit.cyl(x, 11, 0.4, 1.3); }
-  const cdl = P.candelabrum();
-  const putCdl = (x, z) => { kit.place(cdl, mats, M(x, 0, z)); for (const [a, b, c] of cdl.tips) kit.candleSpots.push([x + a, b, z + c]); kit.cyl(x, z, 0.35, 2.4); };
-  for (const [x, z] of [[-24, 8], [24, 8], [-24, -8], [24, -8], [-40, 0], [40, 0]]) putCdl(x, z);
-  // iron chandeliers hanging in the nave bays
-  for (const [x, z] of [[0, 40], [0, -40], [0, 24], [0, -24], [-44, 40], [44, -40]]) {
-    const len = 8 + rng.range(0, 3), ch = P.chandelier(2.4, len, 10), y = WH + 5 - 1 - len;
-    kit.place(ch, mats, M(x, y, z)); for (const [a, b, c] of ch.tips) kit.candleSpots.push([x + a, y + b, z + c]);
+  // sconces on the nave piers and in the halls
+  for (const s of [-1, 1]) {
+    for (const z of [38.69, 66.23]) kit.torchSpots.push({ x: s * (C0 - 2.0), z, y: 4.6, nx: -s, nz: 0 });
+    for (const x of [38.69, 66.23]) for (const z of [-1, 1]) if ((x > 50) === (z > 0)) kit.torchSpots.push({ x: s * x, z: z * (C0 - 2.0), y: 4.6, nx: 0, nz: -z });
+    kit.torchSpots.push({ x: s * (C0 - 2.0), z: -40.86, y: 4.6, nx: -s, nz: 0 }, { x: s * 36.9, z: -40.86, y: 4, nx: -s, nz: 0 }, { x: s * 54.3, z: -56.8, y: 4, nx: s, nz: 0 }, { x: s * 38.69, z: -70.2, y: 4, nx: 0, nz: -1 });
   }
-  // saints flanking the transept + angels at the corners of the nave
-  const saint = P.statue('saint'), ang = P.statue('angel');
-  for (const [x, z, yaw, k] of [[-32, 6, Math.PI / 2, saint], [32, 6, -Math.PI / 2, saint], [-32, -6, Math.PI / 2, saint], [32, -6, -Math.PI / 2, saint], [-20, -68, 0, ang], [20, -68, 0, ang], [-20, 70, Math.PI, ang], [20, 70, Math.PI, ang]]) {
-    kit.place(k, mats, M(x, 0, z, yaw)); kit.cyl(x, z, 1.15, 4.6); kit.occupy(x, z, 2.5);
-    for (let c = 0; c < 4; c++) kit.candleSpots.push([x + rng.range(-1.2, 1.2), null, z + rng.range(-1.2, 1.2)]);
+  kit.torchSpots.push({ x: 40.5, z: 38.69, y: 4, nx: 1, nz: 0 }, { x: 52.46, z: 54.3, y: 4, nx: 0, nz: 1 }, { x: 36.9, z: 66.23, y: 4, nx: -1, nz: 0 }, { x: -38.69, z: 36.9, y: 4, nx: 0, nz: -1 });
+  // pews: two blocks in the nave, two in each transept (one jumpable collider per block)
+  const pewBlock = (cx, cz, alongX, rows, face) => {
+    for (let r = 0; r < rows; r++) for (const k of [-1, 1]) {
+      const o = (r - (rows - 1) / 2) * 1.55, q = k * 1.55, j = rng.range(-0.04, 0.04);
+      put('chPew', alongX ? M(cx + q, 0, cz + o, (face > 0 ? Math.PI : 0) + j, 1.2) : M(cx + o, 0, cz + q, (face > 0 ? -Math.PI / 2 : Math.PI / 2) + j, 1.2));
+    }
+    const D = rows * 1.55; kit.box(cx, cz, alongX ? 6.2 : D, alongX ? D : 6.2, 1.05); kit.occupy(cx, cz, D * 0.75);
+  };
+  for (const s of [-1, 1]) { pewBlock(s * 6.0, 54, true, 6, -1); pewBlock(s * 6.0, 67, true, 5, -1); pewBlock(s * 54, 6.4, false, 5, -s); pewBlock(s * 54, -6.4, false, 5, -s); }
+  // overturned pews (cover near the crossing)
+  for (const [x, z, yaw] of [[-20, 17.5, 0.5], [21, -18, 2.4], [-19, -33, 1.2], [34, 6.5, 0.3]]) { put('chPew', M(x, 0.42, z, yaw, 1.25, 1.1, 1.1, -Math.PI / 2 + 0.1)); kit.cyl(x, z, 1.1, 0.85); kit.occupy(x, z, 2.5); }
+  // organ over the west tribune, a high seat of saints over the east one
+  const org = P.organ(13, 7); kit.place(org, mats, M(-78.2, G, 0, Math.PI / 2)); kit.box(-78.2, 0, 2.2, 14, 13);
+  // angels: tribune corners, the west door, the Lady Chapel
+  const angels = [[75.5, G, 12.5, -Math.PI / 2], [75.5, G, -12.5, -Math.PI / 2], [-75.5, G, 13.5, Math.PI / 2], [-75.5, G, -13.5, Math.PI / 2], [9.4, 0, 76.2, Math.PI], [-9.4, 0, 76.2, Math.PI], [45.6, 1.35, -48.8, 0.7], [21, 2, -53, 0.4], [-21, 2, -53, -0.4]];
+  for (const [x, y, z, yaw] of angels) {
+    kit.add(mats.stone, new THREE.BoxGeometry(2.0, 1.0, 2.0), M(x, y + 0.5, z, yaw)); kit.add(mats.dark, new THREE.BoxGeometry(2.25, 0.2, 2.25), M(x, y + 1.0, z, yaw)); put('angel', M(x, y + 1.08, z, yaw, 1.05));
+    kit.cyl(x, z, 1.2, y + 5.8); kit.occupy(x, z, 2.5); for (let c = 0; c < 5; c++) { const a = c * 1.26 + rng.next(); cand(x + Math.cos(a) * 1.55, null, z + Math.sin(a) * 1.55); }
   }
-  // sarcophagi in the aisles
+  // the great west door (closed)
+  box('stone', -4.4, 4.4, 79.2, 80.2, 10.2); box('void', -3.7, 3.7, 78.95, 79.4, 9.2);
+  for (const s of [-1, 1]) { box('wood', s < 0 ? -3.5 : 0.06, s < 0 ? -0.06 : 3.5, 78.8, 79.1, 8.8, 0.1); for (const y of [1.6, 4.4, 7.2]) box('iron', s < 0 ? -3.5 : 0.5, s < 0 ? -0.5 : 3.5, 78.72, 78.82, y + 0.2, y); kit.add(mats.iron, new THREE.TorusGeometry(0.26, 0.05, 5, 12), M(s * 0.6, 3.4, 78.7)); }
+  // --- Lady Chapel (NE): the angel on three round steps, tombs about her
+  for (const [r, top] of [[6.4, 0.45], [5.2, 0.9], [4.0, 1.35]]) { kit.add(mats.marb, new THREE.CylinderGeometry(r, r + 0.08, top, 40), M(45.6, top / 2, -48.8)); kit.cyl(45.6, -48.8, r, top); }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; cand(45.6 + Math.cos(a) * 4.6, null, -48.8 + Math.sin(a) * 4.6); }
   const sarc = P.sarcophagus();
-  for (const [x, z, yaw] of [[-46, 30, 0], [46, -30, 0], [-46, -32, 0], [46, 32, 0], [0, -58, 0], [0, 58, 0]]) { kit.place(sarc, mats, M(x, 0, z, yaw)); kit.box(x, z, 2.9, 1.6, 1.35); kit.occupy(x, z, 3); }
-  // fallen columns + broken piers + rubble (cover clusters)
-  const col = (() => { const g = new THREE.CylinderGeometry(1.25, 1.25, 1, 8).toNonIndexed(); g.computeVertexNormals(); return g; })();
-  for (const [x, z, along] of [[-20, 52, true], [22, -54, true], [-50, -60, false], [52, 58, false]]) {
-    kit.add(mats.pier, col, M(x, 1.25, z, along ? 0 : Math.PI / 2, 1, 9, 1, 0, Math.PI / 2));
-    kit.box(x, z, along ? 9 : 2.5, along ? 2.5 : 9, 2.5); kit.occupy(x, z, 6);
+  const tomb = (x, z, yaw, y = 0) => { kit.place(sarc, mats, M(x, y, z, yaw)); kit.box(x, z, yaw ? 1.6 : 2.9, yaw ? 2.9 : 1.6, y + 1.35); kit.occupy(x, z, 2.5); cand(x + (yaw ? 0 : 1.2), y + 1.5, z + (yaw ? 1.2 : 0)); };
+  for (const [x, z, y] of [[31.8, -48.8, 1], [31.8, -33, 1], [59.4, -33, 0], [45.6, -63, 0], [31.8, -63, 1], [59.4, -63, 1], [45.6, -74.5, 0]]) tomb(x, z, y);
+  // --- Scriptorium (NW): book presses back to back, reading desks
+  const press = P.shelf(rng, 4.2, 3.4), desk = P.lectern();
+  for (const [x, z, yaw] of [[-45.6, -33, 0], [-59.4, -36, 1], [-45.6, -52, 1], [-59.4, -52, 0], [-45.6, -66, 0], [-59.4, -70, 1], [-31.8, -62.6, 1]]) {
+    for (const f of [0, Math.PI]) { const a = f + (yaw ? Math.PI / 2 : 0); kit.place(press, mats, M(x + Math.sin(a) * 0.46, 0.45, z + Math.cos(a) * 0.46, a)); }
+    kit.box(x, z, yaw ? 1.9 : 4.4, yaw ? 4.4 : 1.9, 3.9); kit.occupy(x, z, 4);
   }
-  const rub = new THREE.DodecahedronGeometry(1, 0);
-  for (const [x, z] of [[-44, 60], [44, -60], [-60, 40], [60, -44], [-18, 52], [22, -50]]) for (let k = 0; k < 8; k++) { const a = rng.range(0, 6.28), r = rng.range(1.5, 4), s = rng.range(0.2, 0.55); kit.add(mats.dark, rub, M(x + Math.cos(a) * r, s * 0.5, z + Math.sin(a) * r, rng.next() * 3, s, s, s, rng.next(), rng.next())); }
-  // bookshelves + reliquary chests by the side lofts
-  const sh = P.shelf(rng); for (const [x, z, yaw] of [[-74, 14, Math.PI / 2], [-74, -14, Math.PI / 2], [74, 14, -Math.PI / 2], [74, -14, -Math.PI / 2]]) { kit.place(sh, mats, M(x, 0, z, yaw)); kit.box(x, z, 1.0, 3.1, 3.2); }
-  const rq = P.reliquary(); for (const [x, z] of [[-62, -6], [62, 6], [-6, -62], [6, 62]]) { kit.place(rq, mats, M(x, 0, z, rng.next() * 3)); kit.box(x, z, 1.3, 1.3, 0.85); }
-  // banners hanging from the nave piers
-  const ban = new THREE.MeshStandardMaterial({ map: kit.tex(bannerTex()), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 });
-  const bg = new THREE.PlaneGeometry(2.6, 9);
-  for (const sx of [-1, 1]) for (const z of [-48, -16, 16, 48]) kit.add(ban, bg, M(sx * (32 - 1.62), 12, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2));   // hung on the nave piers
-  // candles scattered on the dais steps
-  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; kit.candleSpots.push([Math.cos(a) * 7.3, null, Math.sin(a) * 7.3]); }
+  for (const [x, z, yaw] of [[-52.4, -46, 0.3], [-34, -52, 2], [-52.4, -62.5, 1.1], [-34, -36, -0.6], [-65, -44, 1.7]]) { kit.place(desk, mats, M(x, 0.45, z, yaw)); kit.cyl(x, z, 0.4, 1.75); cand(x + 0.3, 1.82, z + 0.1); }
+  for (let k = 0; k < 26; k++) kit.add(k % 3 ? mats.cloth : mats.bone, chunk, M(rng.range(-66, -29), 0.52, rng.range(-76, -30), rng.next() * 6, 0.4, 0.09 + rng.next() * 0.1, 0.55));   // fallen books
+  // --- Baptistery (SE): the font on two octagonal steps, a fallen bell
+  for (const [r, top] of [[6.4, 0.45], [5.0, 0.9]]) { kit.add(mats.slab, new THREE.CylinderGeometry(r, r + 0.08, top, 8), M(45.6, top / 2, 45.6, Math.PI / 8)); kit.cyl(45.6, 45.6, r * 0.97, top); }
+  const font = P.fountain(3.0); delete font.ice; kit.place(font, mats, M(45.6, 0.9, 45.6)); kit.cyl(45.6, 45.6, 3.0, 1.75); kit.cyl(45.6, 45.6, 0.9, 5);
+  kit.add(std({ color: 0x140a1c, roughness: 0.08, metalness: 0.2, envMap: e, envMapIntensity: 1.2 }), new THREE.CircleGeometry(2.68, 24), M(45.6, 1.55, 45.6, 0, 1, 1, 1, -Math.PI / 2));
+  for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; cand(45.6 + Math.cos(a) * 5.6, null, 45.6 + Math.sin(a) * 5.6); }
+  kit.place(P.bell(1.9), mats, M(33.4, 1.75, 57.6, 0.8, 1, 1, 1, 1.75)); kit.cyl(33.2, 59, 2.1, 3.4); kit.occupy(33, 59, 4);
+  for (const [x, z, y] of [[59.4, 59.4, 0], [59.4, 32, 1]]) tomb(x, z, y);
+  // tombs in the aisles
+  for (const [x, z, y, h] of [[-19, 59.3, 1, 0.45], [19, 45.6, 1, 0.45], [45.6, 19, 0, 0], [-45.6, -19, 0, 0]]) tomb(x, z, y, h);
+  // banners high on the crossing piers
+  const ban = new THREE.MeshStandardMaterial({ map: kit.tex(bannerTex()), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: 0x140306 }), bg = new THREE.PlaneGeometry(2.6, 9.5);
+  for (const s of [-1, 1]) for (const z of [C1, 52.46]) kit.add(ban, bg, M(s * (C0 - 2.05), 12.5, z, -s * Math.PI / 2));
+  for (const s of [-1, 1]) for (const z of [-1, 1]) kit.add(ban, bg, M(s * C1, 12.5, z * (C0 - 2.05), z > 0 ? Math.PI : 0));
+  for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283; cand(Math.cos(a) * 11.2, null, Math.sin(a) * 11.2); }
+  for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { cand(s * (68.5 + rng.next() * 0.6), null, 9 + k * 1.6); cand(s * (68.5 + rng.next() * 0.6), null, -9 - k * 1.6); }
+
+  // ------------------------------------------------------------------ light through the glass
+  const P0 = new THREE.Vector3(), clereShafts = [];
+  const quad = (pts, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => pts[i].toArray()), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => uv[i]), 2)); g.computeVertexNormals(); return g; };
+  const fall = (p, d, y = 0.05) => p.clone().addScaledVector(d, (p.y - y) / -d.y);
+  const UV = [[0, 0.242], [0.242, 0.496], [0.496, 0.759], [0.759, 1]];
+  for (const w of windows) {
+    const tx = -w.nz, tz = w.nx, c = (u, v) => new THREE.Vector3(w.x + tx * u * w.w, w.y + v * w.h, w.z + tz * u * w.w);
+    w.uv = w.kind === 'clere' ? UV[w.v % 4] : [0, 1]; if (w.kind === 'clere') w.tex = w.v % 8 < 4 ? '98a' : '98b'; else w.tex = w.kind;
+    w.geo = quad([c(-0.5, 0), c(0.5, 0), c(0.5, 1), c(-0.5, 1)], [[w.uv[0], 0], [w.uv[1], 0], [w.uv[1], 1], [w.uv[0], 1]]);
+    if (SUN.x * w.nx + SUN.z * w.nz < 0.2) continue;   // only the glass the dusk stands behind throws light
+    const mat = w.low ? null : w.big ? mats.shaftVio : mats.shaftGold; if (!mat) continue;
+    const d = SUN.clone(); if (w.big) d.x *= 1.3, d.z *= 1.3;
+    for (const u of [-0.36, -0.18, 0, 0.18, 0.36]) {   // five sheets of lit dust per window
+      const a = c(u, 0.04), b = c(u, 0.94), A2 = fall(a, d), B2 = fall(b, d);
+      kit.add(mat, quad([a, b, B2, A2], [[0.25, 0.88], [0.75, 0.88], [0.75, 0.02], [0.25, 0.02]]));
+    }
+    if (!w.big) { const cs = [c(-0.5, 0), c(0.5, 0), c(0.5, 1), c(-0.5, 1)].map((p) => fall(p, d, 0.06)); clereShafts.push([w, cs]); }
+  }
+  // moonlight into the breach
+  for (let k = 0; k < 6; k++) { const o = -10 + k * 4, a = new THREE.Vector3(-88 + o * 0.4, 34, 84 + o), b = a.clone().add(P0.set(6, 4, -6)), d = new THREE.Vector3(0.62, -1, -0.48).multiplyScalar(1); kit.add(mats.shaftMoon, quad([a, b, fall(b, d, 0), fall(a, d, 0)], [[0.1, 0.9], [0.9, 0.9], [0.9, 0], [0.1, 0]])); }
+
+  // ------------------------------------------------------------------ the models (now, or when they arrive)
+  const fresco = new THREE.MeshStandardMaterial({ map: kit.tex(starVaultTex()), roughness: 0.8, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.42 }); fresco.emissiveMap = fresco.map;
+  const V = (m, side) => { m.vertexColors = true; if (side) m.side = THREE.DoubleSide; return kit.track(m); };   // carries the baked AO
+  const slot = {
+    col: V(pbrMaterial('slab', { color: 0xc4bac0, breakup: 0.15, normalScale: 0.8 })), base: V(pbrMaterial('slab', { color: 0x8c848e, breakup: 0.15 })),
+    mould: V(pbrMaterial('slab', { color: 0xd0c2bc, normalScale: 0.7 }), true), wall: V(pbrMaterial('wall', { color: 0xc6bcc2, breakup: 0.25, normalScale: 0.9 }), true),
+    web: kit.track(fresco), webLow: V(pbrMaterial('wall', { color: 0x9a8a94, breakup: 0.3, normalScale: 0.7 }), true),
+    stone: V(pbrMaterial('slab', { color: 0xa89ea2 })), marble: V(std({ color: 0xc8bcb4, roughness: 0.4, envMap: e, envMapIntensity: 0.5 })), wood: V(pbrMaterial('wood', { color: 0x9a7050, normalScale: 0.8 })),
+    gold: V(std({ color: 0xd8a23c, metalness: 1, roughness: 0.34, envMap: e, envMapIntensity: 1.6, emissive: 0x3a2408 })), bulb: kit.track(new THREE.MeshBasicMaterial({ color: 0xffc878 })),
+  };
+  // instanced per quarter of the map, so the quarters behind the camera are culled
+  const place = (k, list) => {
+    const parts = glbParts(k), low = k === 'chAisleVault', q = new Map(), p = new THREE.Vector3();
+    for (const m of list) { p.setFromMatrixPosition(m); const key = list.length < 6 ? 0 : (p.x > 0 ? 1 : 0) + (p.z > 0 ? 2 : 0); q.has(key) ? q.get(key).push(m) : q.set(key, [m]); }
+    for (const { g, m } of parts) {
+      const s = m.name.replace('ch_', ''); if (/^glass(84|98)/.test(s)) continue;   // window glass is laid by us, one quad per window
+      const mat = s.startsWith('glass') ? glassMat(m.map) : s === 'carpet' ? kit.track(new THREE.MeshStandardMaterial({ map: m.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 })) : slot[low && s === 'web' ? 'webLow' : s] ?? slot.stone;
+      for (const ms of q.values()) {
+        const im = new THREE.InstancedMesh(g.clone(), mat, ms.length); ms.forEach((mx, i) => im.setMatrixAt(i, mx)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+        if (s === 'web' || s === 'wall') im.renderOrder = 1; kit.obj(im);
+      }
+    }
+  };
+  const gm = new Map();
+  const glassMat = (map) => { if (!gm.has(map)) gm.set(map, kit.track(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.55, 1.45, 1.65), fog: false, side: THREE.DoubleSide }))); return gm.get(map); };
+  const mapOf = (t) => (t === '98b' ? glbParts('chGlassB') : t === '98a' ? glbParts('chBay') : t === '84' ? glbParts('chAisleWall') : glbParts('chApse')).find((p) => p.m.name === 'ch_glass' + t)?.m.map;
+  const dressModels = () => {
+    for (const [k, list] of Object.entries(at)) if (k !== 'angel') place(k, list);
+    place('chAislePier', [lying]);
+    const byTex = new Map(), pools = new Map(); for (const w of windows) byTex.has(w.tex) ? byTex.get(w.tex).push(w.geo) : byTex.set(w.tex, [w.geo]);
+    for (const [t, gs] of byTex) kit.mesh(join(gs), glassMat(mapOf(t)), null, 'glass');
+    for (const [w, cs] of clereShafts) { const g = quad(cs, [[w.uv[0], 0], [w.uv[1], 0], [w.uv[1], 1], [w.uv[0], 1]]); pools.has(w.tex) ? pools.get(w.tex).push(g) : pools.set(w.tex, [g]); }
+    for (const [t, gs] of pools) { const o = kit.mesh(join(gs), kit.track(new THREE.MeshBasicMaterial({ map: mapOf(t), color: 0xa08cc0, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), null, 'lightpool'); o.renderOrder = 2; }
+    stamp(kit, 'angel', at.angel, { tint: 0xc8bcc0, rough: 0.75 });
+    stamp(kit, 'oakBare', [M(hx + 1.5, hillY(hx + 1.5, hz) - 0.2, hz, 0.9, 1.05)], { tint: 0x9a8a88, emissive: [0x181220, 0.4] });
+  };
+  kit.cyl(hx + 1.5, hz, 0.85, 14);
+
+  const fb = [];   // stand-ins until the church is loaded
+  const ready = CHURCH_KEYS.concat('angel', 'oakBare').every((k) => glbParts(k));
+  if (ready) dressModels();
+  else {
+    const list = { a: [], b: [], c: [] }, B = (k, w, h, d, m) => { const g = prep(new THREE.BoxGeometry(w, h, d)); g.applyMatrix4(m); list[k].push(g); };
+    const up = (m, y) => new THREE.Matrix4().makeTranslation(0, y, 0).multiply(m);
+    for (const m of at.chPier) B('a', 3, SPRING, 3, up(m, SPRING / 2)); for (const m of at.chAislePier) B('a', 2.4, LOW, 2.4, up(m, LOW / 2));
+    for (const m of at.chBay) { B('b', 16, 7, 1, up(m, 17.5)); B('b', 16, 6, 1, up(m, 40.7)); for (const s of [-1, 1]) B('b', 5, 17, 1, up(m, 29.3).multiply(M(s * 5.5, 0, 0))); }
+    for (const m of at.chNaveVault) B('c', 16, 0.4, 26, up(m, TOP)); for (const m of at.chAisleVault) B('b', 16, 0.4, 11.8, up(m, LOW));
+    for (const m of at.chAisleWall) { B('b', 13.9, 2.2, 1, up(m, 1.1)); for (const s of [-1, 1]) B('b', 3.4, LOW, 1, up(m, LOW / 2).multiply(M(s * 5.3, 0, 0))); }
+    for (const m of at.chPew) B('a', 2.5, 0.9, 0.8, up(m, 0.45)); for (const m of at.angel) B('a', 1.2, 3.6, 0.9, up(m, 1.8));
+    B('a', 5.4, 1.7, 3, M(0, 3.85, -62.2)); B('b', 50, TOP, 1, M(0, TOP / 2, -H - 0.6)); B('c', 50, 0.4, 24, M(0, TOP, -68));
+    for (const [k, mat] of [['a', mats.slab], ['b', mats.wall], ['c', mats.void]]) fb.push(kit.mesh(join(list[k]), mat, null, 'standin'));
+    whenGlb([...CHURCH_KEYS, 'angel', 'oakBare'], () => { for (const o of fb) { o.removeFromParent(); o.geometry.dispose(); } dressModels(); }, () => !!kit.group.parent);
+  }
+  kit.late(mats.floor, mats.hall, mats.marb, mats.wall, mats.frieze, mats.earth);
+  rub.dispose(); arcade.face.dispose(); arcade.rail.dispose();
   autoTickMats(kit, mats.fire);
   return {
-    spawnPoint: { x: 4, y: 0, z: 26 }, fresco: art.fresco,
+    spawnPoint: { x: 4, y: 0, z: 26 }, fresco,
     lightingPalette: {
-      background: 0x0d0b12, fog: { color: 0x15111c, density: 0.011 }, hemi: { sky: 0x8a80b0, ground: 0x2a2018, intensity: 1.9 },
-      key: { color: 0x9aa4d8, intensity: 0.9, pos: [-25, 50, 15] }, fill: { color: 0x6a3a2a, intensity: 0.35, pos: [30, 10, -20] },
-      torch: { color: 0xffa048, flame: 0xffb050, halo: 0xffa048, intensity: 40, range: 20 }, candle: 0xffa048,
-      particles: { kind: 'dust', color: 0xc8b090, count: 500, size: 0.07 }, exposure: 1,
+      background: 0x0d0b12, fog: { color: 0x1a1426, density: 0.0085 }, hemi: { sky: 0x9a8cc8, ground: 0x3a2a22, intensity: 2.3 },
+      key: { color: 0xa79ae8, intensity: 1.15, pos: [-30, 60, 20] }, fill: { color: 0xc07040, intensity: 0.55, pos: [30, 12, -25] },
+      torch: { color: 0xffa048, flame: 0xffb050, halo: 0xffa048, intensity: 48, range: 24 }, candle: 0xffa048,
+      particles: { kind: 'dust', color: 0xd8b890, count: 700, size: 0.07 }, exposure: 1.1,
     },
   };
+}
+
+// merge prepared/plain geometries (position, normal, uv) into one non-indexed buffer
+function join(list) {
+  const n = list.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
+  for (const [k, size] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * size); let o = 0; for (const g of list) { a.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, size)); }
+  list.forEach((g) => g.dispose()); return out;
+}
+
+// Lapis vault sown with gold stars, worn plaster showing through (tiles every 8 m; the modules carry metre UVs).
+function starVaultTex() {
+  const S = 1024, rng = makeRng(31), N = fbm(256, 256, 5, 5, rng), [c, x] = canvas(S), [sc, sx] = canvas(256), img = sx.createImageData(256, 256);
+  for (let i = 0; i < 65536; i++) { const n = N[i], w = Math.max(0, Math.min(1, (n - 0.63) * 9)), k = 0.6 + n * 0.75; img.data.set([(22 + 70 * w) * k, (30 + 56 * w) * k, (92 - 6 * w) * k, 255], i * 4); }
+  sx.putImageData(img, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(sc, 0, 0, S, S);
+  const star = (px, py, r, a) => { x.beginPath(); for (let k = 0; k <= 16; k++) { const q = a + k / 16 * Math.PI * 2, rr = k % 2 ? r * 0.36 : k % 4 ? r * 0.72 : r; x.lineTo(px + Math.cos(q) * rr, py + Math.sin(q) * rr); } x.fill(); };
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const px = (i + (j % 2) * 0.5 + 0.25) * S / 8, py = (j + 0.5) * S / 8, worn = rng.next();
+    for (const ox of [0, -S]) { x.fillStyle = `rgba(232,178,72,${worn < 0.12 ? 0.25 : 0.95})`; star(px + ox, py, 30 + rng.next() * 4, 0.39); }
+    x.fillStyle = 'rgba(220,170,80,0.7)'; x.beginPath(); x.arc((px + S / 16) % S, py + rng.range(-20, 20), 4, 0, 7); x.fill();
+  }
+  const t = tex(c, { repeat: true }); t.repeat.set(1 / 8, 1 / 8); return t;
+}
+// Worn crimson runner with a gold key border (repeats along its length).
+function runnerTex() {
+  const S = 256, rng = makeRng(8), [c, x] = canvas(S);
+  x.fillStyle = '#4a0c14'; x.fillRect(0, 0, S, S); x.fillStyle = '#a87830'; for (const p of [8, S - 14]) x.fillRect(p, 0, 6, S); for (const p of [30, S - 32]) x.fillRect(p, 0, 2, S);
+  for (let k = 0; k < 8; k++) for (const p of [22, S - 22]) { x.save(); x.translate(p, k * 32 + 16); x.rotate(Math.PI / 4); x.fillRect(-4, -4, 8, 8); x.restore(); }
+  x.strokeStyle = '#7a2028'; x.lineWidth = 5; for (let k = 0; k < 2; k++) { x.save(); x.translate(S / 2, k * 128 + 64); x.rotate(Math.PI / 4); x.strokeRect(-34, -34, 68, 68); x.fillStyle = '#8a5a28'; x.fillRect(-9, -9, 18, 18); x.restore(); }
+  for (let k = 0; k < 500; k++) { x.fillStyle = `rgba(0,0,0,${rng.range(0.05, 0.3)})`; x.fillRect(rng.next() * S, rng.next() * S, rng.range(2, 14), rng.range(1, 4)); }
+  return tex(c, { repeat: true });
 }
 
 // The fire batch is merged at finish(); tick it via the merged mesh's onBeforeRender.
