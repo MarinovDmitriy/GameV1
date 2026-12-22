@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { makeViewmodelLayer } from '../src/combat/viewmodelLayer.js';
 import { WEAPONS } from '../src/data/weapons.js';
+import { glbTemplate } from '../src/combat/vmGlb.js';
+window.glbReady = (ids) => ids.every((id) => id === 'reaper' || glbTemplate(id));
 
 const W = 480, H = 270;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

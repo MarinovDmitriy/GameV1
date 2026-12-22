@@ -18,6 +18,15 @@ import sayonaraNrm from '../assets/weapons/sayonara_nrm.webp';
 import sayoGlb from '../assets/weapons/sayo.glb';
 import smgGlb from '../assets/weapons/smg.glb';
 import runeGlb from '../assets/weapons/runecannon.glb';
+import rifleGlb from '../assets/weapons/rifle.glb';
+import skullGlb from '../assets/weapons/skullmg.glb';
+import shotGlb from '../assets/weapons/shotgun.glb';
+import katanaGlb from '../assets/weapons/katana.glb';
+import waveGlb from '../assets/weapons/waveblade.glb';
+import noctGlb from '../assets/weapons/nocturne.glb';
+import geminiGlb from '../assets/weapons/twinkatana.glb';
+import maulGlb from '../assets/weapons/maul.glb';
+import daggersGlb from '../assets/weapons/daggers.glb';
 
 // asset guns (ASSETS.md, converted by tools/blender/convert_gun.py + tools/gunpack.mjs): their own PBR textures,
 // upgraded to physical materials. grade: per-material-name overrides { c: colour multiplier, r: roughness scale,
@@ -28,6 +37,19 @@ const SRC = {
   sayo:     { glb: sayoGlb, asset: true, grade: { default: { cc: 0.35, ccr: 0.2, ei: 2.6, c: 1.3 }, 'Blade_002': { ei: 2.2, r: 0.8 }, 'Pegangan_002': { cc: 0.6, ccr: 0.12 } } },
   runecannon: { glb: runeGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.1, ei: 2.4, ws: 0.15, ms: 0.25, mt: 0xd8d0d8, c: 1.2 }, Material_001: { e: 0xff2a1e } } },
   smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.4, c: 1.15 } } },
+  // Iron Psalm: brass-and-chrome steam rifle with a bayonet (Smoking_Gun); Ossuary: drum-fed rotary (rust stripped to
+  // blued steel + oiled walnut); Gravecaller: the homemade scattergun, blackened
+  rifle:    { glb: rifleGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.12, ei: 2.4, c: 1.05 }, glow: { e: 0xff5a2a } } },
+  skullmg:  { glb: skullGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.12, ei: 2.4, ws: 0.6, wv: 0.8, ms: 0.15, mt: 0x9a98a8, mr: 0.55, c: 1.1 } } },
+  // blades (melee/models.js swaps them in): Sword Deceiver, dark-fantasy sword, Vampire Sword, Vampiric Sword pair,
+  // the Bloody Mary holy axe, ornate vampire dagger pair
+  katana:     { glb: katanaGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6, ms: 0.6 } } },
+  waveblade:  { glb: waveGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6 } } },
+  nocturne:   { glb: noctGlb, asset: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
+  twinkatana: { glb: geminiGlb, asset: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
+  maul:       { glb: maulGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.1, ei: 2.0, c: 0.55, ms: 0.3, mt: 0x9a9298, mr: 0.7 } } },
+  daggers:    { glb: daggersGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.15, e: 0xffffff } } },
+  shotgun:  { glb: shotGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.2, ws: 0.6, wv: 0.85, ms: 0.12, mt: 0x8a8690, mr: 0.55, c: 1.1 } } },
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};

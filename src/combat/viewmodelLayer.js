@@ -34,7 +34,7 @@ const FEEL = {
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xffd0d4, mass: 0.9 },
   waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0x6cd8ff, mass: 1.3 },
 };
-const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [0.62, 0.3, 1.0], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
+const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;

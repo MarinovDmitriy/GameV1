@@ -2,6 +2,7 @@
 // Model space: grip at the origin (the hand), blade along +Y, edge toward -Z, flats facing ±X. Each blade is merged
 // per material (4-7 draw calls). Relief work (vines, bands, studs, collars) is real geometry, never painted neon.
 import * as THREE from 'three';
+import { glbTemplate } from '../vmGlb.js';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
 export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne'];
@@ -196,12 +197,27 @@ const SCALE = { daggers: 1.3 };
 const BUILD = { katana: buildKatana, daggers: buildDaggers, twinkatana: buildTwinKatana, waveblade: buildWaveblade, maul: buildMaul, reaper: buildReaper, nocturne: buildNocturne };
 
 /** Build a melee viewmodel: { group, kind: 'melee', id, blades: [{ obj, model, tip, base }] }. obj = the animated hand. */
+// v0.15: asset blades (ASSETS.md; tools convert_gun.py → GLB in this same space: grip at the origin, blade +Y, edge -Z,
+// empties 'tip'/'base'). Until a GLB is parsed the procedural model stands in; the layer rebuilds on load.
+const GLB_SCALE = { daggers: 0.9, nocturne: 1.3 };
+function glbHands(id, n) {
+  const tpl = glbTemplate(id); if (!tpl) return null;
+  const hands = [];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Group(), c = tpl.scene.clone(true); m.add(c); c.updateMatrixWorld(true);
+    const at = (name, fb) => { const o = c.getObjectByName(name); return o ? o.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...fb); };
+    const t = at('tip', [0, 0.7, 0]), bs = at('base', [0, 0.12, 0]);
+    hands.push({ model: m, tip: marker(m, t.x, t.y, t.z), base: marker(m, bs.x, bs.y, bs.z), glb: true });
+  }
+  return hands;
+}
 export function buildMeleeViewmodel(id) {
   const b = BUILD[id](), group = new THREE.Group(); group.name = `vm-${id}`;
+  const gh = glbHands(id, b.hands.length); if (gh) b.hands = gh;
   const hands = b.hands.map((h, i) => {
-    mergeByMaterial(h.model);
+    if (!h.glb) mergeByMaterial(h.model);
     const obj = new THREE.Group(); obj.add(h.model); group.add(obj);
-    h.model.scale.setScalar(SCALE[id] ?? 1);
+    h.model.scale.setScalar((h.glb ? GLB_SCALE[id] : SCALE[id]) ?? 1);
     if (b.hands.length > 1 && i === 1) h.model.scale.x *= -1;   // mirror the off-hand blade
     return { obj, model: h.model, tip: h.tip, base: h.base };
   });

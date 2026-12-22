@@ -26,6 +26,7 @@ if (!flags.has('--no-strips')) {
   const errs = []; p.on('pageerror', (e) => errs.push(String(e.stack ?? e)));
   await p.goto(pathToFileURL(resolve(out, 'index.html')).href);
   await p.waitForFunction(() => window.ready === true, null, { timeout: 60000 });
+  await p.waitForFunction((ids) => window.glbReady(ids), IDS, { timeout: 60000 }).catch(() => {});
   const st = await p.evaluate((ids) => window.runAll(ids), IDS);
   for (const s of st.strips) writeFileSync(resolve(out, `${s}.png`), Buffer.from((await p.evaluate((s) => window.strip(s), s)).split(',')[1], 'base64'));
   writeFileSync(resolve(out, 'showcase.png'), Buffer.from((await p.evaluate((ids) => window.showcase(ids), IDS)).split(',')[1], 'base64'));

@@ -15,7 +15,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 export const VIEWMODEL_IDS = ['sayo', 'katana', 'shotgun', 'smg', 'rifle', 'waveblade', 'skullmg', 'flamer', 'victoria', 'sayonara', 'maul', 'crossbow', 'censer', 'runecannon', 'organ'];
 
 const HAS_DOM = typeof document !== 'undefined';
-const CRIMSON = 0xff1e3c, GOLD = 0xffc85a, VIOLET = 0xa050ff, ICE = 0x7fd8ff, PSALM = 0xbfe6ff,
+const CRIMSON = 0xff1e3c, GOLD = 0xffc85a, VIOLET = 0xd8203a, ICE = 0xffb24a, PSALM = 0xffd98a,   // v0.15: no violet / ice — blood and gold
   AMBER = 0xff8a2a, FLAME = 0xff6a10, EMBER = 0xff5a1a;
 
 // ================================================================= canvas textures
@@ -272,8 +272,8 @@ const MAT_DEFS = {
   goldEng:   { c: 0xffc760, m: 1, r: 0.22, bump: 'scroll', bs: 1.4, rep: 14 },
   bronze:    { c: 0x9a6a3a, m: 0.9, r: 0.42 },
   copper:    { c: 0xc8744a, m: 1, r: 0.34 },
-  voidSteel: { c: 0x8a70b8, m: 0.85, r: 0.3, bump: 'scroll', bs: 1.2, rep: 9 },
-  voidDark:  { c: 0x3c2e54, m: 0.7, r: 0.38 },
+  voidSteel: { c: 0x5c5862, m: 0.9, r: 0.28, bump: 'scroll', bs: 1.2, rep: 9 },
+  voidDark:  { c: 0x1e1a22, m: 0.75, r: 0.34 },
   lacquer:   { phys: true, c: 0x2a2630, m: 0.4, r: 0.38, cc: 1, ccr: 0.1 },
   lacquerGrip: { phys: true, c: 0x2a1418, m: 0.2, r: 0.55, cc: 0.6, ccr: 0.3, bump: 'checker', bs: 1.6, rep: 26 },
   crimson:   { phys: true, c: 0x6a0a16, m: 0.3, r: 0.35, cc: 1, ccr: 0.08 },
@@ -1054,7 +1054,7 @@ function buildRunecannon() {
   // breech window: charging rune crystal (own material, the layer brightens it as the next shell charges)
   const charge = new THREE.Group(); charge.position.set(0, ax, 0); root.add(charge);
   glow(charge, new THREE.OctahedronGeometry(0.019, 0), VIOLET, 1.6).scale.set(0.8, 1, 1.2);
-  glow(charge, new THREE.SphereGeometry(0.024, 14, 10), 0x6a20d0, 0.6);
+  glow(charge, new THREE.SphereGeometry(0.024, 14, 10), 0x8a1020, 0.6);
   // bell-mouthed barrel
   add(root, lathe([[0.03, 0.08], [0.032, 0.09], [0.029, 0.11], [0.028, 0.22], [0.031, 0.27], [0.04, 0.31], [0.05, 0.33], [0.052, 0.345], [0.046, 0.35], [0.032, 0.35], [0.028, 0.34]], 28), 'voidSteel', 0, ax);
   add(root, cyl(0.026, 0.026, 0.3, 0.345, 20), 'ironDark', 0, ax);
@@ -1134,10 +1134,10 @@ const HOLD = { dx: 0.02, dy: 0.06, dz: 0.14, yawK: 0.3, scaleK: 0.85 };   // v0.
 // hold poses (camera space)
 const GUN_POSE = { // p = hand position, r = base rotation (yawed in to show the left flank), s = scale
   sayo:    { p: [0.27, -0.3, -0.58], r: [0.1, 0.28, -0.12], s: 1.75 },
-  shotgun: { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
+  shotgun: { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.55 },
   smg:     { p: [0.3, -0.27, -0.58], r: [0.06, 0.3, -0.1], s: 1.45 },
-  rifle:   { p: [0.31, -0.28, -0.6], r: [0.06, 0.32, -0.1], s: 1.45 },
-  skullmg: { p: [0.32, -0.29, -0.62], r: [0.06, 0.3, -0.1], s: 1.45 },
+  rifle:   { p: [0.31, -0.28, -0.6], r: [0.06, 0.32, -0.1], s: 1.7 },
+  skullmg: { p: [0.32, -0.29, -0.62], r: [0.06, 0.3, -0.1], s: 1.8 },
   flamer:  { p: [0.31, -0.28, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
   victoria:{ p: [0.31, -0.28, -0.6], r: [0.06, 0.34, -0.1], s: 1.45 },
   crossbow:{ p: [0.31, -0.29, -0.6], r: [0.06, 0.3, -0.1], s: 1.45 },
