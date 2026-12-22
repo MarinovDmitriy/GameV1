@@ -82,3 +82,34 @@ export function earthMaterial(kit, { dirt = [58, 44, 32], litter = [96, 60, 30],
   m.customProgramCacheKey = () => 'earth' + scale;
   return m;
 }
+
+// Deep snow: world-planar, no UVs needed (plain, hills, drifts, roofs). Wind ripples and soft dunes perturb the normal,
+// hollows go blue, crests catch the moon, ice crystals glitter as the camera moves.
+export function snowMaterial({ color = 0x93a2bd, shade = 0x4c5f8a, sparkle = 1 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.62 }), sc = new THREE.Color(shade);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uShade = { value: sc };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSn_;').replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+      { vec4 p_ = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          p_ = instanceMatrix * p_;
+        #endif
+        vSn_ = ( modelMatrix * p_ ).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+      varying vec3 vSn_; uniform vec3 uShade;
+      float sH_( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float sN_( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( sH_( i ), sH_( i + vec2( 1, 0 ) ), f.x ), mix( sH_( i + vec2( 0, 1 ) ), sH_( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+      float sF_( vec2 p ) { float w = sN_( p * 0.23 ); return w * 0.9 + sN_( p * 0.8 + 3.7 ) * 0.38 + sN_( vec2( p.x * 0.9 + p.y * 0.5, ( p.y - p.x * 0.35 ) * 3.1 ) + w * 3.0 ) * 0.17 + sN_( p * 6.5 ) * 0.045; }`)
+      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      vec2 sP_ = vSn_.xz + vSn_.y * vec2( 0.37, 0.61 ); float sD_ = length( vViewPosition ), sE_ = 0.05 + sD_ * 0.003;
+      float s0_ = sF_( sP_ ), sx_ = sF_( sP_ + vec2( sE_, 0.0 ) ), sz_ = sF_( sP_ + vec2( 0.0, sE_ ) );
+      diffuseColor.rgb = mix( uShade, diffuseColor.rgb, smoothstep( 0.35, 0.95, s0_ ) );`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+      { vec3 g_ = vec3( s0_ - sx_, 0.0, s0_ - sz_ ) / sE_ * 0.42 / ( 1.0 + sD_ * 0.02 ); normal = normalize( normal + ( viewMatrix * vec4( g_, 0.0 ) ).xyz ); }`)
+      .replace('#include <opaque_fragment>', /* glsl */`#include <opaque_fragment>
+      { vec2 c_ = floor( vSn_.xz * 26.0 ); float r_ = sH_( c_ ), t_ = sH_( c_ + floor( cameraPosition.xz * 2.2 ) + 7.0 );
+        gl_FragColor.rgb += vec3( 0.75, 0.88, 1.0 ) * step( 0.985, r_ ) * step( 0.72, t_ ) * smoothstep( 16.0, 2.0, sD_ ) * ${sparkle.toFixed(2)} * smoothstep( 0.45, 0.1, length( fract( vSn_.xz * 26.0 ) - 0.5 ) ) * 0.55; }`);
+  };
+  m.customProgramCacheKey = () => 'snow' + sparkle;
+  return m;
+}
