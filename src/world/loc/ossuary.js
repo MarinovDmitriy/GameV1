@@ -41,6 +41,9 @@ function skullGeo() {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 
+// World-projected masonry needs flat facets: on smooth-shaded curves the projection axis flips between vertices and smears.
+const facet = (g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
+
 export function buildOssuary(kit, H) {
   const rng = kit.rng;
   const e = env(kit, { sky: '#0c2422', ground: '#050a08', spot: '#60ffc0', seed: 4 });
@@ -63,7 +66,7 @@ export function buildOssuary(kit, H) {
   const mosaic = new THREE.MeshPhongMaterial({ map: art.fresco.map, normalMap: art.fresco.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), specular: 0x50c0a0, shininess: 40, color: 0xc8e0d4, emissiveMap: art.fresco.map, emissive: 0x24382e, polygonOffset: true, polygonOffsetFactor: -2 });
   kit.late(mats.floor, mats.wall, art.fresco);
   const brz = P.brazier(0.8); brz.iron = parts([[brz.iron], [new THREE.CylinderGeometry(0.8, 0.45, 0.42, 8), M(0, 0.93, 0)]]);   // closed bowl
-  const mound = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+  const mound = facet(new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2));
   for (const [k, c] of [['rib', 0x14261e], ['wall', 0x0a1612], ['dark', 0x0a1814], ['slab', 0x07110e], ['stone', 0x0e221a]]) mats[k].emissive = new THREE.Color(c);   // the crypt never goes fully black
   const fires = [], SK = [], FM = [];   // skulls and long bones: one instanced draw each
   // repeated masonry (piers, arches, ribs) is instanced, not merged
@@ -103,7 +106,7 @@ export function buildOssuary(kit, H) {
     for (let k = 0; k < 9; k++) { const t = 14 + k * 5.2; if (Math.abs(t - brk) < 3) continue; const [x, z] = at(t, (k % 2 ? 1 : -1) * 2.3); kit.candleSpots.push([x, null, z]); }
   }
   function bowl(x, z, y = 0) {   // stone plinth + iron bowl of green fire
-    kit.add(mats.dark, new THREE.CylinderGeometry(0.75, 0.95, 1.0, 8), M(x, y + 0.5, z)); kit.place(brz, mats, M(x, y + 0.75, z));
+    kit.add(mats.dark, facet(new THREE.CylinderGeometry(0.75, 0.95, 1.0, 8)), M(x, y + 0.5, z)); kit.place(brz, mats, M(x, y + 0.75, z));
     fires.push([x, y + 1.72, z]); kit.cyl(x, z, 0.95, y + 2.0); kit.torchSpots.push({ x, z, y: y + 2.5, nx: 0, nz: 0, big: true }); kit.occupy(x, z, 2);
   }
   // ambulatory ring (1.0) with one broad step (0.5) into the water; corner galleries (2.5) with two flights each
@@ -130,8 +133,8 @@ export function buildOssuary(kit, H) {
     const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4), L = f < 2 ? d : w; uv.setXY(i, uv.getX(i) * L / (h * 4), uv.getY(i)); } return g;
   }
   const PR = 1.15, band = (() => { const h = SPR - 2.6, g = new THREE.CylinderGeometry(PR, PR * 1.04, h, 14, 1, true), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * h / 1.8); return g; })();
-  const pierParts = parts([[new THREE.CylinderGeometry(1.75, 1.95, 0.7, 8), M(0, 0.35, 0, Math.PI / 8)], [new THREE.CylinderGeometry(1.4, 1.72, 0.45, 8), M(0, 0.92, 0, Math.PI / 8)], [new THREE.TorusGeometry(PR * 1.06, 0.14, 6, 16), M(0, 1.2, 0, 0, 1, 1, 1, Math.PI / 2)],
-    [new THREE.TorusGeometry(PR * 1.02, 0.12, 6, 16), M(0, SPR - 1.45, 0, 0, 1, 1, 1, Math.PI / 2)], [new THREE.CylinderGeometry(1.75, PR, 1.0, 8), M(0, SPR - 0.9, 0, Math.PI / 8)], [new THREE.BoxGeometry(2.7, 0.4, 2.7), M(0, SPR - 0.2, 0)]]);
+  const pierParts = facet(parts([[new THREE.CylinderGeometry(1.75, 1.95, 0.7, 8), M(0, 0.35, 0, Math.PI / 8)], [new THREE.CylinderGeometry(1.4, 1.72, 0.45, 8), M(0, 0.92, 0, Math.PI / 8)], [new THREE.TorusGeometry(PR * 1.06, 0.14, 6, 16), M(0, 1.2, 0, 0, 1, 1, 1, Math.PI / 2)],
+    [new THREE.TorusGeometry(PR * 1.02, 0.12, 6, 16), M(0, SPR - 1.45, 0, 0, 1, 1, 1, Math.PI / 2)], [new THREE.CylinderGeometry(1.75, PR, 1.0, 8), M(0, SPR - 0.9, 0, Math.PI / 8)], [new THREE.BoxGeometry(2.7, 0.4, 2.7), M(0, SPR - 0.2, 0)]]));
   const piers = [];
   for (const x of LINES.slice(1, -1)) for (const z of LINES.slice(1, -1)) if (!(Math.abs(x) === 8 && Math.abs(z) === 8)) piers.push([x, z]);
   for (const [x, z] of piers) {
@@ -166,7 +169,7 @@ export function buildOssuary(kit, H) {
   // moulded arches on every bay line, diagonal ribs, bosses
   const arc = (r0, r1, d, seg = 14) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, 0, Math.PI, false); s.absarc(0, 0, r0, Math.PI, 0, true); s.closePath(); const g = prep(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: seg })); g.translate(0, 0, -d / 2); g.isPrepared = true; return g; };
   const archA = arc(7.45, 8.15, 1.3), archB = arc(7.2, 7.6, 0.6);
-  const diag = (() => { const pts = []; for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI, c = -Math.cos(a) * 8; pts.push(new THREE.Vector3(c, SPR + R * Math.sin(a) - 0.12, c)); } const g = prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.27, 5, false)); g.isPrepared = true; return g; })();
+  const diag = (() => { const pts = []; for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI, c = -Math.cos(a) * 8; pts.push(new THREE.Vector3(c, SPR + R * Math.sin(a) - 0.12, c)); } const g = facet(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.27, 5, false)); g.isPrepared = true; return g; })();
   const boss = prep(new THREE.IcosahedronGeometry(0.7, 1)); boss.isPrepared = true;
   const A = [], D = [], B = [];
   const inDome = (x, z) => Math.abs(x) < DOME - 1 && Math.abs(z) < DOME - 1;
@@ -187,7 +190,7 @@ export function buildOssuary(kit, H) {
   }
   spandrel.dispose(); fr.dispose();
   // the eye of the dome: a stone ring, cold green light standing in it down to the king's island
-  kit.add(mats.rib, new THREE.TorusGeometry(3.4, 0.5, 6, 28), M(0, DRUM + 7.75, 0, 0, 1, 1, 1, Math.PI / 2));
+  kit.add(mats.rib, facet(new THREE.TorusGeometry(3.4, 0.5, 6, 28)), M(0, DRUM + 7.75, 0, 0, 1, 1, 1, Math.PI / 2));
   kit.mesh(new THREE.CircleGeometry(3.3, 28), new THREE.MeshBasicMaterial({ color: 0x9affdc, fog: false }), M(0, DRUM + 7.7, 0, 0, 1, 1, 1, Math.PI / 2), 'eye');
   const shaft = shaftMat(kit, 0x58ffc0, 0.13), sg = new THREE.PlaneGeometry(9, DRUM + 7);
   for (let k = 0; k < 3; k++) kit.add(shaft, sg, M(0, (DRUM + 7) / 2 + 1.2, 0, k * Math.PI / 3));
@@ -200,7 +203,7 @@ export function buildOssuary(kit, H) {
   const hole = (w, y0, ys, top) => { const h = new THREE.Path(); h.moveTo(-w, y0); h.lineTo(-w, ys); h.bezierCurveTo(-w, ys + (top - ys) * 0.75, -w * 0.5, top, 0, top); h.bezierCurveTo(w * 0.5, top, w, ys + (top - ys) * 0.75, w, ys); h.lineTo(w, y0); h.closePath(); return h; };
   const surround = (w, ys, top, t, d) => { const s = new THREE.Shape(); s.moveTo(-w - t, 1); s.lineTo(-w - t, ys); s.bezierCurveTo(-w - t, ys + (top + t - ys) * 0.75, -(w + t) * 0.5, top + t, 0, top + t); s.bezierCurveTo((w + t) * 0.5, top + t, w + t, ys + (top + t - ys) * 0.75, w + t, ys); s.lineTo(w + t, 1); s.closePath(); s.holes.push(hole(w, 1, ys, top)); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 12 }); return g; };
   const gPlain = wallBay(null), gTomb = wallBay(hole(2.95, 0, 4.2, TH + 0.75)), gTombS = surround(2.95, 4.2, TH + 0.75, 0.55, 0.45), gApse = wallBay(hole(7.3, 0, 4.7, 5.5)), gApseS = surround(7.3, 4.7, 5.5, 0.4, 0.4);
-  const respond = parts([[new THREE.BoxGeometry(2.2, SPR, 0.9), M(0, SPR / 2, 0.45)], [new THREE.CylinderGeometry(0.62, 0.62, SPR - 2, 10), M(0, SPR / 2 + 0.4, 0.95)], [new THREE.BoxGeometry(2.8, 0.7, 1.9), M(0, 1.35, 0.9)], [new THREE.CylinderGeometry(0.95, 0.62, 0.8, 8), M(0, SPR - 0.8, 0.95)], [new THREE.BoxGeometry(2.7, 0.4, 1.9), M(0, SPR - 0.2, 0.9)]]); 
+  const respond = facet(parts([[new THREE.BoxGeometry(2.2, SPR, 0.9), M(0, SPR / 2, 0.45)], [new THREE.CylinderGeometry(0.62, 0.62, SPR - 2, 10), M(0, SPR / 2 + 0.4, 0.95)], [new THREE.BoxGeometry(2.8, 0.7, 1.9), M(0, 1.35, 0.9)], [new THREE.CylinderGeometry(0.95, 0.62, 0.8, 8), M(0, SPR - 0.8, 0.95)], [new THREE.BoxGeometry(2.7, 0.4, 1.9), M(0, SPR - 0.2, 0.9)]])); 
   const panel = new THREE.PlaneGeometry(4.6, 6.2), tombs = [], apses = [];
   const loculus = parts([[new THREE.BoxGeometry(9.6, 0.35, 1.0), M(0, 1.2, 0.5)], ...[0, 1, 2, 3, 4].map((k) => [new THREE.BoxGeometry(9.6, 0.16, 0.75), M(0, 2.1 + k * 0.95, 0.38)]), ...[-4.8, -1.6, 1.6, 4.8].map((x) => [new THREE.BoxGeometry(0.4, 5.0, 0.85), M(x, 3.5, 0.42)]), [new THREE.BoxGeometry(10.2, 0.5, 1.05), M(0, 6.2, 0.5)]]); const RS = [], LC = [];
   let ti = 0;
@@ -251,7 +254,7 @@ export function buildOssuary(kit, H) {
 
   // ------------------------------------------------------------------ the king's island (rotunda)
   for (const [r, h] of [[12, 0.5], [9.5, 1.0], [7, 1.5]]) {
-    kit.add(mats.slab, new THREE.CylinderGeometry(r - 0.15, r, h, 40), M(0, h / 2, 0)); kit.cyl(0, 0, r - 0.1, h);
+    kit.add(mats.slab, facet(new THREE.CylinderGeometry(r - 0.15, r, h, 40)), M(0, h / 2, 0)); kit.cyl(0, 0, r - 0.1, h);
     for (let k = 0, n = Math.round(r * 4.2); k < n; k++) { if (rng.next() < 0.06) continue; const a = k / n * Math.PI * 2; kit.add(mats.dark, new THREE.BoxGeometry(0.5, 0.5, 2 * Math.PI * r / n - 0.06), M(Math.cos(a) * (r - 0.2), h - 0.22 + rng.range(-0.02, 0.05), Math.sin(a) * (r - 0.2), -a + rng.range(-0.03, 0.03))); }
   }
   const disc = (x, y, z, r, yaw = 0) => { const g = new THREE.CircleGeometry(r, 36), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (ATLAS.medallion[0] + 0.02 + uv.getX(i) * 1.96) / 4, 1 - (ATLAS.medallion[1] + 0.02 + (1 - uv.getY(i)) * 1.96) / 4); kit.add(mosaic, g, M(x, y, z, yaw, 1, 1, 1, -Math.PI / 2)); g.dispose(); };
@@ -294,7 +297,7 @@ export function buildOssuary(kit, H) {
   // ------------------------------------------------------------------ the four quarters of the water
   const cof = P.coffin(false), cofO = P.coffin(true), cageS = P.cage(2.6, 0.9, false, 0, true);
   // ragged flagstone island: stacked, slightly turned polygon tiers around a pier
-  const island = (cx, cz, tiers) => { for (const [r, h] of tiers) { kit.add(mats.slab, new THREE.CylinderGeometry(r, r * 1.03, h, 9), M(cx, h / 2, cz, h * 2)); kit.cyl(cx, cz, r * 0.97, h);
+  const island = (cx, cz, tiers) => { for (const [r, h] of tiers) { kit.add(mats.slab, facet(new THREE.CylinderGeometry(r, r * 1.03, h, 9)), M(cx, h / 2, cz, h * 2)); kit.cyl(cx, cz, r * 0.97, h);
     for (let k = 0; k < r * 3; k++) { const a = rng.next() * 6.28, s = rng.range(0.35, 0.8); kit.add(mats.dark, new THREE.BoxGeometry(s * 1.6, 0.4, s), M(cx + Math.cos(a) * r * 0.99, h - 0.22, cz + Math.sin(a) * r * 0.99, -a + Math.PI / 2 + rng.range(-0.2, 0.2), 1, 1, 1, rng.range(-0.1, 0.1))); } } kit.occupy(cx, cz, tiers[0][0] + 1.5); };
   const tablets = [], angels = [];
   // NE — the counting floor: a bone mosaic round the pier, skull pyramids on its rim
@@ -330,7 +333,7 @@ export function buildOssuary(kit, H) {
   }
   if (!stamp(kit, 'cryptTablets', tablets, scan)) for (const m of tablets) for (let k = -2; k <= 2; k++) kit.place(P.grave(0, 1.3), mats, m.clone().multiply(M(k * 0.95, 0, 0.35, 0, 0.5)));
   const aM = angels.map(([x, z, yaw]) => M(x, 0.85, z, yaw, 1.15)); if (!stamp(kit, 'angel', aM, { tint: 0xa8c8b8, rough: 0.7, emissive: [0x1c4a3a, 0.35] })) for (const [x, z, yaw] of angels) kit.place(P.statue('angel'), mats, M(x, 0, z, yaw));
-  for (const [x, z] of angels) { kit.add(mats.dark, new THREE.CylinderGeometry(1.7, 2.0, 0.9, 8), M(x, 0.45, z)); kit.cyl(x, z, 1.8, 5.5); kit.occupy(x, z, 4); for (let k = 0; k < 6; k++) kit.candleSpots.push([x + Math.cos(k) * 1.45, 1.1, z + Math.sin(k) * 1.45]); }
+  for (const [x, z] of angels) { kit.add(mats.dark, facet(new THREE.CylinderGeometry(1.7, 2.0, 0.9, 8)), M(x, 0.45, z)); kit.cyl(x, z, 1.8, 5.5); kit.occupy(x, z, 4); for (let k = 0; k < 6; k++) kit.candleSpots.push([x + Math.cos(k) * 1.45, 1.1, z + Math.sin(k) * 1.45]); }
   // corner galleries: biers, open coffins and a wall of bones
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const cx = sx * 66, cz = sz * 66;
@@ -341,7 +344,7 @@ export function buildOssuary(kit, H) {
   // scattered: slabs breaking the surface, bone drifts, coffins adrift (never on the causeways)
   const clear = (x, z, r) => Math.abs(x) > 5 + r && Math.abs(z) > 5 + r && Math.max(Math.abs(x), Math.abs(z)) < 61 && kit.free(x, z, r);
   const scatter = (n, r, fn) => { for (let k = 0, t = 0; k < n && t < 500; t++) { const x = rng.range(-60, 60), z = rng.range(-60, 60); if (!clear(x, z, r)) continue; fn(x, z); kit.occupy(x, z, r + 1); k++; } };
-  scatter(16, 1.8, (x, z) => { const r = rng.range(1.4, 2.4), h = rng.range(0.25, 0.5); kit.add(mats.slab, new THREE.CylinderGeometry(r, r * 1.08, h, rng.int(5, 7)), M(x, h / 2, z, rng.next() * 6)); kit.cyl(x, z, r * 0.92, h); if (rng.next() < 0.6) for (let c = 0; c < 3; c++) kit.candleSpots.push([x + rng.range(-1, 1), null, z + rng.range(-1, 1)]); });
+  scatter(16, 1.8, (x, z) => { const r = rng.range(1.4, 2.4), h = rng.range(0.25, 0.5); kit.add(mats.slab, facet(new THREE.CylinderGeometry(r, r * 1.08, h, rng.int(5, 7))), M(x, h / 2, z, rng.next() * 6)); kit.cyl(x, z, r * 0.92, h); if (rng.next() < 0.6) for (let c = 0; c < 3; c++) kit.candleSpots.push([x + rng.range(-1, 1), null, z + rng.range(-1, 1)]); });
   scatter(9, 1.8, (x, z) => { heap(x, 0, z, rng.range(1.5, 2.1)); kit.cyl(x, z, 1.4, 0.55); });
   scatter(6, 1.4, (x, z) => { kit.place(cof, mats, M(x, -0.12, z, rng.next() * 6, 1.1, 1.1, 1.1, rng.range(-0.08, 0.08), rng.range(-0.12, 0.12))); kit.cyl(x, z, 0.9, 0.45); });
   // iron and light overhead: hanging cages, bone chandeliers down the causeways

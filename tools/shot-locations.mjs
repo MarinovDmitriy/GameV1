@@ -62,6 +62,12 @@ const WALKS = {
   cathedral: [[33, 4, 64, 4, 4.5], [0, -44, 2, -62, 2.5], [38, -62, 20, -62, 2.5], [-50, -6, -50, -26, 3.25], [-46, 28, -46, 46, 2.75]],
   throne: [[0, -30, 0, -58, 5], [-30, -60, -12, -58, 5], [44, 5, 74, 7.5, 4], [-44, -15.4, -74, -15.4, 4]],
 };
+// the frozen cloister: court, arcade and column close-ups, the walk, the four quarters
+VIEWS.cloister = [
+  ['wide', 0, 1.65, 60, 0, 0.1, true], ['centre', 6, 1.65, 32, 0.18, 0.18], ['centre2', -4, 1.65, 21, -0.2, 0.3], ['sky', 10, 1.65, 30, 0.3, 0.8], ['floor', 6, 1.65, 20, 0.5, -0.45],
+  ['arcade', 24, 1.65, 50, Math.PI * 0.94, 0.12], ['arcade2', 40, 1.65, 58, Math.PI * 1.3, 0.12], ['column', 27, 2.65, 62.5, Math.PI * 1.05, 0.05], ['walk', -56, 2.65, 72, -Math.PI / 2, 0.08], ['walk2', 72, 2.65, 40, 0.25, 0.25], ['vault', 30, 2.65, 72, 0.6, 0.9], ['corner', 71, 2.65, 71, 0.78, 0.0], ['niche', 45, 2.65, 70, Math.PI, 0.12],
+  ['q-ne', 17, 1.65, -17, -Math.PI * 0.25, 0.05], ['q-nw', -18, 1.65, -24, Math.PI * 0.33, 0.02], ['q-sw', -17, 1.65, 20, Math.PI * 0.75, 0.05], ['q-se', 30, 1.65, 24, Math.PI * 1.15, 0.02], ['hilltop', 32, 4.65, -32, Math.PI * 0.75, -0.05], ['tower', -38, 1.65, 18, Math.PI, 0.16], ['sepulchre', 38, 2.15, 33, Math.PI, 0.0], ['back', 0, 1.65, -60, Math.PI, 0.08, true],
+];
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);
