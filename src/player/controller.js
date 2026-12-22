@@ -35,6 +35,7 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
     d.charges--; p.fovKick = PLAYER.dash.fovKick; p.dashStarted = true; d.id = (d.id ?? 0) + 1;
   }
   d.iframes = Math.max(0, d.iframes - dt);
+  p.breathT = Math.max(0, (p.breathT ?? 0) - dt);   // just out of a dash: the crowd gives way (mobs.js)
 
   // --- desired velocity from stick (relative to yaw)
   const speed = PLAYER.moveSpeed * (1 + (stats.movePct ?? 0));
@@ -44,7 +45,7 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
   if (d.t > 0) {
     const v = PLAYER.dash.dist / PLAYER.dash.time;
     p.vx = d.dx * v; p.vz = d.dz * v; p.vy = d.dy * v; d.t -= dt;
-    if (d.t <= 0) { p.vx = d.dx * speed * 1.25; p.vz = d.dz * speed * 1.25; p.vy = d.dy > 0 ? d.dy * PLAYER.jumpVel * 0.9 : 0; }   // carry momentum out
+    if (d.t <= 0) { p.breathT = 0.5; p.vx = d.dx * speed * 1.25; p.vz = d.dz * speed * 1.25; p.vy = d.dy > 0 ? d.dy * PLAYER.jumpVel * 0.9 : 0; }   // carry momentum out
   } else {
     const acc = p.onGround ? ACC_GROUND : ACC_AIR;
     p.vx += clampMag(wx - p.vx, acc * dt); p.vz += clampMag(wz - p.vz, acc * dt);
