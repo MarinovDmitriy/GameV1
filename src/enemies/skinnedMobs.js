@@ -164,7 +164,7 @@ const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16, BURST_T = 0.42, G = 22;
 const BLOOD = 0x8a0710, BLOOD_HI = 0xd01822;
 
 const VERT_HEAD = `
-uniform sampler2D uBones; uniform float uNow; attribute vec3 restPos;
+uniform sampler2D uBones; uniform float uNow; attribute vec3 restPos; attribute vec3 anat; varying vec3 vAn;
 attribute vec4 skinIndex; attribute vec4 skinWeight;
 attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iRim;
 varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH;
@@ -182,7 +182,7 @@ mat4 skinM() {
 }
 `;
 const FRAG_HEAD = `
-varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH;
+varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH; varying vec3 vAn;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -199,42 +199,93 @@ float cellEdge(vec3 p) {
   return sqrt(d2) - sqrt(d1);
 }
 float lineOf(float v, float w) { float fw = fwidth(v) + 1e-5; return (1.0 - smoothstep(w * 0.5, w + fw * 1.5, v)) * clamp(w / (fw * 2.5), 0.0, 1.0); }   // AA; sub-pixel lines fade instead of sparkling
-// per-class neon markings on the skin, in model space (p: metres, feet at 0; H: model height). Returns 0..1 glow.
-float markings(float pat, vec3 p, float H, float t) {
-  float y = p.y / H, a = atan(p.x, p.z), m = 0.0;
-  vec3 q = p / H * 6.0;
-  if (pat < 1.5) {          // 1 ghoul: thin branching veins crawling up from the gut
-    float n = abs(vnoise(q * 1.6 + vec3(0.0, -t * 0.08, 0.0)) - 0.5) + 0.5 * abs(vnoise(q * 4.1 + 3.1) - 0.5);
-    m = lineOf(n, 0.07) * smoothstep(0.15, 0.45, y) * (1.0 - smoothstep(0.82, 0.95, y));
-  } else if (pat < 2.5) {   // 2 juggernaut: thick molten cracks, wider at the shoulders
-    m = lineOf(cellEdge(q * 1.3 + vnoise(q * 2.0) * 0.6), 0.035) * smoothstep(0.2, 0.6, y);
-  } else if (pat < 3.5) {   // 3 champion: tribal chevrons down the chest and back, mirrored
-    float c = abs(fract(y * 7.0 + abs(sin(a)) * 1.3 + vnoise(q * 1.5) * 0.25) - 0.5);
-    m = lineOf(c, 0.06) * smoothstep(0.35, 0.5, y) * (1.0 - smoothstep(0.8, 0.86, y)) * step(0.25, abs(cos(a * 2.0)));
-  } else if (pat < 4.5) {   // 4 imp: rows of burning dots, like a brand
-    vec3 c = fract(q * 2.2) - 0.5; m = (1.0 - smoothstep(0.12, 0.2, length(c))) * step(0.55, h31(floor(q * 2.2)));
-  } else if (pat < 5.5) {   // 5 shieldbearer: engraved vertical filigree with crossbars
-    float v = abs(fract(a * 3.8197) - 0.5), hbar = abs(fract(y * 9.0) - 0.5);
-    m = max(lineOf(v, 0.035), lineOf(hbar, 0.03) * step(0.6, h31(floor(vec3(a * 3.82, y * 9.0, 0.0))))) * smoothstep(0.25, 0.4, y);
-  } else if (pat < 6.5) {   // 6 warden: concentric runic rings around the torso, broken
-    float r = abs(fract(y * 11.0) - 0.5); m = lineOf(r, 0.05) * step(0.35, vnoise(vec3(a * 2.0, y * 11.0, 0.0))) * smoothstep(0.3, 0.5, y) * (1.0 - smoothstep(0.78, 0.85, y));
-  } else if (pat < 7.5) {   // 7 caster: runic glyph bands that scroll upward
-    vec2 g = vec2(a * 2.5, y * 14.0 - t * 0.5); vec2 f = fract(g) - 0.5; float cell = h31(vec3(floor(g), 3.0));
-    float glyph = cell < 0.33 ? lineOf(abs(f.x), 0.06) : cell < 0.66 ? lineOf(abs(f.y), 0.06) : lineOf(abs(abs(f.x) - abs(f.y)), 0.07);
-    m = glyph * step(0.5, fract(y * 3.5)) * smoothstep(0.2, 0.35, y);
-  } else if (pat < 8.5) {   // 8 wraith: wispy flowing threads
-    float n = abs(vnoise(vec3(a * 1.5, y * 3.0 - t * 0.3, 0.0) + vnoise(q) * 1.5) - 0.5); m = lineOf(n, 0.05);
-  } else if (pat < 9.5) {   // 9 bloater: swollen glowing pustule cells
-    m = smoothstep(0.25, 0.0, cellEdge(q * 1.4)) * 0.6 + lineOf(cellEdge(q * 1.4), 0.06) * 0.4;
-  } else {                  // 10 priest: blood tears streaking down from the eyes and collar
-    float col = abs(fract(a * 4.7746 + vnoise(q * 0.8) * 0.3) - 0.5), len = h31(vec3(floor(a * 4.7746), 9.0, 1.0));
-    m = lineOf(col, 0.045 + 0.03 * (1.0 - fract(y * 2.0 + t * 0.15))) * step(1.0 - len * 0.45, y) * step(y, 0.93);
+// Per-class markings that follow the anatomy (vAn: x angle round the owning bone, y along it, z body part):
+// veins run along the limbs and thin out toward hands and feet, each class has its own sigil over the heart,
+// spine runes down the back, tears from the eyes... (p: rest pose, metres, feet at 0, +Z front; H: model height)
+float along(float ang, float k, vec3 p, float H, float wob, float w) {   // thin lines parallel to the bone axis, meandering
+  float v = ang * k + (vnoise(p / H * 9.0) - 0.5) * wob + (vnoise(p / H * 23.0) - 0.5) * wob * 0.35;
+  return lineOf(abs(fract(v) - 0.5), w) * smoothstep(0.25, 0.45, vnoise(p / H * 4.0 + k));   // broken, not ringed
+}
+float veins(float ang, vec3 p, float H, float w) {   // trunk lines + finer branches that come and go
+  return max(along(ang, 4.0, p, H, 1.2, w), along(ang, 9.0, p * 1.3, H, 2.0, w * 0.6) * step(0.58, vnoise(p / H * 6.0)));
+}
+float cellF1(vec3 p) {
+  vec3 i = floor(p), f = fract(p); float d1 = 9.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(float(x), float(y), float(z)), o = vec3(h31(i + g), h31(i + g + 17.3), h31(i + g + 41.9)); vec3 r = g + o - f; d1 = min(d1, dot(r, r));
   }
-  return m;
+  return sqrt(d1);
+}
+float sigil(int kind, vec3 p, float H) {   // over the heart (left of the sternum), on the front of the torso
+  vec2 d = vec2(p.x - 0.035 * H, p.y - 0.71 * H) / H * 1.4; float r = length(d), a = atan(d.y, d.x);
+  float m = 0.0;
+  if (kind == 0) {        // cracks radiating from the heart
+    float c = abs(fract(a * 1.1459 + vnoise(vec3(r * 30.0, a, 1.0)) * 0.35) - 0.5);
+    m = lineOf(c, 0.06 * (1.0 - r / 0.15)) * step(r, 0.15) + (1.0 - smoothstep(0.012, 0.02, r));
+  } else if (kind == 1) { // ring and a cross: a brand
+    m = lineOf(abs(r - 0.055), 0.006) + lineOf(abs(d.x + 0.035 * 0.0), 0.005) * step(abs(d.y), 0.075) + lineOf(abs(d.y - 0.015), 0.005) * step(abs(d.x), 0.045);
+  } else if (kind == 2) { // runic ring: two circles with ticks between
+    float tick = lineOf(abs(fract(a * 1.9099) - 0.5), 0.12) * step(0.05, r) * step(r, 0.07);
+    m = lineOf(abs(r - 0.048), 0.004) + lineOf(abs(r - 0.072), 0.004) + tick;
+  } else if (kind == 3) { // casters: a rune line down the sternum with crossed ticks and a collar dot
+    float x = abs(d.x + 0.035 * 1.4);
+    m = lineOf(x, 0.004) * step(-0.12, d.y) * step(d.y, 0.1) + lineOf(abs(fract(d.y * 22.0) - 0.5), 0.12) * step(x, 0.018) * step(-0.12, d.y) * step(d.y, 0.1) * 0.7
+      + (1.0 - smoothstep(0.008, 0.013, length(vec2(x, d.y - 0.12))));
+  } else {                // inverted cross (priests)
+    m = lineOf(abs(d.x), 0.006) * step(-0.08, d.y) * step(d.y, 0.05) + lineOf(abs(d.y + 0.045), 0.006) * step(abs(d.x), 0.03);
+  }
+  return min(m, 1.0) * step(0.0, p.z) * 0.7;
+}
+float spine(vec3 p, float H, float t) {    // runes down the back
+  float y = p.y / H, x = abs(p.x) / H;
+  float seg = fract(y * 18.0), node = (1.0 - smoothstep(0.012, 0.02, length(vec2(x, (seg - 0.5) / 18.0))));
+  return (lineOf(x, 0.004) * 0.6 + node) * step(p.z, 0.0) * smoothstep(0.45, 0.5, y) * (1.0 - smoothstep(0.76, 0.8, y));
+}
+float markings(float pat, vec3 p, float H, float t) {
+  float part = floor(vAn.z + 0.5), ang = vAn.x, u = vAn.y;
+  if (part > 4.5) return 0.0;   // weapons, props, cloth: clean
+  float torso = 1.0 - step(0.5, part), arm = step(0.5, part) * (1.0 - step(1.5, part)), leg = step(1.5, part) * (1.0 - step(2.5, part));
+  float head = step(2.5, part) * (1.0 - step(3.5, part)), ext = step(3.5, part);
+  float limb = arm + leg, y = p.y / H;
+  // taper: veins are thickest near the heart and fade toward hands and feet
+  float fromHeart = length(vec2(p.x, p.y - 0.7 * H)) / H, taper = 1.0 - smoothstep(0.2, 0.75, fromHeart);
+  float m = 0.0;
+  if (pat < 1.5) {          // 1 ghoul: thin dark-red veins along the limbs, branching, cracks out of the heart
+    m = veins(ang, p, H, 0.03) * (limb + torso * 0.6) * taper * (1.0 - ext) + sigil(0, p, H) * torso;
+  } else if (pat < 2.5) {   // 2 juggernaut: molten cracks across chest and arms, a burning heart
+    float c = lineOf(cellEdge(p / H * 6.0 + vnoise(p / H * 12.0) * 0.6), 0.02);
+    m = c * (torso + arm) * smoothstep(0.35, 0.55, y) * smoothstep(0.3, 0.55, vnoise(p / H * 3.0)) + sigil(0, p, H) * torso;
+  } else if (pat < 3.5) {   // 3 flayed / champion: thick cords of muscle-light along the limbs + spine
+    m = veins(ang, p, H, 0.045) * limb * (0.3 + 0.7 * taper) + spine(p, H, t) * torso + sigil(0, p, H) * torso * 0.7;
+  } else if (pat < 4.5) {   // 4 imp: ember brands — dotted rows along the limbs, a ring brand on the chest
+    vec2 g = vec2(ang * 4.0, u * 6.0); vec2 f = fract(g) - 0.5;
+    m = (1.0 - smoothstep(0.12, 0.2, length(f))) * step(0.4, h31(vec3(floor(g), part))) * limb + sigil(1, p, H) * torso;
+  } else if (pat < 5.5) {   // 5 shieldbearer: engraved filigree on the arms, a cross brand on the breastplate
+    float flute = lineOf(abs(fract(ang * 7.0) - 0.5), 0.03) * smoothstep(0.55, 0.6, y) * (1.0 - smoothstep(0.78, 0.82, y)) * 0.6;   // engraved fluting on the breastplate
+    m = lineOf(abs(fract(ang * 2.0) - 0.5), 0.015) * arm * step(0.15, u) * step(u, 0.85) + lineOf(abs(fract(u * 4.0) - 0.5), 0.02) * arm * step(0.5, fract(ang * 2.0 + 0.25)) * 0.6 + flute * torso;
+  } else if (pat < 6.5) {   // 6 warden / penitent / stalker: runic heart ring + runes down the spine, rune bands on the arms
+    float band = lineOf(abs(fract(u * 3.0) - 0.5), 0.025) * step(0.5, h31(vec3(floor(u * 3.0), ang * 3.0, part)));
+    m = sigil(2, p, H) * torso + spine(p, H, t) * torso + band * arm;
+  } else if (pat < 7.5) {   // 7 casters: glyphs scrolling up the sleeves, a star over the heart
+    vec2 g = vec2(ang * 6.0, u * 8.0 - t * 0.6); vec2 f = fract(g) - 0.5; float cell = h31(vec3(floor(g), 3.0));
+    float glyph = cell < 0.33 ? lineOf(abs(f.x), 0.05) : cell < 0.66 ? lineOf(abs(f.y), 0.05) : lineOf(abs(abs(f.x) - abs(f.y)), 0.06);
+    m = glyph * step(0.45, fract(u * 2.0)) * arm + sigil(3, p, H) * torso;
+  } else if (pat < 8.5) {   // 8 wraith / unlit / herald: threads of light flowing out along the limbs
+    float v = abs(fract(ang * 3.0 + vnoise(vec3(ang * 4.0, u * 2.0 - t * 0.4, part)) * 0.9) - 0.5);
+    m = lineOf(v, 0.02) * (limb + torso * 0.5 + head * 0.3) * (0.3 + 0.7 * taper);
+  } else if (pat < 9.5) {   // 9 bloater: swollen glowing pustules on the belly, veins on the limbs
+    float f1 = cellF1(p / H * 14.0);
+    m = ((1.0 - smoothstep(0.12, 0.2, f1)) * step(0.55, vnoise(p / H * 9.0)) + lineOf(abs(f1 - 0.24), 0.03) * 0.5 * step(0.55, vnoise(p / H * 9.0))) * torso * smoothstep(0.3, 0.45, y) * (1.0 - smoothstep(0.7, 0.8, y))
+      + veins(ang, p, H, 0.03) * limb * taper;
+  } else {                  // 10 priest: blood tears from the eyes, an inverted cross over the heart
+    float tear = lineOf(abs(abs(p.x) / H - 0.024), 0.004 + 0.003 * fract(u * 2.0 + t * 0.15)) * step(0.0, p.z) * step(0.15, u) * step(u, 0.6);
+    m = tear * head + sigil(4, p, H) * torso + veins(ang, p, H, 0.025) * arm * taper * 0.6;
+  }
+  return clamp(m, 0.0, 1.0);
 }
 `;
 
-const KEEP = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'restPos'];
+const KEEP = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'restPos', 'anat'];
 // rest-pose position of every vertex (skeleton in bind pose, skinning applied, world space, then M): a stable
 // model-space coordinate for procedural skin markings, whatever unit/axis the source rig used
 function addRestPos(subs, M = null) {
@@ -244,7 +295,39 @@ function addRestPos(subs, M = null) {
     const ps = o.geometry.attributes.position, out = new Float32Array(ps.count * 3);
     for (let i = 0; i < ps.count; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (M) v.applyMatrix4(M); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
     o.geometry.setAttribute('restPos', new THREE.BufferAttribute(out, 3));
+    addAnatomy(o, out, M);
   }
+}
+// Anatomy of every vertex, for markings that follow the body: the bone that owns it (max weight) gives
+//   x = angle round that bone's axis (0..1, a stable per-bone reference), y = position along the bone (0 joint .. 1 next joint),
+//   z = body part: 0 torso, 1 arm, 2 leg, 3 head/neck, 4 hand/foot, 5 not flesh (weapon, prop, cloth, wing, tail tip)
+const PART = [[/weapon|sword|axe|shield|prop|staff|spear|bow|lantern|book|chain|rope|cape|cloak|cloth|robe|skirt|hair|wing|feather|tail(?!.*0?1)|bag|holster|scabbard|ik|target|pole/i, 5],
+  [/hand|finger|thumb|index|middle|ring|pinky|toe|foot|ball|palm/i, 4], [/head|neck|jaw|eye|brow|lip|ear|skull|nose|tongue/i, 3],
+  [/thigh|calf|leg|knee|shin|ankle/i, 2], [/arm|clav|shoulder|elbow|wrist|bicep|radius/i, 1]];
+function addAnatomy(o, rest, M) {
+  const sk = o.skeleton, bones = sk.bones, nb = bones.length, wp = new THREE.Vector3();
+  const head = [], tail = [], part = [];
+  for (let b = 0; b < nb; b++) { head.push(bones[b].getWorldPosition(new THREE.Vector3())); if (M) head[b].applyMatrix4(M); }
+  for (let b = 0; b < nb; b++) {
+    const kids = bones[b].children.filter((c) => c.isBone).map((c) => bones.indexOf(c)).filter((k) => k >= 0);
+    // tail: the child farthest from this joint (the limb continues there); a leaf extends its parent's direction
+    let t = null; for (const k of kids) if (!t || head[k].distanceTo(head[b]) > t.distanceTo(head[b])) t = head[k];
+    if (!t || t.distanceTo(head[b]) < 1e-6) { const pi = bones.indexOf(bones[b].parent); t = pi >= 0 ? head[b].clone().multiplyScalar(2).sub(head[pi]) : head[b].clone().add(new THREE.Vector3(0, 0.1, 0)); }
+    tail.push(t);
+    let pt = 0; for (const [re, k] of PART) if (re.test(bones[b].name)) { pt = k; break; }
+    part.push(pt);
+  }
+  const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, n = rest.length / 3, out = new Float32Array(n * 3);
+  const ax = new THREE.Vector3(), r = new THREE.Vector3(), ref = new THREE.Vector3(), ref2 = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    let b = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = si.getComponent(i, k); } }
+    ax.subVectors(tail[b], head[b]); const L = ax.length() || 1; ax.divideScalar(L);
+    r.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).sub(head[b]);
+    const u = r.dot(ax) / L; r.addScaledVector(ax, -r.dot(ax) * 1);
+    ref.crossVectors(ax, Math.abs(ax.y) < 0.9 ? wp.set(0, 1, 0) : wp.set(1, 0, 0)).normalize(); ref2.crossVectors(ax, ref);
+    out[i * 3] = (Math.atan2(r.dot(ref2), r.dot(ref)) / (2 * Math.PI) + 1) % 1; out[i * 3 + 1] = Math.max(-0.5, Math.min(1.5, u)); out[i * 3 + 2] = part[b];
+  }
+  o.geometry.setAttribute('anat', new THREE.BufferAttribute(out, 3));
 }
 function mergeSubs(subs) {
   const geos = subs.map((o) => { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!KEEP.includes(k)) g.deleteAttribute(k);
@@ -381,7 +464,7 @@ export function makeSkinnedMobs(scene, fx = null) {
       sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
         .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
-        .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vH = iC.z;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = iC.z;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uVeins; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD)
         .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;')
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
