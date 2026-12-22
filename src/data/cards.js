@@ -64,6 +64,15 @@ export const CARDS = [
   { id: 'bands',    name: 'Twin Bands',         stat: 'bands',    v: v(null, null, 1, 2),   stack: 'add', fmt: 'Hits over 400%: fire & frost burst, 300% × {n} (10 s cooldown)' },
   { id: 'fuel',     name: 'Fuel Cell',          stat: 'relicCdr', v: v(.08, .12, .15, .25), stack: 'add', cap: 0.7, fmt: '-{p} relic cooldown' },
   { id: 'catalyst', name: 'Soul Catalyst',      stat: 'killCdr',  v: v(.15, .3, .45, .8),   stack: 'add', fmt: 'Kills take {n}s off the relic cooldown' },
+  // --- v0.16 ---
+  { id: 'cinderbrand', name: 'Cinder Brand',    stat: 'burnChance', v: v(.05, .10, .15, .25), stack: 'add', fmt: '{p} chance to ignite (150% over 3 s, stacks ×10). Fire jumps on death' },
+  { id: 'shackle',  name: "Penitent's Shackle", stat: 'rootChance', v: v(.03, .05, .08, .14), stack: 'add', cap: .30, fmt: '{p} chance to pin a foe in place for 1 s' },
+  { id: 'tithe',    name: 'Crimson Tithe',      stat: 'waveBarrier', v: v(2, 4, 6, 10),      stack: 'add', fmt: 'Vampiric Wave grants {n} barrier per foe struck' },
+  { id: 'guardchange', name: 'Changing of the Guard', stat: 'swapDmg', v: v(.12, .22, .35, .7), stack: 'add', fmt: '+{p} damage for 3 s after switching weapon' },
+  { id: 'ninth',    name: 'Ninth Bell',         stat: 'ninth',    v: v(null, 2.5, 4, 8),     stack: 'add', fmt: 'Every 9th hit calls lightning: {p} damage in 3.5 m' },
+  { id: 'hoard',    name: "Magpie's Hoard",     stat: 'hoard',    v: v(.01, .015, .02, .04), stack: 'add', fmt: '+{p} damage for every weapon you own' },
+  { id: 'waxseal',  name: 'Wax Seal',           stat: 'sealCards', v: v(null, null, 1, 2),   stack: 'add', cap: 2, fmt: 'Level-ups offer {n} more card(s) to choose from' },
+  { id: 'secondtoll', name: 'Second Toll',      stat: 'revives',  v: v(null, null, null, 1), stack: 'add', capStacks: 2, fmt: 'Death is refused once: rise with 50% HP' },
   // --- gold-only legendaries ---
   { id: 'burstheart',name: 'Burst Heart',       stat: 'burstHeart', v: v(null, null, null, 1), stack: 'add', fmt: 'Crits Bleed. Bleeding enemies explode on death' },
   { id: 'daggers',  name: 'Funeral Daggers',    stat: 'daggers',  v: v(null, null, null, 3), stack: 'add', fmt: 'Kills launch {n} homing daggers (150%)' },
@@ -82,4 +91,6 @@ export const CURSED = [
   { id: 'heresy',  name: "Heretic's Pact",   fmt: 'Cooldowns -50%. Skills auto-cast the moment they are ready.' },
   { id: 'gesture', name: 'Gesture of the Drowned', fmt: 'Relic cooldown -40%. Your relic fires itself the moment it is ready.' },
   { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'The Bell comes 45% sooner (stacks). Bosses +40% HP per Eye.' },
+  { id: 'famine',  name: "Famine's Feast",   fmt: 'Three random cards right now, at least one Purple. x0.75 experience.' },
+  { id: 'duel',    name: "Duellist's Oath",  fmt: '+60% damage. You can no longer switch weapons by hand.' },
 ];

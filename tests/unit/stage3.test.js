@@ -79,6 +79,6 @@ test('reliquary: early chests never give T3/T4; weapons first, never a duplicate
   const owned = { 1: ['sayo'], 2: ['katana', 'daggers'], 3: ['shotgun'] };
   for (let i = 0; i < 300; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'daggers', 3: 'shotgun' }, owned); assert.ok(!['sayo', 'katana', 'daggers', 'shotgun'].includes(r.weapon)); }
   // nothing new left in unlocked tiers → consolation card
-  const all = { 1: [], 2: ['katana', 'daggers', 'maul', 'waveblade', 'twinkatana'], 3: ['shotgun', 'smg', 'crossbow', 'rifle', 'censer'] };
+  const all = { 1: ['hexnail'], 2: ['katana', 'daggers', 'maul', 'waveblade', 'twinkatana'], 3: ['shotgun', 'smg', 'crossbow', 'rifle', 'censer', 'harpoon', 'cinder'] };
   const r = spin(rng, 0, false, { 1: 'sayo', 2: 'twinkatana', 3: 'rifle' }, all); assert.equal(r.equip, false);
 });

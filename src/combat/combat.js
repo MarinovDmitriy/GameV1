@@ -34,8 +34,8 @@ function spreadDir(d, deg, rng) {
 export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool -= dt; cb.swap -= dt; cb.sinceShot += dt; cb.cycleT = Math.max(0, cb.cycleT - dt);
-  if (input.cycle) {
-    for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; ctx.fx?.swap?.(s); } break; } }
+  if (input.cycle && !run.stats.cursed_duel) {   // Duellist's Oath seals the holster
+    for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
   const w = weaponOf(run); if (!w) return;
   if (cb.sinceShot > 0.6 && cb.rampIdx) cb.rampIdx = 0;   // ramp needs consecutive fire
@@ -43,6 +43,8 @@ export function tickCombat(cb, dt, input, ctx) {
   if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 ? dt / w.spin.t : -dt / (w.spin.t * 0.6))));
   else cb.spin = 0;
   if (w.kind === 'melee') { tickMelee(cb, dt, input, ctx, w); return; }
+  if (w.kind === 'rail') { tickRail(cb, dt, input, ctx, w); return; }
+  if (w.kind === 'beam') { if (!input.fire) { cb.focus = Math.max(0, (cb.focus ?? 0) - dt * 1.5); cb.focusM = null; } ctx.fx?.focus?.(cb.focus ?? 0, !!input.fire); }
   cb.fireHeld = !!input.fire;
   if (!input.fire || cb.cool > 0 || cb.swap > 0) return;
 
@@ -64,6 +66,7 @@ function fireOnce(cb, w, ctx) {
   ctx.fx?.shot?.(w, cb.shotCount);
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
+    const knell = w.knell && ramp === magSize(run, w) - 1 ? w.knell : 1;   // SaYo: the last round of the drum
     const verdict = w.verdict && cb.shotCount % w.verdict.every === 0;   // Victoria: every Nth round is a golden lance through the whole line
     for (let p = 0; p < n; p++) {
       const dir = spreadDir(d, w.spread, rng);
@@ -79,11 +82,14 @@ function fireOnce(cb, w, ctx) {
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
         const { dmg, crit } = hitDamage(run, w, ramp, rng);
-        damageMob(ctx, m, dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1), { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
+        const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * traitMul(w, m, h);
+        damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
+        weaponHit(ctx, m, w, dmg, t, dir);
+        if (w.ricochet && h === 0) ricochet(ctx, m, w, ramp);
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
-      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict ? 0xffe08a : w.tracer);
+      ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : w.tracer);
       if (verdict) {
         const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
         ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
@@ -131,8 +137,102 @@ function fireOnce(cb, w, ctx) {
       if (rayBlocked(world, eye.x, eye.y, eye.z, mx / L, my / L, mz / L, L) < L - m.radius) continue;
       const { dmg, crit } = hitDamage(run, w, ramp, rng);
       damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 0.3, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+      if (w.burn) ignite(m, dmg * w.burn.mul, w.burn, w);
     }
+  } else if (w.kind === 'beam') {   // Monstrance: focus builds while the beam stays on one body
+    const range = w.range, wallD = rayBlocked(world, eye.x, eye.y, eye.z, d[0], d[1], d[2], range);
+    const pd = ctx.shootProj?.(eye, d, wallD) ?? -1;
+    let best = null, bt = pd >= 0 ? pd : wallD;
+    for (const m of mobs.list) if (alive(m)) { const t = rayMob(eye.x, eye.y, eye.z, d[0], d[1], d[2], m); if (t >= 0 && t < bt) { bt = t; best = m; } }
+    const F = w.focus, body = best?.linkTo ?? best;
+    if (body && body === cb.focusM) cb.focus = Math.min(1, (cb.focus ?? 0) + fireInterval(run, w) / F.t);
+    else if (body) { cb.focus = (cb.focus ?? 0) * F.keep; cb.focusM = body; }
+    else { cb.focus = Math.max(0, (cb.focus ?? 0) - 0.04); cb.focusM = null; }
+    if (best) {
+      const { dmg, crit } = hitDamage(run, w, ramp, rng);
+      damageMob(ctx, best, dmg * (F.min + (F.max - F.min) * cb.focus) * targetMul(run, best, bt), { crit, proc: 0.35, weapon: w, x: eye.x + d[0] * bt, y: eye.y + d[1] * bt, z: eye.z + d[2] * bt });
+    }
+    ctx.fx?.beam?.(d, Math.min(bt, range), cb.focus, !!best);
   } else if (w.kind === 'melee') meleeStrike(cb, w, ctx, 'strike');
+}
+
+// ---------------------------------------------------------------- weapon traits (v0.16)
+// h = how many bodies the round has already gone through
+const traitMul = (w, m, h) => (w.crescendo ? 1 + w.crescendo * h : 1) * (w.farewell && m.hp < m.maxHp * w.farewell.below ? w.farewell.mul : 1) * (w.haul && (m.boss || m.custom) ? w.haul.boss : 1);
+const light = (m) => !m.custom && !m.boss && !m.linkTo;
+
+/** Stack fire on a body: `per` = dps per stack. The strongest source sets the stack value. */
+export function ignite(m, per, B, weapon = null) {
+  if (m.linkTo) m = m.linkTo;
+  if (!m.active || m.state === 'dead' || m.invuln) return;
+  m.burnN = Math.min(B.max, (m.burnT > 0 ? m.burnN : 0) + 1); m.burnPer = Math.max(m.burnT > 0 ? m.burnPer : 0, per);
+  m.burnT = B.t; m.burnR = B.spread ?? 4; m.burnW = weapon;
+}
+// Move a body by (dx, dz) metres through its own velocity (the AI damps velocity at 6/s, so v = 6·d), collisions included; root: s pinned.
+function shove(ctx, m, dx, dz, root = 0) {
+  if (!light(m)) return;
+  if (ctx.remoteStatus) { ctx.remoteStatus(m, dx, dz, root); return; }   // co-op client: the host owns movement
+  const k = (m.elite ? 0.6 : 1) * (m.type === 'juggernaut' || m.type === 'warden' ? 0.5 : 1);
+  m.vx = dx * 6 * k; m.vz = dz * 6 * k; if (root) m.rootT = Math.max(m.rootT ?? 0, root);
+}
+export { shove };
+function weaponHit(ctx, m, w, dmg, dist, dir) {
+  const { mobs, rng, eye, run } = ctx;
+  if (w.burn) ignite(m, dmg * w.burn.mul, w.burn, w);
+  if (w.pin) shove(ctx, m, 0, 0, w.pin);
+  if (w.push && dist < w.push.range) { const L = Math.hypot(dir[0], dir[2]) || 1, k = w.push.d * (1 - dist / w.push.range); shove(ctx, m, dir[0] / L * k, dir[2] / L * k); }
+  if (w.haul) {
+    const dx = eye.x - m.x, dz = eye.z - m.z, L = Math.hypot(dx, dz) || 1, D = Math.max(0, Math.min(w.haul.max, L - w.haul.to));
+    shove(ctx, m, dx / L * D, dz / L * D, w.haul.root);
+    if (light(m)) ctx.fx?.chain?.(m);
+  }
+  if (w.nails && m.state !== 'dead') {
+    const b = m.linkTo ?? m; b.nails = (b.nails ?? 0) + 1;
+    if (b.nails >= w.nails.max) { b.nails = 0; splash(ctx, m.x, m.y + m.height * 0.5, m.z, w.nails.r, dmg * w.nails.mul, null, 0xff3058); }
+  }
+  if (w.splinter && rng.next() < w.splinter.p) {
+    const S = w.splinter, near = mobs.near(m.x, m.z, S.r + 1).filter((o) => o !== m && alive(o) && Math.hypot(o.x - m.x, o.z - m.z) < S.r).slice(0, S.n);
+    for (const o of near) { ctx.fx?.zap?.(m.x, m.y + m.height * 0.6, m.z, o.x, o.y + o.height * 0.6, o.z, 0xffd080); damageMob(ctx, o, dmg * S.mul * targetMul(run, o, dist), { proc: 0.2, weapon: w, x: o.x, y: o.y + 1, z: o.z }); }
+  }
+}
+function ricochet(ctx, first, w, ramp) {   // Carillon: body to body, each time to the nearest one not yet rung
+  const { run, rng, mobs } = ctx, R = w.ricochet, hit = new Set([first]);
+  let cur = first, k = 1;
+  for (let j = 0; j < R.jumps; j++) {
+    let next = null, bd = R.range;
+    for (const o of mobs.near(cur.x, cur.z, R.range + 1)) { if (hit.has(o) || !alive(o)) continue; const dd = Math.hypot(o.x - cur.x, o.z - cur.z); if (dd < bd) { bd = dd; next = o; } }
+    if (!next) break;
+    k *= R.gain; hit.add(next);
+    const a = { x: cur.x, y: cur.y + cur.height * 0.6, z: cur.z }, b = next, { dmg, crit } = hitDamage(run, w, ramp, rng), kk = k;
+    const go = () => { ctx.fx?.zap?.(a.x, a.y, a.z, b.x, b.y + b.height * 0.6, b.z, w.tracer); if (alive(b)) damageMob(ctx, b, dmg * kk * targetMul(run, b, bd), { crit, proc: 0.5, weapon: w, x: b.x, y: b.y + b.height * 0.6, z: b.z }); };
+    if (ctx.later) ctx.later(0.05 * (j + 1), go); else go();
+    cur = next;
+  }
+}
+// Longinus: hold to charge, let go to loose. The lance ignores walls and hits everything on the line.
+function tickRail(cb, dt, input, ctx, w) {
+  const { run, rng, mobs, eye, yaw, pitch } = ctx, held = !!input.fire;
+  if (held && cb.cool <= 0 && cb.swap <= 0) cb.railT = Math.min(w.charge.t, (cb.railT ?? 0) + Math.max(dt, 1e-4) * (1 / (w.rate * fireInterval(run, w))));
+  const k = (cb.railT ?? 0) / w.charge.t;
+  if (!held && cb.railT > 0) {
+    const d = viewDir(yaw, pitch), mul = 1 + (w.charge.mul - 1) * k, ramp = cb.rampIdx;
+    cb.railT = 0; cb.cool = fireInterval(run, w); cb.sinceShot = 0; cb.shotCount++;
+    if (++cb.rampIdx >= magSize(run, w)) cb.rampIdx = 0;
+    ctx.fx?.shot?.(w, cb.shotCount);
+    ctx.shootProj?.(eye, d, w.range);
+    const wide = w.width * (1 + k);
+    let n = 0;
+    for (const m of mobs.list) {
+      if (!alive(m) || m.active !== true) continue;
+      const t = rayMob(eye.x, eye.y, eye.z, d[0], d[1], d[2], m), mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, al = mx * d[0] + my * d[1] + mz * d[2];
+      const off = Math.hypot(mx - d[0] * al, mz - d[2] * al), offY = Math.abs(my - d[1] * al);
+      if (!(t >= 0 && t < w.range) && !(al > 0 && al < w.range && off < m.radius + wide && offY < m.height * 0.5 + wide)) continue;
+      const { dmg, crit } = hitDamage(run, w, ramp, rng); n++;
+      damageMob(ctx, m, dmg * mul * targetMul(run, m, al), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+    }
+    ctx.fx?.lance?.(d, w.range, k, n > 0);
+  }
+  cb.fireHeld = held; ctx.fx?.railCharge?.(k);
 }
 
 // ---------------------------------------------------------------- Blade style
@@ -231,7 +331,11 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
     if (!inArc && !onLine && !onSeg) continue;
     const { dmg, crit } = hitDamage(run, w, ramp, rng);
-    const dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1);
+    let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1);
+    const body = m.linkTo ?? m;
+    if (w.brand && fin?.confess && body.brand > 0) { dd *= 1 + fin.confess * body.brand; body.brand = 0; body.brandT = 0; ctx.fx?.blast?.(m.x, m.y + m.height * 0.5, m.z, 1.6, 0xff3a2a); }   // Penance: CONFESSION burns the brands
+    else if (w.brand) { body.brand = Math.min(w.brand.max, (body.brand ?? 0) + 1); body.brandT = w.brand.t; body.brandPer = w.brand.per; }
+    if (w.pull && L > 1.8) { const D = Math.min(w.pull, L - 1.8); shove(ctx, m, -mx / L * D, -mz / L * D); }
     damageMob(ctx, m, dd, { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); hitAny = true; dealt += dd;
     cut.push(m); if (w.reap) reaped.push(m);
   }
@@ -260,6 +364,31 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
         ctx.fx?.melee?.({ mode: 'flurry', k });
       };
       if (ctx.later) ctx.later(0.06 + k * 0.055, go); else go();
+    }
+  }
+  if (w.thrown) {   // Corvid Rings: out along the line, then back to wherever the thrower stands by then
+    const T = w.thrown, n = fin?.rings ?? 1, y0 = eye.y - 0.35;
+    const sweep = (ax, az, bx, bz, seen) => {
+      const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1;
+      let got = 0; const hits = [];
+      for (const m of mobs.list) {
+        if (m.active !== true || !alive(m) || seen.has(m) || !vertOk(m, y0, 1.6)) continue;
+        const t = Math.max(0, Math.min(1, ((m.x - ax) * vx + (m.z - az) * vz) / L2));
+        if (Math.hypot(m.x - ax - vx * t, m.z - az - vz * t) > T.width / 2 + m.radius) continue;
+        seen.add(m);
+        const { dmg, crit } = hitDamage(run, w, ramp, rng), dd = dmg * T.mul * (fin ? 1.25 : 1) * targetMul(run, m, Math.hypot(m.x - eye.x, m.z - eye.z));
+        damageMob(ctx, m, dd, { crit, proc: 0.6, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); got += dd; hits.push(m);
+      }
+      leech(ctx, got, hits);
+    };
+    const inHand = new Set();   // bodies the hand-strike already cut are cut again by the ring: the set is per flight leg
+    for (let i = 0; i < n; i++) {
+      const a = n > 1 ? (i / (n - 1) - 0.5) * 1.5 : 0, ca = Math.cos(a), sa = Math.sin(a), gx = fx * ca - fz * sa, gz = fx * sa + fz * ca;
+      const R = Math.max(2, rayBlocked(ctx.world, eye.x, y0, eye.z, gx, 0, gz, T.range) - 0.3), ex = eye.x + gx * R, ez = eye.z + gz * R;
+      sweep(eye.x, eye.z, ex, ez, new Set(inHand));
+      ctx.fx?.ringThrow?.(eye.x, y0, eye.z, ex, ez, T.back, cb.hand);
+      const back = () => sweep(ex, ez, ctx.eye.x, ctx.eye.z, new Set());
+      if (ctx.later) ctx.later(T.back, back); else back();
     }
   }
   if (fin?.xcut) {   // Gemini Edge: an X-cut detonates along the blinked line
@@ -379,6 +508,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   if (m.linkTo) m = m.linkTo;   // boss part (Choir head, Wyrm segment) → shared HP pool
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
+  if (m.brandT > 0 && m.brand > 0) dmg *= 1 + m.brand * m.brandPer;   // Penance brands: everything hurts more
   const raw = dmg;
   dmg = absorb(m, dmg, opts.dot ? null : ctx.eye);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
@@ -392,6 +522,11 @@ export function damageMob(ctx, m, dmg, opts = {}) {
     if ((s.bleedChance && rng.next() < s.bleedChance * proc) || (s.burstHeart && opts.crit)) { const stack = m.bleed > 0 ? m.bleedDps : 0; m.bleed = 3; m.bleedDps = stack + (2.4 * baseHit) / 3; }
     if (s.chainChance && rng.next() < s.chainChance * proc) chain(ctx, m, dmg * 0.8);
     if (s.bombChance && rng.next() < s.bombChance * proc) ctx.later?.(1.4, () => { if (m.active && m.state !== 'dead') splash(ctx, m.x, m.y + 1, m.z, 3, baseHit * 1.8, null); });
+    if (s.burnChance && rng.next() < s.burnChance * proc) ignite(m, baseHit * 0.5, { max: 10, t: 3, spread: 4 });   // Cinder Brand: 150% over 3 s per stack
+    if (s.rootChance && rng.next() < s.rootChance * proc) { shove(ctx, m, 0, 0, 1); ctx.fx?.shackle?.(m); }
+    if (s.ninth && !opts.ninth && (run.hitN = (run.hitN ?? 0) + proc) >= 9) {   // Ninth Bell
+      run.hitN = 0; const mx = m.x, my = m.y, mz = m.z; ctx.fx?.zap?.(mx, my + 14, mz, mx, my, mz, 0xbfe4ff); splash(ctx, mx, my + 1, mz, 3.5, baseHit * s.ninth, null, 0x9fd8ff);
+    }
     if (s.hitBlast) splash(ctx, opts.x ?? m.x, opts.y ?? m.y + 1, opts.z ?? m.z, 4, dmg * s.hitBlast, m);
     if (opts.crit) {
       if (s.critHeal) heal(run, s.critHeal);
@@ -423,6 +558,14 @@ export function killProcs(ctx, m, opts = {}) {
   for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
   if (s.ghostChance && rng.next() < s.ghostChance) ctx.spawnGhost?.(m.x, m.y + 1.2, m.z);                     // Wailing Mask
   if (s.mantle) { const k = run.kill1s; k.push(run.t); while (k.length && k[0] < run.t - 1) k.shift(); if (k.length >= 4) run.buff.mantle = s.mantle; }   // Berserker's Mantle
+  if (m.burnT > 0 && m.burnN > 0) {
+    const R = m.burnR * (s.wildfire ? 1.6 : 1);   // fire jumps from the dying to the living
+    const near = ctx.mobs.near(m.x, m.z, R + 1).filter((o) => o !== m && o.active && o.state !== 'dead' && o.state !== 'spawn' && Math.hypot(o.x - m.x, o.z - m.z) < R).slice(0, s.wildfire ? 8 : 4), n = Math.ceil(m.burnN / 2);
+    for (const o of near) { const b = o.linkTo ?? o; if (b.invuln) continue; b.burnN = Math.max(b.burnT > 0 ? b.burnN : 0, n); b.burnPer = Math.max(b.burnT > 0 ? b.burnPer : 0, m.burnPer); b.burnT = 3; b.burnR = m.burnR; b.burnW = m.burnW; }
+    if (near.length) ctx.fx?.blast?.(m.x, m.y + 0.8, m.z, 1.8, 0xff7a20);
+    m.burnN = 0;
+  }
+  const FE = opts.weapon?.feast; if (FE) { run.feast = Math.min(FE.max, (run.buff.feast > 0 ? run.feast ?? 0 : 0) + 1); run.feastPer = FE.per; run.buff.feast = FE.t; }   // Ossuary
   if (s.killCdr) run.relicCd = Math.max(0, run.relicCd - s.killCdr);                                         // Soul Catalyst
   if (s.killPool && rng.next() < s.killPool) ctx.firePool?.(m.x, m.y, m.z, base * 3);                         // Pyre Oil
   if (m.elite) {   // Unholy Frenzy: elite kill resets every cooldown, at most once per 8 s (each extra stack: 8 / (1 + 0.5·n))
@@ -462,5 +605,6 @@ export const IMPLEMENTED_CARDS = new Set([
   'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
   'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
   'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst', 'razor', 'skyfall', 'momentum', 'dancer', 'bloodedge', 'riposte', 'cleave', 'rite', 'guard',
-  'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture',   // cursed
+  'cinderbrand', 'shackle', 'tithe', 'guardchange', 'ninth', 'secondtoll', 'hoard', 'waxseal',   // v0.16
+  'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture', 'famine', 'duel',   // cursed
 ]);
