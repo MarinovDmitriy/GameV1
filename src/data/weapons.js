@@ -19,7 +19,6 @@ export const WEAPONS = {
   censer:    { name: 'Censer Arc', slot: 3, tier: 2, kind: 'chain',  dmg: 24, rate: 8,   mag: 32, range: 34, chain: { jumps: 4, range: 7.5, falloff: 0.72 }, tracer: 0x9fe0ff },
   // Runebreaker: rune-shell hand cannon; every shot detonates where it lands (enemy or wall)
   runecannon:{ name: 'Runebreaker', slot: 3, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xc090ff },
-  // Soul Reaper: a wide reaping arc; each soul cut mends you, each kill sends a wisp after the next victim
   // ---- Blade arsenal II
   // Twin Daggers: dual-wield, hands alternate; quick stabs, finisher = a flurry of extra cuts on everything in front
   daggers:   { name: 'Twin Fangs',  slot: 2, tier: 1, kind: 'melee', dmg: 24, rate: 6.0, mag: 4, arc: 90, range: 2.9, dual: true, finisher: { mul: 1.3, arc: 110, flurry: 5, flurryMul: 0.55, name: 'THOUSAND CUTS' }, heavy: { kind: 'spin', mul: 2.2 } },
@@ -29,9 +28,26 @@ export const WEAPONS = {
   nocturne:  { name: 'Nocturne',    slot: 2, tier: 4, kind: 'melee', dmg: 250, rate: 2.0, mag: 4, arc: 165, range: 5.0, finisher: { mul: 3.0, arc: 120, line: 16, lineW: 2.2, rift: { delay: 0.28, r: 6.5, mul: 1.6 }, name: 'LAST RITES' }, heavy: { kind: 'cleave', mul: 3.0, line: 12 } },
   // Requiem: organ-pipe gatling; the rotor spins up while you hold the trigger (rate ×0.3 -> ×1 over spinT s)
   organ:     { name: 'Requiem',    slot: 3, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
+  // ---- v0.16 arsenal: every weapon asks for a different way to play
+  // Hexnail: each hit drives a cursed nail; the 5th nail on one body detonates the hex (blast around it)
+  hexnail:   { name: 'Hexnail',    slot: 1, tier: 2, kind: 'ray',    dmg: 32, rate: 5,   mag: 10, spread: 0.4, nails: { max: 5, mul: 3.5, r: 3.5 }, tracer: 0xff5a78 },
+  // Carillon: the bullet rings from body to body, louder with every bounce
+  carillon:  { name: 'Carillon',   slot: 1, tier: 3, kind: 'ray',    dmg: 75, rate: 4,   mag: 8,  spread: 0.2, ricochet: { jumps: 3, range: 11, gain: 1.2 }, tracer: 0xffd890 },
+  // Penance: chain flail, sweeps the full circle and drags the horde in; each hit brands (+8% damage taken per brand), the finisher burns the brands
+  flail:     { name: 'Penance',    slot: 2, tier: 3, kind: 'melee',  dmg: 130, rate: 1.5, mag: 4, arc: 360, range: 5.2, pull: 2.6, brand: { max: 5, per: 0.08, t: 6 }, finisher: { mul: 1.6, arc: 360, range: 1.2, confess: 0.6, name: 'CONFESSION' } },
+  // Corvid Rings: razor rings thrown down a line; they cut on the way out and again on the way back
+  chakram:   { name: 'Corvid Rings', slot: 2, tier: 3, kind: 'melee', dmg: 85, rate: 2.2, mag: 4, arc: 100, range: 3.0, dual: true, thrown: { mul: 0.55, range: 18, width: 1.7, back: 0.34 }, finisher: { mul: 1.6, arc: 140, rings: 5, name: 'MURDER OF CROWS' } },
+  // Leviathan: harpoon gun; the lance runs through the line and hauls everything on it to your feet (bosses: +60% damage instead)
+  harpoon:   { name: 'Leviathan',  slot: 3, tier: 2, kind: 'ray',    dmg: 130, rate: 1.5, mag: 5, spread: 0, pierce: 3, haul: { to: 3.2, max: 22, boss: 1.6, root: 0.7 }, tracer: 0xd8d0c0 },
+  // Cinderhail: scattergun loaded with embers; every pellet stacks fire, and the fire jumps when its host dies
+  cinder:    { name: 'Cinderhail', slot: 3, tier: 2, kind: 'pellets', dmg: 13, rate: 1.5, mag: 6, pellets: 8, spread: 6, burn: { mul: 0.5, max: 12, t: 3, spread: 5 }, tracer: 0xff8a30 },
+  // Longinus: hold to charge, release to loose a lance through every body AND every wall on the line
+  rail:      { name: 'Longinus',   slot: 3, tier: 3, kind: 'rail',   dmg: 130, rate: 2.6, mag: 5, charge: { t: 0.85, mul: 3.2 }, width: 0.35, range: 120, tracer: 0xffe6b0 },
+  // Monstrance: a held beam that burns hotter the longer it stays on the same body
+  beam:      { name: 'Monstrance', slot: 3, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xffd27a },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana'], 3: ['skullmg', 'flamer', 'runecannon'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder'], 3: ['skullmg', 'flamer', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
