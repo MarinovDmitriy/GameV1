@@ -50,10 +50,15 @@ export function makeArsenalAnim(scene) {
     node?.traverse((o) => { if (o.isMesh && ['holy', 'coal', 'amber'].includes(o.material.name)) { const m = o.material.clone(); m.name = o.material.name; m.onBeforeCompile = o.material.onBeforeCompile; o.material = m; list.push(m); } });
     return list;
   }
+  function ownMats(node, name) {
+    const list = []; node?.traverse((o) => { if (o.isMesh && o.material.name === name) { o.material = o.material.clone(); o.material.name = name; o.material.emissive.setHex(0xffa030); o.material.emissiveIntensity = 0; list.push(o.material); } });
+    return list;
+  }
+  const GOLD = 0xffc060;
   function setup(cur) {
     const P = cur.parts, R = {};
     if (cur.arsenal === 'rail') {
-      R.rings = []; for (let i = 0; P[`ring${i}`]; i++) R.rings.push({ o: P[`ring${i}`], m: ownGlow(P[`ring${i}`]), a: 0, lv: 0 });
+      R.rings = []; for (let i = 0; P[`ring${i}`]; i++) R.rings.push({ o: P[`ring${i}`], m: ownGlow(P[`ring${i}`]), g: ownMats(P[`ring${i}`], 'gold'), a: 0, lv: 0 });
       R.spear = P.spear; R.spearZ = P.spear.position.z; R.nail = ownGlow(P.spear);
     } else if (cur.arsenal === 'beam') {
       const crown = new THREE.Group(); crown.position.copy(P.eye.position); P.eye.parent.add(crown); R.crown = crown; R.rays = [];
@@ -103,7 +108,8 @@ export function makeArsenalAnim(scene) {
           r.lv += (Math.max(lv, fl) - r.lv) * Math.min(1, dt * 26);
           r.a += dt * (i % 2 ? -1 : 1) * (0.12 + 7.5 * r.lv * r.lv);
           r.o.rotation.z = r.a; r.o.scale.setScalar(1 + 0.07 * r.lv);
-          glow(r.m, 0.1 + 3.4 * r.lv * (full ? 0.85 + 0.25 * Math.sin(A.t * 30 + i) : 1));
+          for (const m of r.g) { m.color.setHex(GOLD).multiplyScalar(0.34 + 0.66 * r.lv); m.emissiveIntensity = 0.5 * r.lv; }   // unlit haloes are dull old gold
+          glow(r.m, 0.03 + 3.6 * r.lv * (full ? 0.85 + 0.25 * Math.sin(A.t * 30 + i) : 1));
         }
         // lance: drawn back like a crossbow bolt, trembles when full, leaps out on the shot
         const th = A.shotT < 0.05 ? A.shotT / 0.05 : Math.max(0, 1 - (A.shotT - 0.05) / 0.34);

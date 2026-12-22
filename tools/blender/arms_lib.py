@@ -262,3 +262,15 @@ def old_grip(mat, cap='gold:scroll', cap2='gold', top=(-0.044, 0.034), mid=(-0.0
             lathe(f'gm{s}', [(0, 0), (0.0088, 0), (0.0095, s * 0.0008), (0.0084, s * 0.0017), (0, s * 0.0017)], medal[0], axis='x', at=at, seg=26)
             lathe(f'gi{s}', [(0, s * 0.0012), (0.0068, s * 0.0012), (0.0060, s * 0.0024), (0, s * 0.0029)], medal[1], axis='x', at=at, seg=22)
     return P, R
+
+
+def flare(ax, u0, u1, k, names=None):
+    """Swell everything ahead of u0 about the bore axis (ramps to k at u1): makes a weapon's business end read in first person."""
+    for ob in [p['ob'] for p in PARTS] + list(CUTTERS):
+        if names and not ob.name.startswith(names):
+            continue
+        mw = ob.matrix_world; mi = mw.inverted()
+        for v in ob.data.vertices:
+            w = mw @ v.co; t = max(0, min(1, (w.y - u0) / (u1 - u0))); s = 1 + (k - 1) * t * t * (3 - 2 * t)
+            if s != 1:
+                v.co = mi @ Vector((w.x * s, w.y, ax + (w.z - ax) * s))

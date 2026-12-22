@@ -127,4 +127,5 @@ HP = (0.0, -0.085, AX + 0.028)
 hammer.append(prism('hammer', [[-0.092, AX + 0.02], [-0.076, AX + 0.02], ['q', -0.074, AX + 0.044, -0.088, AX + 0.056], ['q', -0.098, AX + 0.064, -0.118, AX + 0.062], ['q', -0.108, AX + 0.056, -0.1, AX + 0.046], ['q', -0.094, AX + 0.038, -0.092, AX + 0.02]], 0.011, 'iron', bevel=0.002, seg=2))
 hammer.append(lathe('hax', [(0, -0.0085), (0.005, -0.0085), (0.005, 0.0085), (0, 0.0085)], 'brass', axis='x', at=(0, -0.084, AX + 0.03), seg=16))
 
+flare(AX, 0.62, 0.68, 1.65, ('lhead', 'barb', 'lsock'))
 finish('harpoon', {'lance': lance, 'drum': drum, 'hammer': hammer, 'trigger': trig}, {'lance': (0, 0.4, AX), 'drum': DC, 'hammer': HP, 'trigger': tp}, {'muzzle': (0, 0.49, AX)}, OUT)

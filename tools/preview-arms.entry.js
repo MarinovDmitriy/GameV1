@@ -109,3 +109,18 @@ window.__frame = (id, o = {}, aspect = W / H) => {
   if (o.fov) L.camera.fov = o.fov; L.camera.aspect = aspect; L.camera.updateProjectionMatrix();
   renderer.setScissorTest(false); renderer.clear(); renderer.render(L.scene, L.camera);
 };
+// film strips of weapon states (tools/arsenal-states.mjs)
+window.__filmStart = (id) => { L.equip(id); settle(); window.__VM.st.insT = -1; window.__charge = 0; window.__beam = -1; };
+window.__film = (act, n, w) => {
+  const m = /^([a-z]+)([\d.]*)$/.exec(act), k = m?.[2] ? +m[2] : 1, a = m?.[1];
+  if (a === 'charge') window.__charge = k; if (a === 'release') { window.__charge = 0; L.shot(w); } if (a === 'shot') L.shot(w);
+  if (a === 'focus') window.__beam = k; if (a === 'stop') window.__beam = -1;
+  const S = (o) => L.melee.strike({ mode: 'strike', combo: 0, fin: false, hand: 1, hit: false, weapon: w, ...o });
+  if (a === 'strike') S({ combo: k - 1, hand: (k & 1) }); if (a === 'fin') S({ fin: true }); if (a === 'heavy') S({ mode: 'heavy' }); if (a === 'dash') S({ mode: 'dash' });
+  for (let i = 0; i < n; i++) {
+    if (window.__charge) L.setCharge(window.__charge); else L.setCharge(0);
+    if (window.__beam >= 0) { L.setFocus(window.__beam, true); if (i % 4 === 0) L.shot(w); } else L.setFocus(0, false);
+    L.update(1 / 60, P, 0, 0, W / H);
+  }
+  L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); renderer.render(L.scene, L.camera);
+};

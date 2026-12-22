@@ -117,6 +117,7 @@ prism('butt', [[-0.221, AX + 0.02], [-0.234, AX + 0.016], ['q', -0.227, 0.018, -
 lathe('stkBand', [(0.0, -0.142), (0.0178, -0.142), (0.0205, -0.137), (0.0205, -0.129), (0.0178, -0.124), (0, -0.124)], 'gold:scroll', ax=0, seg=36)
 PARTS[-1]['ob'].data.transform(Matrix.Translation((0, 0, 0.0535)) @ Matrix.Diagonal((0.98, 1, 1.42, 1)))
 
+flare(AX, 0.60, 0.665, 1.6)
 nodes = {'spear': spear, 'trigger': trig}; piv = {'spear': (0, 0.4, AX), 'trigger': tp}
 for i, r in enumerate(rings):
     nodes[f'ring{i}'] = r; piv[f'ring{i}'] = (0, U0R + i * DU, AX)
