@@ -1,10 +1,10 @@
-// In-game viewmodel check: same scene, each weapon equipped, 1280x720.
+// In-game viewmodel check: same scene, each weapon equipped, 1280x720 (VW / VH env: another size, e.g. 1560x720 = 19.5:9).
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['sayo', 'katana', 'victoria', 'sayonara'];
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
-const p = await b.newPage({ viewport: process.env.SMALL ? { width: 640, height: 360 } : { width: 1280, height: 720 } });
+const p = await b.newPage({ viewport: { width: +(process.env.VW ?? 1280), height: +(process.env.VH ?? 720) } });
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
 await p.goto('file://' + resolve('docs/index.html'));
 await p.waitForFunction(() => window.__SAYO);
@@ -13,6 +13,6 @@ await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; 
 for (const id of ids) {
   await p.evaluate((id) => { const G = window.__SAYO, slot = G.WEAPONS?.[id]?.slot ?? 3; G.run.loadout[slot] = id; G.run.slot = slot; }, id);
   await p.waitForTimeout(+(process.env.WAIT ?? 1500));
-  await p.screenshot({ path: `tests/out/vm-ingame-${id}.png` });
+  await p.screenshot({ path: `tests/out/vm-ingame-${id}${process.env.SUF ?? ''}.png` });
 }
 console.log('errors', errs); await b.close();
