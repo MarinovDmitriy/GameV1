@@ -1,4 +1,4 @@
-// Location screenshots + budgets: NODE_PATH=$(npm root -g) node tools/shot-locations.mjs [locId|all] [--mem]
+// Location screenshots + budgets: NODE_PATH=$(npm root -g) node tools/shot-locations.mjs [locId|all] [--mem] [--noglb]
 // Bundles tools/preview-locations.entry.js, renders several views per location into tests/out/locations/,
 // prints build time, draw calls / triangles per view, and (with --mem, or by default for "all") runs a
 // build → dispose → rebuild cycle checking renderer.info.memory stays flat.
@@ -19,11 +19,15 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message|GPU stall|Automatic fallback/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
-await page.goto('file://' + resolve(`${OUT}/index.html`));
+await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--noglb') ? '?noglb' : ''));
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 
 // [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
 const VIEWS = {
+  cathedral: [
+    ['spawn', 0, 1.65, 34, 0, 0.12, true], ['nave', -2, 1.65, 58, 0.05, 0.18], ['choir', 6, 1.65, -36, 0.05, 0.14], ['onchoir', 8, 4.15, -58, Math.PI + 0.2, 0.05, true], ['mound', 30, 1.65, 12, -1.45, 0.06], ['gallery', 64, 6.15, -4, 1.2, -0.12],
+    ['west', -20, 1.65, 28, 1.1, 0.06, true], ['crater', 10, 1.65, -8, 0.35, -0.12], ['south', 4, 1.65, -10, Math.PI + 0.3, 0.12], ['eastback', 70, 1.65, 70, 0.8, 0.08], ['nwcorner', -70, 1.65, -62, Math.PI * 1.25, 0.1], ['up', 0, 1.65, -8, 0.4, 0.7], ['top', 0, 120, 60, 0, -1.15],
+  ],
   default: [
     ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
     ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
