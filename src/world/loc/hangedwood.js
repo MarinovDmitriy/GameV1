@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { M, parts } from './kit.js';
 import { pbrMaterial } from '../pbr.js';
-import { env, std, skyDome, moon, fireMat, addFire } from './common.js';
-import { autoTickMats } from './monastery.js';
+import { env, std, skyDome, moon } from './common.js';
+import { flames, smoke } from './flames.js';
+import { grass, lightPools, shroud } from './dressing.js';
 import { hill, cliffs, earthMaterial } from './terrain.js';
 import { stamp, glbReady } from '../glbProps.js';
 import * as P from './props.js';
@@ -18,9 +19,9 @@ export function buildHangedWood(kit, H) {
     floor: earthMaterial(kit, { seed: 9, dirt: [50, 46, 42], litter: [84, 58, 36], grass: [88, 86, 60] }),
     rock: Object.assign(pbrMaterial('wall', { color: 0x6a6258, worldUV: true, breakup: 0.3, normalScale: 1.4 }), { flatShading: true }),
     stone: Object.assign(pbrMaterial('slab', { color: 0x8a8274, worldUV: true, breakup: 0.3 }), { flatShading: true }),
-    dark: pbrMaterial('wall', { color: 0x5a5248, worldUV: true }),
+    dark: pbrMaterial('wall', { color: 0x8a7e70, worldUV: true }),
     slab: pbrMaterial('slab', { color: 0x7a7266, worldUV: true, breakup: 0.25 }),
-    wood: pbrMaterial('wood', { color: 0x5a4a3a, worldUV: true }),
+    wood: pbrMaterial('wood', { color: 0x8a7258, worldUV: true }),
     iron: std({ color: 0x2a2622, metalness: 0.8, roughness: 0.5, envMap: e, flatShading: true }),
     gold: std({ color: 0xc8a060, metalness: 1, roughness: 0.35, envMap: e, envMapIntensity: 1.4, emissive: 0x201406 }),
     bronze: std({ color: 0x6a5a40, metalness: 0.9, roughness: 0.45, envMap: e }),
@@ -28,13 +29,13 @@ export function buildHangedWood(kit, H) {
     wax: std({ color: 0xe0d0b0, roughness: 0.9, emissive: 0x2a1808 }),
     cloth: std({ color: 0x3a1410, roughness: 0.95 }),
     rope: std({ color: 0x7a6a4a, roughness: 1 }),
-    fire: fireMat(0xff8a2a, 0.85),
+    shroud: std({ color: 0xa89878, roughness: 1, flatShading: false }),
   };
   kit.late(mats.floor);
   kit.add(mats.floor, new THREE.PlaneGeometry(2 * H + 30, 2 * H + 30), M(0, 0, 0, 0, 1, 1, 1, -Math.PI / 2));
   cliffs(kit, mats.rock, H, rng);
   const sky = skyDome(kit, { top: '#07040a', horizon: '#4a2a18', moonEl: -1, clouds: 'rgba(70,40,24,0.5)', stars: 700, seed: 44 });
-  moon(kit, sky, [0.45, 0.42, -0.6], { color: 0xd89a60, glow: 0xff7a30, size: 8, glowSize: 60 });
+  moon(kit, sky, [0.45, 0.42, -0.6], { color: 0xa85c30, glow: 0xd05a20, size: 8, glowSize: 60 });
 
   // relief: the gallows knoll in the middle + six hills
   const hs = [hill(kit, mats.floor, 0, 0, 20, 3.0, { seed: 1 })], ground = (x, z) => Math.max(0, ...hs.map((f) => f(x, z)));
@@ -47,6 +48,7 @@ export function buildHangedWood(kit, H) {
     [new THREE.BoxGeometry(0.3, 2.2, 0.3), M(-2.4, 4.9, 0, 0, 1, 1, 1, 0, -0.8)], [new THREE.BoxGeometry(0.3, 2.2, 0.3), M(2.4, 4.9, 0, 0, 1, 1, 1, 0, 0.8)], [new THREE.BoxGeometry(7, 1.0, 3), M(0, -0.3, 0)]]),
     rope: parts([-1.8, 0, 1.8].flatMap((x, i) => [[new THREE.CylinderGeometry(0.03, 0.03, 2 + i * 0.3, 4), M(x, 5.75 - (1 + i * 0.15), 0)], [new THREE.TorusGeometry(0.22, 0.035, 4, 10), M(x, 4.55 - i * 0.3, 0, 0, 1, 1.3, 1)]])) };
   kit.place(gal, mats, M(0, G + 0.2, 0)); kit.cyl(-3.2, 0, 0.4, G + 6); kit.cyl(3.2, 0, 0.4, G + 6); kit.box(0, 0, 7, 3, G + 0.2);
+  for (const [i, x] of [[0, -1.8], [2, 1.8]]) kit.place(shroud(rng), mats, M(x, G + 0.2 + 4.55 - i * 0.3 - 1.75, 0, rng.range(-0.8, 0.8)));   // the middle noose waits
   for (let k = 0; k < 11; k++) {
     const a = k / 11 * Math.PI * 2 + 0.2, x = Math.cos(a) * 24, z = Math.sin(a) * 24, h = rng.range(3.2, 5.5);
     if (k === 3 || k === 8) { kit.add(mats.stone, new THREE.BoxGeometry(1.6, 1.2, 0.9), M(x, 0.5, z, a, 1, 1, 1, rng.range(-0.3, 0.3), 1.2)); kit.box(x, z, 1.6, 1.6, 1.0); continue; }   // fallen ones
@@ -106,11 +108,24 @@ export function buildHangedWood(kit, H) {
     kit.add(mats.wood, new THREE.BoxGeometry(0.4, 7, 0.4), M(x, 3.5, z, yaw)); kit.add(mats.wood, new THREE.BoxGeometry(2.6, 0.3, 0.3), M(x + Math.cos(yaw) * 1.1, 6.8, z - Math.sin(yaw) * 1.1, yaw));
     kit.place(cage, mats, M(x + Math.cos(yaw) * 2.1, 3.4, z - Math.sin(yaw) * 2.1, yaw * 3)); kit.cyl(x, z, 0.35, 7); kit.occupy(x, z, 3.5);
   }
+  // more of the dead, hung from beams lashed between posts along the paths
+  for (const [x, z, yaw, n] of [[-20, 22, 0.5, 3], [10, 28, -0.7, 2], [-28, -28, 1.3, 3], [28, -44, 0.2, 2], [46, 40, 2.1, 3], [-56, 6, 1.7, 2]]) {
+    if (!kit.free(x, z, 2.5)) continue;
+    const c = Math.cos(yaw), q = Math.sin(yaw), W = n * 1.5 + 1.2, y = ground(x, z);
+    for (const e2 of [-1, 1]) { const px = x + c * W / 2 * e2, pz = z - q * W / 2 * e2; kit.add(mats.wood, new THREE.CylinderGeometry(0.13, 0.19, 5.4, 7), M(px, y + 2.6, pz, yaw, 1, 1, 1, 0, e2 * 0.05)); kit.cyl(px, pz, 0.3, y + 5); }
+    kit.add(mats.wood, new THREE.CylinderGeometry(0.12, 0.12, W + 1.2, 7), M(x, y + 5.0, z, yaw, 1, 1, 1, 0, Math.PI / 2));
+    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.5, L = rng.range(0.7, 1.5), hx = x + c * o, hz = z - q * o; kit.place(shroud(rng), mats, M(hx, y + 5 - L - 1.65, hz, yaw + rng.range(-1, 1))); kit.add(mats.rope, new THREE.CylinderGeometry(0.022, 0.022, L, 4), M(hx, y + 5 - L / 2, hz)); }
+    kit.occupy(x, z, 3.5);
+  }
+  const fires = [], smokes = [], pools = [];
   // pyres: fires in stone rings (light the dark between the trees)
   for (const [x, z] of [[-10, -24], [26, 20], [-40, 12], [40, -28], [-6, 40], [60, 46], [-60, -58], [20, -62], [-64, 0], [66, -60]]) {
     if (!kit.free(x, z, 2)) continue;
     const ring = new THREE.TorusGeometry(1.0, 0.3, 4, 9); kit.add(mats.stone, ring, M(x, 0.15, z, 0, 1, 1, 1, Math.PI / 2)); ring.dispose();
-    addFire(kit, mats.fire, rng, x, 0.2, z, 1.2); kit.cyl(x, z, 1.2, 0.5);
+    
+    for (let k = 0; k < 5; k++) kit.add(mats.wood, new THREE.CylinderGeometry(0.09, 0.12, 1.7, 6), M(x, 0.45, z, k * 1.26, 1, 1, 1, 0.95));
+    fires.push([x, 0.15, z, 1.9, 2.9], [x + 0.35, 0.15, z - 0.2, 1.2, 1.9], [x - 0.3, 0.15, z + 0.25, 1.1, 1.7]); smokes.push([x, 2.2, z, 3.4, 8]); pools.push([x, 0.06, z, 15]);
+    kit.cyl(x, z, 1.2, 0.5);
     kit.torchSpots.push({ x, z, y: 1.3, nx: 0, nz: 0, big: true }); kit.occupy(x, z, 3);
   }
   // scattered boulders (cover) and bone piles
@@ -122,16 +137,27 @@ export function buildHangedWood(kit, H) {
   rock.dispose();
   const pile = P.bonePile(rng, 1.3, 30);
   for (let k = 0; k < 8; k++) { const sp = [rng.range(-60, 60), rng.range(-60, 60)]; if (!kit.free(sp[0], sp[1], 2)) continue; kit.place(pile, mats, M(sp[0], ground(sp[0], sp[1]), sp[1], rng.next() * 6)); kit.occupy(sp[0], sp[1], 2); }
+  // dead grass, thicker toward the cliffs and the graves; none on the chapel floor or in the fires
+  const clumps = Array.from({ length: 460 }, () => [rng.range(-H + 3, H - 3), rng.range(-H + 3, H - 3), rng.range(1.2, 3.4), rng.range(0.38, 0.8)]);
+  grass(kit, 460 * 26, (i) => {
+    const [cx, cz, r, big] = clumps[Math.floor(i / 26)], a = rng.next() * 6.28, d = r * Math.sqrt(rng.next()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if (Math.max(Math.abs(x), Math.abs(z)) > H - 1 || Math.abs(x - CX) < CW / 2 + 1.4 && Math.abs(z - CZ) < CD / 2 + 1.4 || Math.abs(x) < 4.5 && Math.abs(z) < 2.5) return null;
+    if (pools.some(([q, , w]) => Math.hypot(q - x, w - z) < 2)) return null;
+    return [x, ground(x, z) - 0.05, z, big * (1.15 - 0.6 * d / r) * rng.range(0.75, 1.15)];
+  }, { root: 0x241a10, tip: 0xc09a5c });
+  // mist lying in the hollows
+  const mist = []; for (let k = 0; k < 26; k++) { const x = rng.range(-70, 70), z = rng.range(-70, 70); if (ground(x, z) < 0.6) mist.push([x, -0.6, z, rng.range(20, 32), rng.range(3.5, 5.5)]); }
+  smoke(kit, mist, { a: 0x6a5038, b: 0x4a3a30, opacity: 0.14 });
+  smoke(kit, smokes, { a: 0x5a3018, b: 0x1a1210, opacity: 0.42 }); flames(kit, fires); lightPools(kit, pools, 0xff7a24, 0.75);
   // candles on the hill tops (a vigil kept by no one)
   for (const [x, z, h] of tops) for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; kit.candleSpots.push([x + Math.cos(a) * 1.2, h + 0.1, z + Math.sin(a) * 1.2]); }
-  autoTickMats(kit, mats.fire);
   return {
     spawnPoint: { x: -6, y: 0, z: 34 }, waxMat: mats.wax,
     lightingPalette: {
-      background: 0x0e0806, fog: { color: 0x2e2420, density: 0.012 }, hemi: { sky: 0xd09060, ground: 0x2a1c12, intensity: 1.7 },
-      key: { color: 0xffb070, intensity: 1.0, pos: [40, 30, -50] }, fill: { color: 0x5a5070, intensity: 0.55, pos: [-30, 15, 30] },
+      background: 0x0e0806, fog: { color: 0x3a281c, density: 0.0125 }, hemi: { sky: 0xb88a6a, ground: 0x4a3222, intensity: 2.3 },
+      key: { color: 0xffb478, intensity: 2.6, pos: [40, 34, -50] }, fill: { color: 0x7a7088, intensity: 1.0, pos: [-30, 15, 30] },
       torch: { color: 0xff8a30, flame: 0xffb060, halo: 0xff8a30, intensity: 48, range: 22 }, candle: 0xffa048,
-      particles: { kind: 'embers', color: 0xffa050, count: 420, size: 0.07 }, exposure: 1.0,
+      particles: { kind: 'embers', color: 0xffa050, count: 420, size: 0.07 }, exposure: 1.55,
     },
   };
 }
