@@ -60,6 +60,13 @@ for (const id of ids) {
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
   if (args.includes('--chase')) for (const [x, z] of [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]]) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
+  if (args.includes('--bench')) {   // frame cost of three views; --profile adds the cost of each mesh
+    for (const [n, ...v] of [['nave', 0, 1.65, 34, 0, 0.1], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['back', 0, 3.65, -54, Math.PI, 0.12]]) {
+      console.log(`  bench ${n}:`, JSON.stringify(await page.evaluate((v) => window.__bench(...v), v)));
+      if (args.includes('--profile')) console.log(JSON.stringify(await page.evaluate((v) => window.__profile(...v), v)).replaceAll('],[', ']\n['));
+    }
+    continue;
+  }
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);

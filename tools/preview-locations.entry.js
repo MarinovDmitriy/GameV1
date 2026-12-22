@@ -104,3 +104,11 @@ window.__chase = (px, pz, { n = 200, secs = 30, speed = 5, leap = 9, r = 0.5, h 
   return { at: [+px.toFixed(1), +py.toFixed(2), +pz.toFixed(1)], spawned, got, lost: lost.slice(0, 14) };
 };
 window.__near = (x, z, r = 1.2) => [...loc.world.near(x, z, r)].map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v])));
+
+// Frame cost of a view, best of n (ms, SwiftShader): the whole frame, and with overrideMaterial = vertex work + bare fill only.
+window.__bench = (x, y, z, yaw, pitch, n = 5) => {
+  const v = window.__view(x, y, z, yaw, pitch), gl = renderer.getContext(), px = new Uint8Array(4);
+  const best = () => { let b = 1e9; for (let k = 0; k < n; k++) { const t0 = performance.now(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); b = Math.min(b, performance.now() - t0); } return Math.round(b); };
+  const ms = best(); scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x808080 }); const bare = best(); scene.overrideMaterial = null;
+  return { ms, bare, ...v };
+};
