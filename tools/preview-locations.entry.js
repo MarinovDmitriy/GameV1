@@ -62,7 +62,13 @@ window.__profile = (x, y, z, yaw, pitch) => {
 window.__meshes = () => { const out = []; loc.group.traverse((o) => { if (o.isMesh) { const m = o.material; out.push([o.geometry.attributes.position.count, o.name, m.type, m.color?.getHexString(), m.map?.image?.width ?? '']); } }); return out.sort((a, b) => b[0] - a[0]).slice(0, 12); };
 // Pathing check: flood-fill floor cells (1 m grid) reachable from spawn for a 0.7 m-radius walker;
 // anything floor-level but unreachable is a closed pocket enemies could never path into.
-import { pushOut } from '../src/world/collision.js';
+import { pushOut, groundAt, resolve } from '../src/world/collision.js';
+// walk a straight line with the game's own collision (0.4 m body, no jumping): where does it end up, how high?
+window.__walk = (x0, z0, x1, z1) => {
+  const p = { x: x0, y: groundAt(loc.world, x0, z0, 0.4, 0), z: z0 }, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.1 * 1.6); let top = p.y;
+  for (let i = 0; i < n; i++) { const d = Math.hypot(x1 - p.x, z1 - p.z); if (d < 0.2) break; p.x += (x1 - p.x) / d * 0.1; p.z += (z1 - p.z) / d * 0.1; resolve(loc.world, p, 0.4, 1.8); p.y = groundAt(loc.world, p.x, p.z, 0.4, p.y); top = Math.max(top, p.y); }
+  return { x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2), top: +top.toFixed(2), left: +Math.hypot(x1 - p.x, z1 - p.z).toFixed(1) };
+};
 window.__reach = () => {
   const w = loc.world, H = w.half, N = 2 * H, free = new Uint8Array(N * N), seen = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {

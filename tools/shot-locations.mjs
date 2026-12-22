@@ -40,6 +40,9 @@ const VIEWS = {
     ['island', 1, 2.15, 19, 0, 0.12], ['causeway', 0, 2.15, 48, 0, 0.0], ['water', 14, 1.65, 34, 0.6, -0.1], ['apse', 0, 2.65, 62, Math.PI, 0.05], ['apse-in', 0, 2.75, 71, Math.PI, 0.02],
     ['tomb', 32, 2.65, 61, Math.PI, 0.05], ['tomb-in', 32, 2.75, 72, Math.PI - 0.5, -0.1], ['gallery', 66, 4.15, 66, Math.PI * 0.25, -0.08], ['podium', -40, 2.65, 68, Math.PI * 0.5, 0.08], ['corner', -52, 1.65, 52, Math.PI * 0.75, 0.05],
     ['q-ne', 28, 1.65, -28, -Math.PI * 0.25, 0], ['q-nw', -28, 1.65, -28, Math.PI * 0.25, 0], ['q-sw', -28, 1.65, 28, Math.PI * 0.75, 0], ['q-se', 28, 1.65, 28, -Math.PI * 0.75, 0], ['fall', 10, 1.65, -12, -0.5, 0.25], ['dome', 0, 2.15, 12, 0, 1.0],
+  throne: [
+    ['spawn', 0, 1.65, 40, 0, 0.12, true], ['door', 3, 1.65, 74, 0.02, 0.1], ['foot', 5, 1.65, -24, 0.08, 0.28], ['throne', -8, 6.65, -54, -0.45, 0.25], ['back', 2, 6.65, -58, Math.PI + 0.1, -0.05, true], ['tribunal', -24, 1.65, 22, 1.35, 0.08],
+    ['tiers', 73, 5.15, 20, 1.2, -0.05, true], ['aisle', 46, 1.65, -34, Math.PI + 0.25, 0.1], ['up', -8, 1.65, 10, 0.5, 0.75], ['side', 30, 1.65, -52, 1.0, 0.15], ['corner', -72, 1.65, 72, -0.8, 0.12], ['south', -10, 1.65, 6, Math.PI - 0.2, 0.18],
   ],
   default: [
     ['wide', 0, 1.65, 60, 0, 0.06, true], ['ceiling', 10, 1.65, 30, 0.3, 0.95], ['wall', -50, 1.65, -56, Math.PI * 0.75, 0.12], ['props', 30, 1.65, 30, Math.PI * 0.25, -0.05, true],
@@ -52,12 +55,18 @@ VIEWS.monastery = [
   ['back', 0, 3.65, -54, Math.PI, 0.12, true], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['tribune', 74, G + 1.65, 4, Math.PI / 2, 0.08], ['aisle', 19, 2.1, 76, 0.05, 0.08],
   ['breach', -34, 1.65, 34, Math.PI * 0.75, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 34, 1.65, -34, -0.75, 0.04], ['script', -34, 2.1, -32, 0.75, 0.04], ['font', 33, 1.65, 33, -2.36, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
 ];
+// climbs that must work without jumping: [from x, z, to x, z, height to reach]
+const WALKS = {
+  cathedral: [[33, 4, 64, 4, 4.5], [0, -44, 2, -62, 2.5], [38, -62, 20, -62, 2.5], [-50, -6, -50, -26, 3.25], [-46, 28, -46, 46, 2.75]],
+  throne: [[0, -30, 0, -58, 5], [-30, -60, -12, -58, 5], [44, 5, 74, 7.5, 4], [-44, -15.4, -74, -15.4, 4]],
+};
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);
   await page.waitForTimeout(1500);   // PBR image decode
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
+  for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);

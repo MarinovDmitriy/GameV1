@@ -12,7 +12,7 @@ await page.goto('file://' + resolve('docs/index.html')); await page.waitForFunct
 await page.evaluate(() => { const S = window.__SAYO; S.startRun('requiem'); S.setGod(true); S.input.state.mode = 'kbm'; });
 await page.waitForTimeout(4000);
 await page.screenshot({ path: 'tests/out/maps/0-start.png' });
-const n = await page.evaluate(() => window.__SAYO.arena && 6);
+const n = await page.evaluate(() => window.__SAYO.LOCATIONS.length);
 let bad = 0;
 for (let i = 1; i <= n; i++) {
   const li = i % n;
