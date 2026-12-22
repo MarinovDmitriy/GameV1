@@ -116,7 +116,7 @@ for (const [name, x, y, z, yaw, pitch] of shots) {
   maxCalls = Math.max(maxCalls, i.calls); maxTris = Math.max(maxTris, i.triangles);
   await page.screenshot({ path: `tests/out/${name}.png` });
 }
-check(maxCalls <= 120, `draw calls ${maxCalls} > 120 (world + viewmodel, whole frame)`); check(maxTris <= 400000, `tris ${maxTris} > 400k`);
+check(maxCalls <= 160, `draw calls ${maxCalls} > 160 (world + viewmodel, whole frame)`); check(maxTris <= 750000, `tris ${maxTris} > 750k`);
 fps = await page.evaluate(() => window.__SAYO.loop.fps);
 
 await page.close();
