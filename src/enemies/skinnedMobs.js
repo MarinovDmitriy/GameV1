@@ -31,6 +31,7 @@ import flayedGlb from '../assets/mobs/flayed.glb'; import flayedLod from '../ass
 import zombieGlb from '../assets/mobs/zombie.glb';
 import demonGlb from '../assets/mobs/demon.glb';
 import stalkerGlb from '../assets/mobs/stalker.glb';
+import { buildDetails, appendDetails } from './mobDetails.js';
 import m1d1 from '../assets/mobs/mutant_s1_d_q1.webp'; import m1d2 from '../assets/mobs/mutant_s1_d_q2.webp';
 import m1n1 from '../assets/mobs/mutant_s1_n_q1.webp'; import m1n2 from '../assets/mobs/mutant_s1_n_q2.webp';
 import m1o from '../assets/mobs/mutant_s1_orm.webp';
@@ -76,12 +77,12 @@ export const SKINNED = {
       Gauntlet: { tint: [0.34, 0.3, 0.3] }, Spear: { tint: [0.4, 0.36, 0.36] }, LipRim: { tint: [0.35, 0.12, 0.1] }, Mouth: { tint: [0.6, 0.15, 0.12] } },
     move: { idle: 'idle', run: ['run', 3.2], sprint: ['sprint', 5.5] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.4, die: ['dieA', 'dieB'], hit: 'hit' },
   // shieldbearer: the knight in blackened, blood-rusted plate — slow guard-walk, raises its blade guard while blocking (Bento Knight)
-  shieldbearer: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.5, girth: 1.12, veins: 0.8, rim: [0.4, 0.42, 0.48, 0.15], pat: 5, veinC: [0.34, 0.35, 0.4],
+  shieldbearer: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.5, girth: 1.12, veins: 0.8, rim: [0.4, 0.42, 0.48, 0.15], pat: 5, veinC: [0.2, 0.2, 0.24],
     variants: [[1, 1, 1], [0.85, 0.8, 0.8]],
     mats: { Body: { tint: [0.36, 0.33, 0.33] }, Helmet: { tint: [0.3, 0.27, 0.27] }, Gauntlet: { tint: [0.34, 0.31, 0.31] }, Longsword: { tint: [0.55, 0.5, 0.5] } },
     move: { idle: 'idle', run: ['run', 1.6], sprint: ['sprint', 4.2] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.45, die: ['dieA', 'dieB'], hit: 'hit', block: 'block' },
   // warden: the same plate rig blown up into a 4.6 m tarnished-gold executioner — planted guard, heavy overhead / rising cut / lunge
-  warden: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 4.6, girth: 1.3, veins: 0.9, rim: [0.5, 0.45, 0.35, 0.15], pat: 6, veinC: [0.42, 0.4, 0.36],
+  warden: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 4.6, girth: 1.3, veins: 0.6, rim: [0.5, 0.45, 0.35, 0.15], pat: 6, veinC: [0.5, 0.32, 0.08],
     variants: [[1, 1, 1], [0.85, 0.8, 0.75]],
     mats: { Body: { tint: [0.42, 0.32, 0.18] }, Helmet: { tint: [0.38, 0.28, 0.15] }, Gauntlet: { tint: [0.3, 0.24, 0.15] }, Longsword: { tint: [0.5, 0.42, 0.32] } },
     move: { idle: 'w_idle', run: ['w_run', 3.3], sprint: ['w_run', 3.3] }, atk: ['w_atkA', 'w_atkB', 'w_atkC'], impact: 0.5, die: ['dieA', 'dieB'], hit: 'w_hit' },
@@ -111,7 +112,7 @@ export const SKINNED_BOSS = {
     mats: { Mat_Armor: { tint: [0.55, 0.5, 0.48] }, Mat_Mask: { tint: [0.7, 0.62, 0.5] }, Mat_Weapon: { tint: [0.6, 0.55, 0.5] }, Mat_Body: { tint: [0.6, 0.5, 0.48] } },
     move: { idle: 'idle', run: ['walk', 3.9], sprint: ['walk', 3.9] }, moves: { shockwave: 'slam', eyeLaser: 'scream', stomp: 'leap' }, die: ['dieA', 'dieB'], dieSkip: { dieA: 2.7, dieB: 1.2 }, hit: 'dmg' },
   // The Unlit King: a pitch-black horned demon lord with a burning orb (own clip set): douse cast, blink claw, kick
-  unlit: { glb: demonGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 7.6, girth: 1, veins: 1.0, rim: [0.5, 0.05, 0.05, 0.2], variants: [[1, 1, 1]], pat: 8, veinC: [0.38, 0.38, 0.42],
+  unlit: { glb: demonGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 7.6, girth: 1, veins: 1.0, rim: [0.5, 0.05, 0.05, 0.2], variants: [[1, 1, 1]], pat: 8, veinC: [0.2, 0.2, 0.25],
     mats: { Demon: { tint: [0.13, 0.11, 0.12], rough: 0.55 }, Ball: { tint: [1.6, 0.45, 0.15], rough: 0.3, veins: 0 } },
     move: { idle: 'idle', run: ['walk', 5.1], sprint: ['walk', 5.1] }, moves: { douse: 'tele', teleportStrike: 'claw', swipe: 'kick' }, die: ['die'], dieSkip: { die: 0.3 }, hit: 'hit' },
   // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
@@ -124,7 +125,7 @@ export const SKINNED_BOSS = {
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.4, 0.1, 0.1] } },
     move: { idle: 'bi_idle', run: ['run', 2.0], sprint: ['run', 2.0] }, moves: { acolyteRing: 'bi_ring', holyBeams: 'bi_storm', orbs: 'bi_push' }, die: ['bi_die'], hit: 'hit' },
   // Lady Verdigris: a poisoner in tarnished copper-green and black (witch): brewing idle, curse, sweeping fling, ritual
-  verdigris: { ...WITCH, height: 6.2, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.34, 0.35, 0.4],
+  verdigris: { ...WITCH, height: 6.2, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.15, 0.45, 0.25],
     mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },
       LipRim: { tint: [0.2, 0.3, 0.25] }, Mouth: { tint: [0.3, 0.1, 0.1] } },
     move: { idle: 'v_idle', run: ['v_run', 1.6], sprint: ['v_run', 1.6] }, moves: { flasks: 'v_sweep', poisonPools: 'v_curse', orbs: 'v_ritual' }, die: ['dieC'], hit: 'v_hit' },
@@ -401,8 +402,18 @@ export function makeSkinnedMobs(scene, fx = null) {
       return { im, at, n: 0 };
     };
     // far LOD shares the bone texture; its materials are the main ones, matched by glTF material name
-    const makeSet = (mat) => {
-      const set = inst(baked.geo, mat);
+    // per-type rigid props on single bones (mobDetails.js): extra draw groups + materials after the model's own
+    const D = buildDetails(type, baked, cfg.bakeH), nBase = cfg.skins ? 1 : baked.mats.length;
+    const geoT = D ? appendDetails(baked.geo, D, nBase) : baked.geo;
+    const withD = (mat, key) => {
+      if (!D) return mat;
+      const arr = Array.isArray(mat) ? mat.slice() : [mat];
+      D.mats.forEach((dm, i) => arr.push(patch(dm.clone(), { ...cfg, pat: 0 }, type, baked, [1, 1, 1], 0, `${key}-d${i}`)));
+      return arr;
+    };
+    const makeSet = (mat0, key = '') => {
+      const mat = withD(mat0, key);
+      const set = inst(geoT, mat);
       if (lods[type]) {
         const L = lods[type];
         const lm = Array.isArray(mat) ? L.names.map((n) => { const i = baked.mats.findIndex((m) => m.name === n); return i >= 0 ? mat[i] : null; }) : mat;
@@ -417,7 +428,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         const ormT = loadTex(orm, false);
         const mat = new THREE.MeshStandardMaterial({ map: loadTex(q >= 2 ? d2 : d1, true), normalMap: loadTex(q >= 2 ? n2 : n1, false),
           roughnessMap: ormT, metalnessMap: ormT, aoMap: ormT, roughness: 1, metalness: 1, aoMapIntensity: 0.9 });
-        return makeSet(patch(mat, cfg, type, baked, cfg.tint, cfg.veins ?? 0, type + si));
+        return makeSet(patch(mat, cfg, type, baked, cfg.tint, cfg.veins ?? 0, type + si), type + si);
       });
     } else {           // glTF materials (Bento packs): per-part restyle, one set per colour variant
       sets = (cfg.variants ?? [[1, 1, 1]]).map((vt, vi) => makeSet(baked.mats.map((src, mi) => {
@@ -428,7 +439,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         if (rule.metal != null) m.metalness = rule.metal;
         const t = rule.tint ?? [1, 1, 1];
         return patch(m, cfg, type, baked, [t[0] * vt[0], t[1] * vt[1], t[2] * vt[2]], rule.veins ?? cfg.veins ?? 0, `${type}-${vi}-${mi}`);
-      })));
+      }), `${type}-${vi}`));
     }
     types[type] = { cfg, baked, sets };
   }

@@ -34,7 +34,7 @@ window.__types = () => Object.keys(sk._types);
 window.__ready = () => Object.keys(sk._types).length;
 // set up one mob: kind 'walk' | 'atk' | 'die'; returns the frame times to film (seconds) — the page is then stepped by __step
 let cur = null;
-window.__setup = (type, kind) => {
+window.__setup = (type, kind, view) => {
   for (const m of list) m.active = false; sk._corpses.length = 0;
   const isBoss = type.startsWith('boss_'), id = isBoss ? type.slice(5) : type;
   const cfg = isBoss ? SKINNED_BOSS[id] : SKINNED[type];
@@ -48,6 +48,12 @@ window.__setup = (type, kind) => {
   // camera: side-on, framing ~2.6 body heights of travel
   const d = Math.max(4, h * 2.2, spd * 1.05);
   camera.position.set(0, h * 0.55, d); camera.lookAt(0, h * 0.45, 0);
+  if (view) { // close 3/4 front (or back) look at a standing mob
+    m.yaw = view === 'back' ? Math.PI * 0.8 : -Math.PI * 0.2; m.x = 0;
+    camera.position.set(0, h * 0.75, h * 1.35); camera.lookAt(0, h * 0.55, 0);
+    if (view === 'head') { camera.position.set(0, h * 0.95, h * 0.5); camera.lookAt(0, h * 0.85, 0); }
+    if (view === 'top') { camera.position.set(0, h * 0.85, h * 1.1); camera.lookAt(0, h * 0.75, 0); }
+  }
   // warm-up so the clip is settled
   for (let k = 0; k < 20; k++) step(1 / 30, true);
   return { h, spd };
@@ -55,7 +61,8 @@ window.__setup = (type, kind) => {
 function step(dt, warm = false) {
   const o = cur; if (!o) return;
   const m = o.m; o.t += dt;
-  if (o.kind === 'walk') {
+  if (o.kind === 'stand') { m.vx = 0; }
+  else if (o.kind === 'walk') {
     if (warm) { m.vx = o.spd; m.x = -o.spd * 0.4; }
     else { m.vx = o.spd; m.x += o.spd * dt; }
   } else if (o.kind === 'atk') {

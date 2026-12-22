@@ -17,16 +17,17 @@ const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('con
 await page.goto('file://' + resolve(`${OUT}/index.html`));
 await page.waitForFunction(() => window.__ready && window.__ready() >= 20, null, { timeout: 180000 }).catch(() => {});
 const types = (await page.evaluate(() => window.__types())).filter((t) => !only || only.test(t));
-const KINDS = { walk: [8, 0.1], atk: [10, 0.16], die: [10, 0.3] };
+const VIEW = process.env.VIEW;
+const KINDS = VIEW ? { stand: [4, 0.4], atk: [6, 0.2] } : { walk: [8, 0.1], atk: [10, 0.16], die: [10, 0.3] };
 for (const type of types) {
   for (const [kind, [n, dt]] of Object.entries(KINDS)) {
-    await page.evaluate(([t, k]) => window.__setup(t, k), [type, kind]);
+    await page.evaluate(([t, k, v]) => window.__setup(t, k, v), [type, kind, VIEW]);
     const files = [];
     for (let f = 0; f < n; f++) {
       await page.evaluate((d) => { const sub = 4; for (let i = 0; i < sub; i++) window.__step(d / sub); }, f === 0 ? 0.0001 : dt);
       const p = `${OUT}/_${type}_${kind}_${f}.png`; await page.screenshot({ path: p }); files.push(p);
     }
-    execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nfs=sys.argv[2:]\nims=[Image.open(f) for f in fs]\nW=Image.new('RGB',(240*len(ims),160))\nfor i,im in enumerate(ims): W.paste(im.resize((240,160)),(i*240,0))\nW.save(sys.argv[1])`, `${OUT}/${type}_${kind}.png`, ...files]);
+    execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nfs=sys.argv[2:]\nims=[Image.open(f) for f in fs]\nW=Image.new('RGB',(240*len(ims),160))\nfor i,im in enumerate(ims): W.paste(im.resize((240,160)),(i*240,0))\nW.save(sys.argv[1])`, `${OUT}/${type}_${kind}${VIEW ? '_' + VIEW : ''}.png`, ...files]);
   }
   console.log('done', type);
 }
