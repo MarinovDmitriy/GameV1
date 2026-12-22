@@ -35,7 +35,7 @@ w('## 2. Скиллы и управление');
 head('Скилл', 'Геймпад', 'Клавиатура', 'Что делает', 'Откат');
 row('Dash', 'L1 ×2', 'Shift', `рывок на ${P.dash.dist} м за ${P.dash.time} с, неуязвимость ${P.dash.iframes} с; удар клинком во время рывка режет всё по пути (×${MELEE.dashStrike.mul})`, `${P.dash.cd} с`);
 row('Vampiric Wave', 'R1', 'E', `кровавая волна радиусом ${P.wave.radius} м: 120 урона (растёт с уровнем) и лечение ${pct(P.wave.healPerHitPct)} макс. HP за каждого задетого`, `${P.wave.cd} с`);
-row('Sandevistan', 'L1 + R1', 'Q', `мир замедляется до ${pct(P.sande.slow)} скорости на ${P.sande.duration} с, ты нет`, `${P.sande.cd} с`);
+row('Sandevistan', 'L1 + R1', 'Q', `мир замедляется на ${pct(P.sande.slow)} на ${P.sande.duration} с, ты нет`, `${P.sande.cd} с`);
 row('Реликвия', 'L2', 'G', 'активный предмет, см. раздел 6', 'у каждой свой');
 row('Прыжок / удар сверху', '✕, потом R2', 'Пробел, потом ЛКМ', `с клинком в воздухе выше ${MELEE.plunge.minH} м: удар в землю, ×${MELEE.plunge.mul} урона в радиусе ${MELEE.plunge.r} м`, 'нет');
 out.push('');
