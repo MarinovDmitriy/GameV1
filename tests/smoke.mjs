@@ -8,8 +8,13 @@ mkdirSync('tests/out', { recursive: true });
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 // Input checks run at 640x360: CPU SwiftShader renders 1280x720 at ~8 FPS, which drops taps between frames.
+// Parts are independent: `node tests/smoke.mjs play|menu|sandbox` runs one (so they can go in parallel), no argument runs all.
+const part = process.argv[2], want = (p) => !part || part === p;
+const errors = [], fail = []; let maxCalls = 0, maxTris = 0, fps = 0;
+const check = (cond, msg) => { if (!cond) fail.push(msg); };
+
+if (want('play')) {
 const page = await browser.newPage({ viewport: { width: 400, height: 225 } });
-const errors = [], fail = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.addInitScript(() => {
@@ -25,7 +30,6 @@ const B = { CROSS: 0, CIRCLE: 1, L1: 4, R1: 5, OPTIONS: 9 };
 const press = async (i, ms = 90) => { await page.evaluate((i) => window.__btn(i, true), i); await page.waitForTimeout(ms); await page.evaluate((i) => window.__btn(i, false), i); await page.waitForTimeout(ms); };
 const axes = (a) => page.evaluate((a) => { window.__pad.axes = a; }, a);
 const P = () => page.evaluate(() => { const p = window.__SAYO.player; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, g: p.onGround, ch: p.dash.charges, st: window.__SAYO.fsm.state, mode: window.__SAYO.input.state.mode }; });
-const check = (cond, msg) => { if (!cond) fail.push(msg); };
 
 await page.goto('file://' + resolve('docs/index.html'));
 await page.waitForFunction(() => window.__SAYO, null, { timeout: 60000 });
@@ -104,7 +108,6 @@ await page.evaluate(() => { const G = window.__SAYO; G.startRun(); G.setGod(true
 // Scenic shots for visual review + render budget (full size)
 await page.setViewportSize({ width: 1280, height: 720 });
 const shots = [['03-center', 0, 1.65, 16, 0, 0.05], ['04-north', 0, 0, 40, 0, 0.25], ['05-ceiling', -20, 0, 0, -Math.PI / 2, 0.75], ['06-corner', -38, 0, -38, Math.PI * 0.75 + Math.PI, 0.1], ['08-statues', 30, 0, 20, -Math.PI / 2, 0.1], ['09-dais', 18, 0, 18, Math.PI / 4, -0.15], ['11-boss', 0, 0, 30, 0, 0.1]];
-let maxCalls = 0, maxTris = 0;
 for (const [name, x, y, z, yaw, pitch] of shots) {
   await page.evaluate(([x, y, z, yaw, pitch]) => { const p = window.__SAYO.player; Object.assign(p, { x, y: 0, z, yaw, pitch, vx: 0, vz: 0 }); }, [x, y, z, yaw, pitch]);
   if (name === '11-boss') { await page.evaluate(() => { window.__SAYO.summonBoss(9); window.__SAYO.bell.boss.cd = 99; }); await page.waitForTimeout(1800); }
@@ -114,10 +117,13 @@ for (const [name, x, y, z, yaw, pitch] of shots) {
   await page.screenshot({ path: `tests/out/${name}.png` });
 }
 check(maxCalls <= 120, `draw calls ${maxCalls} > 120 (world + viewmodel, whole frame)`); check(maxTris <= 400000, `tris ${maxTris} > 400k`);
-const fps = await page.evaluate(() => window.__SAYO.loop.fps);
+fps = await page.evaluate(() => window.__SAYO.loop.fps);
+
+await page.close();
+}
 
 // Real mouse clicks on menus (KB+M player): title -> Settings -> change value -> Back -> Begin
-await page.close();   // free the GPU (SwiftShader): the first page keeps rendering the arena and starves this one
+if (want('menu')) {
 const mp = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const mErr = []; mp.on('pageerror', (e) => mErr.push(String(e)));
 await mp.goto('file://' + resolve('docs/index.html')); await mp.waitForFunction(() => window.__SAYO?.fsm, null, { timeout: 60000 }); await mp.waitForTimeout(1500);
@@ -151,8 +157,10 @@ await clickItem('difficulty', 'Requiem');
 check(await mp.evaluate(() => window.__SAYO.fsm.state) === 'playing', 'mouse: start failed');
 check(!mErr.length, 'mouse page errors: ' + mErr.join(' | '));
 await mp.close();
+}
 
 // Sandboxed viewer: getGamepads() throws SecurityError -> game must survive and stay playable on keyboard
+if (want('sandbox')) {
 const sb = await browser.newPage({ viewport: { width: 640, height: 300 } });
 const sbErr = []; sb.on('pageerror', (e) => sbErr.push(String(e)));
 await sb.addInitScript(() => { navigator.getGamepads = () => { throw new DOMException('Access to the feature "gamepad" is disallowed by permissions policy.', 'SecurityError'); }; });
@@ -164,8 +172,9 @@ const sbState = await sb.evaluate(() => ({ st: window.__SAYO.fsm.state, blocked:
 await sb.screenshot({ path: 'tests/out/07-sandbox-short-screen.png' });
 check(!sbErr.length, 'sandbox errors: ' + sbErr.join(' | '));
 check(sbState.blocked && sbState.st === 'playing', 'sandbox not playable: ' + JSON.stringify(sbState));
+}
 await browser.close();
 if (errors.length) fail.push('console errors: ' + errors.join(' | '));
 console.log(JSON.stringify({ maxCalls, maxTris, fpsSwiftShader: +fps.toFixed(1), errors: errors.length }));
 if (fail.length) { console.error('SMOKE FAIL\n - ' + fail.join('\n - ')); process.exit(1); }
-console.log('SMOKE OK — screenshots in tests/out/');
+console.log((part ? part + ': ' : '') + 'SMOKE OK — screenshots in tests/out/');
