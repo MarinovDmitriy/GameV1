@@ -1,5 +1,7 @@
 # LAST BELL — HANDOFF (v0.14.0 «reliquary», 2026-12-20)
 
+> **Новый чат: сначала читать `NEXT.md`** — там последний статус, требования и порядок работ.
+
 > **Новый чат: читай этот файл первым и целиком.** Дальше по надобности: `ASSETS.md` (что из ассетов куда), DESIGN.md (старый дизайн-док), `src/data/*.js` — источник правды для чисел.
 > Live: **https://marinovdmitriy.github.io/GameV1/** · репо `MarinovDmitriy/GameV1`, ветка **`claude/sayo-dev`**.
 
