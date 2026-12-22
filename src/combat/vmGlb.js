@@ -37,6 +37,12 @@ import beamNrm from '../assets/weapons/beam_nrm.webp';
 import harpoonGlb from '../assets/weapons/harpoon.glb';
 import harpoonAo from '../assets/weapons/harpoon_ao.webp';
 import harpoonNrm from '../assets/weapons/harpoon_nrm.webp';
+import chakramGlb from '../assets/weapons/chakram.glb';
+import chakramAo from '../assets/weapons/chakram_ao.webp';
+import chakramNrm from '../assets/weapons/chakram_nrm.webp';
+import flailGlb from '../assets/weapons/flail.glb';
+import flailAo from '../assets/weapons/flail_ao.webp';
+import flailNrm from '../assets/weapons/flail_nrm.webp';
 
 // asset guns (ASSETS.md, converted by tools/blender/convert_gun.py + tools/gunpack.mjs): their own PBR textures,
 // upgraded to physical materials. grade: per-material-name overrides { c: colour multiplier, r: roughness scale,
@@ -64,6 +70,8 @@ const SRC = {
   rail: { glb: railGlb, ao: railAo, nrm: railNrm },
   beam: { glb: beamGlb, ao: beamAo, nrm: beamNrm },
   harpoon: { glb: harpoonGlb, ao: harpoonAo, nrm: harpoonNrm },
+  flail: { glb: flailGlb, ao: flailAo, nrm: flailNrm },
+  chakram: { glb: chakramGlb, ao: chakramAo, nrm: chakramNrm },
   //ARS2
 };
 export const GLB_IDS = Object.keys(SRC);
@@ -92,12 +100,12 @@ const DEFS = {
   cloth:   { c: 0x4a0612, m: 0, r: 0.55, ei: 0.9, cc: 0.25, ccr: 0.35, sheen: 0.6, sheenC: 0xa02840 },
   rope:    { c: 0x8a6a40, m: 0, r: 0.8, ei: 0.6, sheen: 0.4, sheenC: 0xd0b080 },
   wax:     { c: 0x7a0612, m: 0, r: 0.22, ei: 1.5, cc: 1, ccr: 0.12, sheen: 0.4, sheenC: 0xff4050 },
-  plume:   { c: 0x0c0c12, m: 0.55, r: 0.3, ei: 2.6, cc: 0.8, ccr: 0.12, irid: 0.8 },          // raven feather steel: blue-green sheen
+  plume:   { c: 0x101018, m: 0.6, r: 0.3, ei: 2.6, cc: 1, ccr: 0.06, irid: 0.25 },          // raven feather steel: blue-green sheen
 };
 // self-lit parts of the v0.16 arsenal: `glow` is the emissive at level 1 (viewmodelLayer.js drives the level per part)
 const GLOWS = {
   holy:  { c: 0xffd890, m: 0.6, r: 0.3, glow: 0xffb040, k: 0.35 },
-  coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff4a0c, k: 1 },
+  coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff4a0c, k: 0.7 },
   amber: { c: 0x3a1402, m: 0.2, r: 0.1, glow: 0xff7a10, k: 0.3, cc: 1, rim: 1 },
 };
 

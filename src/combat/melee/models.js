@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { glbTemplate } from '../vmGlb.js';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
-export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne'];
+export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne', 'flail', 'chakram'];
 
 // ---- shared parts
 function ricassoBands(m, y, w, d, matName = 'gold') { add(m, box(w, d, y, y + 0.006, 0.0015), matName); }
@@ -193,13 +193,38 @@ function buildNocturne() {
   return { hands: [{ model: m, tip: marker(m, 0, 0.07 + L, 0), base: marker(m, 0, 0.24, 0) }], heavy: true };
 }
 
+// ---------------------------------------------------------------- v0.16 stand-ins (the Blender models replace them once parsed)
+function buildFlail() {
+  const m = new THREE.Group(); wrapGrip(m, -0.11, 0.07, 0.016, 'leather'); add(m, lathe([[0.0001, 0.07], [0.0135, 0.075], [0.013, 0.24], [0.0001, 0.25]], 16), 'lacquer');
+  return { hands: [{ model: m, tip: marker(m, 0, 0.262, 0), base: marker(m, 0, 0.1, 0) }], heavy: true };
+}
+function ringParts(m) {
+  const C = 0.094; add(m, torus(0.112, 0.008, 8, 48), 'blackSteel', 0, 0, -C).rotation.y = Math.PI / 2; wrapGrip(m, -0.06, 0.06, 0.014, 'leather');
+  for (let i = 0; i < 9; i++) { const a = -2.06 + 4.12 * i / 8, r = 0.112; add(m, taper([[0, Math.sin(a) * r, -C - Math.cos(a) * r], [0, Math.sin(a + 0.35) * (r + 0.07), -C - Math.cos(a + 0.35) * (r + 0.07)]], 0.008, 0.001, 6, 5), 'blackSteel'); }
+  return { tip: marker(m, 0, 0.13, -C - 0.11), base: marker(m, 0, 0.03, -C) };
+}
+function buildChakram() { return { hands: [0, 1].map(() => { const m = new THREE.Group(); return { model: m, ...ringParts(m) }; }) }; }
+
+/**
+ * World mesh of a thrown Corvid Ring: a Group lying FLAT (ring plane = XZ, spin it with rotation.y), centred on its own
+ * centre, `size` = outer diameter in metres incl. feathers. Geometry and materials are shared with the viewmodel: move /
+ * scale / hide the group freely, never dispose it. Works before the GLB is parsed (plain stand-in).
+ */
+export function buildRingMesh(size = 1.1) {
+  const g = new THREE.Group(), inner = new THREE.Group(), tpl = glbTemplate('chakram'); g.add(inner); g.name = 'corvid-ring';
+  if (tpl) { const c = tpl.scene.clone(true); const o = c.getObjectByName('centre'); c.updateMatrixWorld(true); const v = o ? o.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 0, -0.094); c.position.sub(v); inner.add(c); }
+  else { const m = new THREE.Group(); ringParts(m); mergeByMaterial(m); m.position.z = 0.094; inner.add(m); }
+  inner.rotation.z = Math.PI / 2; inner.scale.setScalar(size / 0.36);
+  return g;
+}
+
 const SCALE = { daggers: 1.3 };
-const BUILD = { katana: buildKatana, daggers: buildDaggers, twinkatana: buildTwinKatana, waveblade: buildWaveblade, maul: buildMaul, reaper: buildReaper, nocturne: buildNocturne };
+const BUILD = { katana: buildKatana, daggers: buildDaggers, twinkatana: buildTwinKatana, waveblade: buildWaveblade, maul: buildMaul, reaper: buildReaper, nocturne: buildNocturne, flail: buildFlail, chakram: buildChakram };
 
 /** Build a melee viewmodel: { group, kind: 'melee', id, blades: [{ obj, model, tip, base }] }. obj = the animated hand. */
 // v0.15: asset blades (ASSETS.md; tools convert_gun.py → GLB in this same space: grip at the origin, blade +Y, edge -Z,
 // empties 'tip'/'base'). Until a GLB is parsed the procedural model stands in; the layer rebuilds on load.
-const GLB_SCALE = { daggers: 0.9, nocturne: 1.3 };
+const GLB_SCALE = { daggers: 0.9, nocturne: 1.3, flail: 1.1, chakram: 1.15 };
 function glbHands(id, n) {
   const tpl = glbTemplate(id); if (!tpl) return null;
   const hands = [];
@@ -207,7 +232,8 @@ function glbHands(id, n) {
     const m = new THREE.Group(), c = tpl.scene.clone(true); m.add(c); c.updateMatrixWorld(true);
     const at = (name, fb) => { const o = c.getObjectByName(name); return o ? o.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...fb); };
     const t = at('tip', [0, 0.7, 0]), bs = at('base', [0, 0.12, 0]);
-    hands.push({ model: m, tip: marker(m, t.x, t.y, t.z), base: marker(m, bs.x, bs.y, bs.z), glb: true });
+    const ce = c.getObjectByName('centre');
+    hands.push({ model: m, tip: marker(m, t.x, t.y, t.z), base: marker(m, bs.x, bs.y, bs.z), glb: true, centre: ce ? ce.getWorldPosition(new THREE.Vector3()) : null });
   }
   return hands;
 }
@@ -219,8 +245,17 @@ export function buildMeleeViewmodel(id) {
     const obj = new THREE.Group(); obj.add(h.model); group.add(obj);
     h.model.scale.setScalar((h.glb ? GLB_SCALE[id] : SCALE[id]) ?? 1);
     if (b.hands.length > 1 && i === 1) h.model.scale.x *= -1;   // mirror the off-hand blade
-    return { obj, model: h.model, tip: h.tip, base: h.base };
+    return { obj, model: h.model, tip: h.tip, base: h.base, centre: h.centre ?? new THREE.Vector3(0, 0, -0.094) };
   });
-  return { group, kind: 'melee', id, blades: hands, heavy: !!b.heavy };
+  const out = { group, kind: 'melee', id, blades: hands, heavy: !!b.heavy };
+  if (id === 'flail' && b.hands[0].glb) {   // chain + head live in the group, simulated by melee/arsenal.js
+    const c = hands[0].model.children[0], S = GLB_SCALE.flail, link = c.getObjectByName('link'), head = c.getObjectByName('head'), links = [];
+    link.removeFromParent(); head.removeFromParent();
+    for (let i = 0; i < 9; i++) { const o = link.clone(true); group.add(o); links.push(o); }
+    const hang = new THREE.Group(); head.position.set(0, 0, 0); hang.add(head); hang.scale.setScalar(S); group.add(hang);
+    const coal = []; head.traverse((o) => { if (o.isMesh && o.material.name === 'coal') { o.material = o.material.clone(); coal.push(o.material); } });
+    out.chain = { links, head: hang, headSpin: head, coal, scale: S, pitch: 0.0246 * S, group };
+  }
+  return out;
 }
 void mm; void ricassoBands;

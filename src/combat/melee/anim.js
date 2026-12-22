@@ -5,6 +5,7 @@
 // Pose = blade-hand position (camera space) + orientation built from the blade direction d and the edge hint e.
 import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
+import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
 
 export { MELEE_IDS };
 export const isMeleeId = (id) => MELEE_IDS.includes(id);
@@ -177,6 +178,7 @@ const SPEC = {
   nocturne: { big: true, rest: R([0.24, -0.34, -0.6], [-0.16, 0.85, -0.5], [-0.4, 0.1, -0.9]), sprint: R([0.3, -0.48, -0.38], [0.2, 0.5, 0.84], [0, -1, 0.2]),
     set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xff1e3c, 0xffd890], width: 1.6, off: [0, -0.06, -0.06] },
 };
+Object.assign(SHAPES, ARSENAL_SHAPES); Object.assign(CAM, ARSENAL_CAM); Object.assign(SPEC, ARSENAL_SPEC);
 const CHARGE = { spin: R([0.48, -0.25, -0.32], [0.9, -0.03, 0.45], [0, 0, -1]), cleave: R([0.34, 0.09, -0.43], [0.32, 0.72, 0.6], [-0.2, 0.8, -0.6]) };
 
 // ---------------------------------------------------------------- textures
@@ -249,7 +251,7 @@ export function makeMeleeAnim(scene) {
   function restPose(h, outP, outQ) {
     const sp = S.spec, side = h.i === 1 ? -1 : 1;
     const base = sp.rest;
-    const ch = S.chargeShown, cp = ch > 0 ? CHARGE[SPEC[S.cur.id].heavy === 'spin' ? 'spin' : 'cleave'] : null;
+    const ch = S.chargeShown, cp = ch > 0 ? CHARGE[S.spec.chargeAs ?? (S.spec.heavy === 'spin' ? 'spin' : 'cleave')] : null;
     const tp = (v) => (side < 0 ? mir(v) : v);
     const k = S.sprintK;
     // v0.11: running keeps the blade IN VIEW — a lowered, slightly dipped guard instead of the old over-the-shoulder
@@ -369,6 +371,7 @@ export function makeMeleeAnim(scene) {
       S.cur = cur; S.spec = SPEC[cur.id]; S.charge = S.chargeShown = 0; S.hsT = 0; S.hsPend = 0;
       S.rate = S.rateMap[cur.id] ?? 2.5;
       cur.group.updateMatrixWorld(true);
+      if (cur.id === 'chakram') for (const b of cur.blades) (b.ring ??= makeRingHand(b)).cancel();
       cur.blades.forEach((ch, i) => {
         const h = hands[i];
         // tip/base in hand space (the model sits under the hand object, maybe mirrored)
@@ -382,6 +385,7 @@ export function makeMeleeAnim(scene) {
         play(h, 'equip', 0.42 + i * 0.06, side);
         h.seq.keys.splice(0, 1); h.seq.keys[0].t = 0;
       });
+      if (cur.chain) { cur.chain.tipL = hands[0].tipL; (cur.chain.sim ??= makeFlailSim(cur.chain)).reset(); }
     },
     setRate(id, rate) { S.rateMap[id] = rate; if (S.cur?.id === id) S.rate = rate; },
     setCharge(k) { S.charge = k; },
@@ -405,16 +409,17 @@ export function makeMeleeAnim(scene) {
       if (mode === 'strike') {
         if (info.fin) {
           const n = sp.fin;
-          if (dual) { go(0, n, durFor(1.25), { big: true }); go(1, n, durFor(1.25), { big: true, delay: 0.03 }); }
-          else go(0, n, durFor(n === 'spin' || n === 'cleave' ? 1.7 : 1.45), { big: true });
+          if (n === 'toss') { go(0, n, sp.tossDur, { big: true }); go(1, n, sp.tossDur, { big: true, delay: 0.03 }); for (const b of S.cur.blades) b.ring?.cast(info.weapon?.thrown?.back); }
+          else if (dual) { go(0, n, durFor(1.25), { big: true }); go(1, n, durFor(1.25), { big: true, delay: 0.03 }); }
+          else go(0, n, durFor(sp.finK ?? (n === 'spin' || n === 'cleave' ? 1.7 : 1.45)), { big: true });
         } else {
           const n = sp.set[info.combo % sp.set.length];
-          go(main, n, durFor(1));
+          go(main, n, n === 'toss' ? sp.tossDur : durFor(1)); if (n === 'toss') S.cur.blades[main].ring?.cast(info.weapon?.thrown?.back);
         }
       } else if (mode === 'heavy') {
         const n = sp.heavy, d = n === 'spin' ? 0.62 : 0.72;
         go(0, n, d, { big: true, skip: 0.75 }); if (dual) go(1, n, d, { big: true, skip: 0.75, delay: 0.05 });
-        S.chargeShown = 0;
+        S.chargeShown = 0; for (const b of S.cur.blades) b.ring?.cancel();
       } else if (mode === 'dash') {
         go(0, 'dash', 0.42, { big: true }); if (dual) go(1, 'dash', 0.42, { big: true, delay: 0.04 });
       } else if (mode === 'plunge') {
@@ -485,6 +490,16 @@ export function makeMeleeAnim(scene) {
         }
         obj.position.copy(h.p); obj.quaternion.copy(h.q);
         keepInFrame(h, obj.position, obj.quaternion, g);
+        const ring = S.cur.blades[i].ring;
+        if (ring && ring.update(adt, S.cur.armSockets?.[i ? 'L' : 'R'])) { S.gleamT = Math.max(S.gleamT, 0.5); S.cam.vr += (i ? 1 : -1) * 0.12; S.cam.vp -= 0.1; }
+      }
+      const sim = S.cur.chain?.sim;
+      if (sim) {
+        const sq = hands[0].seq, ob = S.cur.blades[0].obj, swing = sq && sq.name !== 'equip' && sq.trail1 > 0 ? clamp01((sq.t - sq.trail0 * 0.55) / 0.06) * clamp01(1 - (sq.t - sq.trail1) / 0.1) : 0;
+        sim.step(ob.position, ob.quaternion, Math.max(1e-4, adt), Math.max(swing, S.chargeShown * 0.8), g);
+        const tr = trails[0], f = clamp01((sim.swing - 0.1) / 0.5), n = f > 0 && swing > 0 ? sim.trail(tr, TN, sq.big ? 0.24 : 0.18, g) : 0;
+        if (n) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = f; }
+        tr.mesh.visible = n > 0;
       }
       for (let i = S.cur.blades.length; i < 2; i++) trails[i].mesh.visible = false;
       void swapK;
