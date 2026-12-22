@@ -2,6 +2,7 @@
 // Hold-guard: confirm is ignored for 450 ms after opening and until the confirm button has been released
 // (protects against accidentally picking while still holding jump/fire).
 import { RARITY } from '../data/balance.js';
+import { COVENANTS, COV_AT, familyOf, covCount } from '../progression/covenants.js';
 
 const CSS = `
 #cards{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;
@@ -46,6 +47,10 @@ const CSS = `
 #cards .card.cursed{animation:cdIn .5s cubic-bezier(.2,1.2,.35,1) backwards,cdCurse 2s ease-in-out infinite}
 #cards .card.cursed .shine{background:linear-gradient(105deg,transparent 35%,#3fd8c855 48%,transparent 60%);background-size:250% 100%}
 #cards .card.picked{animation:cdPick .3s ease-out forwards}
+#cards .card .cov{position:absolute;bottom:32px;font-size:9px;letter-spacing:.2em;color:var(--k);opacity:.9;text-align:center}
+#cards .card .cov b{font-weight:700}#cards .card .cov.next{opacity:1;text-shadow:0 0 10px var(--k)}
+#cards .rr{margin-top:3.4vh;padding:8px 24px;border:1px solid #c79a4e88;background:#0d0a10cc;color:#e8c78a;letter-spacing:.3em;font-size:12px;cursor:pointer}#cards .rr:hover{background:#3a0d16}#cards .rr.off{opacity:.3;cursor:default}
+#cards .row.many .card{width:clamp(130px,16vw,205px)}
 #cards .hint{position:absolute;bottom:3vh;opacity:.5;font-size:12px;letter-spacing:.25em;color:#d8cbb4}
 @keyframes cdIn{from{opacity:0;transform:translateY(40px) rotateY(80deg) scale(.9)}}
 @keyframes cdFade{from{opacity:0}}
@@ -60,16 +65,26 @@ const CSS = `
 export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: 'Ⅰ', slotDmg2: 'Ⅱ', slotDmg3: 'Ⅲ', cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', magPct: '⦿', critChance: '◎',
   critDmg: '✠', dmgPct: '✶', leech: '♆', armor: '⛨', regen: '✚', movePct: '➶', magnet: '◈', xpPct: '✧', healOnKill: '☠', lowHpDmg: '⚸',
   dmgVsHealthy: '⚔', dmgClose: '⌖', bleedChance: '✟', chainChance: 'ϟ', killBlast: '✹', bombChance: '✦', barrierOnKill: '⬡', block: '⛉',
+  burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', hoard: '❖', sealCards: '✉', revives: '☥',
+  meleeMove: '➳', meleeLeech: '⚔', meleeDashCdr: '↯', meleeReach: '⟲', finisherDmg: '⚒', meleeGuard: '⛉', sandeTime: '⧖', waveRadius: '◌', waveEcho: '⟳', dmgBoss: '♛',
+  spearChance: '↟', execute: '⚖', mantle: '☗', critHeal: '☽', predator: '⋙', killPool: '☄', bands: '⚭', relicCdr: '⧗', killCdr: '♱', daggers: '†', ghostChance: '◉', eliteNoCd: '∞',
   stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', healMul: '⚲' };
 
 export const fmtVal = (card, v) => card.fmt.replace('{p}', `${+(v * 100).toFixed(1)}%`).replace('{n}', `${v}`);
 
+// Covenant line on a card: which family it belongs to and how far along you are ("NEXT" = this very pick completes a tier)
+function covLine(id, stacks) {
+  const f = familyOf[id]; if (!f) return '';
+  const n = covCount(stacks, f), fresh = !(stacks[id] > 0), at = COV_AT.find((k) => k > n), C = COVENANTS[f];
+  return `<div class="cov ${fresh && at === n + 1 ? 'next' : ''}" style="--k:${C.color}">${C.icon} ${C.name.replace('Covenant of ', '').toUpperCase()} <b>${at ? `${n + (fresh ? 1 : 0)}/${at}` : 'SWORN'}</b></div>`;
+}
+
 export function makeCardsUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'cards'; root.appendChild(el);
-  let offer = null, sel = 0, openedAt = 0, waitRelease = true, onPick = null;
+  let offer = null, sel = 0, openedAt = 0, waitRelease = true, onPick = null, rr = null, args = null;
   function render(stacks, title) {
-    el.innerHTML = `<h2>${title}</h2><div class="sub">CHOOSE ONE</div><div class="row">${offer.map((o, i) => {
+    el.innerHTML = `<h2>${title}</h2><div class="sub">CHOOSE ONE</div><div class="row ${offer.length > 3 ? 'many' : ''}">${offer.map((o, i) => {
       const c = RARITY.color[o.rarity];
       const pips = o.rarity === 'cursed' ? 0 : RARITY.order.indexOf(o.rarity) + 1;
       const desc = (o.rarity === 'cursed' ? o.card.fmt : fmtVal(o.card, o.value)).replace(/([+-]?\d+(?:\.\d+)?%?)/g, '<b>$1</b>');
@@ -77,23 +92,27 @@ export function makeCardsUi(root) {
       <div class="pips">${'<i></i>'.repeat(pips)}</div>
       <div class="med"><div class="ico">${ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
       <div class="desc">${desc}</div>
-      ${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
-    }).join('')}</div><div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
+      ${covLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
+    }).join('')}</div>${rr ? `<div class="rr ${rr.left() > 0 ? '' : 'off'}">□ / F · REROLL (${rr.left()})</div>` : ''}<div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
+    const rb = el.querySelector('.rr'); if (rb) rb.onclick = () => { if (performance.now() - openedAt > 300) reroll(); };
     const nodes = el.querySelectorAll('.card');
     nodes.forEach((n) => {
       n.onmouseenter = () => { sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); };
       n.onclick = () => { if (performance.now() - openedAt > 300) pick(+n.dataset.i); };
     });
   }
+  function reroll() { if (!rr || rr.left() <= 0) return; offer = rr.roll(); sel = Math.min(sel, offer.length - 1); openedAt = performance.now(); waitRelease = true; render(...args); }
   function pick(i) { const o = offer[i]; el.classList.remove('on'); offer = null; onPick?.(o); }
   return {
     get open() { return !!offer; },
-    show(o, stacks, title, cb) { offer = o; sel = 1; openedAt = performance.now(); waitRelease = true; onPick = cb; render(stacks, title); el.classList.add('on'); },
+    // reroll: { left() → number, roll() → new offer } or null
+    show(o, stacks, title, cb, reroll_ = null) { rr = reroll_; args = [stacks, title]; offer = o; sel = 1; openedAt = performance.now(); waitRelease = true; onPick = cb; render(stacks, title); el.classList.add('on'); },
     hide() { el.classList.remove('on'); offer = null; },
     update(inp, confirmHeld) {
       if (!offer) return;
       if (waitRelease && !confirmHeld && !inp.fire) waitRelease = false;
       if (inp.nav[0]) { sel = (sel + inp.nav[0] + offer.length) % offer.length; el.querySelectorAll('.card').forEach((n, i) => n.classList.toggle('sel', i === sel)); }
+      if (inp.interact && performance.now() - openedAt > 300) { reroll(); return; }
       if (inp.confirm && !waitRelease && performance.now() - openedAt > 450) pick(sel);
     },
   };

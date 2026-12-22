@@ -16,11 +16,13 @@ function threatPanel(run) {
 import { RARITY } from '../data/balance.js';
 import { CARDS, CURSED } from '../data/cards.js';
 import { ICON, fmtVal } from './cardsUi.js';
+import { TRAIT } from '../data/weapons.js';
+import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
 const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
 const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
 const SLOT_NAME = { 1: 'I · REVOLVERS', 2: 'II · BLADES', 3: 'III · HEAVY' };
-const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING' };
+const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING', rail: 'CHARGED LANCE', beam: 'FOCUSED BEAM' };
 const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
 const CSS = `
 #inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;
@@ -47,10 +49,21 @@ const CSS = `
 #inv .sel{opacity:1;box-shadow:0 0 22px var(--c);outline:1px solid #fff8}
 #inv .info{width:min(1100px,94vw);min-height:7vh;margin-top:1.6vh;padding:10px 14px;border:1px solid #ffffff1a;background:#0008;font-size:clamp(11px,1.9vh,13px);line-height:1.5}
 #inv .info b{letter-spacing:.15em;text-transform:uppercase}
+#inv .cvs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(1100px,94vw)}
+#inv .cv{border-left:2px solid #555;padding:5px 9px;background:#0d0a10aa;font-size:10px;line-height:1.45;color:#a89c8a}#inv .cv b{color:var(--k);letter-spacing:.12em;text-transform:uppercase;font-size:11px}#inv .cv i{font-style:normal;float:right;opacity:.8}#inv .cv.on{border-color:var(--k)}#inv .cv .got{color:#fff}
 #inv .none{opacity:.4;letter-spacing:.2em;font-size:11px;width:min(1100px,94vw)}
 #inv .hint{opacity:.45;font-size:11px;letter-spacing:.2em;margin-top:1.6vh}
 `;
 const CARD_BY_ID = Object.fromEntries([...CARDS, ...CURSED.map((c) => ({ ...c, cursed: true }))].map((c) => [c.id, c]));
+
+// Covenants: one row per family with the tiers you have sworn and the next one
+function covPanel(run) {
+  const rows = Object.entries(COVENANTS).map(([id, c]) => {
+    const n = covCount(run.stacks, id), t = run.cov?.[id] ?? 0;
+    return `<div class="cv ${t ? 'on' : ''}" style="--k:${c.color}"><b>${c.icon} ${c.name.replace('Covenant of ', '')}</b> <i>${n}/${COV_AT[Math.min(t, COV_AT.length - 1)]}</i>${c.tiers.map((q, k) => `<div class="${k < t ? 'got' : ''}">${COV_AT[k]} · ${q.text}</div>`).join('')}</div>`;
+  }).join('');
+  return `<div class="sec">COVENANTS — HOLD DIFFERENT CARDS OF ONE FAMILY</div><div class="cvs">${rows}</div>`;
+}
 
 export function makeInventoryUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
@@ -77,12 +90,13 @@ export function makeInventoryUi(root) {
       return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II', 'III'][w.slot]}<br>`
         + `${KIND[w.kind]} · ${w.dmg}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
         + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
+        + `<br><span style="color:#e8c78a">${TRAIT[it.id] ?? ''}</span>`
         + `<br><span style="opacity:.6">${run.loadout[w.slot] === it.id ? 'Equipped.' : '✕ / Enter / click — equip'}</span>`;
     }
     const c = CARD_BY_ID[it.id], n = run.stacks[it.id], r = best(it.id), col = RARITY.color[r];
     const total = c.cursed ? c.fmt : c.stat && run.stats[c.stat] != null ? fmtVal(c, typeof run.stats[c.stat] === 'number' ? +run.stats[c.stat].toFixed(3) : run.stats[c.stat]) : c.fmt;
     const rar = run.cardRar?.[it.id] ? Object.entries(run.cardRar[it.id]).map(([k, v]) => `<span style="color:${RARITY.color[k]}">${v}× ${k.toUpperCase()}</span>`).join(' · ') : '';
-    return `<b style="color:${col}">${c.name}</b> ×${n}${rar ? ` · ${rar}` : ''}<br>TOTAL: ${total}`;
+    return `<b style="color:${col}">${c.name}</b> ×${n}${rar ? ` · ${rar}` : ''}<br>TOTAL: ${total}${familyOf[it.id] ? ` · <span style="color:${COVENANTS[familyOf[it.id]].color}">${COVENANTS[familyOf[it.id]].name}</span>` : ''}`;
   }
   function render() {
     build();
@@ -95,7 +109,7 @@ export function makeInventoryUi(root) {
     };
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');
     el.innerHTML = `<h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
-      + threatPanel(run)
+      + covPanel(run) + threatPanel(run)
       + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}${col(3)}</div>`
       + `<div class="sec">CARDS</div>${cards.length ? `<div class="grid">${cards.map(([it, i]) => {
         const c = CARD_BY_ID[it.id], r = best(it.id);

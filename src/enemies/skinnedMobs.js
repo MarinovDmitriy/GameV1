@@ -673,7 +673,7 @@ export function makeSkinnedMobs(scene, fx = null) {
               fx.puff(m.x, cy, m.z, h * 0.8, BLOOD);
             }
             corpses.push({ type: isBoss ? 'boss_' + m.bossId : m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: isBoss ? 1 : m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)] ?? cfg.move.idle, from: S.clip, ft: S.t,
-              rim: m.elite ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
+              rim: (m.elite || m.thief) ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
             if (corpses.length > 160) corpses.shift();
           }
           continue;
@@ -744,7 +744,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         if (S.fade > 0) { rowsOf(baked, S.pclip, S.pt, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
         B4[3] = 0;
         C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.bakeH * 1.05; C4[3] = seed;
-        if (m.elite) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
+        if (m.elite || m.thief) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
         else if (isBoss && B?.phase === 2) { R4[0] = 1; R4[1] = 0.12; R4[2] = 0.1; R4[3] = 0.6 + 0.3 * Math.sin(time * 5); }
         else if (cfg.rim) { R4[0] = cfg.rim[0]; R4[1] = cfg.rim[1]; R4[2] = cfg.rim[2]; R4[3] = cfg.rim[3]; }
         else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.5; }

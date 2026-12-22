@@ -4,6 +4,7 @@ import { WEAPONS, START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
 import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
 import { hyperbolic, cooldown } from './cards.js';
+import { omenK } from './omens.js';
 
 export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
   return {
@@ -16,7 +17,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     owned: Object.fromEntries([1, 2, 3].map((s) => [s, START_LOADOUT[s] ? [START_LOADOUT[s]] : []])),   // every weapon won, per slot (inventory)
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
-    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0,
+    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, omen: null, vow: null, vowsKept: 0,
   };
 }
 
@@ -33,7 +34,7 @@ export const maxHp = (run) =>
   * 0.5 ** (run.stats.cursed_halo ?? 0) * (run.stats.cursed_shroud ? 1.5 : 1);
 
 export function addXp(run, amount) {
-  run.xp += amount * (1 + (run.stats.xpPct ?? 0));
+  run.xp += amount * Math.max(0.1, 1 + (run.stats.xpPct ?? 0)) * 0.75 ** (run.stats.cursed_famine ?? 0) * omenK(run, 'xp');
   let gained = 0;
   while (run.xp >= xpToNext(run.level + gained)) { run.xp -= xpToNext(run.level + gained); gained++; }
   if (gained) { run.pendingLevels += gained; }
@@ -47,7 +48,7 @@ export function levelUp(run) {
 
 // ---------- weapons
 export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? WEAPONS[run.loadout[slot]] : null);
-export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0) + (run.buff.opus > 0 ? 0.3 : 0) + (run.buff.mantle > 0 ? 0.3 : 0) + (run.predator ?? 0) * 0.08));
+export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0) + (run.buff.opus > 0 ? 0.3 : 0) + (run.buff.mantle > 0 ? 0.3 : 0) + (run.predator ?? 0) * 0.08 + (run.buff.feast > 0 ? (run.feast ?? 0) * run.feastPer : 0)));
 export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
 export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (run.buff.censer > 0 ? 1 : 0); }
 
@@ -58,6 +59,10 @@ export function hitDamage(run, w, rampIndex, rng) {
   d *= 1 + MAG_RAMP.perShot * rampIndex;
   if (run.buff.opus > 0) d *= 1.4;
   if (run.t < (run.dashBuffT ?? -1)) d *= 1 + (s.dashDmg ?? 0);
+  if (s.swapDmg && run.t < (run.swapT ?? -1)) d *= 1 + s.swapDmg;   // Changing of the Guard
+  if (s.hoard) d *= 1 + s.hoard * ((run.owned?.[1]?.length ?? 0) + (run.owned?.[2]?.length ?? 0) + (run.owned?.[3]?.length ?? 0));   // Magpie's Hoard
+  d *= omenK(run, 'dmg');
+  if (s.cursed_duel) d *= 1 + 0.6 * s.cursed_duel;
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
   const cc = critChance(run);
@@ -79,7 +84,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   if (invulnerable || raw <= 0) return 0;
   const s = run.stats;
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
-  let d = raw * 100 / (100 + (s.armor ?? 0));
+  let d = raw * omenK(run, 'hurt') * 100 / (100 + (s.armor ?? 0));
   if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;

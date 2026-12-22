@@ -26,10 +26,16 @@ import { killXp } from './progression/xp.js';
 import { label, labelIndex, mobHpMul, mobDmgMul } from './progression/difficulty.js';
 import { makeOffer, applyCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
+import { COVENANTS, COV_AT, updateCovenants } from './progression/covenants.js';
+import { OMENS, makeOmens, setOmen, tickOmens, omenK } from './progression/omens.js';
+import { VOWS, newVow, vowEvent } from './progression/vows.js';
+import { DEEDS, loadMeta, saveMeta, recordRun, unlocked, applyArmoury } from './progression/deeds.js';
+import { makeOmenUi } from './ui/omenUi.js';
+import { makeWeaponFx } from './combat/weaponFx.js';
 import { makeMobs } from './enemies/mobs.js';
 import { makeMobRender } from './enemies/mobRender.js';
 import { makeSkinnedMobs } from './enemies/skinnedMobs.js';
-import { makeDirector, tickDirector } from './enemies/director.js';
+import { makeDirector, tickDirector, findSpawnPoint } from './enemies/director.js';
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, COOP_MOB_HP, TURN_KEY } from './net/coop.js';
 import { NET_ERRORS } from './net/net.js';
@@ -49,7 +55,7 @@ import { chestChance, spin } from './progression/reliquary.js';
 import { rollCard } from './progression/cards.js';
 import { makeSkills, tickSkills, waveCooldown, sandeCooldown } from './combat/skills.js';
 import { aimAssist } from './combat/aimAssist.js';
-import { seeker } from './combat/combat.js';
+import { seeker, shove } from './combat/combat.js';
 import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
 import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt } from './world/collision.js';
@@ -67,7 +73,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.15.0 — gunsmoke';
+const VERSION = '0.16.0 — covenants';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -145,7 +151,7 @@ let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards
 const activeBoss = () => bell.boss;
 const avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
-let localScale = 1, darkNow = 0, chestClaimT = 0;
+let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
 let hud = null;
 const applySettings = () => {
@@ -165,7 +171,7 @@ fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChi
 let fpsT = 0;
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
-const cards = makeCardsUi(ui);
+const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
 let settingsReturn = S.TITLE, titleReady = false;
@@ -179,10 +185,26 @@ const titleMenu = menus.define('title', {
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
+    { label: 'Armoury & Deeds', action: () => { refreshArmoury(); menus.open('armoury'); } },
     { label: 'Run History', action: () => showHistory(true) },
     { label: 'Credits', action: () => menus.open('credits') },
   ],
 });
+// Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
+let meta = loadMeta(localStorage);
+const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
+const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
+const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
+function refreshArmoury() {
+  meta = loadMeta(localStorage);
+  armMenu.sub = `${meta.done.length} OF ${DEEDS.length} DEEDS DONE`;
+  const pick = (kind, label, format) => ({ label, values: unlocked(meta, kind), get: () => (unlocked(meta, kind).includes(meta.pick[kind]) ? meta.pick[kind] : unlocked(meta, kind)[0]), set: (v) => { meta.pick[kind] = v; saveMeta(localStorage, meta); }, format });
+  armMenu.items = [
+    pick('gun', 'First Revolver', (v) => WEAPONS[v].name), pick('blade', 'First Blade', (v) => WEAPONS[v].name), pick('keep', 'Keepsake', keepName),
+    ...DEEDS.map((d) => { const ok = meta.done.includes(d.id), n = Math.min(d.need, Math.floor(d.get(meta))); return { label: `<span style="color:${ok ? '#f0c060' : 'inherit'}">${ok ? '◆' : '◇'} ${d.name}</span> <small>${d.text}${ok ? '' : ` · ${n.toLocaleString('en')} / ${d.need.toLocaleString('en')}`} → ${giveName(d)}</small>`, action: () => {} }; }),
+    { label: 'Back', action: () => menus.open('title') },
+  ];
+}
 const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED · TIME SCALES ×2', damnation: 'MERCILESS · TIME SCALES ×3' };
 const diffMenu = menus.define('difficulty', {
   title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ○ / Esc — back',
@@ -319,7 +341,7 @@ events.on('state', ({ prev, next }) => {
       + `${diffName(r.difficulty).toUpperCase()} · SURVIVED ${fmtT(r.time)}${best('longest')} · ${r.label.toUpperCase()}<br>`
       + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
       + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)} · BEST COMBO ×${r.combo ?? 0}${best('combo')}<br>`
-      + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span></div>`;
+      + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span>${(run.newDeeds ?? []).map((d) => `<br><b style="color:#ffd77a">◆ DEED DONE · ${d.name.toUpperCase()} — ${giveName(d).toUpperCase()} UNLOCKED</b>`).join('')}</div>`;
     menus.open('gameover');
   }
   if (next === S.TITLE) {
@@ -390,7 +412,7 @@ let runSaved = false;
 // Saves the run once (game over or abandon). Returns the record.
 function endRun(outcome) {
   const rec = makeRecord(run, outcome, run.lastHitBy ?? '');
-  if (!runSaved && run.t > 5) saveRecord(localStorage, rec);
+  if (!runSaved && run.t > 5) { saveRecord(localStorage, rec); meta = loadMeta(localStorage); run.newDeeds = recordRun(meta, run); saveMeta(localStorage, meta); }
   runSaved = true;
   return rec;
 }
@@ -400,7 +422,8 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
   if (controlsOpen) { controlsOpen = false; ctrlEl.classList.remove('on'); }
   for (const k in stats) delete stats[k];
-  run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = [];
+  run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
+  applyArmoury(run, loadMeta(localStorage)); newVow(run, rng);
   mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.newRun(); vm.equip(run.loadout[run.slot]);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
@@ -422,21 +445,23 @@ function styleBias() {
   return { melee: share > 0.2 ? 8 * share : 0.15 };
 }
 function offerCard() {
-  const offer = makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: true, bias: styleBias() });
-  cards.show(offer, run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
+  const roll = () => makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, count: 3 + (run.stats.sealCards ?? 0), allowed: allowedCards(), cursed: true, bias: styleBias() });
+  cards.show(roll(), run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     takeCard(pick); levelUp(run);
     if (run.pendingLevels > 0) offerCard(); else nextReward();
-  });
+  }, rerollWith(roll));
 }
 // After level-ups: queued boss rewards (spin, then a boss card). Each step returns to PLAYING (or the next step) itself.
 function nextReward() {
   const step = rewards.shift();
   if (step) step(); else fsm.go(S.PLAYING);
 }
-function bossCard() {
-  const offer = makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false, bias: styleBias() });
+// Rerolls: two to start with, one more from every boss
+const rerollWith = (roll) => ({ left: () => run.rerolls, roll: () => { run.rerolls--; return roll(); } });
+function bossCard(title = 'BOSS TRIBUTE') {
+  const roll = () => makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false, bias: styleBias() });
   fsm.go(S.LEVELUP);
-  cards.show(offer, run.stacks, 'BOSS TRIBUTE', (pick) => { takeCard(pick); nextReward(); });
+  cards.show(roll(), run.stacks, title, (pick) => { takeCard(pick); nextReward(); }, rerollWith(roll));
 }
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
@@ -511,10 +536,18 @@ const eyePos = { x: 0, y: 0, z: 0 };
 // Blade style II: melee animation events, hit feedback, lifesteal wisps, hitstop clock
 Object.assign(combatFx, makeMeleeWorldFx({ fx, vm, hud, getPlayer: () => player, eye: eyePos,
   project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 }; } }));
+Object.assign(combatFx, makeWeaponFx({ fx, vm, scene, camera, rig, hud, getPlayer: () => player }));
+// A personal vow moved forward: once kept, a boss-grade card is queued
+function vow(e, x) {
+  if (!vowEvent(run, e, x)) return;
+  hud.banner('VOW KEPT', `${VOWS[run.vow.id].name.toUpperCase()} · CHOOSE YOUR TRIBUTE`, 2.6); fx.ring(player.x, player.y + 0.1, player.z, 1, 0xffd77a, 0.7, 9);
+  rewards.push(() => bossCard('VOW KEPT')); rewardAt = Math.max(rewardAt, simTime + 1.4);
+}
 let hitstopK = 1;
 const combatCtx = {
   get run() { return run; }, get rng() { return rng; }, mobs, world: arena.world, eye: eyePos, yaw: 0, pitch: 0, fx: combatFx, get groundY() { return player.y; }, get player() { return player; },
   get remoteHit() { return coop.isClient ? coop.remoteHit : null; },
+  get remoteStatus() { return coop.isClient ? coop.remoteStatus : null; },
   // blade lunge: a short charge-free dash toward (dx,dz); blink adds i-frames (Katana Iaido)
   lunge: (dx, dz, dist, blink) => { const L = Math.hypot(dx, dz) || 1, d = player.dash; if (dist <= 0.2 || d.t > 0) return; d.dx = dx / L; d.dz = dz / L; d.dy = 0; d.t = dist / (PLAYER.dash.dist / PLAYER.dash.time); if (blink) d.iframes = Math.max(d.iframes, 0.3); },
   dashRefund: (sec) => { const d = player.dash; if (d.charges < d.max) d.cd = Math.max(0.01, d.cd - sec); },
@@ -524,6 +557,7 @@ const combatCtx = {
   spawnGhost(x, y, z) { if (ghosts.length < 8) ghosts.push({ x, y, z, t: 15, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
     hud.hitmarker(true);
+    vow('kill', { slot: run.slot, elite: !!m.elite, sande: skills.sandeT > 0, air: !player.onGround });
     if (coop.isClient) return;   // client: puff + orb came with the host's kill event
     sharedKill(m);
     if (coop.isHost) coop.hostKilled(m);
@@ -541,6 +575,7 @@ ui.appendChild(comboEl);
 const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
 function comboKill() {
   comboN = comboT > 0 ? comboN + 1 : 1; comboT = COMBO_WINDOW; run.comboNow = comboN; if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN;
+  vow('combo', { n: comboN });
   if (comboN < 5) return;
   const tier = COMBO_TIERS.findIndex(([n]) => comboN >= n), t = tier >= 0 ? COMBO_TIERS[tier] : null;
   comboN_el.textContent = `×${comboN}`; comboT_el.textContent = t ? t[1] : 'KILLS';
@@ -557,7 +592,7 @@ function tickCombo(dt) {
 function sharedKill(m) {
   if (m.affix) onEliteDeath(affixes, m);
   const pity = run.t - (run.lastChestT ?? 0) > CHEST.pity;
-  if (pity || rng.next() < chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) spawnChest(m.x, m.z);
+  if (pity || rng.next() < (chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) * omenK(run, 'chest')) spawnChest(m.x, m.z);
   killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C)); comboKill();
 }
 // Client: the host reported a kill. Orb for everyone; on-kill cards only if this player landed it.
@@ -571,7 +606,7 @@ function hurtPlayer(dmg, by) {
   if (godMode || coop.localDead) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
   if (taken > 0) run.lastHitBy = by ?? (bell.boss ? bell.boss.def.name : 'the dark');
-  if (taken > 0) hud.hurt(taken, maxHp(run));
+  if (taken > 0) { hud.hurt(taken, maxHp(run)); vow('hurt'); }
   return taken;
 }
 const AFFIX_CAUSE = { fire: 'Ashen fire', bolt: 'a Stormbound bolt', frost: 'a Rimebound burst' };
@@ -603,7 +638,7 @@ const mobCtx = {
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),
 };
 const dirCtx = {
-  alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell) * (coop.isHost ? COOP_CREDIT_MUL : 1), world: arena.world, get player() { return player; }, yaw: 0, get half() { return arena.world.half; },
+  alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell) * omenK(run, 'credit') * (coop.isHost ? COOP_CREDIT_MUL : 1), world: arena.world, get player() { return player; }, yaw: 0, get half() { return arena.world.half; },
   spawn: (type, x, z, opts) => {
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
@@ -614,6 +649,7 @@ const dirCtx = {
   onHorde: (n) => { if (n < 8) return; hud.banner('THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`, 3); player.fovKick = 6; if (coop.isHost) coop.send('fx', ['banner', 'THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`]); },
 };
 const skillCtx = {
+  onWave: (n) => vow('wave', { n }),
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
   setWorldScale: (k) => { localScale = k; applyScale(); if (coop.active) coop.setScale(k); },
@@ -635,8 +671,17 @@ function openChest(chest) {
 function takeCard(pick) {
   applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id);
   const r = (run.cardRar[pick.id] ??= {}); r[pick.rarity] = (r[pick.rarity] ?? 0) + 1;
+  if (pick.id === 'famine') {   // Famine's Feast: three cards at once, the first one Purple
+    const got = ['purple', null, null].map((q) => rollCard(rng, q ?? rollRarity(rng, { luck: run.stats.luck ?? 0 }), run.stats, run.stacks, new Set(), allowedCards()));
+    got.forEach(takeCard); hud.banner("FAMINE'S FEAST", got.map((c) => c.name.toUpperCase()).join(' · '), 4);
+  }
+  for (const { id, tier } of updateCovenants(run)) hud.banner(COVENANTS[id].name.toUpperCase(), `${COV_AT[tier]} SWORN · ${COVENANTS[id].tiers[tier].text.toUpperCase()}`, 3.6);
 }
-function equipWeapon(slot, id) { run.loadout[slot] = id; run.slot = slot; combat.rampIdx = 0; vm.equip(id); }
+function equipWeapon(slot, id) {
+  run.loadout[slot] = id; combat.railT = 0; combat.rampIdx = 0;
+  if (!run.stats.cursed_duel) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
+  vm.equip(run.loadout[run.slot]);
+}
 function giveRelic(id) {
   const old = run.relic; run.relic = id; run.relicCd = 0;
   hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
@@ -724,6 +769,46 @@ function tickShrinePacks() {
   }
 }
 
+// ---------- omens (host / solo rolls them, a co-op client mirrors the banner and the effect table)
+function announceOmen(id) { const O = OMENS[id]; hud.banner(O.name.toUpperCase(), O.text, 3.4); }
+const omenCtx = {
+  get rng() { return rng; },
+  ok: () => !bell.boss && bell.phase !== 'tolling' && !portal && run.t > 60,
+  start(id) {
+    announceOmen(id); if (coop.isHost) coop.send('omen', { id, t: OMENS[id].t });
+    const marks = [], hunt = OMENS[id].hunt; if (!hunt) return marks;
+    for (let i = 0, n = hunt === 'pack' ? 4 + Math.min(3, run.stage) : 1; i < n; i++) {
+      const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (!p) continue;
+      const m = mobs.spawn(hunt === 'pack' ? rng.pick(['ghoul', 'juggernaut', 'ghoul']) : 'ghoul', p.x, p.z, run, rng, hunt === 'pack' ? { elite: 1, hpMul: 3 } : { hpMul: 9 }); if (!m) continue;
+      if (hunt === 'pack') assignAffix(m, run.stage >= 3 ? 2 : 1, rng);
+      else { m.flee = m.thief = true; m.speed *= 1.25; m.eliteColor = 0xffc94a; m.scale *= 1.15; }
+      fx.puff(p.x, m.y, p.z, 1.4, hunt === 'pack' ? 0xff7a2a : 0xffc94a); marks.push([m, m.gen, { x: p.x, z: p.z }]);
+    }
+    return marks;
+  },
+  strike() {   // Tempest: a bolt every 0.3 s on someone near a hunter
+    const near = mobs.near(player.x, player.z, 26).filter((m) => m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden && !m.boss && !m.custom); if (!near.length) return;
+    const m = rng.pick(near), x = m.x, y = m.y, z = m.z; combatFx.bolt(x + 2, y + 16, z, x, y, z, 0x9fd8ff); fx.blast(x, y + 0.5, z, 2.4, 0x9fd8ff);
+    damageMob(combatCtx, m, 30 * playerDmgMul(run.level) * 5, { proc: 0, x, y: y + 1, z });
+  },
+  end(id, won, marks) {
+    if (coop.isHost) coop.send('omen', { id: null });
+    const m = marks[0]?.[0], hunt = OMENS[id].hunt;
+    if (won) { spawnChest(lastMark.x, lastMark.z); hud.banner(id === 'hunt' ? 'THE HUNT IS OVER' : 'THE COLLECTION IS YOURS', 'A RELIQUARY RISES', 2.6); }
+    else if (hunt === 'thief' && m?.active && m.gen === marks[0][1] && m.state !== 'dead') { fx.puff(m.x, m.y, m.z, 1.6, 0xffc94a); mobs.release(m); hud.banner('', 'THE TOLLKEEPER IS GONE', 1.8); }
+  },
+};
+const lastMark = { x: 0, z: 0 };   // where the last hunted body stood: that is where the reliquary rises
+function tickOmenWorld(dt) {
+  if (coop.isClient) { if (run.omen && (run.omen.t -= dt) <= 0) setOmen(run, null); return; }
+  for (const [m, gen] of omens.marks) if (m.active && m.gen === gen) {
+    lastMark.x = m.x; lastMark.z = m.z;
+    if (m.thief && Math.random() < dt * 40) fx.emit(m.x, m.y + 0.6 + Math.random(), m.z, 0, 1.2, 0, 0.16, 0xffd77a, 0.8, { g: -3, a: 0.95 });   // spills gold
+    else if (!m.thief && Math.random() < dt * 8) fx.emit(m.x, m.y + m.height + 0.4, m.z, 0, 1, 0, 0.2, 0xff7a2a, 0.6, { a: 0.8 });
+  }
+  tickOmens(omens, dt, run, omenCtx);
+}
+
 // ---------- the Bell and bosses
 const bossCtx = {
   get run() { return run; }, get rng() { return rng; }, get player() { return coop.isHost ? coop.bossTarget(player, simTime) : player; }, world: arena.world, mobs, hazards, get half() { return arena.world.half; },
@@ -765,7 +850,8 @@ function bossArrives(b) {
 }
 // Boss down (host via the Bell, client via the host's 'clear'): stage up, death show, rewards, fallen partners rise.
 function bossFallen(boss) {
-  run.stage++; run.bossKills = (run.bossKills ?? 0) + 1;
+  run.stage++; run.bossKills = (run.bossKills ?? 0) + 1; run.rerolls++;
+  if (run.vow?.done) newVow(run, rng);
   resetHazards(hazards); lighting.setDark(0); darkNow = 0; bell.toll = 3;
   // death: staggered bursts up the body, a column of embers, then a gold shockwave
   const m = boss.m, H = m.height;
@@ -785,7 +871,7 @@ const nextLoc = () => (locIndex + 1) % locCount();
 function openPortal(x, z) {
   const H = arena.world.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
   portal = { x, z, y: groundAt(arena.world, x, z, 1.5, 30), t: 0 };
-  portalRender.setColor([0xd9a2ff, 0x50ffb8, 0xff5a3a, 0x9fd8ff, 0xffa050, 0xff7a20][nextLoc() % 6]);
+  portalRender.setColor([0xd9a2ff, 0x50ffb8, 0xff5a3a, 0x9fd8ff, 0xffa050, 0xff7a20, 0xffd77a][nextLoc() % 7]);
   fx.ring(x, portal.y + 0.2, z, 1, 0xb46cff, 0.9, 18); fx.blast(x, portal.y + 2, z, 4, 0xb46cff);
   hud.banner('THE WAY OPENS', `A PORTAL TO ${locName(nextLoc()).toUpperCase()} · ENTER WHEN READY`, 4);
 }
@@ -811,6 +897,7 @@ function switchLocation(i, seed) {
   loadLocation(i, seed);
   run.loc = i; run.locsVisited = (run.locsVisited ?? 0) + 1; portal = null;
   mobs.reset(); orbs.reset(); reliq.reset(); shrines = makeShrines(); shrineRender.reset(); resetHazards(hazards); later = [];
+  setOmen(run, null); omens.marks = []; omens.next = Math.max(omens.next, 45); combatFx.weaponFxReset(); newVow(run, rng);
   relicSt.zones.length = 0; relicSt.stars.length = 0; bossRender.reset(); lighting.setDark(0); darkNow = 0;
   const bi = bell.bossIndex; bell = makeBell(); bell.bossIndex = bi;
   const sp = arena.spawnPoint; player.x = sp.x + (coop.isClient ? 2.5 : 0); player.z = sp.z; player.y = sp.y ?? 0; player.vy = 0; player.dash.iframes = 2;
@@ -946,6 +1033,7 @@ function simulate(dt, wdt, inp) {
   for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') fx.aimLine(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, Math.min(1, m.t / 0.95));
   tickHazards(hazards, wdt, hazardCtx);
   tickGhosts(wdt); tickCombo(dt);
+  tickOmenWorld(wdt);
   reliq.update(dt);
   if (!coop.isClient) { const s = tickShrines(shrines, wdt, shrineCtx); if (s && coop.isHost) coop.send('sh+', s); tickShrinePacks(); }
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
@@ -966,6 +1054,11 @@ function simulate(dt, wdt, inp) {
   coop.tick(dt);
   if (coop.isHost && coop.localDead) checkWipe();
   if (fsm.state === S.GAMEOVER) return;
+  if (run.hp <= 0 && !coop.localDead && (run.stats.revives ?? 0) > (run.revived ?? 0)) {   // Second Toll
+    run.revived = (run.revived ?? 0) + 1; run.hp = maxHp(run) * 0.5; player.dash.iframes = 3; hud.banner('THE SECOND TOLL', 'DEATH IS REFUSED', 3);
+    fx.ring(player.x, player.y + 0.1, player.z, 1, 0xffd77a, 0.9, 14); player.fovKick = 10;
+    for (const m of mobs.near(player.x, player.z, 12)) if (m.active && m.state !== 'dead') { const dx = m.x - player.x, dz = m.z - player.z, L = Math.hypot(dx, dz) || 1; shove(combatCtx, m, dx / L * 6, dz / L * 6, 1.2); }
+  }
   if (run.hp <= 0 && !coop.localDead) { run.hp = 0; if (coop.active) localDie(); else { fsm.go(S.GAMEOVER); return; } }
   if (run.pendingLevels > 0) { fsm.go(S.LEVELUP); offerCard(); }
   else if (rewards.length && simTime >= rewardAt) nextReward();
@@ -995,6 +1088,8 @@ const coop = makeCoop({
   maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; },
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
+  shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
+  netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
   netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { fx.line(...a, 0xff4ad8, 0.18); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
@@ -1110,8 +1205,9 @@ const loop = makeLoop({
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.boss = bell.boss, skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell, skinned.hasBoss); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.boss = bell.boss, skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); bossRender.update(dt * loop.worldScale, bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
+    omenUi.update(run, coop.active);
     hud.update(dt, {
       run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '',
@@ -1140,4 +1236,4 @@ const loop = makeLoop({
 loop.start();
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { get omens() { return omens; }, get combat() { return combat; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
