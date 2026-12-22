@@ -23,6 +23,7 @@ await page.goto('file://' + resolve(`${OUT}/index.html`) + (args.includes('--nog
 await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 
 // [name, x, y, z, yaw, pitch, actors?] — yaw 0 looks toward -z
+const G = 2.25;
 const VIEWS = {
   cathedral: [
     ['spawn', 0, 1.65, 34, 0, 0.12, true], ['nave', -2, 1.65, 58, 0.05, 0.18], ['choir', 6, 1.65, -36, 0.05, 0.14], ['onchoir', 8, 4.15, -58, Math.PI + 0.2, 0.05, true], ['mound', 30, 1.65, 12, -1.45, 0.06], ['gallery', 64, 6.15, -4, 1.2, -0.12],
@@ -45,6 +46,12 @@ const VIEWS = {
     ['floor', 6, 1.65, 12, 0.5, -0.55], ['corner', -40, 1.65, 40, Math.PI * 1.75 - Math.PI, 0.05], ['back', 0, 1.65, -60, Math.PI, 0.08, true], ['high', 66, 4.65, 66, Math.PI * 0.25, -0.12],
   ],
 };
+// the great church: nave from the west door, choir, crossing, transept, the four halls, the galleries, the vault
+VIEWS.monastery = [
+  ['wide', 0, 1.65, 44, 0, 0.16, true], ['west', 2, 1.65, 74, 0, 0.2], ['choir', -3, 1.65, -40, 0, 0.2], ['altar', 6, 4.65, -57.6, 0.55, 0.12], ['crossing', 8, 1.65, 10, 0.7, 0.35], ['vault', 0, 1.65, 22, 0, 1.0],
+  ['back', 0, 3.65, -54, Math.PI, 0.12, true], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['tribune', 74, G + 1.65, 4, Math.PI / 2, 0.08], ['aisle', 19, 2.1, 76, 0.05, 0.08],
+  ['breach', -34, 1.65, 34, Math.PI * 0.75, 0.2], ['breachin', -70, 1.65, 74, -0.8, 0.2], ['lady', 34, 1.65, -34, -0.75, 0.04], ['script', -34, 2.1, -32, 0.75, 0.04], ['font', 33, 1.65, 33, -2.36, 0.03], ['gallery', 75, G + 1.65, 76, 0.35, -0.08],
+];
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);

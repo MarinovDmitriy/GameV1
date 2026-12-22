@@ -88,7 +88,7 @@ await page.evaluate(() => [...document.querySelectorAll('#menu-pause .item')].fi
 await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
 await page.screenshot({ path: 'tests/out/10-controls.png' });
 check(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on')), 'controls screen did not open');
-await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.getElementById('menu-controls').classList.contains('on'), null, { timeout: 4000 }).catch(() => {});   // one 720p software frame can take longer than 300 ms
 check(!(await page.evaluate(() => document.getElementById('menu-controls').classList.contains('on'))), 'controls screen did not close');
 await page.evaluate(() => window.__SAYO.fsm.go('playing'));
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; });

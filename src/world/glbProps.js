@@ -9,6 +9,20 @@ import oakBare from '../assets/env/oak_bare.glb';
 import oakBent from '../assets/env/oak_bent.glb';
 import angel from '../assets/env/angel.glb';
 import ruins from '../assets/env/ruins.glb';
+import chPier from '../assets/env/ch_pier.glb';
+import chBay from '../assets/env/ch_bay.glb';
+import chNaveVault from '../assets/env/ch_navevault.glb';
+import chNaveArch from '../assets/env/ch_navearch.glb';
+import chAisleVault from '../assets/env/ch_aislevault.glb';
+import chAisleArch from '../assets/env/ch_aislearch.glb';
+import chAisleWall from '../assets/env/ch_aislewall.glb';
+import chAislePier from '../assets/env/ch_aislepier.glb';
+import chApse from '../assets/env/ch_apse.glb';
+import chAltar from '../assets/env/ch_altar.glb';
+import chCross from '../assets/env/ch_cross.glb';
+import chPew from '../assets/env/ch_pew.glb';
+import chChandelier from '../assets/env/ch_chandelier.glb';
+import chGlassB from '../assets/env/ch_glassb.glb';
 
 const SRC = {
   oakBare, oakBent, angel,
@@ -93,3 +107,15 @@ import warrior from '../assets/env/warrior.glb';
 import skull from '../assets/env/skull.glb';
 import femur from '../assets/env/femur.glb';
 Object.assign(SRC, { cryptTomb, cryptApse, cryptTablets, warrior, skull, femur });
+// --- the church modules (Monastery Nave): bay pieces cut from the supplied church by tools/pipeline/py/church_cut.py
+const CHURCH = { chPier, chBay, chNaveVault, chNaveArch, chAisleVault, chAisleArch, chAisleWall, chAislePier, chApse, chAltar, chCross, chPew, chChandelier, chGlassB };
+export const CHURCH_KEYS = Object.keys(CHURCH);
+Object.assign(SRC, CHURCH);
+// Raw parts of a prop ([{ g, m }], shared — clone before use); null until it is loaded.
+export const glbParts = (k) => cache[k] ?? null;
+// Run cb once every key is loaded (polls; `alive()` false cancels, e.g. the location was disposed first).
+export function whenGlb(keys, cb, alive = () => true) {
+  if (keys.every(glbReady)) { cb(); return; }
+  const poll = () => { if (!alive()) return; if (keys.every(glbReady)) cb(); else setTimeout(poll, 60); };
+  setTimeout(poll, 60);
+}
