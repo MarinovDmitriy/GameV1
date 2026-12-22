@@ -1,5 +1,6 @@
 // Arms/viewmodel stand (bundled by tools/preview-arms.mjs): the real viewmodel layer, rendered alone.
 import * as THREE from 'three';
+import { WEAPONS } from '../src/data/weapons.js';
 import { makeViewmodelLayer } from '../src/combat/viewmodelLayer.js';
 import { GRIPS, ARM_SCALE } from '../src/combat/vmArms.js';
 import { solveHand, measureHand } from './arms-solve.js';
@@ -35,13 +36,14 @@ window.__grip = (id, side, g) => {
   if (c?.armSockets) { for (const k of ['R', 'L']) c.armSockets[k]?.removeFromParent(); c.armSockets = null; }
   V.arms.attach(c, id);
 };
-window.__swing = (id, t, combo = 0, fin = false, mode = 'strike') => {
-  L.equip(id); for (let i = 0; i < 80; i++) L.update(1 / 60, P, 0, 0, W / H);
-  L.melee.strike({ mode, combo, fin, hit: true, hand: 0, weapon: { rate: 2.5 } });
-  for (let i = 0; i < Math.round(t * 60); i++) L.update(1 / 60, P, 0, 0, W / H);
-  { const c = window.__VM.cur, b = c.blades[0], t = b.tip.getWorldPosition(new THREE.Vector3()), q = b.base.getWorldPosition(new THREE.Vector3()); window.__tip = [t, q].map((v) => [v.x, v.y, v.z].map((x) => +x.toFixed(2))); }
-  if (window.__SIDE) { cam.position.set(1.2, 0.2, 0.3); cam.lookAt(0.1, -0.1, -0.5); renderer.render(L.scene, cam); return; }
-  L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); renderer.render(L.scene, L.camera);
+/** One frame t seconds into a melee action: mode strike | heavy | dash | plunge | plungeLand | equip | rest. */
+window.__swing = (id, t, combo = 0, fin = false, mode = 'strike', aspect = W / H) => {
+  if (mode === 'equip') L.equip('sayo');
+  L.equip(id); if (mode !== 'equip') for (let i = 0; i < 150; i++) L.update(1 / 60, P, 0, 0, aspect);
+  if (mode !== 'rest' && mode !== 'equip') L.melee.strike({ mode, combo, fin, hit: true, hand: 0, weapon: { rate: WEAPONS[id].rate } });
+  for (let i = 0; i < Math.round(t * 60); i++) L.update(1 / 60, P, 0, 0, aspect);
+  if (window.__SIDE) { cam.position.set(1.2, 0.2, 0.3); cam.lookAt(0.1, -0.1, -0.5); cam.aspect = aspect; cam.updateProjectionMatrix(); renderer.setScissorTest(false); renderer.clear(); renderer.render(L.scene, cam); return; }
+  L.camera.aspect = aspect; L.camera.updateProjectionMatrix(); renderer.setScissorTest(false); renderer.clear(); renderer.render(L.scene, L.camera);
 };
 window.__ready = true;
 // ---- hand solver (tools/arms-fingers.mjs, tools/arms-check.mjs)
@@ -100,6 +102,13 @@ window.__ortho = (id, z0 = -0.45, z1 = 0.25, front = false) => {
   const oc = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 10);
   if (front) { oc.position.set(0, yc, 3); oc.lookAt(0, yc, 0); } else { oc.position.set(-3, yc, (z0 + z1) / 2); oc.lookAt(0, yc, (z0 + z1) / 2); }
   renderer.render(sc, oc);
+};
+/** Gun t seconds after a shot (n shots at the weapon's rate before it). */
+window.__fire = (id, t, n = 1, aspect = W / H) => {
+  L.equip(id); settle(); for (let i = 0; i < 150; i++) L.update(1 / 60, P, 0, 0, aspect);
+  const w = WEAPONS[id], gap = Math.max(1, Math.round(60 / w.rate));
+  for (let k = 0; k < n; k++) { L.shot(w); for (let i = 0; i < (k < n - 1 ? gap : Math.round(t * 60)); i++) L.update(1 / 60, P, 0, 0, aspect); }
+  L.camera.aspect = aspect; L.camera.updateProjectionMatrix(); renderer.setScissorTest(false); renderer.clear(); renderer.render(L.scene, L.camera);
 };
 /** Try a framing live: p = grip position, r = rotation, fov (vm camera); renders first person at the given aspect. */
 window.__frame = (id, o = {}, aspect = W / H) => {

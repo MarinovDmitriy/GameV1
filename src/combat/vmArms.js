@@ -18,6 +18,9 @@ export const ARM_SCALE = { gun: 1.12, melee: 1.0 };   // the guns are drawn ~1.5
 // shoulders beside and below the eye; the elbow poles point down and slightly out, so forearms rise from the bottom corners
 const SHOULDER = { R: new THREE.Vector3(0.3, -0.42, 0.1), L: new THREE.Vector3(-0.26, -0.44, 0.06) };
 const POLE = { R: new THREE.Vector3(0.45, -1.0, 0.1).normalize(), L: new THREE.Vector3(-0.45, -1.0, 0.1).normalize() };
+// blades: shoulders at their natural height, elbows out to the side: the whole arm throws the cut
+export const MELEE_ARM = { sh: { R: new THREE.Vector3(0.25, -0.3, 0.12), L: new THREE.Vector3(-0.25, -0.3, 0.12) },
+  pole: { R: new THREE.Vector3(0.75, -1, 0).normalize(), L: new THREE.Vector3(-0.75, -1, 0).normalize() } };
 export const FINGERS = ['thumb', 'point', 'middle', 'ring', 'pink'];
 
 // Per-weapon grip sockets, in the weapon model's own space (forward = -Z, y up, origin near the shooting hand):
@@ -42,8 +45,8 @@ export const GRIPS = {
   daggers:   { melee: true, dual: true, R: { p: [0.0458, 0.0138, 0.1242], f: [-0.088, 0.011, -0.996], b: [0.996, 0.005, -0.088], c: 'fist', k: { thumb: [-0.35, -0.275, -0.005], point: [0.045, 0, 0], middle: [0.105, -0.155, -0.02], ring: [0.15, -0.2, -0.005], pink: [0.12, -0.08, -0.065], thumbAbd: 0.35 } } },
   twinkatana:{ melee: true, dual: true, R: { p: [0.039, -0.013, 0.1294], f: [0.003, 0.06, -0.998], b: [0.997, 0.075, 0.008], c: 'fist', k: { thumb: [0.23, 0.4, 0.055], point: [-0.18, 0.075, 0.09], middle: [-0.12, 0, 0], ring: [-0.285, 0.075, 0], pink: [-0.225, -0.015, -0.045], thumbAbd: 0.06 } } },
   organ:     { R: { p: [0.0416, -0.0432, 0.1758], f: [0.043, 0.053, -0.998], b: [0.975, 0.217, 0.053], c: 'pistol', k: { thumb: [0.335, 0.28, 0.055], point: [0.135, 0, 0], middle: [-0.105, -0.4, -0.37], ring: [-0.255, -0.325, -0.145], pink: [-0.15, -0.4, -0.175], thumbAbd: -0.29 } }, L: { p: [-0.0722, -0.0272, -0.039], f: [0.668, 0.078, -0.74], b: [-0.189, -0.944, -0.27], c: 'fore', k: { thumb: [0.06, -0.045, 0], point: [-0.45, -0.4, -0.1], middle: [-0.6, -0.57, 0.015], ring: [-0.3, -0.4, -0.13], pink: [-0.135, -0.295, -0.145], thumbAbd: 0.29 } } },
-  maul:      { melee: true, R: { p: [0.0438, 0.0662, 0.1281], f: [-0.03, 0, -1], b: [0.997, 0.069, -0.03], c: 'fist', k: { thumb: [0.32, 0.37, -0.005], point: [-0.105, 0.03, 0], middle: [-0.195, 0, 0], ring: [-0.33, 0, 0.06], pink: [-0.27, -0.08, -0.08], thumbAbd: 0.09 } }, L: { p: [-0.0345, -0.1615, 0.1142], f: [-0.013, 0.005, -1], b: [-0.998, 0.059, 0.013], c: 'fist', k: { thumb: [-0.32, 0, 0], point: [0.18, 0.08, 0.005], middle: [0.12, 0, 0], ring: [0.075, 0, 0], pink: [0.03, 0, 0], thumbAbd: -0.045 } } },
-  nocturne:  { melee: true, R: { p: [0.0343, 0.0778, 0.0879], f: [-0.017, 0.105, -0.994], b: [0.999, 0.05, -0.011], c: 'fist', k: { thumb: [-0.26, 0, 0], point: [-0.06, 0, 0], middle: [-0.12, -0.015, 0], ring: [-0.12, 0, 0], pink: [-0.03, -0.08, -0.035], thumbAbd: -0.35 } }, L: { p: [-0.028, -0.0176, 0.09], f: [-0.034, 0.085, -0.996], b: [-0.993, 0.113, 0.043], c: 'fist', k: { thumb: [0.185, 0.385, 0.01], point: [-0.03, 0.03, 0.06], middle: [-0.045, 0, 0], ring: [-0.12, 0, 0], pink: [0, -0.08, -0.005], thumbAbd: -0.26 } } },
+  maul:      { melee: true, R: { p: [0.0438, 0.0662, 0.1281], f: [-0.03, 0, -1], b: [0.997, 0.069, -0.03], c: 'fist', k: { thumb: [0.32, 0.37, -0.005], point: [-0.105, 0.03, 0], middle: [-0.195, 0, 0], ring: [-0.33, 0, 0.06], pink: [-0.27, -0.08, -0.08], thumbAbd: 0.09 } }, L: { sh: [-0.32, -0.62, -0.02], p: [-0.0345, -0.1615, 0.1142], f: [-0.013, 0.005, -1], b: [-0.998, 0.059, 0.013], c: 'fist', k: { thumb: [-0.32, 0, 0], point: [0.18, 0.08, 0.005], middle: [0.12, 0, 0], ring: [0.075, 0, 0], pink: [0.03, 0, 0], thumbAbd: -0.045 } } },
+  nocturne:  { melee: true, R: { p: [0.0343, 0.0778, 0.0879], f: [-0.017, 0.105, -0.994], b: [0.999, 0.05, -0.011], c: 'fist', k: { thumb: [-0.26, 0, 0], point: [-0.06, 0, 0], middle: [-0.12, -0.015, 0], ring: [-0.12, 0, 0], pink: [-0.03, -0.08, -0.035], thumbAbd: -0.35 } }, L: { sh: [-0.32, -0.62, -0.02], p: [-0.028, -0.0176, 0.09], f: [-0.034, 0.085, -0.996], b: [-0.993, 0.113, 0.043], c: 'fist', k: { thumb: [0.185, 0.385, 0.01], point: [-0.03, 0.03, 0.06], middle: [-0.045, 0, 0], ring: [-0.12, 0, 0], pink: [0, -0.08, -0.005], thumbAbd: -0.26 } } },
 };
 
 let TPL = null;
@@ -52,6 +55,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quatern
 const HINGE = new THREE.Vector3(0, 0, 1), THUMB = [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0.4, -0.88, -0.2).normalize(), new THREE.Vector3(0.45, -0.85, -0.25).normalize()];
 const OPPOSE = new THREE.Vector3(0.5, 0, 0.77).normalize();
 
+const WRIST_MAX = 0.8;   // rad
 const _dq = new THREE.Quaternion();
 /** Local joint quaternions of one hand: base pose c + curls k → { finger: [q1, q2, q3] }, mirrored for the left. */
 export function fingerQuats(c, k, side, out = {}, only = null) {
@@ -121,14 +125,16 @@ export function makeArms(scene, env) {
   const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Vector3();
   const dir = new THREE.Vector3(), pv = new THREE.Vector3(), tq = new THREE.Quaternion(), qW = new THREE.Quaternion();
   const sockM = new THREE.Matrix4(), sockQ = new THREE.Quaternion(), ss = new THREE.Vector3(), ax = new THREE.Vector3();
+  const fa = new THREE.Vector3(), nat = new THREE.Vector3(), hx = new THREE.Vector3();
   const sh = new THREE.Vector3(), rootInv = new THREE.Matrix4();
   const aim = (b, from, to, goal) => { tq.setFromUnitVectors(_v.subVectors(to, from).normalize(), _w.subVectors(goal, from).normalize()); b.getWorldQuaternion(_q); setWorldQ(b, _q.premultiply(tq)); };
   const twistOf = (q, axis) => { const d = q.x * axis.x + q.y * axis.y + q.z * axis.z; let a = 2 * Math.atan2(d, q.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return a; };
 
   function solve(s, sock) {
     const A = bones[`${s}_arm`], B = bones[`${s}_elbow`], C = bones[`${s}_wrist`];
+    const melee = sock.userData.melee, SH = sock.userData.sh ?? (melee ? MELEE_ARM.sh : SHOULDER)[s], PL = (melee ? MELEE_ARM.pole : POLE)[s];
     rootInv.copy(A.parent.matrixWorld).invert();
-    A.position.copy(sh.copy(sock.userData.sh ?? SHOULDER[s])).applyMatrix4(rootInv);
+    A.position.copy(sh.copy(SH)).applyMatrix4(rootInv);
     A.quaternion.copy(rest.get(A).q); B.quaternion.copy(rest.get(B).q); C.quaternion.copy(rest.get(C).q);
     A.updateMatrixWorld(true);
     A.getWorldPosition(pA); B.getWorldPosition(pB); C.getWorldPosition(pC);
@@ -142,8 +148,19 @@ export function makeArms(scene, env) {
     if (d > reach) { pA.addScaledVector(dir, d - reach); A.position.copy(_v.copy(pA).applyMatrix4(rootInv)); A.updateMatrixWorld(true); d = reach; }
     d = Math.max(d, Math.abs(l1 - l2) + 0.02);
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-    pv.copy(POLE[s]).addScaledVector(dir, -POLE[s].dot(dir)).normalize();
+    pv.copy(PL).addScaledVector(dir, -PL.dot(dir)).normalize();
     E.copy(pA).addScaledVector(dir, a).addScaledVector(pv, h);
+    // The wrist only bends so far: past WRIST_MAX the forearm swings round behind the hand and takes the elbow (and the
+    // shoulder, always off screen) with it, so the arm drives the blade instead of a broken wrist.
+    fa.subVectors(E, T).normalize(); nat.set(s === 'R' ? 1 : -1, 0, 0).applyQuaternion(qW);
+    const bend = fa.angleTo(nat), lim = Math.max(sock.userData.off ? 1.35 : WRIST_MAX, bend - 0.5);   // the off hand of a two-hander turns on the haft
+    if (bend > lim) {
+      hx.crossVectors(fa, nat); if (hx.lengthSq() < 1e-8) hx.set(1, 0, 0);
+      fa.applyAxisAngle(hx.normalize(), bend - lim);
+      E.copy(T).addScaledVector(fa, l2);
+      pA.copy(SH).sub(E).normalize().multiplyScalar(l1).add(E);
+      A.position.copy(_v.copy(pA).applyMatrix4(rootInv)); A.updateMatrixWorld(true);
+    }
     B.getWorldPosition(pB); aim(A, pA, pB, E);
     B.getWorldPosition(pB); C.getWorldPosition(pC); aim(B, pB, pC, T);
     // the forearm rolls with the hand (radius over ulna); the upper arm takes the same roll,
@@ -164,11 +181,11 @@ export function makeArms(scene, env) {
     C.updateMatrixWorld(true);
   }
 
-  function makeSocket(parent, g, side) {
+  function makeSocket(parent, g, side, melee = false) {
     const o = new THREE.Object3D();
     o.position.fromArray(g.p);
     o.quaternion.setFromRotationMatrix(basis(new THREE.Vector3().fromArray(g.f), new THREE.Vector3().fromArray(g.b), sockM));
-    o.userData = { c: g.c, k: g.k, fq: fingerQuats(g.c, g.k, side), sh: g.sh ? new THREE.Vector3().fromArray(g.sh) : null };
+    o.userData = { melee, c: g.c, k: g.k, fq: fingerQuats(g.c, g.k, side), sh: g.sh ? new THREE.Vector3().fromArray(g.sh) : null };
     parent.add(o);
     return o;
   }
@@ -188,9 +205,9 @@ export function makeArms(scene, env) {
           // sockets live on the animated hand object (not the possibly mirrored model), positions scaled like the model
           const sc = (g, k) => ({ ...g, p: g.p.map((v) => v * k) });
           const b0 = cur.blades[0], k0 = Math.abs(b0.model.scale.y);
-          cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0), 'R');
-          if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)), 'L');
-          else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L');
+          cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0), 'R', true);
+          if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)), 'L', true);
+          else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L', true), cur.armSockets.L.userData.off = true;
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
           const roots = cur.hands.map((h) => h.children[0]);
