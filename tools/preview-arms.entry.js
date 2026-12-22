@@ -101,3 +101,11 @@ window.__ortho = (id, z0 = -0.45, z1 = 0.25, front = false) => {
   if (front) { oc.position.set(0, yc, 3); oc.lookAt(0, yc, 0); } else { oc.position.set(-3, yc, (z0 + z1) / 2); oc.lookAt(0, yc, (z0 + z1) / 2); }
   renderer.render(sc, oc);
 };
+/** Try a framing live: p = grip position, r = rotation, fov (vm camera); renders first person at the given aspect. */
+window.__frame = (id, o = {}, aspect = W / H) => {
+  L.equip(id); settle(); window.__VM.st.insT = -1; const c = window.__VM.cur;
+  if (o.p) c.basePos.set(...o.p); if (o.r) c.pivot.rotation.set(...o.r); if (o.fov) { L.camera.fov = o.fov; }
+  for (let i = 0; i < 30; i++) L.update(1 / 60, P, 0, 0, aspect);
+  if (o.fov) L.camera.fov = o.fov; L.camera.aspect = aspect; L.camera.updateProjectionMatrix();
+  renderer.setScissorTest(false); renderer.clear(); renderer.render(L.scene, L.camera);
+};

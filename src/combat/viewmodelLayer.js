@@ -7,7 +7,7 @@
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell or blade trail). No per-frame allocations.
 import * as THREE from 'three';
-import { buildViewmodel, buildGlbViewmodel, mat, envTex } from './viewmodels.js';
+import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
@@ -103,7 +103,7 @@ const backOut = (x) => { const s = 1.6; x -= 1; return x * x * ((s + 1) * x + s)
 
 export function makeViewmodelLayer() {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
+  const camera = new THREE.PerspectiveCamera(VM_FOV.gun, 1, 0.01, 10);
   const hasDom = typeof document !== 'undefined';
   // torch-lit rig: cool fill from above, warm key from the lower right (the torch in your hand side),
   // a cold rim from behind-left so silhouettes separate from the dark arena
@@ -197,7 +197,7 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; camera.fov = VM_FOV[cur.kind] ?? VM_FOV.gun; camera.updateProjectionMatrix(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   function startInspect(id) {
