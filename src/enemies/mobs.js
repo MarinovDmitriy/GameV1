@@ -27,6 +27,7 @@ export const AI = {
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
 };
+const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
 export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35 };
 const FLASK = 0x9dff3a;
 
@@ -279,6 +280,14 @@ export function makeMobs() {
           const qx = m.x - P.x, qz = m.z - P.z, qd = Math.hypot(qx, qz), rr = (P.radius ?? 0.4) + m.radius * 0.85;
           if (qd < rr && Math.abs(P.y - m.y) < m.height * 0.9) {
             const k = qd > 1e-4 ? rr / qd : 0; if (k) { m.x = P.x + qx * k; m.z = P.z + qz * k; } else { m.x = P.x + rr; }
+          }
+          // a dash that ends inside a pack: small bodies slide aside (never faster than BREATH.v) until there is room to see
+          if ((P.breathT ?? 0) > 0 && !m.boss && m.radius < 0.7 && m.state !== 'dead') {
+            const bx = m.x - P.x, bz = m.z - P.z, bd = Math.hypot(bx, bz), room = BREATH.r + m.radius;
+            if (bd < room && bd > 1e-4 && Math.abs(P.y - m.y) < m.height * 0.9) {
+              const s = Math.min(room - bd, BREATH.v * dt) / bd, vr = (m.vx * bx + m.vz * bz) / bd;
+              m.x += bx * s; m.z += bz * s; if (vr < 0) { m.vx -= bx / bd * vr; m.vz -= bz / bd * vr; }   // and stop pressing in
+            }
           }
         }
         // terrain

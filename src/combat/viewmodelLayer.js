@@ -5,7 +5,7 @@
 // holster/draw with overshoot, idle breathing,
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
-// (flash sprites, smoke, casings, heat shell or blade trail). No per-frame allocations.
+// (flash sprites, smoke, casings, heat shell). No per-frame allocations.
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
@@ -37,10 +37,10 @@ const FEEL = {
   cinder:   { kick: 0.15,  rise: 0.36,  up: 0.024, roll: 0.07, jit: 0.02,  k: 90,  c: 11, flash: 0xff6a14, burst: 0xffa030, size: 0.46, stretch: 1.25, light: 2.8, heat: 0, mass: 1.6 },
   hexnail:  { kick: 0.075, rise: 0.21,  up: 0.014, roll: 0.06, jit: 0.012, k: 150, c: 14, flash: 0xff2040, burst: 0xff6a80, size: 0.2,  stretch: 1.6, light: 0.9, heat: 0, mass: 0.9 },
   carillon: { kick: 0.09,  rise: 0.26,  up: 0.016, roll: 0.05, jit: 0.01,  k: 130, c: 13, flash: 0xffd070, burst: 0xfff0c0, size: 0.24, stretch: 1.9, light: 1.1, heat: 0, mass: 1.0 },
-  maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xff9a50, mass: 1.8, swing: 'slam', swingT: 0.62 },
-  reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xb070ff, mass: 1.4, big: 1.25, swingT: 0.4 },
-  katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0xffd0d4, mass: 0.9 },
-  waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, trail: 0x6cd8ff, mass: 1.3 },
+  maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.8 },
+  reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.4 },
+  katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 0.9 },
+  waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.3 },
 };
 const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
