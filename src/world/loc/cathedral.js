@@ -29,7 +29,7 @@ export function ruinColliders(kit, name, x, y, z, yaw, s) {
 }
 
 // one bay of the nave arcade: a wall pierced by a tall pointed opening (len along z), its top edge broken when `jag`
-function arcadeBay(rng, len, h, jag) {
+export function arcadeBay(rng, len, h, jag) {
   const s = new THREE.Shape(), L = len / 2, w = len * 0.31, sp = h * 0.42, ap = h * 0.82;
   s.moveTo(-L, 0); s.lineTo(-w, 0); s.lineTo(-w, sp); s.quadraticCurveTo(-w, sp + (ap - sp) * 0.62, 0, ap); s.quadraticCurveTo(w, sp + (ap - sp) * 0.62, w, sp); s.lineTo(w, 0); s.lineTo(L, 0); s.lineTo(L, h);
   if (jag) for (let k = 1; k < 16; k++) { const u = k / 16; s.lineTo(L - u * len, h - jag * (0.5 - 0.5 * Math.cos(u * Math.PI * 2)) * 0.12 + rng.range(-0.5, 0.35)); }
@@ -37,7 +37,7 @@ function arcadeBay(rng, len, h, jag) {
   const g = new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: false, curveSegments: 9 }); g.translate(0, 0, -0.75); return g;
 }
 // pointed rib between two points on the springing line; from/to (0..1) leave it broken
-function archRib(kit, mat, a, b, rise, th, from = 0, to = 1) {
+export function archRib(kit, mat, a, b, rise, th, from = 0, to = 1) {
   const N = 26, at = (t) => { const k = t < 0.5 ? t * 2 : (1 - t) * 2, e = 1 - Math.pow(1 - k, 1.75); return new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + rise * e * (1 + 0.12 * (k - 1)), a[2] + (b[2] - a[2]) * t); };
   const X = new THREE.Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize(), side = new THREE.Vector3().crossVectors(X, new THREE.Vector3(0, 1, 0)), box = new THREE.BoxGeometry(1, 1, 1);
   for (let i = 0; i < N; i++) {
@@ -217,7 +217,7 @@ export function buildCathedral(kit, H) {
   // ---- what fell: the great bell in its cracked paving, charred roof timbers, pews, saints
   kit.place(P.bell(2.4), mats, M(-7, 1.9, 14, 3.5, 1, 1, 1, 1.12, 0.22)); kit.cyl(-7, 14, 3.4, 4.4); kit.occupy(-7, 14, 7); scatter(-7, 14, 5.5, 34, flat, 0.2, 0.7);
   const bm = P.beam(14, 0.6);
-  for (const [x, z, yaw, tilt] of [[6, 22, 0.4, 0.13], [-14, 2, 1.9, 0.1], [13, -4, 2.6, 0.16], [36, 10, 2.2, 0.3], [-34, -14, 0.6, 0.26], [-2, -44, 0.2, 0.08], [42, -42, 1.1, 0.24]]) {
+  for (const [x, z, yaw, tilt] of [[12, 21, 0.9, 0.13], [-14, 2, 1.9, 0.1], [13, -4, 2.6, 0.16], [36, 10, 2.2, 0.3], [-34, -14, 0.6, 0.26], [-2, -44, 0.2, 0.08], [42, -42, 1.1, 0.24]]) {
     const y = ground(x, z) + 0.45 + Math.sin(tilt) * 5.5; kit.place(bm, mats, M(x, y, z, yaw, 1, 1, 1, 0, tilt));
     for (let s = -3; s <= 3; s++) { const px = x + Math.cos(yaw) * s * 2, pz = z - Math.sin(yaw) * s * 2, yy = y + Math.sin(tilt) * s * 2; kit.cyl(px, pz, 0.55, yy + 0.4, Math.max(0, yy - 0.45)); }
     fire.push([x + Math.cos(yaw) * 3, y + 0.3, z - Math.sin(yaw) * 3, 1.5, 2.2], [x - Math.cos(yaw) * 1.5, y - 0.1, z + Math.sin(yaw) * 1.5, 1.1, 1.5]); kit.occupy(x, z, 5);
@@ -247,8 +247,8 @@ export function buildCathedral(kit, H) {
   return {
     spawnPoint: { x: 0, y: 0, z: 34 }, waxMat: mats.wax,
     lightingPalette: {
-      background: 0x1a0806, fog: { color: 0x2c1410, density: 0.0085 }, hemi: { sky: 0xc8a49c, ground: 0x5a382a, intensity: 2.1 },
-      key: { color: 0xffa088, intensity: 2.8, pos: [42, 62, -72] }, fill: { color: 0x8c8494, intensity: 1.1, pos: [-30, 24, 50] },
+      background: 0x1a0806, fog: { color: 0x281618, density: 0.0085 }, hemi: { sky: 0xbcaeb2, ground: 0x54403a, intensity: 2.1 },
+      key: { color: 0xffb6a0, intensity: 2.8, pos: [42, 62, -72] }, fill: { color: 0x8c8494, intensity: 1.1, pos: [-30, 24, 50] },
       torch: { color: 0xff7a2a, flame: 0xffa040, halo: 0xff7020, intensity: 60, range: 26 }, candle: 0xffa048,
       particles: { kind: 'embers', color: 0xff8a3a, count: 1100, size: 0.085 }, exposure: 1,
     },
