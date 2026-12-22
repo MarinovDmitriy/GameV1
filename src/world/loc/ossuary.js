@@ -56,7 +56,7 @@ export function buildOssuary(kit, H) {
     gold: std({ color: 0x5aa088, metalness: 1, roughness: 0.35, envMap: e, envMapIntensity: 1.5, emissive: 0x0a2a20 }),   // verdigris bronze
     stone: Object.assign(pbrMaterial('slab', { color: 0x8a9690, worldUV: true }), { flatShading: true }),
     bone: std({ color: 0xc9bd98, roughness: 0.8, emissive: 0x0c120c }),
-    wax: std({ color: 0xc8d8c0, roughness: 0.9, emissive: 0x0a2a1a }),
+    wax: std({ color: 0xe0d4b4, roughness: 0.9, emissive: 0x2a1a0a }),
     frieze: art.frieze, relief: art.relief,
   };
   art.relief.emissive = new THREE.Color(0x0a1c16); art.frieze.emissive = new THREE.Color(0x081812);
@@ -370,9 +370,9 @@ export function buildOssuary(kit, H) {
   return {
     spawnPoint: { x: 14, y: 0, z: 34 }, waxMat: mats.wax, waterMask: pool.mask,
     lightingPalette: {
-      background: 0x030807, fog: { color: 0x0c2420, density: 0.013 }, hemi: { sky: 0x5a9a96, ground: 0x18302a, intensity: 2.6 },
-      key: { color: 0x70c8c0, intensity: 0.6, pos: [20, 40, -10] }, fill: { color: 0x2a4a30, intensity: 0.4, pos: [-30, 10, 20] },
-      torch: { color: 0x50ffb8, flame: 0x80ffd0, halo: 0x40f0b0, intensity: 44, range: 20 }, candle: 0x60ffc0,
+      background: 0x030807, fog: { color: 0x0c2420, density: 0.013 }, hemi: { sky: 0x7c8a94, ground: 0x24302c, intensity: 2.5 },
+      key: { color: 0xc8d8e8, intensity: 0.9, pos: [20, 40, -10] }, fill: { color: 0x6a4a30, intensity: 0.5, pos: [-30, 10, 20] },
+      torch: { color: 0x5cf0b4, flame: 0x80ffd0, halo: 0x40f0b0, intensity: 44, range: 20 }, candle: 0xffb060,
       particles: { kind: 'wisps', color: 0x70ffc8, count: 260, size: 0.09 }, exposure: 1.05,
     },
   };
