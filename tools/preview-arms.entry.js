@@ -43,3 +43,57 @@ window.__swing = (id, t, combo = 0, fin = false, mode = 'strike') => {
   L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); renderer.render(L.scene, L.camera);
 };
 window.__ready = true;
+// ---- contact metrics (tools/arms-contact.mjs, tools/arms-opt.mjs)
+window.__contactRaw = (side) => {
+  const c = window.__VM.cur, meshes = [];
+  c.group.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.visible) meshes.push(o); });
+  if (window.__trisFor !== c) {
+    const tris = []; for (const o of meshes) { const g = o.geometry, pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
+      const v = (k) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k).applyMatrix4(o.matrixWorld);
+      for (let k = 0; k < n; k += 3) tris.push([v(k), v(k + 1), v(k + 2)]); }
+    window.__tris = tris; window.__trisFor = c;
+  }
+  const tri = new THREE.Triangle(), q = new THREE.Vector3(), tris = window.__tris;
+  const bones = {}; L.scene.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  const Wp = (n) => bones[n]?.getWorldPosition(new THREE.Vector3());
+  const dist = (p) => { let best = 1e9; for (const t of tris) { tri.set(t[0], t[1], t[2]); tri.closestPointToPoint(p, q); const d = q.distanceToSquared(p); if (d < best) best = d; } return Math.sqrt(best); };
+  const ray = new THREE.Raycaster(); let inside = 0;
+  if (!Wp(side + '_wrist')) return null;
+  const r = { palm: dist(Wp(side + '_wrist').lerp(Wp(side + '_middle1'), 0.85)) };
+  for (const [f, k] of [['thumb', 'thumb'], ['point', 'index'], ['middle', 'middle'], ['ring', 'ring']]) {
+    const p = Wp(`${side}_${f}3`); if (!p) continue; r[k] = dist(p);
+    ray.set(p, new THREE.Vector3(0.3, 1, 0.2).normalize()); const n1 = ray.intersectObjects(meshes, false).length;
+    ray.set(p, new THREE.Vector3(-0.2, -1, 0.3).normalize()); const n2 = ray.intersectObjects(meshes, false).length;
+    if (n1 % 2 === 1 && n2 % 2 === 1) inside++;
+  }
+  r.inside = inside; return r;
+};
+window.__contact = (id) => {
+  L.equip(id); for (let i = 0; i < 90; i++) L.update(1 / 60, P, 0, 0, W / H);
+  L.scene.updateMatrixWorld(true);
+  const out = {};
+  for (const s of ['R', 'L']) { const r = window.__contactRaw(s); if (r) out[s] = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'inside' ? v : +(v * 100).toFixed(1)])); }
+  return out;
+};
+window.__opt = (id, side, opts = {}) => {
+  const G0 = JSON.parse(JSON.stringify(GRIPS[id][side]));
+  const score = () => {
+    L.update(1 / 60, P, 0, 0, W / H); L.update(1 / 60, P, 0, 0, W / H); L.scene.updateMatrixWorld(true);
+    const r = window.__contactRaw(side);
+    let sc = 0;
+    for (const k of ['thumb', 'middle', 'ring', 'index']) if (r[k] != null) sc += Math.max(0, r[k] - 0.012) * (k === 'thumb' ? 0.6 : 1);
+    sc += Math.max(0, r.palm - 0.02) * 1.5 + r.inside * 0.03;
+    return { sc, r };
+  };
+  const frames = opts.frames ?? [[G0.f, G0.b]], curls = opts.curls ?? [G0.c];
+  const st = opts.step ?? 0.015, R = opts.range ?? 2;
+  let best = null;
+  for (const [f, b] of frames) for (const c of curls) for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = -1; k <= 1; k++) {
+    const g = { ...G0, f, b, c, p: [G0.p[0] + i * st, G0.p[1] + j * st, G0.p[2] + k * st * 1.5] };
+    window.__grip(id, side, g);
+    const { sc, r } = score();
+    if (!best || sc < best.sc) best = { sc, g: JSON.parse(JSON.stringify(g)), r };
+  }
+  window.__grip(id, side, best.g);
+  return best;
+};
