@@ -111,8 +111,21 @@ import femur from '../assets/env/femur.glb';
 Object.assign(SRC, { cryptTomb, cryptApse, cryptTablets, warrior, skull, femur });
 // --- the church modules (Monastery Nave): bay pieces cut from the supplied church by tools/pipeline/py/church_cut.py
 const CHURCH = { chPier, chBay, chNaveVault, chNaveArch, chAisleVault, chAisleArch, chAisleWall, chAislePier, chApse, chAltar, chCross, chPew, chChandelier, chGlassB };
+// decimated twins for far bays (church_cut.py --lod=0.28)
+import chPierLo from '../assets/env/ch_pier_lo.glb';
+import chBayLo from '../assets/env/ch_bay_lo.glb';
+import chNaveVaultLo from '../assets/env/ch_navevault_lo.glb';
+import chNaveArchLo from '../assets/env/ch_navearch_lo.glb';
+import chAisleVaultLo from '../assets/env/ch_aislevault_lo.glb';
+import chAisleArchLo from '../assets/env/ch_aislearch_lo.glb';
+import chAisleWallLo from '../assets/env/ch_aislewall_lo.glb';
+import chAislePierLo from '../assets/env/ch_aislepier_lo.glb';
+import chPewLo from '../assets/env/ch_pew_lo.glb';
+import chChandelierLo from '../assets/env/ch_chandelier_lo.glb';
+import angelLo from '../assets/env/angel_lo.glb';
+Object.assign(CHURCH, { chPierLo, chBayLo, chNaveVaultLo, chNaveArchLo, chAisleVaultLo, chAisleArchLo, chAisleWallLo, chAislePierLo, chPewLo, chChandelierLo });
 export const CHURCH_KEYS = Object.keys(CHURCH);
-Object.assign(SRC, CHURCH);
+Object.assign(SRC, CHURCH, { angelLo });
 // Raw parts of a prop ([{ g, m }], shared — clone before use); null until it is loaded.
 export const glbParts = (k) => cache[k] ?? null;
 // Run cb once every key is loaded (polls; `alive()` false cancels, e.g. the location was disposed first).

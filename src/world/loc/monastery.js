@@ -25,6 +25,7 @@ const C0 = 13.11, C1 = 24.92;             // arcade pier line, aisle outer pier 
 const LINES = [C1, 38.69, 52.46, 66.23, 80], CHOIR = [C1, 40.86, 56.8], APSE = 56.8;
 const NLINES = [C1, 40.86, 56.8, 68.4, 80];   // hall grid beside the choir / apse
 const SPRING = 33.8, TOP = 43.7, LOW = 15.8;   // nave vault springing / crown, aisle vault crown
+const LOD_DIST = 30;                      // m, beyond which modules use their decimated twins
 const G = 1.8;                            // gallery height: 4 steps of 0.45; low enough that a ghoul's leap (even at 30 fps) clears the parapet
 const ARMS = [
   { d: [0, 1], lines: LINES }, { d: [1, 0], lines: LINES }, { d: [-1, 0], lines: LINES }, { d: [0, -1], lines: CHOIR, choir: true },
@@ -380,48 +381,75 @@ export function buildMonastery(kit, H) {
   }
 
   // ------------------------------------------------------------------ the models (now, or when they arrive)
-  const fresco = new THREE.MeshStandardMaterial({ map: kit.tex(starVaultTex()), roughness: 0.8, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.34 }); fresco.emissiveMap = fresco.map;
+  const fresco = new THREE.MeshStandardMaterial({ map: kit.tex(starVaultTex()), roughness: 0.8, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.34 });
   const V = (m, side) => { m.vertexColors = true; if (side) m.side = THREE.DoubleSide; return kit.track(m); };   // carries the baked AO
   const slot = {
-    col: V(pbrMaterial('slab', { color: 0xc4bac0, breakup: 0.15, normalScale: 0.8 })), base: V(pbrMaterial('slab', { color: 0x8c848e, breakup: 0.15 })),
-    mould: V(pbrMaterial('slab', { color: 0xd0c2bc, normalScale: 0.7 }), true), wall: V(pbrMaterial('slab', { color: 0xc8bcc4, breakup: 0.3, normalScale: 0.9 }), true),
+    front: V(pbrMaterial('slab', { breakup: 0.15, normalScale: 0.8 })), back: V(pbrMaterial('slab', { breakup: 0.3, normalScale: 0.8 }), true),
     web: kit.track(fresco), webLow: V(pbrMaterial('slab', { color: 0xe0ccd0, breakup: 0.3, normalScale: 0.7 }), true),
-    stone: V(pbrMaterial('slab', { color: 0xa89ea2 })), marble: V(std({ color: 0x8c8078, roughness: 0.4, envMap: e, envMapIntensity: 0.5 })), wood: V(pbrMaterial('wood', { color: 0x9a7050, normalScale: 0.8 })),
+    marble: V(std({ color: 0x8c8078, roughness: 0.4, envMap: e, envMapIntensity: 0.5 })), wood: V(pbrMaterial('wood', { color: 0x9a7050, normalScale: 0.8 })),
     gold: V(std({ color: 0xd8a23c, metalness: 1, roughness: 0.34, envMap: e, envMapIntensity: 1.6, emissive: 0x3a2408 })), bulb: kit.track(new THREE.MeshBasicMaterial({ color: 0xffc878 })),
   };
-  slot.mould.emissive = new THREE.Color(0x2a2430); slot.mould.emissiveMap = slot.mould.map;
-  slot.webLow.emissive = new THREE.Color(0x5a4a5c); slot.webLow.emissiveMap = slot.webLow.map;   // the low vaults face away from every light: lift them out of black
-  // instanced per quarter of the map, so the quarters behind the camera are culled
-  const aoLift = (g) => { const c = g.attributes.color; if (c) for (let i = 0; i < c.count; i++) { const v = 0.42 + 0.58 * c.getX(i); c.setXYZ(i, v, v, v); } return g; };
+  // cheap pixels: the stone of the shell keeps albedo and relief but takes roughness and AO from constants and the bake,
+  // and its self-light reuses the albedo sample
+  const lean = (m, glow) => {
+    m.roughnessMap = m.aoMap = m.emissiveMap = null; m.roughness = 0.88; if (glow != null) m.emissive = new THREE.Color(glow);
+    const f = m.onBeforeCompile, k = m.customProgramCacheKey?.() ?? ''; m.onBeforeCompile = (sh) => { f?.call(m, sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= sampledDiffuseColor.rgb;'); }; m.customProgramCacheKey = () => 'lean' + k;
+  };
+  lean(slot.front, 0); lean(slot.back, 0x1c1820); lean(slot.web, 0xffffff); lean(slot.wood, 0);
+  lean(slot.webLow, 0x5a4a5c);   // the low vaults face away from every light: lift them out of black
+  // Every church module goes into a handful of BatchedMeshes (one draw call each): each instance is frustum-culled and
+  // sorted front to back on its own, and swaps to a decimated twin beyond LOD_DIST. The slots that use the same stone
+  // set differ only by a tint, which is folded into the vertex colours together with the baked AO.
+  const TINT = { col: ['front', 0xc4bac0], base: ['front', 0x8c848e], stone: ['front', 0xa89ea2], wall: ['back', 0xc8bcc4], mould: ['back', 0xd0c2bc], web: ['web', 0xffffff], wood: ['wood', 0xffffff], gold: ['gold', 0xffffff] };
+  const bins = {}, apseGlass = [];
+  const norm = (g0, tint = 0xffffff, lift = true) => {
+    const g = new THREE.BufferGeometry(), c = new THREE.Color(tint), n = g0.attributes.position.count, a = new Float32Array(n * 3), ao = g0.attributes.color;
+    for (let i = 0; i < n; i++) { const v = !ao ? 1 : lift ? 0.42 + 0.58 * ao.getX(i) : ao.getX(i); a[i * 3] = c.r * v; a[i * 3 + 1] = c.g * v; a[i * 3 + 2] = c.b * v; }
+    for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, g0.attributes[k]);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setIndex(g0.index ?? [...Array(n).keys()]); return g;
+  };
+  const into = (bin, hi, lo, list) => (bins[bin] ??= []).push({ hi, lo, list });
   const place = (k, list) => {
-    const parts = glbParts(k).map(({ g, m }) => ({ g: aoLift(g.clone()), m })), low = k === 'chAisleVault', q = new Map(), p = new THREE.Vector3();
-    for (const m of list) { p.setFromMatrixPosition(m); const key = list.length < 6 ? 0 : (p.x > 0 ? 1 : 0) + (p.z > 0 ? 2 : 0); q.has(key) ? q.get(key).push(m) : q.set(key, [m]); }
-    for (const { g, m } of parts) {
-      const s = m.name.replace('ch_', ''); if (/^glass(84|98)/.test(s) || (s === 'web' && k !== 'chApse')) { g.dispose(); continue; }   // window glass is laid by us, one quad per window
-      const mat = s.startsWith('glass') ? glassMat(m.map) : s === 'carpet' ? kit.track(new THREE.MeshStandardMaterial({ map: m.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 })) : slot[low && s === 'web' ? 'webLow' : s] ?? slot.stone;
-      for (const ms of q.values()) {
-        const im = new THREE.InstancedMesh(g.clone(), mat, ms.length); ms.forEach((mx, i) => im.setMatrixAt(i, mx)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
-        if (s === 'web' || s === 'wall') im.renderOrder = 1; kit.obj(im);
-      }
-      g.dispose();
+    const lo = glbParts(k + 'Lo');
+    for (const { g, m } of glbParts(k)) {
+      const s = m.name.replace('ch_', ''); if (/^glass(84|98)/.test(s) || (s === 'web' && k !== 'chApse')) continue;   // window glass is laid by us, one quad per window
+      if (s.startsWith('glass')) { for (const mx of list) apseGlass.push([m.map, g.toNonIndexed().applyMatrix4(mx)]); continue; }
+      if (TINT[s]) { const [bin, tint] = TINT[s], l = lo?.find((p) => p.m.name === m.name); into(bin, norm(g, tint), l && norm(l.g, tint), list); continue; }
+      const mat = s === 'carpet' ? kit.track(new THREE.MeshStandardMaterial({ map: m.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 })) : slot[s];
+      const im = new THREE.InstancedMesh(g.clone(), mat, list.length); list.forEach((mx, i) => im.setMatrixAt(i, mx)); im.computeBoundingSphere(); kit.obj(im);
     }
   };
-  // the vault webs themselves: true groin vaults fitted to the modules' ribs
-  const webs = (k, base, rise, halfAcross, mat) => {
-    const g = webGeo(base, rise, halfAcross), im = new THREE.InstancedMesh(g, mat, at[k].length);
-    at[k].forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.renderOrder = 1; kit.obj(im);
+  const batch = (bin, mat, order) => {
+    const items = bins[bin]; if (!items) return; let nv = 0, ni = 0, n = 0;
+    for (const { hi, lo, list } of items) { for (const g of [hi, lo]) if (g) { nv += g.attributes.position.count; ni += g.index.count; } n += list.length; }
+    const bm = new THREE.BatchedMesh(n, nv, ni, mat), lods = [], p = new THREE.Vector3();
+    for (const { hi, lo, list } of items) {
+      const a = bm.addGeometry(hi), b = lo ? bm.addGeometry(lo) : a;
+      for (const m of list) { const id = bm.addInstance(a); bm.setMatrixAt(id, m); if (lo) { p.setFromMatrixPosition(m); lods.push([id, a, b, p.x, p.z, a]); } }
+    }
+    bm.name = 'church-' + bin; bm.frustumCulled = false; bm.renderOrder = order;
+    bm.onBeforeRender = function (r, sc, cam, ...rest) {
+      const e = cam.matrixWorld.elements;
+      for (const L of lods) { const g = (L[3] - e[12]) ** 2 + (L[4] - e[14]) ** 2 > LOD_DIST * LOD_DIST ? L[2] : L[1]; if (g !== L[5]) { L[5] = g; this.setGeometryIdAt(L[0], g); } }
+      THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, sc, cam, ...rest);
+    };
+    kit.tex(bm._matricesTexture); kit.tex(bm._indirectTexture); kit.obj(bm);
   };
   const gm = new Map();
   const glassMat = (map) => { if (!gm.has(map)) gm.set(map, kit.track(new THREE.MeshBasicMaterial({ map, color: map === mapOf('84') ? new THREE.Color(0.42, 0.4, 0.78) : new THREE.Color(1.25, 1.15, 1.35), fog: false, side: THREE.DoubleSide }))); return gm.get(map); };
   const mapOf = (t) => (t === '98b' ? glbParts('chGlassB') : t === '98a' ? glbParts('chBay') : t === '84' ? glbParts('chAisleWall') : glbParts('chApse')).find((p) => p.m.name === 'ch_glass' + t)?.m.map;
   const dressModels = () => {
     for (const [k, list] of Object.entries(at)) if (k !== 'angel') place(k, list);
-    place('chAislePier', [lying]); webs('chNaveVault', SPRING, TOP - SPRING + 0.12, C0, slot.web); webs('chAisleVault', 9.0, 7.2, 5.91, slot.webLow);
+    place('chAislePier', [lying]);
+    // the vault webs themselves: true groin vaults fitted to the modules' ribs
+    into('web', norm(webGeo(SPRING, TOP - SPRING + 0.12, C0), 0xffffff, false), null, at.chNaveVault); into('webLow', norm(webGeo(9.0, 7.2, 5.91), 0xffffff, false), null, at.chAisleVault);
+    { const a = glbParts('angel')[0], m = kit.track(a.m.clone()); m.color.multiply(new THREE.Color(0xc8bcc0)); m.roughness = 0.75; m.vertexColors = true; into('angel', norm(a.g), norm(glbParts('angelLo')[0].g), at.angel); batch('angel', m, 0); }
+    batch('front', slot.front, -2); batch('back', slot.back, -1); batch('wood', slot.wood, 0); batch('gold', slot.gold, 0); batch('web', slot.web, 1); batch('webLow', slot.webLow, 1);
     const byTex = new Map(), pools = new Map(); for (const w of windows) byTex.has(w.tex) ? byTex.get(w.tex).push(w.geo) : byTex.set(w.tex, [w.geo]);
-    for (const [t, gs] of byTex) kit.mesh(join(gs), glassMat(mapOf(t)), null, 'glass');
+    for (const [map, g] of apseGlass) { const t = [...byTex.keys()].find((t) => mapOf(t) === map) ?? map; byTex.has(t) ? byTex.get(t).push(g) : byTex.set(t, [g]); }
+    for (const [t, gs] of byTex) kit.mesh(join(gs), glassMat(t.isTexture ? t : mapOf(t)), null, 'glass');
     for (const [w, cs] of clereShafts) { const g = quad(cs, [[w.uv[0], 1], [w.uv[1], 1], [w.uv[1], 0], [w.uv[0], 0]]); pools.has(w.tex) ? pools.get(w.tex).push(g) : pools.set(w.tex, [g]); }
     for (const [t, gs] of pools) { const o = kit.mesh(join(gs), kit.track(new THREE.MeshBasicMaterial({ map: mapOf(t), color: 0xa08cc0, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), null, 'lightpool'); o.renderOrder = 2; }
-    stamp(kit, 'angel', at.angel, { tint: 0xc8bcc0, rough: 0.75 });
     stamp(kit, 'oakBare', [M(hx + 1.5, hillY(hx + 1.5, hz) - 0.2, hz, 0.9, 1.05)], { tint: 0x9a8a88, emissive: [0x181220, 0.4] });
   };
   kit.cyl(hx + 1.5, hz, 0.85, 14);
@@ -439,7 +467,7 @@ export function buildMonastery(kit, H) {
     for (const m of at.chPew) B('a', 2.5, 0.9, 0.8, up(m, 0.45)); for (const m of at.angel) B('a', 1.2, 3.6, 0.9, up(m, 1.8));
     B('a', 5.4, 1.7, 3, M(0, 3.85, -62.2)); B('b', 50, TOP, 1, M(0, TOP / 2, -H - 0.6)); B('c', 50, 0.4, 24, M(0, TOP, -68));
     for (const [k, mat] of [['a', mats.slab], ['b', mats.wall], ['c', mats.void]]) fb.push(kit.mesh(join(list[k]), mat, null, 'standin'));
-    whenGlb([...CHURCH_KEYS, 'angel', 'oakBare'], () => { for (const o of fb) { o.removeFromParent(); o.geometry.dispose(); } dressModels(); }, () => !!kit.group.parent);
+    whenGlb([...CHURCH_KEYS, 'angel', 'angelLo', 'oakBare'], () => { for (const o of fb) { o.removeFromParent(); o.geometry.dispose(); } dressModels(); }, () => !!kit.group.parent);
   }
   kit.late(mats.floor, mats.hall, mats.marb, mats.wall, mats.frieze, mats.earth);
   rub.dispose(); arcade.face.dispose(); arcade.rail.dispose();

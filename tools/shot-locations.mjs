@@ -82,6 +82,13 @@ for (const id of ids) {
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
   for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
   if (process.argv.includes('--chase')) for (const [x, z] of CHASE[id] ?? CHASE.default) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
+  if (args.includes('--bench')) {   // frame cost of three views; --profile adds the cost of each mesh
+    for (const [n, ...v] of [['nave', 0, 1.65, 34, 0, 0.1], ['transept', -30, 1.65, 4, -Math.PI / 2, 0.14], ['back', 0, 3.65, -54, Math.PI, 0.12]]) {
+      console.log(`  bench ${n}:`, JSON.stringify(await page.evaluate((v) => window.__bench(...v), v)));
+      if (args.includes('--profile')) console.log(JSON.stringify(await page.evaluate((v) => window.__profile(...v), v)).replaceAll('],[', ']\n['));
+    }
+    continue;
+  }
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);

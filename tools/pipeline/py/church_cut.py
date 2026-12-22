@@ -1,12 +1,12 @@
 # Cuts the supplied church interior (.blend) into bay modules for the Monastery Nave and bakes vertex AO into them.
-#   python -I church_cut.py -- <church.blend> <outDir> [piece ...]
+#   python -I church_cut.py -- <church.blend> <outDir> [--lod=0.25] [piece ...]     (--lod writes <piece>_lo.glb, decimated further, for far bays)
 # Module frame: one bay = 16 m (source period 15.6 units), floor at y = 0. Each piece: origin on its bay axis.
 # Faces are picked by centre box from the evaluated meshes; materials are renamed to the game's slots.
 import bpy, bmesh, sys, os, math, random
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
-A = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT, ONLY = A[0], A[1], A[2:]
+A = sys.argv[sys.argv.index('--') + 1:]; SRC, OUT = A[0], A[1]; LOD = next((float(a[6:]) for a in A if a.startswith('--lod=')), 0); ONLY = [a for a in A[2:] if a[0] != '-']
 K = 16 / 15.6; Z0 = -34.04
 bpy.ops.wm.open_mainfile(filepath=SRC, load_ui=False, use_scripts=False)
 for o in bpy.data.objects:   # cheap topology first: the game smooths by angle itself
@@ -53,6 +53,7 @@ def pick(sel):
     """sel: list of (object name prefix | exact, predicate(cx,cy,cz)[, opts]) -> joined bmesh in world units"""
     bms = []
     for it in sel:
+        if LOD and 'Window' in it[0]: continue   # the game lays the glass itself
         nm, pred = it[0], it[1]; opt = it[2] if len(it) > 2 else {}
         for o in bpy.data.objects:
             if o.type != 'MESH' or not (o.name == nm or (nm.endswith('*') and o.name.startswith(nm[:-1]))): continue
@@ -61,7 +62,7 @@ def pick(sel):
                 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
             kill = [f for f in bm.faces if not pred(*f.calc_center_median())]
             bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-            if opt.get('split'):   # long flat walls get a grid so the AO has somewhere to live
+            if opt.get('split') and not LOD:   # long flat walls get a grid so the AO has somewhere to live
                 for ax in range(3):
                     lo = min((v.co[ax] for v in bm.verts), default=0); hi = max((v.co[ax] for v in bm.verts), default=0); s = opt['split']; k = lo + s
                     while k < hi - s * 0.4:
@@ -70,8 +71,9 @@ def pick(sel):
             out = bpy.data.meshes.new(nm); bm.to_mesh(out); bm.free()
             ob = bpy.data.objects.new('p', out); bpy.context.scene.collection.objects.link(ob)
             for i, m in enumerate(me.materials): out.materials.append(m) if len(out.materials) <= i else None
-            if opt.get('ratio') and len(out.polygons):
-                md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = opt['ratio']; md.use_collapse_triangulate = True
+            rt = opt.get('ratio', 1) * (LOD or 1)
+            if rt < 1 and len(out.polygons) > 8:
+                md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = rt; md.use_collapse_triangulate = True
                 bpy.context.view_layer.update(); d2 = bpy.context.evaluated_depsgraph_get(); nm2 = bpy.data.meshes.new_from_object(ob.evaluated_get(d2)); ob.modifiers.clear(); ob.data = nm2
             if len(ob.data.polygons): bms.append(ob)
             else: bpy.data.objects.remove(ob)
@@ -79,7 +81,7 @@ def pick(sel):
 
 def emit(name, sel, origin, yaw=0, scale=K, angle=32, aok=1.0):
     if ONLY and name not in ONLY: return
-    obs = pick(sel); d = bpy.context.scene
+    obs = pick(sel); d = bpy.context.scene; name += '_lo' if LOD else ''
     M = Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector((origin[0], origin[1], Z0 + (origin[2] if len(origin) > 2 else 0))))
     tot = 0; finals = []
     for ob in obs:
@@ -117,7 +119,7 @@ def emit(name, sel, origin, yaw=0, scale=K, angle=32, aok=1.0):
     ob = bpy.context.view_layer.objects.active; ob.name = name; ob.data.name = name
     bb = [Vector(c) for c in ob.bound_box]
     print('PIECE', name, 'tris', tot, 'lo', [round(min(c[i] for c in bb), 2) for i in range(3)], 'hi', [round(max(c[i] for c in bb), 2) for i in range(3)], [m.name for m in ob.data.materials], flush=True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_image_format='JPEG' if name != 'ch_altar' else 'AUTO', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_image_format='JPEG' if not name.startswith('ch_altar') else 'AUTO', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
     bpy.data.objects.remove(ob)
 
 box = lambda x0, x1, y0, y1, z0=-99, z1=99: (lambda x, y, z: x0 <= x <= x1 and y0 <= y <= y1 and Z0 + z0 <= z <= Z0 + z1)
@@ -136,11 +138,11 @@ emit('ch_aislearch', [('Circle.055', box(-39.6, -38.55, -24.2, -12.2, 0, 20))], 
 emit('ch_aislewall', [('Circle.050', box(-38.2, -24.2, -26, -24, 0, 20), {'split': 2.2}), ('Circle.055', box(-38.2, -24.2, -25, -24.0, 0, 20)), ('TexturesCom_WindowStainedGlass0084*', box(-38, -24.5, -26, -24))], (BX, -24.35))
 emit('ch_aislepier', [('Circle.020', box(-41, -37, -26, -22), {'ratio': 0.2})], (PX, -24.3))
 ap = lambda x, y, z: x > 7.2 and x < 40
-emit('ch_apse', [('Cylinder.002', lambda x, y, z: x > 12), ('Cylinder.004', lambda x, y, z: x > 10.5, {'ratio': 0.4}), ('Circle.020', lambda x, y, z: x > 12, {'ratio': 0.35}),
+emit('ch_apse', [('Cylinder.002', lambda x, y, z: x > 12), ('Cylinder.004', lambda x, y, z: x > 10.5, {'ratio': 0.22}), ('Circle.020', lambda x, y, z: x > 12, {'ratio': 0.16}),
                  ('Circle.006', ap, {'split': 2.6}), ('Circle.000', ap), ('Circle.001', lambda x, y, z: x > 7.75, {'cut': [((7.75, 0, 0), (-1, 0, 0))], 'split': 2.6}), ('Cube.000', lambda x, y, z: x > 7.75, {'cut': [((7.75, 0, 0), (-1, 0, 0))]}),
-                 ('Circle.013', ap), ('Circle.019', lambda x, y, z: x > 7.4), ('Circle.055', lambda x, y, z: x > 7.4), ('Circle.050', ap, {'split': 2.6}), ('vitrail-fond*', ap)], (7.75, 0))
-emit('ch_altar', [('Plane.004', box(5, 20, -5, 5)), ('TexturesCom_PersianCarpets*', box(5, 20, -5, 5)), ('Circle', box(5, 20, -5, 5)), ('Circle.016', lambda x, y, z: x > 5 and z < Z0 + 6)], (12.2, 0, 0.77), yaw=math.pi / 2, scale=K * 0.85)
+                 ('Circle.013', ap, {'ratio': 0.5}), ('Circle.019', lambda x, y, z: x > 7.4), ('Circle.055', lambda x, y, z: x > 7.4), ('Circle.050', ap, {'split': 2.6}), ('vitrail-fond*', ap)], (7.75, 0))
+emit('ch_altar', [('Plane.004', box(5, 20, -5, 5)), ('TexturesCom_PersianCarpets*', box(5, 20, -5, 5), {'ratio': 0.4}), ('Circle', box(5, 20, -5, 5), {'ratio': 0.35}), ('Circle.016', lambda x, y, z: x > 5 and z < Z0 + 6, {'ratio': 0.4})], (12.2, 0, 0.77), yaw=math.pi / 2, scale=K * 0.85)
 emit('ch_cross', [('Circle.016', lambda x, y, z: x > 5 and z > Z0 + 6)], (18.7, 0, 13.6), yaw=math.pi / 2)
 emit('ch_pew', [('Plane.001', box(-25.4, -23.5, -5.9, -1.6), {'ratio': 0.5})], (-24.5, -3.8), yaw=math.pi / 2, scale=0.62, aok=0.7)
-emit('ch_chandelier', [('Circle.016', lambda x, y, z: x < -25, {'ratio': 0.28}), ('ampoules*', lambda x, y, z: x < -25, {'ratio': 0.25}), ('chain.004', lambda x, y, z: True)], (-31.27, -0.02, 29.3), aok=0.6)
+emit('ch_chandelier', [('Circle.016', lambda x, y, z: x < -25, {'ratio': 0.15}), ('ampoules*', lambda x, y, z: x < -25, {'ratio': 0.12}), ('chain.004', lambda x, y, z: True, {'ratio': 0.18})], (-31.27, -0.02, 29.3), aok=0.6)
 emit('ch_glassb', [('TexturesCom_WindowStainedGlass0098_2*', box(-36, -27, 10, 15))], (BX, -PY))
