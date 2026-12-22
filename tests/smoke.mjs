@@ -27,7 +27,11 @@ await page.addInitScript(() => {
   navigator.getGamepads = () => [pad, null, null, null];
 });
 const B = { CROSS: 0, CIRCLE: 1, L1: 4, R1: 5, OPTIONS: 9 };
-const press = async (i, ms = 90) => { await page.evaluate((i) => window.__btn(i, true), i); await page.waitForTimeout(ms); await page.evaluate((i) => window.__btn(i, false), i); await page.waitForTimeout(ms); };
+// held for at least 2 drawn frames: at 6 FPS (software rendering) a 90 ms press falls between two frames and is never seen
+const press = (i, ms = 90) => page.evaluate(async ([i, ms]) => {
+  const hold = async () => { const t = performance.now(); for (let n = 0; n < 2 || performance.now() - t < ms; n++) await new Promise((r) => requestAnimationFrame(r)); };
+  window.__btn(i, true); await hold(); window.__btn(i, false); await hold();
+}, [i, ms]);
 const axes = (a) => page.evaluate((a) => { window.__pad.axes = a; }, a);
 const P = () => page.evaluate(() => { const p = window.__SAYO.player; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, g: p.onGround, ch: p.dash.charges, st: window.__SAYO.fsm.state, mode: window.__SAYO.input.state.mode }; });
 

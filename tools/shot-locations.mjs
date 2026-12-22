@@ -68,6 +68,12 @@ VIEWS.cloister = [
   ['arcade', 24, 1.65, 50, Math.PI * 0.94, 0.12], ['arcade2', 40, 1.65, 58, Math.PI * 1.3, 0.12], ['column', 27, 2.65, 62.5, Math.PI * 1.05, 0.05], ['walk', -56, 2.65, 72, -Math.PI / 2, 0.08], ['walk2', 72, 2.65, 40, 0.25, 0.25], ['vault', 30, 2.65, 72, 0.6, 0.9], ['corner', 71, 2.65, 71, 0.78, 0.0], ['niche', 45, 2.65, 70, Math.PI, 0.12],
   ['q-ne', 17, 1.65, -17, -Math.PI * 0.25, 0.05], ['q-nw', -18, 1.65, -24, Math.PI * 0.33, 0.02], ['q-sw', -17, 1.65, 20, Math.PI * 0.75, 0.05], ['q-se', 30, 1.65, 24, Math.PI * 1.15, 0.02], ['hilltop', 32, 4.65, -32, Math.PI * 0.75, -0.05], ['tower', -38, 1.65, 18, Math.PI, 0.16], ['sepulchre', 38, 2.15, 33, Math.PI, 0.0], ['back', 0, 1.65, -60, Math.PI, 0.08, true],
 ];
+// where the player may stand while straight-line pursuers come from everywhere (real mob steering, see __chase)
+const CHASE = {
+  default: [[0, 5], [0, 40], [-35, -5], [35, 5]],
+  monastery: [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]],
+  cathedral: [[0, 5], [0, 40], [-35, -5], [35, 5], [65, 4], [66, 17], [0, -60]], throne: [[0, 5], [0, 40], [-35, -5], [35, 5], [0, -57], [72, 10], [-60, 40]],
+};
 const ids = only === 'all' ? await page.evaluate(() => window.__locs) : [only];
 for (const id of ids) {
   const info = await page.evaluate((id) => window.__build(id), id);
@@ -75,7 +81,7 @@ for (const id of ids) {
   const reach = await page.evaluate(() => window.__reach());
   console.log(`${id}: build ${info.ms} ms, pockets ${reach.pockets}/${reach.free} cells ${reach.pockets ? JSON.stringify(reach.sample) : ''}, colliders ${info.colliders}, torches ${info.torches}, candles ${info.candles}, spawn ${JSON.stringify(info.spawn)}`);
   for (const [x0, z0, x1, z1, h] of WALKS[id] ?? []) { const w = await page.evaluate((a) => window.__walk(...a), [x0, z0, x1, z1]), ok = w.left < 1 && w.y >= h - 0.3; console.log(`  climb (${x0},${z0}) -> (${x1},${z1}): y ${w.y} ${ok ? 'ok' : 'STUCK ' + JSON.stringify(w)}`); if (!ok) errors.push('climb failed in ' + id); }
-  if (args.includes('--chase')) for (const [x, z] of [[0, 30], [0, 0], [0, -58], [20, 45], [45, 39], [75, 20], [75, 60], [74, 0], [-50, -45], [45, -42], [-58, 62], [-76, 30], [20, -66]]) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
+  if (process.argv.includes('--chase')) for (const [x, z] of CHASE[id] ?? CHASE.default) console.log(`  chase (${x}, ${z}):`, JSON.stringify(await page.evaluate(([x, z]) => window.__chase(x, z), [x, z])));
   let maxCalls = 0, maxTris = 0;
   for (const [name, x, y, z, yaw, pitch, act] of VIEWS[id] ?? VIEWS.default) {
     const r = await page.evaluate((a) => window.__view(...a), [x, y, z, yaw, pitch, !!act]);

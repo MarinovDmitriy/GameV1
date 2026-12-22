@@ -121,16 +121,16 @@ export function buildThrone(kit, H) {
   { const org = P.organ(10, 11); for (const s of [-1, 1]) { kit.place(org, mats, M(s * 9.5, DY, -77.6)); } kit.box(0, -78, 30, 2.2, DY + 5); }
 
   // ---- the tribunal: eight walkable tiers a side, benches facing the seal, a stone jury along the top
-  const T0 = 49.5, TD = 3.3, TZ0 = -28, TZ1 = 54, tl = TZ1 - TZ0, tc = (TZ0 + TZ1) / 2;
+  const T0 = 49.5, TD = 3.3, TZ0 = -32, TZ1 = 58, tl = TZ1 - TZ0, tc = (TZ0 + TZ1) / 2;
   const pew = P.pew(6.4), pew2 = P.pew(6.4, true), saint = P.statue('saint', 0.95), jury = [];
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 8; j++) { const x0 = T0 + j * TD, w = 79.2 - x0, top = (j + 1) * 0.5; box(j % 2 ? mats.slab : mats.dark, w, 0.5, tl, s * (x0 + w / 2), top - 0.25, tc); kit.box(s * (x0 + w / 2), tc, w, tl, top); if (j % 2) box(mats.gold, 0.05, 0.05, tl, s * x0, top - 0.02, tc); }
+    for (let j = 0; j < 8; j++) { const x0 = T0 + j * TD, w = 79.2 - x0, top = (j + 1) * 0.5, tj = tl - j * 2.2; box(j % 2 ? mats.slab : mats.dark, w, 0.5, tj, s * (x0 + w / 2), top - 0.25, tc); kit.box(s * (x0 + w / 2), tc, w, tj, top); if (j % 2) box(mats.gold, 0.05, 0.05, tj, s * x0, top - 0.02, tc); }
     kit.occupy(s * 64, tc, 20); kit.occupy(s * 64, -10, 20); kit.occupy(s * 64, 38, 20);
-    // side stairs would hide the tiers: the end faces are open steps too (0.5 m each, stacked like the front)
-    for (const j of [1, 3, 5]) for (const z of [-20.5, -10.5, 2, 12.5, 25.5, 36, 46.5]) { const y = (j + 1) * 0.5, x = s * (T0 + j * TD + 1.9), br = rng.next() < 0.18; kit.place(br ? pew2 : pew, mats, M(x, y, z, -s * HP, 1, 1, 1, 0, br ? 0.12 : 0)); kit.box(x, z, 0.8, 6.4, y + 1.05, y); }
+    // the ends step in as well, and a bench is only as solid as its seat: mobs steer straight at you and clamber over
+    for (const j of [1, 3, 5]) for (const z of [-20.5, -10.5, 2, 12.5, 25.5, 36, 46.5]) { const y = (j + 1) * 0.5, x = s * (T0 + j * TD + 1.9), br = rng.next() < 0.18; kit.place(br ? pew2 : pew, mats, M(x, y, z, -s * HP, 1, 1, 1, 0, br ? 0.12 : 0)); kit.box(x, z, 0.8, 6.4, y + 0.5, y); }
     for (let k = 0; k < 9; k++) { const z = -23 + k * 9; jury.push([s * (T0 + 7 * TD + 2.4), 4, z, -s * HP]); for (const q of [-1, 0, 1]) kit.candleSpots.push([s * (T0 + 7 * TD + 0.5), 4.32 + (q ? 0 : 0.12), z + q * 0.45]); for (const q of [-1, 0, 1]) kit.add(mats.wax, new THREE.CylinderGeometry(0.07, 0.09, q ? 0.24 : 0.36, 6), M(s * (T0 + 7 * TD + 0.5), q ? 4.12 : 4.18, z + q * 0.45)); }
     // parapets along the front, with gaps to walk through
-    for (const z of [-22, -4, 14, 32, 48]) { box(mats.pier, 0.7, 1.15, 9, s * (T0 - 1.6), 0.57, z); box(mats.dark, 1.0, 0.22, 9.3, s * (T0 - 1.6), 1.25, z); kit.box(s * (T0 - 1.6), z, 1.0, 9.3, 1.35); for (const q of [-1, 1]) { box(mats.dark, 1.2, 1.7, 1.2, s * (T0 - 1.6), 0.85, z + q * 4.9); kit.box(s * (T0 - 1.6), z + q * 4.9, 1.2, 1.2, 1.7); kit.candleSpots.push([s * (T0 - 1.6), 1.95, z + q * 4.9]); kit.add(mats.wax, new THREE.CylinderGeometry(0.08, 0.1, 0.24, 6), M(s * (T0 - 1.6), 1.82, z + q * 4.9)); } }
+    for (const z of [-22, -4, 14, 32, 48]) { box(mats.pier, 0.7, 1.15, 4.2, s * (T0 - 1.6), 0.57, z); box(mats.dark, 1.0, 0.22, 4.4, s * (T0 - 1.6), 1.25, z); kit.box(s * (T0 - 1.6), z, 1.0, 4.4, 1.35); for (const q of [-1, 1]) { box(mats.dark, 1.2, 1.7, 1.2, s * (T0 - 1.6), 0.85, z + q * 2.5); kit.box(s * (T0 - 1.6), z + q * 2.5, 1.2, 1.2, 1.7); kit.candleSpots.push([s * (T0 - 1.6), 1.95, z + q * 2.5]); kit.add(mats.wax, new THREE.CylinderGeometry(0.08, 0.1, 0.24, 6), M(s * (T0 - 1.6), 1.82, z + q * 2.5)); } }
   }
   if (!stampKit(kit, 'angel', jury.map(([x, y, z, yaw], i) => M(x, y, z, yaw + 0.12 * Math.sin(i * 7), 0.72)), { tint: 0xd8ccc8, rough: 0.8, emissive: [0x4a3434, 0.6] })) for (const [x, y, z, yaw] of jury) kit.place(saint, mats, M(x, y, z, yaw));
   for (const [x, y, z] of jury) kit.cyl(x, z, 0.8, y + 3.4, 0);
@@ -171,8 +171,8 @@ export function buildThrone(kit, H) {
   for (const s of [-1, 1]) {
     for (const [z, y] of [[-10, 0.1], [14, -0.08], [44, 0.05]]) { const x = s * 41; kit.place(sar, mats, M(x, 0, z, HP + y)); kit.box(x, z, 1.7, 3.4, 1.35); kit.occupy(x, z, 3); }
     for (const z of [-34, 22]) { kit.place(lec, mats, M(s * 19, 0, z, s * 0.6 + Math.PI, 1.15)); kit.cyl(s * 19, z, 0.45, 1.5); }
-    // the dock: an iron-railed stand on a low block
-    const x = s * 22, z = 15; box(mats.dark, 4.2, 0.45, 4.2, x, 0.22, z); kit.box(x, z, 4.2, 4.2, 0.45); for (const [dx, dz, w, d] of [[0, -2, 4.2, 0.12], [s * 2, 0, 0.12, 4.2], [0, 2, 4.2, 0.12]]) { box(mats.iron, w, 0.1, d, x + dx, 1.55, z + dz); kit.box(x + dx, z + dz, Math.max(w, 0.3), Math.max(d, 0.3), 1.6); for (let k = -4; k <= 4; k++) box(mats.iron, 0.07, 1.1, 0.07, x + dx + (w > 1 ? k * 0.5 : 0), 1.0, z + dz + (d > 1 ? k * 0.5 : 0)); } kit.occupy(x, z, 4);
+    // the dock: an iron-railed stand on a low block, open at both ends so nothing gets penned in it
+    const x = s * 22, z = 15; box(mats.dark, 4.2, 0.45, 4.2, x, 0.22, z); kit.box(x, z, 4.2, 4.2, 0.45); for (const [dx, dz, w, d] of [[0, -2, 4.2, 0.12], [0, 2, 4.2, 0.12]]) { box(mats.iron, w, 0.1, d, x + dx, 1.55, z + dz); kit.box(x + dx, z + dz, Math.max(w, 0.3), Math.max(d, 0.3), 1.6); for (let k = -4; k <= 4; k++) box(mats.iron, 0.07, 1.1, 0.07, x + dx + (w > 1 ? k * 0.5 : 0), 1.0, z + dz + (d > 1 ? k * 0.5 : 0)); } kit.occupy(x, z, 4);
   }
   // blood gutters along the nave, crossed by iron grates, ending under the dais
   for (const s of [-1, 1]) { box(mats.dark, 1.3, 0.05, 108, s * 15, 0.02, 20); const g = new THREE.PlaneGeometry(0.8, 107); kit.add(mats.blood, g, M(s * 15, 0.055, 20, 0, 1, 1, 1, -HP)); g.dispose(); for (let z = -32; z < 73; z += 3.5) for (let k = -1; k <= 1; k++) box(mats.iron, 1.2, 0.05, 0.1, s * 15, 0.08, z + k * 0.35); }
