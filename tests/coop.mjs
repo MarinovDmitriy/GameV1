@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const { PeerServer } = require('peer');
 mkdirSync('tests/out', { recursive: true });
 
-const PORT = 9123;
+const PORT = 9200 + (process.pid % 700);   // two runs on one machine must not share a signaling server
 const server = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const fail = [], errors = [];
@@ -67,6 +67,21 @@ const t0 = await H.evaluate(() => window.__SAYO.t); await sleep(600);
 check(await H.evaluate((t) => window.__SAYO.t === t, t0), 'host world time stopped');
 await C.evaluate(() => window.__SAYO.fsm.go('playing'));
 check(await until(H, () => !window.__SAYO.coop.partnerBusy), 'resumes together');
+
+// the client falls, wanders off as a spirit; the host pays 80% of their max HP over the body and the client rises where they fell with 20%
+await C.evaluate(() => { const S = window.__SAYO; S.setGod(false); S.run.hp = 0; });
+check(await until(H, () => window.__SAYO.coop.corpse && !window.__SAYO.coop.remote.alive), 'the body lies where the partner fell');
+const body = await H.evaluate(() => window.__SAYO.coop.corpse);
+await C.evaluate(() => { window.__SAYO.player.x += 9; });
+await H.evaluate((c) => { const S = window.__SAYO; S.player.x = c.x + 1; S.player.z = c.z; S.player.y = c.y; S.run.hp = S.maxHp() * 0.7; }, body);
+await H.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; }); await H.keyboard.down('KeyF'); await sleep(2600);
+check(await H.evaluate(() => { const S = window.__SAYO; return !S.coop.remote.alive && S.run.hp / S.maxHp() > 0.6; }), 'a wounded giver cannot raise anyone');
+await H.evaluate(() => { const S = window.__SAYO; S.run.hp = S.maxHp(); });
+check(await until(C, () => !window.__SAYO.coop.localDead, null, 15000), 'the partner is raised'); await H.keyboard.up('KeyF');
+const hk = await H.evaluate(() => window.__SAYO.run.hp / window.__SAYO.maxHp()), ck = await C.evaluate(() => { const S = window.__SAYO; return { hp: S.run.hp / S.maxHp(), x: S.player.x }; });
+check(hk < 0.3 && ck.hp > 0.15 && ck.hp < 0.35 && Math.abs(ck.x - body.x) < 1.5, `the price is paid (giver ${hk.toFixed(2)}, risen ${ck.hp.toFixed(2)})`);
+check(await until(H, () => window.__SAYO.coop.remote.alive), 'the host sees them stand');
+await C.evaluate(() => window.__SAYO.setGod(true)); await H.evaluate(() => { const S = window.__SAYO; S.run.hp = S.maxHp(); });
 
 // reliquary: host spawns, client claims → client spins
 await H.evaluate(() => window.__SAYO.spawnChest(6, 6));

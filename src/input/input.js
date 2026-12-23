@@ -11,7 +11,7 @@ export function makeInput(canvas) {
     mode: 'gamepad', padConnected: false, sensitivity: 1,
     move: [0, 0], look: [0, 0],            // look: rad/s for pad, accumulated delta for mouse
     fire: false, jump: false, jumpHeld: false, dash: false, wave: false, sande: false,
-    cycle: false, inventory: false, relic: false, interact: false, pause: false, confirm: false, back: false, nav: [0, 0],
+    cycle: false, inventory: false, relic: false, interact: false, use: false, pause: false, confirm: false, back: false, nav: [0, 0],
     anyPressed: false, padBlocked: false,
   };
   const keys = new Set(); let mouseDX = 0, mouseDY = 0, mouseDown = false, wheelDelta = 0;
@@ -57,7 +57,7 @@ export function makeInput(canvas) {
       if (c.chord) st.sande = true;
       if (c.b) st.wave = true;
       if (edge(PAD.L1) && tapL1(true, t)) st.dash = true;   // double-tap L1, chord-safe: chord resets via timing
-      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.inventory = edge(PAD.PAD) || edge(PAD.UP); st.relic = edge(PAD.L2);
+      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.use = btn(PAD.SQUARE); st.inventory = edge(PAD.PAD) || edge(PAD.UP); st.relic = edge(PAD.L2);
       st.pause = edge(PAD.OPTIONS); st.confirm = edge(PAD.CROSS); st.back = edge(PAD.CIRCLE);
       const nx = (btn(PAD.RIGHT) ? 1 : 0) - (btn(PAD.LEFT) ? 1 : 0) || Math.round(st.move[0]);
       const ny = (btn(PAD.DOWN) ? 1 : 0) - (btn(PAD.UP) ? 1 : 0) || -Math.round(st.move[1]);
@@ -74,7 +74,7 @@ export function makeInput(canvas) {
       st.jump = space; st.jumpHeld = k('Space');
       st.dash = once('ShiftLeft') || once('ShiftRight');   // KB+M: single Shift (double-tap is for the pad's L1)
       st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('KeyR') || wheel; st.inventory = once('Tab') || once('KeyI'); st.relic = once('KeyG');
-      st.interact = once('KeyF'); st.pause = esc; st.confirm = once('Enter') || space; st.back = esc;
+      st.interact = once('KeyF'); st.use = keys.has('KeyF'); st.pause = esc; st.confirm = once('Enter') || space; st.back = esc;
       const nx = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
       const ny = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
       navCooldown -= dt;

@@ -14,7 +14,7 @@ import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
 import { makeHud } from './ui/hud.js';
-import { PLAYER, BELL, CHEST, ELITES } from './data/balance.js';
+import { PLAYER, BELL, RAISE, CHEST, ELITES } from './data/balance.js';
 // the night deepens: a banner each time the threat label steps up, with what it means in numbers
 let threatIdx = 0;
 function noteThreat(i) {
@@ -606,7 +606,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
-  simTime = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
+  simTime = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false; myCorpse = null; raiseT = 0;
   hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
   hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
   if (save) applySave(save);
@@ -1297,13 +1297,27 @@ function switchLocation(i, seed) {
   hud.banner(locName(i).toUpperCase(), `${(LOCATIONS[i].subtitle ?? '').toUpperCase()} · STAGE ${run.stage + 1}`, 6);
   hud.story(LOCATIONS[i].story, 9);
 }
-function revive() {
-  coop.localDead = false; run.hp = Math.max(1, maxHp(run) * 0.5); player.dash.iframes = 2;
-  coop.send('dead', false); hud.banner('RISEN', 'THE BELL CALLS YOU BACK', 2.5);
+function revive(k = 0.5, text = 'THE BELL CALLS YOU BACK') {
+  if (k !== 0.5 && myCorpse) Object.assign(player, { x: myCorpse.x, y: myCorpse.y, z: myCorpse.z, vy: 0 });   // you get up where you fell
+  coop.localDead = false; myCorpse = null; run.hp = Math.max(1, maxHp(run) * k); player.dash.iframes = 2.5;
+  coop.send('dead', false); hud.banner('RISEN', text, 2.5);
 }
+// Blood for blood: hold F over a fallen partner. The giver pays 80% of their max HP, the partner rises with 20%.
+let myCorpse = null, raiseT = 0, raiseFx = 0;
+const corpseNear = () => { const c = coop.active && !coop.localDead && coop.remote.present && !coop.remote.alive ? coop.corpse : null; return c && Math.hypot(c.x - player.x, c.z - player.z) < RAISE.reach && Math.abs(c.y - player.y) < 2.5 ? c : null; };
+function tickRaise(c, held, dt) {
+  if (!c || !held || run.hp <= maxHp(run) * RAISE.cost) { raiseT = 0; return; }
+  raiseT += dt;
+  if ((raiseFx -= dt) <= 0) { raiseFx = 0.09; const k = raiseT / RAISE.hold; fx.blood(player.x, player.y + 1.1, player.z, 5, (c.x - player.x) * 1.4, 0.6, (c.z - player.z) * 1.4, 2 + 2 * k, c.y); fx.im.crack(c.x, c.y, c.z, 0.8 + 1.4 * k, 0x9a0a16, 0.5, 1); }
+  if (raiseT < RAISE.hold) return;
+  raiseT = 0; const cost = maxHp(run) * RAISE.cost; run.hp -= cost; hud.hurt(cost, maxHp(run)); player.dash.iframes = Math.max(player.dash.iframes, 1.5); coop.corpse = null;
+  coop.send('raise', 1); raiseShow(c); hud.banner('BLOOD FOR BLOOD', 'YOUR PARTNER RISES', 2.5);
+}
+function raiseShow(c) { fx.im.wall(c.x, c.y, c.z, 0.4, 5, 2.6, 0xb00a1c, 0.8, 0.6); fx.im.crack(c.x, c.y, c.z, 3, 0x9a0a16, 2.4, 1); fx.blood(c.x, c.y + 0.5, c.z, 30, 0, 3, 0, 5, c.y); rig.shake = Math.max(rig.shake, 0.3); }
 function localDie() {
-  coop.localDead = true; run.hp = 0; coop.send('dead', true);
-  hud.banner('YOU HAVE FALLEN', 'YOUR PARTNER FIGHTS ON · SLAY THE BOSS TO RISE', 4);
+  myCorpse = { x: player.x, y: groundAt(arena.world, player.x, player.z, 0.5, player.y + 1), z: player.z };
+  coop.localDead = true; run.hp = 0; coop.send('dead', myCorpse);
+  hud.banner('YOU HAVE FALLEN', 'YOUR PARTNER CAN RAISE YOU WITH THEIR OWN BLOOD', 4);
   if (coop.isHost) checkWipe();
 }
 function checkWipe() {
@@ -1434,7 +1448,8 @@ function simulate(dt, wdt, inp) {
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
   const atPortal = !dead && portal && portal.t > 1 && Math.hypot(player.x - portal.x, player.z - portal.z) < PORTAL.radius + 0.8;
   const chest = reliq.nearest(player.x, player.z, 2.6), ringable = canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
-  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : shrine.type === 'press' ? `${CARDS.find((c) => c.id === shrine.press.id).name.toUpperCase()} FOR A RANDOM ${shrine.press.rarity.toUpperCase()} CARD` : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL · ${bellCtx.packAt(bell.here) > 1 ? `${bellCtx.packAt(bell.here)} BOSSES RESIST` : 'BOSS RESISTS'} ${Math.round(bellArmour(bell, bellCtx) * 100)}%` : atPortal ? `${key}  ENTER THE PORTAL · ${locName(nextLoc()).toUpperCase()}` : '';
+  const corpse = dead ? null : corpseNear(); tickRaise(corpse, inp.use, dt); if (corpse) inp.interact = false;   // nothing else answers the key over a body
+  promptText = dead ? 'FALLEN · YOUR PARTNER CAN RAISE YOU · OR SLAY THE BOSS' : corpse ? (run.hp <= maxHp(run) * RAISE.cost ? 'TOO WEAK TO RAISE THEM · NEEDS OVER 80% HP' : raiseT > 0 ? `RAISING · ${Math.round(raiseT / RAISE.hold * 100)}%` : `HOLD ${key}  RAISE YOUR PARTNER · 80% OF YOUR MAX HP`) : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : shrine.type === 'press' ? `${CARDS.find((c) => c.id === shrine.press.id).name.toUpperCase()} FOR A RANDOM ${shrine.press.rarity.toUpperCase()} CARD` : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL · ${bellCtx.packAt(bell.here) > 1 ? `${bellCtx.packAt(bell.here)} BOSSES RESIST` : 'BOSS RESISTS'} ${Math.round(bellArmour(bell, bellCtx) * 100)}%` : atPortal ? `${key}  ENTER THE PORTAL · ${locName(nextLoc()).toUpperCase()}` : '';
   if (!dead && chest && inp.interact && fsm.state === S.PLAYING) {
     if (!coop.isClient) { openChest(chest); return; }
     if (simTime > chestClaimT) { chestClaimT = simTime + 0.5; coop.send('claim', chest.netId); }   // host decides who gets it
@@ -1505,6 +1520,7 @@ const coop = makeCoop({
   packMove: (i, move, phase) => { const b = bell.pack.find((x) => x.m.i === i); if (b) { b.move = move; b.mt = 0; b.phase = phase; } },
   netRite: (r) => { const R = run.rite; if (r && R && R.id === r.id) r.zones.forEach((z, i) => { if (R.zones[i]) Object.assign(R.zones[i], z); }), R.n = r.n; else { run.rite = r; if (r) announceRite(r); } },
   netQuest: (q) => { if (q && !run.quest) announceQuest(q); run.quest = q; }, netQuestEnd: (e) => endQuest(e.won, e), netPact: (id) => gainPact(id),
+  raised: () => { if (coop.localDead) { const c = myCorpse; revive(RAISE.rise, 'YOUR PARTNER GAVE THEIR BLOOD FOR YOU'); if (c) raiseShow(c); } },
   enterPortal: () => enterPortal(), switchLocation: (i, seed) => switchLocation(i, seed),
   shrineAdd: (s) => { shrines.list.push({ ...s, pack: [] }); },
   shrineState: ({ id, state, gifts, relic }) => { const s = shrines.list.find((o) => o.id === id); if (s) Object.assign(s, { state, gifts, relic }); },
@@ -1605,7 +1621,7 @@ function draw(dt) {
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
     const live = fsm.state !== S.TITLE;
-    avatar.update(dt, coop.active ? coop.remote : null);
+    avatar.update(dt, coop.active ? (coop.remote.alive || !coop.corpse ? coop.remote : { ...coop.remote, ...coop.corpse }) : null);   // the body stays where it fell; the spirit wanders
     partnerEl.style.display = coop.active && live && fsm.state !== S.GAMEOVER ? 'block' : 'none';
     const showTag = coop.active && coop.remote.present && fsm.simulating;
     if (showTag) {
@@ -1659,4 +1675,4 @@ if (!navigator.webdriver) { const go = () => warm(renderer, [[scene, camera], [v
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
-Object.assign(window.__SAYO, { CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
+Object.assign(window.__SAYO, { maxHp: () => maxHp(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });

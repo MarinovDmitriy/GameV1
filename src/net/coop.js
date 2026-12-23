@@ -28,7 +28,7 @@ export function makeCoop(G) {
     get isHost() { return co.active && net?.role === 'host'; },
     get isClient() { return co.active && net?.role === 'client'; },
     get connected() { return !!net?.connected; },
-    partnerBusy: false, localBusy: false, remoteScale: 1, localDead: false, lastSnapT: 0, chestSeq: 0,
+    partnerBusy: false, localBusy: false, remoteScale: 1, localDead: false, corpse: null, lastSnapT: 0, chestSeq: 0,
     status: '', onLobby: null,
 
     host() { co.leave(true); net = makeNet({ turn: loadTurn() }); wire(); net.host().then(() => G.onNet?.('hosting'), (e) => G.onNet?.('error', e)); return net; },
@@ -44,7 +44,7 @@ export function makeCoop(G) {
       net.send('start', { seed, difficulty, pacts }); co.startLocal(difficulty, seed, pacts); return true;
     },
     startLocal(difficulty, seed, pacts = []) {
-      co.active = true; co.partnerBusy = false; co.localBusy = false; co.remoteScale = 1; co.localDead = false; co.chestSeq = 0;
+      co.active = true; co.partnerBusy = false; co.localBusy = false; co.remoteScale = 1; co.localDead = false; co.corpse = null; co.chestSeq = 0;
       remote.alive = true; remote.hpK = 1; sentGen.fill(-1); dmgOut.clear(); stOut.clear();
       G.startRun(difficulty, seed, null, pacts);
     },
@@ -147,8 +147,9 @@ export function makeCoop(G) {
     on('pm', ([i, mv, phase]) => { if (co.isClient) G.packMove(i, mv >= 0 ? MOVE_NAMES[mv] : null, phase); });
     on('omen', ({ id, t }) => { if (co.isClient) G.netOmen(id, t); });
     on('claim', (id) => { if (co.isHost) G.claimChest(id); });
+    on('raise', () => G.raised());
     on('ring', () => { if (co.isHost) G.ringFromRemote(); });
-    on('dead', (d) => { remote.alive = !d; if (co.isHost) G.checkWipe(); });
+    on('dead', (d) => { remote.alive = !d; co.corpse = d && Number.isFinite(d.x) ? { x: d.x, y: d.y, z: d.z } : null; if (co.isHost) G.checkWipe(); });
     // client side
     on('sp', (o) => {
       if (!co.isClient) return;
