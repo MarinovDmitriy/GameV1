@@ -32,6 +32,7 @@ import flayedGlb from '../assets/mobs/flayed.glb'; import flayedLod from '../ass
 import zombieGlb from '../assets/mobs/zombie.glb';
 import demonGlb from '../assets/mobs/demon.glb';
 import stalkerGlb from '../assets/mobs/stalker.glb';
+import { NEW_SKINS } from './newBossSkins.js';
 import { buildDetails, appendDetails } from './mobDetails.js';
 import m1d1 from '../assets/mobs/mutant_s1_d_q1.webp'; import m1d2 from '../assets/mobs/mutant_s1_d_q2.webp';
 import m1n1 from '../assets/mobs/mutant_s1_n_q1.webp'; import m1n2 from '../assets/mobs/mutant_s1_n_q2.webp';
@@ -166,6 +167,7 @@ export const SKINNED_BOSS = {
     move: { idle: 'hover', run: ['hover', 4], sprint: ['hover', 4] },
     moves: { holyBeams: 'cast', bloodCage: 'f_cast', thorns: 'f_mb', bloodWheel: { c: 'f_slow', h: [0.3, 0.8], out: 'f_ma' }, lanceMarch: ['f_slow', 'f_mb'], eyeLaser: { c: 'cast', h: [0.4, 0.8] }, shockwave: ['f_mb', 'f_c'], boomerang: 'f_ma', flasks: ['f_b', 'f_c'], leapSlam: 'dive', teleportStrike: ['f_c', 'f_ma'], stomp: 'land', mothSwarm: 'flap', requiem: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' }, bellDrop: ['f_slow', 'f_a', 'f_ma'], canon: ['f_a', 'f_d'], voidWell: { c: 'f_slow', h: [0.3, 0.8], out: 'f_mb' }, cleave: ['f_a', 'f_b', 'f_d'], turn: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' } }, 
     die: ['die'], hit: 'hit' },
+  ...NEW_SKINS,
 };
 for (const id in SKINNED_BOSS) { SKINNED_BOSS[id].boss = true; SKINNED_BOSS[id].outline = 0xff1626; }   // the line shows in the second phase only
 const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16, BURST_T = 0.42, G = 22;
@@ -532,7 +534,8 @@ export function makeSkinnedMobs(scene, fx = null) {
       sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
       sh.uniforms.uCloth = { value: mat.name.startsWith('D_robe') ? 1 : 0 };   // sewn-on robes: soft edge light, dark lining
       sh.uniforms.uTint = { value: new THREE.Vector3(...tint) }; sh.uniforms.uVeins = { value: veins };
-      sh.uniforms.uBoss = { value: cfg.boss ? 1 : 0 }; sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
+      sh.uniforms.uBoss = { value: cfg.boss ? cfg.edge ?? 1 : 0 };   // edge 0.5…1: how much light the outline of the body gets
+      sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
         .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
         .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = iC.z;');
@@ -550,7 +553,7 @@ export function makeSkinnedMobs(scene, fx = null) {
     float beat = 0.6 + 0.4 * pow(0.5 + 0.5 * sin(uNow * 2.4 - vObj.y / vH * 5.0), 3.0);
     outgoingLight = mix(outgoingLight, outgoingLight * 0.4, mk * 0.5) + uVeinC * mk * beat * uVeins * 1.25;
   }
-  if (uBoss > 0.5) outgoingLight += diffuseColor.rgb * 0.55 + (vRimC.rgb + 0.12) * pow(1.0 - abs(dot(normal, Vd)), 2.0) * (0.9 - uCloth * 0.65);   // bosses must read against a black nave at 40 m
+  if (uBoss > 0.5) outgoingLight += diffuseColor.rgb * 0.55 + (vRimC.rgb + 0.12) * pow(1.0 - abs(dot(normal, Vd)), 2.0) * (0.9 - uCloth * 0.65) * (uBoss * 2.0 - 1.0);   // bosses must read against a black nave at 40 m
   if (uCloth > 0.5 && !gl_FrontFacing) outgoingLight *= 0.22;
   outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.2 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
 #include <opaque_fragment>`);

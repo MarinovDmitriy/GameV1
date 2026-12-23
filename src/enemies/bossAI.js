@@ -11,6 +11,7 @@ import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve } from '../world/collision.js';
 import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazards.js';
 import { signatureMoves } from './bossMoves.js';
+import { NEW_CFG, NEW_HEAVY, newMoves } from './newBosses.js';
 
 // hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
 export const BOSS_CFG = {
@@ -27,11 +28,12 @@ export const BOSS_CFG = {
   unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe', 'voidWell', 'umbral'], rage: ['crescents', 'bloodCage'], sig: 'umbral' },
   herald:     { height: 5.4, radius: 1.4, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
     moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'requiem', 'bellDrop', 'canon', 'voidWell', 'cleave'], rage: ['bloodCage', 'thorns', 'bloodWheel', 'lanceMarch'], sig: 'requiem' },
+  ...NEW_CFG,
 };
 const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in bossRender
 
 // Moves that own the arena: in a pack only one boss at a time may use one
-export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral', 'thorns', 'lanceMarch', 'bloodCage', 'bloodWheel']);
+export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral', 'thorns', 'lanceMarch', 'bloodCage', 'bloodWheel', ...NEW_HEAVY]);
 export const PHASE2 = { at: 0.5, turn: 2.6, dmg: 1.2, packDmg: 1.08, speed: 1.3, cd: 0.52, chain: 0.4, blood: 1.3 };
 const CD = [1.5, 1.1];   // rest between attacks: base + random
 export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
@@ -404,5 +406,5 @@ const MOVES = {
     return false;
   },
 };
-Object.assign(MOVES, signatureMoves({ ground, angTo, clampArena }));
+Object.assign(MOVES, signatureMoves({ ground, angTo, clampArena }), newMoves({ ground, angTo, clampArena, dash }));
 export const MOVE_NAMES = Object.keys(MOVES);
