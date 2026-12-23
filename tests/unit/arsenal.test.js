@@ -137,8 +137,8 @@ const PROBE = {
   momentum: dmg('momentum', { pre: (s) => { s.run.dashBuffT = 9; } }), guardchange: dmg('guardchange', { pre: (s) => { s.run.swapT = 9; } }), hoard: dmg('hoard'),
   cinderbrand: (n) => { const s = hitWith(n, 'cinderbrand', { next: 0.01 }); return s.list[0].burnN + (n > 1 ? 1 : 0); },
   shackle: (n) => hitWith(n, 'shackle', { next: 0.01 }).list[0].rootT + (n > 1 ? 1 : 0), ninth: dmg('ninth', { t: 2.6 }),
-  brood: stat((r) => minionStats(r).max)('brood'), cruelgaze: stat((r) => minionStats(r).dmg)('cruelgaze'), unblinking: stat((r) => minionStats(r).cd, -1)('unblinking'), longwatch: stat((r) => minionStats(r).life)('longwatch'),
-  weeping: stat((r) => minionStats(r).blast)('weeping'), lastlook: stat((r) => minionStats(r).burst)('lastlook'),
+  brood: stat((r) => minionStats(r).max)('brood'), cruelgaze: stat((r) => minionStats(r).dmg)('cruelgaze'), unblinking: stat((r) => minionStats(r).cd, -1)('unblinking'), longwatch: stat((r) => minionStats(r).mark)('longwatch'),
+  weeping: stat((r) => minionStats(r).blast)('weeping'), lastlook: stat((r) => minionStats(r).ward)('lastlook'),
 };
 // consumed outside pure combat code (main.js / controller / orbs / cards UI): the stat itself must be what main reads
 const ELSEWHERE = { phantom: 'dashCharges', feather: 'extraJumps', gravepull: 'magnet', catseye: 'luck', razor: 'dashBlade', skyfall: 'slam', waxseal: 'sealCards', secondtoll: 'revives' };

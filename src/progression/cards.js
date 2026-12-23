@@ -14,6 +14,9 @@ export function rollRarity(rng, { boss = false, luck = 0 } = {}) {
 // capStacks = max number of picks; cap = max total value
 const capped = (c, stats, stacks) =>
   (c.capStacks != null && (stacks[c.id] ?? 0) >= c.capStacks) || (c.cap != null && (stats[c.stat] ?? 0) >= c.cap - 1e-6);
+// Styles that are a side dish: their cards come up more rarely than the rest until you lean into them
+export const STYLE_WEIGHT = { summon: 0.4 };
+const weigh = (c, bias) => (STYLE_WEIGHT[c.style] ?? 1) + (c.style ? bias?.[c.style] ?? 0 : 0);
 export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowed = null, bias = null) {
   const open = (r, dupes = false) => CARDS.filter((c) => c.v[r] != null && (dupes || !exclude.has(c.id)) && !capped(c, stats, stacks) && (!allowed || allowed.has(c.id)));
   // a capped card never comes back: when a rarity has nothing left, the nearest lower one is dealt instead
@@ -22,7 +25,7 @@ export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowe
   if (!pool.length) pool = open(rarity, true);
   if (!pool.length) { rarity = 'white'; pool = CARDS.filter((c) => c.id === 'vitality'); }
   // play-style bias: a blade main sees blade cards far more often (weight 1 + bias[style])
-  const card = bias ? pool[+rng.weighted(Object.fromEntries(pool.map((c, i) => [i, 1 + (c.style ? bias[c.style] ?? 0 : 0)])))] : rng.pick(pool);
+  const card = bias ? pool[+rng.weighted(Object.fromEntries(pool.map((c, i) => [i, weigh(c, bias)])))] : rng.pick(pool);
   return { id: card.id, name: card.name, rarity, value: card.v[rarity], card };
 }
 export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 3, allowed = null, cursed = true, bias = null } = {}) {
@@ -33,7 +36,7 @@ export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 
   }
   if (cursed && !boss && rng.next() < RARITY.cursedChance) {
     const pool = allowed ? CURSED.filter((k) => allowed.has(k.id)) : CURSED;
-    const c = pool.length ? pool[+rng.weighted(Object.fromEntries(pool.map((k, j) => [j, 1 + (k.style ? bias?.[k.style] ?? 0 : 0)])))] : null; if (c) offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
+    const c = pool.length ? pool[+rng.weighted(Object.fromEntries(pool.map((k, j) => [j, weigh(k, bias)])))] : null; if (c) offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
   }
   return offer;
 }

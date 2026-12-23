@@ -121,6 +121,13 @@ check(await until(H, () => window.__SAYO.reliq.list[0]?.state !== 'idle'), 'ches
 check(await until(H, () => window.__SAYO.fsm.state === 'spin'), 'a reliquary pays out to both (host spins too)');
 for (const P of [C, H]) await P.evaluate(() => { window.__SAYO.spinUi.hide(); window.__SAYO.fsm.go('playing'); });
 
+// the Grinning Mask: called by the host, each has a gun and a count of their own
+await H.evaluate(() => window.__SAYO.startWager('rifle'));
+check(await until(C, () => !!window.__SAYO.run.wager), 'the Mask comes to the partner too');
+await H.evaluate(() => { const W = window.__SAYO.run.wager; W.n = W.need; });
+check(await until(H, () => !window.__SAYO.run.wager && window.__SAYO.run.owned[3].includes('rifle')) && await C.evaluate(() => !!window.__SAYO.run.wager), 'each wins or loses alone');
+await C.evaluate(() => { window.__SAYO.run.wager.t = 0.01; }); check(await until(C, () => !window.__SAYO.run.wager), 'and it lets the partner go');
+
 // boss: summoned on the host, mirrored on the client with hazards
 await H.evaluate(() => window.__SAYO.summonBoss(1));
 check(await until(C, () => !!window.__SAYO.bell.boss?.def), 'boss mirrored on the client');

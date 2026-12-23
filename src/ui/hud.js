@@ -2,7 +2,6 @@
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { makeBloodBar } from './bloodBar.js';
 import { crosshairSvg } from './crosshair.js';
-import { LABELS } from '../data/balance.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { SERIF, BOOK, loadFonts } from './fonts.js';
 import { DEFS, SIGIL, SKULL, FLOURISH, CANDLE, SKILL, weaponSvg } from './hudArt.js';
@@ -84,7 +83,7 @@ const CSS = `
 #hud .cdl .flame{transform-origin:8px 15px;opacity:0;transition:opacity .4s}
 #hud .cdl.on .flame{opacity:1;animation:hflick 1.3s ease-in-out infinite alternate;filter:drop-shadow(0 0 3px #ff9a2a)}
 #hud .cdl.on:nth-child(2n) .flame{animation-duration:.9s}#hud .cdl.on:nth-child(3n) .flame{animation-duration:1.7s}
-#hud .cdl.cur .flame{filter:drop-shadow(0 0 6px #ff4a2a) drop-shadow(0 0 2px #fff)}
+#hud .cdl.cur .flame{opacity:.8!important;scale:.72;filter:drop-shadow(0 0 6px #ff4a2a) drop-shadow(0 0 2px #fff)}
 @keyframes hflick{0%{transform:scale(1,1) skewX(0)}30%{transform:scale(.92,1.08) skewX(-4deg)}60%{transform:scale(1.05,.95) skewX(3deg)}100%{transform:scale(.97,1.04) skewX(-2deg)}}
 #hud .diff .sub{font:600 8px/1 ${SERIF};letter-spacing:.32em;color:#8e7350;margin-top:6px}
 /* ================= bottom dock: weapon plaques + skill seals ================= */
@@ -207,7 +206,7 @@ export function makeHud(root) {
   const el = document.createElement('div'); el.id = 'hud';
   el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="xh"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
-  <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands">${LABELS.map(() => CANDLE).join('')}</div><div class="sub"></div></div>
+  <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
     <div class="vial"><div class="row"><span class="v">100</span><span class="w"></span></div>
     <div class="tube"></div><div class="ward"><div class="b"></div></div></div></div>
@@ -221,13 +220,13 @@ export function makeHud(root) {
   const dash = $('#sk-dash'), dcdv = dash.querySelector('.cdv'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
   const blood = makeBloodBar($('.tube')), hpB = $('.ward .b'), hpV = $('.vial .v'), wardV = $('.vial .w'), coldEl = $('.cold'), lvEl = $('.lv b'), xpArc = $('.xparc'), vialEl = $('.vial'), sigW = $('.sigw');
   let lastLv = -1, lastBeat = '';
-  const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .cdl')], subEl = $('.diff .sub');
+  const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), cands = $('.diff .cands'), subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   { let d = 'M0 30'; for (let i = 0, x = 0; x < 660; i++) { const w = 12 + (i * 7) % 13, h = 6 + (i * 11) % 9; d += `L${x + w * 0.35} ${14 - h}L${x + w} 13`; x += w; } d += 'L660 30'; for (let i = 0, x = 660; x > 0; i++) { const w = 14 + (i * 5) % 15, h = 4 + (i * 13) % 8; d += `L${x - w * 0.6} ${33 + h}L${Math.max(0, x - w)} 31`; x -= w; } $('.boss .th path').setAttribute('d', d + 'Z'); }
   el.querySelectorAll('.boss .dr s').forEach((e, i) => { e.style.left = `${4 + i * 11.4}%`; e.style.animationDelay = `${-(i * 1.27) % 3.4}s`; e.style.height = `${11 + (i * 7) % 13}px`; });
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
-  const resEl = $('.resist'), res1 = $('.resist .r1'), res2 = $('.resist .r2'), resP = [...el.querySelectorAll('.resist .rp i')], callEl = $('.boss .call'); let resK = '', hpT = '', wT = '', bossT = '', callT = '';
+  const resEl = $('.resist'), res1 = $('.resist .r1'), res2 = $('.resist .r2'), resP = [...el.querySelectorAll('.resist .rp i')], callEl = $('.boss .call'); let roadN = 0, roadAt = -1, resK = '', hpT = '', wT = '', bossT = '', callT = '';
   let banT = 0, lastBoss = '', cineT = 0, storyT = 0, storyAge = 0, lastModal = false;
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
@@ -356,7 +355,9 @@ export function makeHud(root) {
       slotEls.forEach((s, i) => sty(s._ramp ??= s.querySelector('.ramp i'), 'width', i === run.slot - 1 ? `${Math.round(Math.min(1, g.rampK) * 100)}%` : '0'));
       // timer + difficulty
       const t = Math.floor(run.t); txt(timeEl, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
-      if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); track.forEach((x, i) => { x.classList.toggle('on', i <= g.labelIdx); x.classList.toggle('cur', i === g.labelIdx); }); lastLabel = g.labelIdx; }
+      if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); lastLabel = g.labelIdx; }
+      // a candle for every place on the road: lit once you are done there, the one you stand in burns low. A new circle starts in the dark
+      if (g.road && (g.road.n !== roadN || g.road.at !== roadAt)) { if (g.road.n !== roadN) cands.innerHTML = CANDLE.repeat(g.road.n); roadN = g.road.n; roadAt = g.road.at; [...cands.children].forEach((x, i) => { x.classList.toggle('on', i <= roadAt); x.classList.toggle('cur', i === roadAt); }); }
       txt(subEl, `STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`);   // what the night has grown to, in plain numbers
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker

@@ -18,7 +18,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, killsByWeapon: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
     slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, omen: null, vow: null, vowsKept: 0,
-    pacts: [], rite: null, bless: null, quest: null, lastQuest: null, questsDone: 0, ritesWon: 0, riteIn: 40, questIn: 55, merchIn: 70, merchHere: 0,
+    pacts: [], rite: null, bless: null, quest: null, lastQuest: null, questsDone: 0, ritesWon: 0, riteIn: 40, questIn: 55, merchIn: 70, merchHere: 0, wager: null, wagerIn: 170,
   };
 }
 
@@ -88,7 +88,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   if (invulnerable || raw <= 0) return 0;
   const s = run.stats;
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
-  let d = raw * omenK(run, 'hurt') * 100 / (100 + (s.armor ?? 0));
+  let d = raw * omenK(run, 'hurt') * 100 / (100 + (s.armor ?? 0) + (s.minionWard ?? 0) * (run.eyesUp ?? 0));   // Last Look: every blood-eye beside you is a plate
   if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;

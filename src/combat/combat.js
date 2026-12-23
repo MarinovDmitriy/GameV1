@@ -34,7 +34,7 @@ function spreadDir(d, deg, rng) {
 export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool -= dt; cb.swap -= dt; cb.sinceShot += dt; cb.cycleT = Math.max(0, cb.cycleT - dt);
-  if (input.cycle && !run.stats.cursed_duel) {   // Duellist's Oath seals the holster
+  if (input.cycle && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
     for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
   const w = weaponOf(run); if (!w) return;
@@ -503,6 +503,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
   if (m.brandT > 0 && m.brand > 0) dmg *= 1 + m.brand * m.brandPer;   // Penance brands: everything hurts more
+  if (m.markT > run.t && m.markG === m.gen && !opts.minion) dmg *= 1 + m.mark;   // struck by a blood-eye: open to you
   const raw = dmg;
   dmg = absorb(m, dmg, opts.dot ? null : ctx.eye);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
@@ -571,7 +572,9 @@ export function killProcs(ctx, m, opts = {}) {
 }
 
 // Homing projectile, resolved instantly as a hit on the nearest living enemy (no ballistics) + a visible streak.
-export function seeker(ctx, from, dmg, color, blast = 0) {
+// eye: { mark, t }: fired by a blood-eye; whoever it strikes takes more from you for a while.
+export function seeker(ctx, from, dmg, color, blast = 0, eye = null) {
+  const hit = (o, d) => { damageMob(ctx, o, d, { proc: 0, seeker: true, minion: !!eye, x: o.x, y: o.y + 1, z: o.z }); const b = o.linkTo ?? o; if (eye) { b.mark = eye.mark; b.markT = ctx.run.t + eye.t; b.markG = b.gen; } };
   let best = null, bd = 30;
   for (const o of ctx.mobs.near(from.x, from.z, 30)) {
     if (o.state === 'dead' || o.state === 'spawn') continue;
@@ -580,10 +583,10 @@ export function seeker(ctx, from, dmg, color, blast = 0) {
   if (!best) return;
   ctx.fx?.zap?.(from.x, from.y + (from.height ?? 1) * 0.7, from.z, best.x, best.y + best.height * 0.6, best.z, color);
   const { x, y, z } = best;
-  damageMob(ctx, best, dmg, { proc: 0, seeker: true, x, y: y + 1, z });
+  hit(best, dmg);
   if (blast > 0) {   // Weeping Bolts
     ctx.fx?.ring?.(x, y + 0.15, z, 0.3, color, 0.25, blast);
-    for (const o of [...ctx.mobs.near(x, z, blast)]) if (o !== best && o.state !== 'dead' && o.state !== 'spawn' && Math.hypot(o.x - x, o.z - z) < blast + (o.radius ?? 0)) damageMob(ctx, o, dmg * 0.6, { proc: 0, seeker: true, x: o.x, y: o.y + 1, z: o.z });
+    for (const o of [...ctx.mobs.near(x, z, blast)]) if (o !== best && o.state !== 'dead' && o.state !== 'spawn' && Math.hypot(o.x - x, o.z - z) < blast + (o.radius ?? 0)) hit(o, dmg * 0.6);
   }
 }
 

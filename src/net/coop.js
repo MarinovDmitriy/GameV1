@@ -143,6 +143,7 @@ export function makeCoop(G) {
     on('rite', (r) => { if (co.isClient) G.netRite(r); });
     on('quest', (q) => { if (co.isClient) G.netQuest(q); });
     on('questEnd', (e) => { if (co.isClient) G.netQuestEnd(e); });
+    on('wager', () => { if (co.isClient) G.netWager(); });
     on('pact', (id) => { if (co.isClient) G.netPact(id); });
     on('pm', ([i, mv, phase]) => { if (co.isClient) G.packMove(i, mv >= 0 ? MOVE_NAMES[mv] : null, phase); });
     on('omen', ({ id, t }) => { if (co.isClient) G.netOmen(id, t); });

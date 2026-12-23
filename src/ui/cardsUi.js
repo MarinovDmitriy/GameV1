@@ -79,7 +79,7 @@ export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: '
   burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', hoard: '❖', sealCards: '✉', revives: '☥',
   meleeMove: '➳', meleeLeech: '⚔', meleeDashCdr: '↯', meleeReach: '⟲', finisherDmg: '⚒', meleeGuard: '⛉', sandeTime: '⧖', waveRadius: '◌', waveEcho: '⟳', dmgBoss: '♛',
   spearChance: '↟', execute: '⚖', mantle: '☗', critHeal: '☽', predator: '⋙', killPool: '☄', bands: '⚭', relicCdr: '⧗', killCdr: '♱', daggers: '†', ghostChance: '◉', eliteNoCd: '∞',
-  stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', minionMax: '⁘', minionDmg: '◬', minionRate: '⁜', minionLife: '☉', minionBlast: '❂', minionBurst: '⊛', healMul: '⚲' };
+  stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', minionMax: '⁘', minionDmg: '◬', minionRate: '⁜', minionMark: '☉', minionBlast: '❂', minionWard: '⊛', healMul: '⚲' };
 
 export const fmtVal = (card, v) => card.fmt.replace('{p}', `${+(v * 100).toFixed(1)}%`).replace('{n}', `${v}`);
 

@@ -10,8 +10,9 @@ export const SCALING = {
   playerDmgPerLevel: 0.03, playerHpPerLevel: 0.04,
 };
 export const LABELS = [
-  [1.0, 'Dusk'], [1.6, 'Nightfall'], [2.3, 'Vespers'], [3.2, 'Compline'], [4.3, 'Penance'],
-  [5.8, 'Inquisition'], [7.8, 'THE BELL TOLLS'], [10.5, 'IT SEES YOU'], [14.0, 'NO ABSOLUTION'],
+  // stretched over the whole road (eight places, 18 Bells): the last one belongs to the last place
+  [1.0, 'Dusk'], [1.7, 'Nightfall'], [2.8, 'Vespers'], [4.5, 'Compline'], [7.3, 'Penance'],
+  [12, 'Inquisition'], [19, 'THE BELL TOLLS'], [30, 'IT SEES YOU'], [46, 'NO ABSOLUTION'],
 ];
 export const DIRECTOR = { creditK: 10, creditPerC: 0.4, minSpawnRadius: 18, maxSpawnRadius: 45, frontConeDeg: 70, perPlace: 0.06 };
 export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
@@ -34,7 +35,7 @@ export const RARITY = {
 // The Bell comes a minute in; its boss wears armour (share of damage ignored) that falls a step per minute of waiting. At 0 it tolls on its own.
 // Co-op: lift a fallen partner. Costs `cost` of the giver's max HP (they must have more than that), the partner rises with `rise`.
 export const RAISE = { cost: 0.8, rise: 0.2, hold: 2, reach: 2.6 };
-export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, pack: [2, 3, 5], packHp: { 1: 1, 2: 0.7, 3: 0.65, 5: 0.6 }, fightMobs: 0.25, bounty: 90, bossHpBase: 2100, bossHpMul: 8 };
+export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, pack: [2, 4, 6, 8], packHp: { 1: 1, 2: 0.7, 4: 0.6, 6: 0.6, 8: 0.6 }, fightMobs: 0.25, bounty: 90, bossHpBase: 2100, bossHpMul: 8 };
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 12, time: 0.2, cd: 3, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },

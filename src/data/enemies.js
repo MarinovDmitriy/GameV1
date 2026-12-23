@@ -11,8 +11,8 @@ export const MOBS = {
   warden:       { name: 'Warden',       hp: 1500, dmg: 30, cost: 200, weight: 5,    fromStage: 1, speed: 3.2, radius: 1.3,  kind: 'elite' },
   flayed:       { name: 'Nailbound',    hp: 170,  dmg: 13, cost: 22,  weight: 7,    fromStage: 1, speed: 4.4, radius: 0.65, kind: 'melee' },
   priest:       { name: 'Plague Priest', hp: 110, dmg: 16, cost: 26,  weight: 4,    fromStage: 2, speed: 2.8, radius: 0.55, kind: 'ranged', range: 26 },
-  gazer:        { name: 'Gazer',        hp: 80,   dmg: 15, cost: 18,  weight: 6,    fromStage: 1, speed: 5.2, radius: 0.58, kind: 'melee' },
-  weeper:       { name: 'Weeper',       hp: 95,   dmg: 9,  cost: 26,  weight: 5,    fromStage: 2, speed: 3.6, radius: 0.62, kind: 'ranged', range: 24 },
+  gazer:        { name: 'Gazer',        hp: 80,   dmg: 15, cost: 18,  weight: 11,   fromStage: 1, speed: 5.2, radius: 0.58, kind: 'melee' },
+  weeper:       { name: 'Weeper',       hp: 95,   dmg: 9,  cost: 26,  weight: 9,    fromStage: 2, speed: 3.6, radius: 0.62, kind: 'ranged', range: 24 },
   champion:     { name: 'Ghoul Champion', hp: 150, dmg: 16, cost: 8,  weight: 0,    fromStage: 0, speed: 6.0, radius: 0.75, kind: 'melee', eliteOnly: true },
 };
 export const AFFIXES = {

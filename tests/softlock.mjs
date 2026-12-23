@@ -115,6 +115,13 @@ for (const id of await G(() => Object.keys(window.__SAYO.QUESTS))) {
   check(done, `errand '${id}' can be finished`, JSON.stringify(await G(() => { const Q = window.__SAYO.run.quest; return Q && { step: Q.step, n: Q.n, need: Q.need, k: Q.pts.map((p) => +p.k.toFixed(2)) }; })));
 }
 
+// 10. the Grinning Mask: won, lost, cut short by death; the borrowed gun never sticks where it should not
+const hold = () => G(() => { const S = window.__SAYO; return [S.run.wager?.id ?? '-', S.run.loadout[3] ?? '-', S.run.owned[3].join('+') || '-', S.run.slot].join(); });
+await fresh(); await G(() => window.__SAYO.startWager('rifle')); await wait(300); check((await hold()) === 'rifle,rifle,-,3', 'the Mask puts its gun in your hands', await hold());
+await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,rifle,rifle,3', 'won: the gun is yours', await hold());
+await fresh(); await G(() => { window.__SAYO.startWager('rifle'); window.__SAYO.run.wager.t = 0.05; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,-,-,1', 'lost: the gun is taken back', await hold());
+await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S.setGod(false); S.run.hp = 0; S.run.stats.revives = 0; }); await wait(1500); await fresh(); check((await hold()) === '-,-,-,1', 'a death mid-wager leaves nothing for the next run', await hold());
+
 await b.close();
 console.log(ok.map((x) => '  ✓ ' + x).join('\n'));
 if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));

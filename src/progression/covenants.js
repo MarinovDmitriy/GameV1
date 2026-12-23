@@ -17,7 +17,7 @@ export const COVENANTS = {
   eye:    { name: 'Covenant of the Eye', color: '#ffd77a', icon: '◎', cards: ['eye', 'guillotine', 'headsman', 'writ', 'sanctified', 'closeq', 'catseye', 'sin', 'rites', 'rosary', 'daggers'],
     tiers: [{ give: { critChance: .08 }, text: '+8% crit chance' }, { give: { critDmg: .5, dmgBoss: .25 }, text: '+50% crit damage, +25% damage to bosses' }] },
   brood:  { name: 'Covenant of the Brood', color: '#ff5a8a', icon: '◉', cards: ['mask', 'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook'],
-    tiers: [{ give: { minionMax: 2 }, text: '+2 blood-eyes at once' }, { give: { minionDmg: .4, minionBlast: 1.5 }, text: '+40% blood-eye damage, bolts burst 1.5 m wider' }] },
+    tiers: [{ give: { minionMark: .1 }, text: 'foes struck by blood-eyes take 10% more damage from you' }, { give: { minionDmg: .4, minionBlast: 1.5 }, text: '+40% blood-eye damage, bolts burst 1.5 m wider' }] },
 };
 export const familyOf = Object.fromEntries(Object.entries(COVENANTS).flatMap(([id, c]) => c.cards.map((k) => [k, id])));
 export const covCount = (stacks, id) => COVENANTS[id].cards.reduce((n, k) => n + (stacks[k] > 0 ? 1 : 0), 0);

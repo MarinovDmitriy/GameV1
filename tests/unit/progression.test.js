@@ -9,7 +9,7 @@ import { CARDS } from '../../src/data/cards.js';
 test('difficulty matches DESIGN (RoR2 formula)', () => {
   assert.ok(Math.abs(coeff(600, 0, 2) - 2.012) < 1e-3);
   assert.ok(Math.abs(coeff(0, 3, 2) - 1.15 ** 3) < 1e-9);
-  assert.equal(mobLevel(1), 1); assert.equal(label(1.2), 'Dusk'); assert.equal(label(20), 'NO ABSOLUTION');
+  assert.equal(mobLevel(1), 1); assert.equal(label(1.2), 'Dusk'); assert.equal(label(20), 'THE BELL TOLLS');
 });
 test('xp curve', () => { assert.equal(xpToNext(1), 150); assert.ok(Math.abs(xpToNext(11) / xpToNext(10) - 1.12) < 1e-9); });
 test('rarity distribution ~ 62/27/9/2 (chi-square)', () => {

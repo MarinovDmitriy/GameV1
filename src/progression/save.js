@@ -34,6 +34,7 @@ export function unpackRun(r) {
   const base = makeRun(r.difficulty);
   for (const s of [1, 2]) if (!run.loadout[s]) { run.loadout[s] = base.loadout[s]; run.owned[s] = [base.loadout[s]]; }
   if (!run.loadout[run.slot]) run.slot = 1;
+  if (run.wager && !(WEAPONS[run.wager.id]?.slot === run.wager.slot && run.wager.need > 0)) run.wager = null;
   run.pacts = (Array.isArray(run.pacts) ? run.pacts : []).filter((id) => PACTS[id]);
   if (run.quest && !(QUESTS[run.quest.id]?.steps[run.quest.step] && Array.isArray(run.quest.pts))) run.quest = null;
   if (run.rite && !(RITES[run.rite.id] && Array.isArray(run.rite.zones))) run.rite = null;
@@ -44,7 +45,7 @@ export function unpackRun(r) {
 export function writeSave(storage, data) { try { storage.setItem(SAVE_KEY, JSON.stringify({ v: 1, ...data })); return true; } catch { return false; } }
 export function clearSave(storage) { try { storage.removeItem(SAVE_KEY); } catch { /* storage blocked */ } }
 /** The saved vigil with its run rebuilt, or null (none / broken / from an unknown version). */
-export function loadSave(storage, locations = 7) {
+export function loadSave(storage, locations = 8) {
   try {
     const d = JSON.parse(storage.getItem(SAVE_KEY) || 'null'); if (d?.v !== 1) return null;
     const run = unpackRun(d.run); if (!run || !Number.isInteger(d.loc) || d.loc < 0 || d.loc >= locations) return null;
