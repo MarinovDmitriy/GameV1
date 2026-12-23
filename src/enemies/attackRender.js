@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const ND = 260, NW = 14, NB = 90, NS = 420, NG = 8;
+const BLOOD = new Set([0xff1c2c, 0xff3a30]);   // second-phase attacks: beams without a white core
 export const DECAL = { disc: 0, lane: 1, cone: 2, safe: 3, pool: 4, goal: 5, flash: 6 };
 
 const NOISE = `float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -97,7 +98,7 @@ export function makeAttackRender(scene) {
     if (nb >= NB) return;
     d3.set(bx - ax, by - ay, bz - az); const L = d3.length(); if (L < 0.05) return;
     m4.compose(v.set(ax, ay, az), q.setFromUnitVectors(UP, d3.multiplyScalar(1 / L)), s.set(r, L, r)); beams.setMatrixAt(nb, m4);
-    col.set(color); bC.setXYZW(nb, col.r, col.g, col.b, alpha); nb++;
+    col.set(color); bC.setXYZW(nb, col.r, col.g, col.b, BLOOD.has(color) ? -alpha : alpha); nb++;
   }
   function wall(x, y, z, r, h, color, alpha, gaps = 0, yaw = 0, half = 0) {
     if (nw >= NW) return;

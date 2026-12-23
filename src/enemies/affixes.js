@@ -32,6 +32,7 @@ export function absorb(m, dmg, src) {
     const rest = (dmg - full) * 0.15, o2 = Math.min(rest, m.fort2 ?? 0); m.fort2 = (m.fort2 ?? 0) - o2;
     dmg = full + o2 + (rest - o2) * 0.02;
   }
+  if (m.gate != null) dmg = Math.min(dmg, Math.max(0, m.hp - m.gate));   // no blow carries a boss past the start of its second phase
   return dmg;
 }
 

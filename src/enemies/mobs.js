@@ -36,7 +36,7 @@ export const AI = {
 };
 const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
 // Boss fortitude (bossAI) must not survive in the pool: a ghoul reusing a dead boss's slot would take 2% damage forever
-const NO_FORT = { fort: undefined, fort2: undefined, fortCap: undefined, dr: 0 };
+const NO_FORT = { gate: null, fort: undefined, fort2: undefined, fortCap: undefined, dr: 0 };
 export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35, gazer: 1.16, weeper: 1.24 };
 const FLASK = 0x9dff3a;
 

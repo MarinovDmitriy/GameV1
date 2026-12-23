@@ -20,7 +20,7 @@ import { RITES, RITE } from '../src/world/rites.js';
 import { QUESTS, QUEST } from '../src/progression/quests.js';
 import { MINION } from '../src/combat/minions.js';
 import { MOVE_CALL } from '../src/enemies/bossMoves.js';
-import { BOSS_CFG } from '../src/enemies/bossAI.js';
+import { BOSS_CFG, PHASE2 } from '../src/enemies/bossAI.js';
 import { BOSSES } from '../src/data/bosses.js';
 import { PRESETS, PRESET_NAMES } from '../src/core/gfx.js';
 import { RU_RITES, RU_QUESTS, RU_PACTS, RU_MOVES, RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_UNIONS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
@@ -113,7 +113,7 @@ for (const [id, m] of Object.entries(MOBS)) row(`**${m.name}**`, m.hp, m.dmg, m.
 w('### Элита', `Обычная: HP ×${B.ELITES.t1.hp}, урон ×${B.ELITES.t1.dmg}. Старшая с ${B.ELITES.t2.fromStage + 1}-й стадии: HP ×${B.ELITES.t2.hp}, урон ×${B.ELITES.t2.dmg}.`);
 head('Аффикс', 'Ступень', 'Эффект'); for (const id in AFFIXES) row(`**${AFFIXES[id].name}**`, AFFIXES[id].tier, need(RU_AFFIX, id, 'аффикса')); out.push('');
 w(`- **Элитки:** HP ×${B.ELITES.t1.hp}, с ${B.ELITES.t2.fromStage + 1}-й стадии бывают ×${B.ELITES.t2.hp}, но не больше ${pct(B.ELITE_CAP)} HP обычного босса. Щит спереди пропускает ${pct(B.GUARD.normal)} урона, у элитного щитоносца ${pct(B.GUARD.elite)}. Заходи сбоку.`);
-w('### Боссы', `Базовые HP: ${(B.BELL.bossHpBase * B.BELL.bossHpMul).toLocaleString('ru')}, дальше умножаются на уровень врагов. На половине здоровья звереют. Пройдёшь весь список, пойдут по кругу: +60% HP и +25% урона за круг.`);
+w('### Боссы', `Базовые HP: ${(B.BELL.bossHpBase * B.BELL.bossHpMul).toLocaleString('ru')}, дальше умножаются на уровень врагов. На половине здоровья начинается вторая фаза, см. раздел 16. Пройдёшь весь список, пойдут по кругу: +60% HP и +25% урона за круг.`);
 head('Босс', 'Чем убивает'); for (const [name, d] of RU_BOSSES) row(`**${name}**`, d); out.push('');
 
 w('## 12. Баланс: как растёт угроза');
@@ -140,8 +140,10 @@ w('## 16. Колокол и сопротивление босса', `Колок�
 head('Колокол ждёт', ...G.armour.map((_, i) => `${i * G.armourStep / 60} мин`)); row('Босс срезает урона', ...G.armour.map((a) => pct(a))); out.push('');
 w(`**Последняя локация списка** (сейчас ${locs.at(-1).name}; добавится новая, правило перейдёт к ней): Колокол зовёт сразу нескольких. На экране одна общая полоска, но HP у каждого свои. Дальше открывает третий звонок.`);
 head('Звонок', 'Кто приходит', 'HP каждого от обычного'); G.pack.forEach((n, i) => row(i + 1, `${n}: **${packName(n)}**`, pct(G.packHp[n]))); out.push('');
+w('### Бой с боссом', `Пока босс жив, мелочи ходит только ${pct(G.fightMobs)} от обычного, магов и плюющихся глаз нет совсем. Опыт за тех, кто не пришёл (первые ${G.bounty} с боя), отдаёт сам босс.`,
+  `**Вторая фаза** на ${pct(PHASE2.at)} HP, перескочить её одним ударом нельзя. Босс ${PHASE2.turn} с стоит неуязвимый и собирает кровь, потом взрыв вокруг и волна по полу (прыгай). Дальше он в алой ауре, полоска чернеет, а сам он: урон +${pct(PHASE2.dmg - 1)}, скорость +${pct(PHASE2.speed - 1)}, паузы между атаками короче почти вдвое, с шансом ${pct(PHASE2.chain)} бьёт две атаки подряд, большинство атак усилены, добавляются новые, а ходячие оставляют горящую кровь. В пачке (2, 3, 5 боссов) вторая фаза мягче: урон +${pct(PHASE2.packDmg - 1)}, без двойных атак и без волны после взрыва.`);
 w('### Большие атаки боссов', 'Все сначала рисуются на полу, а под именем босса пишется подсказка. Вторая половина боя начинается с коронной.');
-head('Атака', 'Подсказка в игре', 'Что делать', 'У кого'); for (const id in RU_MOVES) { if (!MOVE_CALL[id]) throw new Error(`codex-ru: нет атаки ${id}`); row(`**${id}**`, MOVE_CALL[id], RU_MOVES[id], BOSSES.filter((b) => BOSS_CFG[b.id].moves.includes(id)).map((b) => b.name + (BOSS_CFG[b.id].sig === id ? ' (коронная)' : '')).join(', ')); } out.push('');
+head('Атака', 'Подсказка в игре', 'Что делать', 'У кого'); for (const id in RU_MOVES) { if (!MOVE_CALL[id]) throw new Error(`codex-ru: нет атаки ${id}`); row(`**${id}**`, MOVE_CALL[id], RU_MOVES[id], BOSSES.filter((b) => [...BOSS_CFG[b.id].moves, ...BOSS_CFG[b.id].rage].includes(id)).map((b) => b.name + (BOSS_CFG[b.id].sig === id ? ' (коронная)' : BOSS_CFG[b.id].rage.includes(id) ? ' (фаза 2)' : '')).join(', ')); } out.push('');
 
 w('## 17. Обряды: у каждой карты своё правило', `Первый через ${RITE.first} с после прихода, дальше каждые ${RITE.every.join('–')} с. Во время босса и знамения не начинаются. Выиграл, получил благословение.`);
 head('Локация', 'Обряд', 'Длится', 'Что делать', 'Награда'); for (const l of locs) { const r = RITES[need(RITES, l.id, 'обряда') && l.id], t = need(RU_RITES, l.id, 'обряда'); row(l.name, `**${r.name}**`, `${r.t} с`, t[0], `${t[1]}, на ${r.bless.t} с`); } out.push('');

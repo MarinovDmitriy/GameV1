@@ -34,7 +34,7 @@ export const RARITY = {
 // The Bell comes a minute in; its boss wears armour (share of damage ignored) that falls a step per minute of waiting. At 0 it tolls on its own.
 // Co-op: lift a fallen partner. Costs `cost` of the giver's max HP (they must have more than that), the partner rises with `rise`.
 export const RAISE = { cost: 0.8, rise: 0.2, hold: 2, reach: 2.6 };
-export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, pack: [2, 3, 5], packHp: { 1: 1, 2: 0.65, 3: 0.52, 5: 0.4 }, creditMul: 2, bossHpBase: 2100, bossHpMul: 8 };
+export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, pack: [2, 3, 5], packHp: { 1: 1, 2: 0.65, 3: 0.52, 5: 0.4 }, fightMobs: 0.25, bounty: 90, bossHpBase: 2100, bossHpMul: 8 };
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 12, time: 0.2, cd: 3, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },

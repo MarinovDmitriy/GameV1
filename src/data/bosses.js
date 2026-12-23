@@ -1,5 +1,5 @@
 export const BOSSES = [
-  { id: 'bishop',    name: 'The Hollow Bishop',       moves: ['acolyteRing', 'holyBeams'] },
+  { id: 'bishop',    name: 'The Hollow Bishop',       moves: ['lanceMarch', 'holyBeams'] },
   { id: 'matriarch', name: 'Carrion Matriarch',       moves: ['leapSlam', 'brood'] },
   { id: 'penitent',  name: 'The Iron Penitent',       moves: ['shockwave', 'eyeLaser'] },
   { id: 'bellwarden',name: 'The Bellwarden',          moves: ['glaiveDash', 'boomerangGlaive'] },

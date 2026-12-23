@@ -1,6 +1,6 @@
 // Signature moves (v0.18): big, readable patterns. Each has its own answer: step into the light, run to the boss, run away, find the door,
 // keep moving, get behind it. T = helpers from bossAI. Same contract as MOVES: (b, ctx, dt, h) → true when finished.
-import { addRing, addLine, addShock, addProj, addPool, addCone, addNova } from './hazards.js';
+import { addRing, addLine, addShock, addProj, addPool, addCone, addNova, addSweep } from './hazards.js';
 
 /** What to do, shown under the boss's name while the move runs. */
 export const MOVE_CALL = {
@@ -8,6 +8,9 @@ export const MOVE_CALL = {
   bellDrop: 'THE SKY IS FALLING · JUMP THE WAVES', crossCut: 'STEP BETWEEN THE CUTS', spiral: 'WEAVE THROUGH', canon: 'FIND THE DOOR', garden: 'STAND BETWEEN THE ROWS',
   coil: 'STAY CLOSE, THEN RUN', mortar: 'WATCH YOUR FEET', gasLanes: 'LEAVE THE LANES', voidWell: 'DO NOT BE DRAWN IN', umbral: 'STAND IN THE SQUARES',
   harmony: 'JUMP THE BEAMS', eyeLaser: 'JUMP THE BEAM', shockwave: 'JUMP', burrow: 'IT IS BENEATH YOU', teleportStrike: 'BEHIND YOU',
+  thorns: 'STEP OVER, BEHIND THE THORNS', crescents: 'SIDESTEP THE CRESCENTS', lanceMarch: 'FIND THE GAP', bloodCage: 'CAGED · DODGE THE LANCES', bloodWheel: 'JUMP THE BLADES',
+  leapSlam: 'IT LEAPS', arcLeap: 'IT LEAPS', glaiveDash: 'OUT OF ITS PATH', dive: 'OUT OF ITS PATH', tailSting: 'SIDESTEP', holyBeams: 'LEAVE THE LANES', crossBeams: 'LEAVE THE LANES', stomp: 'JUMP',
+  orbs: 'SHOOT THEM DOWN', mothSwarm: 'SHOOT THEM DOWN', flasks: 'WATCH YOUR FEET', darkPatches: 'LEAVE THE DARK', poisonPools: 'KEEP AWAY', boomerang: 'IT COMES BACK', brood: 'IT CALLS ITS YOUNG', swipe: 'STEP BACK',
 };
 const TINT = { verdigris: 0x7dff4a, moths: 0xc9a0ff, unlit: 0x9a6bff, choir: 0xffe0a0, bishop: 0xffe0a0, bellwarden: 0xffc24a, wyrm: 0xd8c8a0 };
 const tint = (b, d = 0xff4a28) => TINT[b.def.id] ?? d;
@@ -20,6 +23,58 @@ export function signatureMoves({ ground, angTo, clampArena }) {
     return p;
   };
   return {
+    // Thorns close in on where you stood, the outer ring first: cross into the ring that has just gone
+    thorns(b, ctx, dt, h) {
+      const { m, mv } = b, P = ctx.player, W = [[20, 27], [13, 20], [6, 13], [0, 6]], step = b.phase === 2 ? 0.55 : 0.7;
+      if (!mv.set) { mv.set = 1; mv.free = true; const y = ground(ctx, P.x, P.z); W.forEach(([i, r], k) => addRing(h, P.x, y, P.z, r, 1.25 + k * step, m.dmg * 1.1, { inner: i, vis: 'bone', color: 0xe01428 })); }
+      return b.mt > 1.25 + 3 * step + 0.6;
+    },
+    // Tall crescents thrown one after another; each first shows its cone at the boss's feet
+    crescents(b, ctx, dt, h) {
+      const { m, mv } = b, P = ctx.player, n = b.phase === 2 ? 5 : 3; mv.n = mv.n ?? 0; mv.noFace = true; mv.shots ??= [];
+      while (mv.n < n && b.mt > mv.n * 0.6) {
+        const a = angTo(m.x, m.z, P.x, P.z); m.yaw = a;
+        for (const o of b.phase === 2 && mv.n % 2 ? [-0.75, 0.75] : [0]) { addCone(h, m.x, floor(b, ctx), m.z, a + o, 0.42, 8, 0.65, m.dmg * 0.9, { color: 0xff1c2c }); mv.shots.push([b.mt + 0.65, a + o]); } mv.n++;
+      }
+      while (mv.shots.length && b.mt >= mv.shots[0][0]) { const [, a] = mv.shots.shift(); addShock(h, m.x, floor(b, ctx), m.z, 34, 17, m.dmg, { gaps: 1, gapYaw: a + Math.PI, gapHalf: Math.PI - 0.42, color: 0xff1c2c }); }
+      return b.mt > n * 0.6 + 1.2;
+    },
+    // Rows of lances march across the floor; one place in every row stays empty
+    lanceMarch(b, ctx, dt, h) {
+      const { m, mv } = b, P = ctx.player, waves = b.phase === 2 ? 2 : 1; mv.n = mv.n ?? 0;
+      while (mv.n < waves && b.mt > mv.n * 2.5) {
+        const a = angTo(m.x, m.z, P.x, P.z) + mv.n * 1.5708, y = ground(ctx, P.x, P.z); let gap = Math.floor(ctx.rng.next() * 5) - 2;
+        for (let r = 0; r < 6; r++) {
+          for (let c = -3; c <= 3; c++) { if (c === gap) continue; const f = (r - 2) * 4.4, s = c * 4.4, x = P.x + Math.sin(a) * f + Math.cos(a) * s, z = P.z + Math.cos(a) * f - Math.sin(a) * s; if (Math.max(Math.abs(x), Math.abs(z)) < ctx.half - 1) addRing(h, x, y, z, 2.3, 1.2 + r * 0.3, m.dmg, { vis: 'lance', color: 0xff3a30 }); }
+          gap = Math.max(-2, Math.min(2, gap + (ctx.rng.next() < 0.5 ? -1 : 1)));
+        }
+        mv.n++;
+      }
+      return b.mt > (waves - 1) * 2.5 + 3.4;
+    },
+    // A fence of burning blood round you, then lances through it
+    bloodCage(b, ctx, dt, h) {
+      const { m, mv } = b, P = ctx.player, n = b.phase === 2 ? 6 : 4;
+      if (!mv.set) {
+        mv.set = 1; mv.x = P.x; mv.z = P.z; mv.y = ground(ctx, P.x, P.z); mv.n = 0; const d = m.dmg;
+        for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, x = mv.x + Math.sin(a) * 11, z = mv.z + Math.cos(a) * 11, y = ground(ctx, x, z); addRing(h, x, y, z, 2.3, 0.9, d * 0.5, { vis: 'bone', color: 0xc00a18, onBoom: () => addPool(h, x, y, z, 2.3, 1 + n * 0.75, d * 0.6, { color: 0xd00c1a }) }); }
+      }
+      while (mv.n < n && b.mt > 1.1 + mv.n * 0.75) {
+        const a = ctx.rng.next() * 3.1416, y = mv.y + 1;
+        for (const o of [-2.6, 2.6]) { const x = P.x + Math.cos(a) * (mv.n % 2 ? o : 0), z = P.z - Math.sin(a) * (mv.n % 2 ? o : 0); addLine(h, x - Math.sin(a) * 20, y, z - Math.cos(a) * 20, x + Math.sin(a) * 20, y, z + Math.cos(a) * 20, 1.2, 0.95, m.dmg, { color: 0xff1c2c }); if (!(mv.n % 2)) break; }
+        mv.n++;
+      }
+      return b.mt > 1.1 + n * 0.75 + 0.9;
+    },
+    // Four blades of light turning round the boss, low enough to jump
+    bloodWheel(b, ctx, dt, h) {
+      const { m, mv } = b, red = b.phase === 2, dur = red ? 4.2 : 3.6;
+      if (!mv.set) {
+        mv.set = 1; mv.noFace = true; const d = ctx.rng.next() < 0.5 ? 1 : -1, a0 = ctx.rng.next() * 1.57, y = floor(b, ctx) + 1;
+        for (let i = 0; i < 4; i++) addSweep(h, { yaw0: a0 + i * 1.5708, yaw1: a0 + i * 1.5708 + d * (red ? 4.6 : 3.2), len: 32, dur, warn: 1.1, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff1c2c, x: m.x, y, z: m.z });
+      }
+      return b.mt > 1.1 + dur + 0.3;
+    },
     // Everything burns but the sanctuaries
     requiem(b, ctx, dt, h) {
       const { m, mv } = b, P = ctx.player, n = b.phase === 2 ? 2 : 3, T = b.phase === 2 ? 2.9 : 3.4;

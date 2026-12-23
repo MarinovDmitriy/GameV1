@@ -9,7 +9,7 @@ uniform sampler2D uN;
 vec2 nuv(vec3 p){ return p.xy * 0.125 + p.z * vec2(0.0463, 0.0771); }
 float ns(vec3 p){ return texture2D(uN, nuv(p)).g; }
 float fb(vec3 p){ return texture2D(uN, nuv(p)).r; }`;
-function noiseTexture(N = 128) {
+export function noiseTexture(N = 128) {
   const d = new Uint8Array(N * N * 4), oct = (cells, salt) => {
     const g = Float32Array.from({ length: cells * cells }, (_, i) => { const v = Math.sin((i + 1) * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); });
     return (x, y) => { const u = x / N * cells, v = y / N * cells, i = Math.floor(u), j = Math.floor(v); let f = u - i, h = v - j; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); const at = (a, b) => g[(b % cells) * cells + (a % cells)]; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h; };

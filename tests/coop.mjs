@@ -136,6 +136,10 @@ check(await until(H, () => window.__SAYO.coop.remote.alive === false), 'host see
 check(await until(H, () => window.__SAYO.avatar.rig.pose.state.dead === 1), 'the partner lies on the floor');
 check(await H.evaluate(() => window.__SAYO.fsm.state === 'playing'), 'one death is not a wipe');
 await C.evaluate(() => { const S = window.__SAYO; const b = S.bell.boss; S.damage(b.m.i, 1e12); });
+check(await until(H, () => window.__SAYO.bell.boss?.phase === 2), 'no blow skips the second phase');
+check(await until(C, () => window.__SAYO.bell.boss?.phase === 2 && window.__SAYO.bell.boss.show?.phase === 2), 'the partner sees the second phase');
+check(await until(H, () => { const b = window.__SAYO.bell.boss; return b && !(b.turn > 0) && !b.m.invuln; }, null, 15000), 'the boss can be hurt again');
+await C.evaluate(() => { const S = window.__SAYO; const b = S.bell.boss; S.damage(b.m.i, 1e12); });
 check(await until(C, () => !window.__SAYO.coop.localDead && window.__SAYO.run.hp > 0, null, 15000), 'boss kill revives the fallen partner');
 check(await until(H, () => window.__SAYO.avatar.rig.pose.state.dead < 0.5), 'and gets back up');
 check(await until(H, () => window.__SAYO.run.stage === 1) && await until(C, () => window.__SAYO.run.stage === 1), 'stage advanced on both');

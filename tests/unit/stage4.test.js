@@ -72,7 +72,7 @@ test('boss death kills its parts and is reported once', () => {
   for (const p of b.parts) assert.equal(p.state, 'dead');
 });
 
-test('bell: appears, auto-rings, doubles credits while tolling, clears on boss death and queues the next', () => {
+test('bell: appears, auto-rings, a quarter of the horde while tolling, clears on boss death and queues the next', () => {
   const S = setup(), bell = makeBell(); let cleared = 0;
   const bctx = { rng: S.rng, run: S.run, player: S.player, groundY: () => 0, eclipse: false,
     spawnBoss: (i, x, z) => spawnBoss(S.ctx, i, x, z), onClear: () => cleared++ };
@@ -82,9 +82,9 @@ test('bell: appears, auto-rings, doubles credits while tolling, clears on boss d
   assert.equal(bellCreditMul(bell), 1);
   assert.ok(canRing(bell, bell.x + 1, bell.z));
   tickBell(bell, BELL.autoRingAfter + 1, bctx); assert.equal(bell.phase, 'tolling');
-  assert.equal(bellCreditMul(bell), BELL.creditMul);
+  assert.equal(bellCreditMul(bell), BELL.fightMobs);
   assert.equal(bell.boss.def.id, 'bishop');
-  tickBell(bell, BELL.holdout + 1, bctx); assert.equal(bellCreditMul(bell), 1);
+  tickBell(bell, BELL.holdout + 1, bctx); assert.equal(bellCreditMul(bell), BELL.fightMobs);
   assert.equal(bell.phase, 'tolling', 'still tolling until the boss dies');
   S.mobs.kill(bell.boss.m); tickBell(bell, 0.1, bctx);
   assert.equal(cleared, 1); assert.equal(bell.phase, 'idle'); assert.equal(bell.bossIndex, 1);

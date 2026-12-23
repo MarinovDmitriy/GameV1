@@ -56,7 +56,7 @@ for (let step = 0; step < MIN * 60 * 60; step++) {
   ctx.eye.x = player.x; ctx.eye.z = player.z; ctx.yaw = player.yaw; ctx.pitch = player.pitch;
   tickCombat(cb, dt, { fire: !!t, cycle: false }, ctx);
   tickSkills(sk, dt, { wave: true, sande: false }, sctx);
-  dctx.yaw = player.yaw; dctx.creditMul = () => (bell.phase === 'tolling' && bell.holdT > 0 ? 2 : 1); tickDirector(dir, dt, run, rng, dctx);
+  dctx.yaw = player.yaw; dctx.creditMul = () => (bell.phase === 'tolling' ? 0.25 : 1); tickDirector(dir, dt, run, rng, dctx);
   mobs.update(dt, mctx); tickAffixes(af, dt, actx);
   tickBell(bell, dt, bellCtx); if (bell.boss) tickBoss(bell.boss, dt, bctx); tickHazards(hz, dt, hctx);
   if (bell.boss && run.t - bossStart > 0 && (run.t - bossStart) % 60 < dt) { const m = bell.boss.m; console.log("  boss", bell.boss.def.id, Math.round(run.t - bossStart) + "s", (m.hp / m.maxHp * 100).toFixed(0) + "%", "d=" + Math.hypot(m.x - player.x, m.z - player.z).toFixed(0), "y=" + m.y.toFixed(1), "mv=" + bell.boss.move, m.invuln ? "INVULN" : "", m.hidden ? "HIDDEN" : ""); }

@@ -1,7 +1,9 @@
 // Boss brains. One boss alive at a time; it lives in the mob pool (mobs.spawnCustom) so every player weapon,
 // proc, DoT, aim assist and damage number works on it unchanged. Multi-part bosses (Choir heads, Wyrm body)
 // are extra pool entities with `linkTo` = master (shared HP).
-// Every attack is telegraphed through hazards.js. Phase 2 at 50% HP: cooldowns ×0.65, some moves double up.
+// Every attack is telegraphed through hazards.js.
+// Phase 2 (PHASE2): at half health the boss stops, untouchable, and gathers blood (`turn` s), bursts, then opens with its signature move.
+// After that: faster, harder, most moves double up, attacks chain, `rage` moves join the bag, walkers leave burning blood behind.
 import { BOSSES } from '../data/bosses.js';
 import { BELL } from '../data/balance.js';
 import { omenK } from '../progression/omens.js';
@@ -12,24 +14,26 @@ import { signatureMoves } from './bossMoves.js';
 
 // hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
 export const BOSS_CFG = {
-  bishop:     { height: 4.5, radius: 1.2, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs', 'requiem', 'halo'], sig: 'requiem' },
-  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe', 'gravebloom', 'cleave'], sig: 'gravebloom' },
-  penitent:   { height: 5.6, radius: 1.7, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp', 'chainWell', 'furnace'], sig: 'furnace' },
-  bellwarden: { height: 4.0, radius: 1.1, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe', 'bellDrop', 'crossCut'], sig: 'bellDrop' },
-  moths:      { height: 3.8, radius: 1.4, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive', 'spiral', 'canon'], sig: 'spiral' },
-  choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs', 'canon', 'requiem'], sig: 'canon' },
-  wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'garden', 'coil'], sig: 'garden' },
+  bishop:     { height: 4.5, radius: 1.2, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['lanceMarch', 'holyBeams', 'orbs', 'requiem', 'halo'], rage: ['bloodCage', 'thorns'], sig: 'requiem' },
+  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe', 'gravebloom', 'cleave'], rage: ['thorns', 'crescents'], sig: 'gravebloom' },
+  penitent:   { height: 5.6, radius: 1.7, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp', 'chainWell', 'furnace'], rage: ['bloodWheel', 'lanceMarch'], sig: 'furnace' },
+  bellwarden: { height: 4.0, radius: 1.1, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe', 'bellDrop', 'crossCut', 'crescents'], rage: ['bloodCage', 'bloodWheel'], sig: 'bellDrop' },
+  moths:      { height: 3.8, radius: 1.4, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive', 'spiral', 'canon'], rage: ['bloodCage', 'lanceMarch'], sig: 'spiral' },
+  choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs', 'canon', 'requiem'], rage: ['lanceMarch', 'thorns'], sig: 'canon' },
+  wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'garden', 'coil'], rage: ['thorns', 'crescents'], sig: 'garden' },
   // The Iron Stalker: a six-legged clockwork scorpion (Fab "Iron Stalker", clips authored in tools/blender/stalker_anim.py)
-  stalker:    { height: 4.2, radius: 2.0, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave', 'mortar', 'cleave'], sig: 'mortar' },
-  verdigris:  { height: 3.9, radius: 1.1, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs', 'gasLanes', 'gravebloom'], sig: 'gasLanes' },
-  unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe', 'voidWell', 'umbral'], sig: 'umbral' },
+  stalker:    { height: 4.2, radius: 2.0, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave', 'mortar', 'cleave'], rage: ['crescents', 'bloodWheel'], sig: 'mortar' },
+  verdigris:  { height: 3.9, radius: 1.1, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs', 'gasLanes', 'gravebloom'], rage: ['bloodCage', 'thorns'], sig: 'gasLanes' },
+  unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe', 'voidWell', 'umbral'], rage: ['crescents', 'bloodCage'], sig: 'umbral' },
   herald:     { height: 5.4, radius: 1.4, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
-    moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'requiem', 'bellDrop', 'canon', 'voidWell', 'cleave'], sig: 'requiem' },
+    moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'requiem', 'bellDrop', 'canon', 'voidWell', 'cleave'], rage: ['bloodCage', 'thorns', 'bloodWheel', 'lanceMarch'], sig: 'requiem' },
 };
 const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in bossRender
 
 // Moves that own the arena: in a pack only one boss at a time may use one
-export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral']);
+export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral', 'thorns', 'lanceMarch', 'bloodCage', 'bloodWheel']);
+export const PHASE2 = { at: 0.5, turn: 2.6, dmg: 1.2, packDmg: 1.08, speed: 1.3, cd: 0.52, chain: 0.4, blood: 1.3 };
+const CD = [1.5, 1.1];   // rest between attacks: base + random
 export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
 
 // Every Bell boss is tougher than the one before it: a Grand boss (×2 HP) used to be followed by a weaker ordinary one.
@@ -63,7 +67,15 @@ export function tickBoss(b, dt, ctx) {
   // fortitude: a leaky bucket that bounds how fast a boss can be melted (see absorb) — a fight lasts ≥ ~BOSS_FORT.minT s
   m.fortCap = m.maxHp * BOSS_FORT.cap; m.fort = Math.min(m.fortCap, (m.fort ?? m.fortCap) + (m.maxHp / BOSS_FORT.minT) * dt);
   m.fort2 = Math.min(m.fortCap * 0.6, (m.fort2 ?? m.fortCap * 0.6) + (m.maxHp / BOSS_FORT.minT) * 0.5 * dt);
-  if (b.phase === 1 && m.hp < m.maxHp * 0.5) { b.phase = 2; ctx.fx?.blast(m.x, m.y, m.z, 8, 0xff3048); b.cd = Math.min(b.cd, 0.8); b.next = cfg.sig; }   // the second half opens with the signature move
+  if (b.phase === 1) { m.gate = m.maxHp * PHASE2.at; if (m.hp <= m.gate + 1e-6) turnRed(b, ctx, h); }
+  if (b.turn > 0) {   // gathering blood: stands still and cannot be hurt
+    if ((b.turn -= dt) <= 0) { m.invuln = false; if (!(b.n > 1)) addShock(h, m.x, ground(ctx, m.x, m.z), m.z, 30, 13, m.dmg * 0.8, { color: 0xff1c2c }); }
+    if (cfg.loco === 'float' || cfg.loco === 'fly') m.y += (ground(ctx, m.x, m.z) + cfg.hover + 1.2 - m.y) * Math.min(1, dt * 2); else if (cfg.loco !== 'heads') m.y = ground(ctx, m.x, m.z);
+    syncParts(b, ctx, dt); return 'alive';
+  }
+  if (b.phase === 2 && (cfg.loco === 'walk' || cfg.loco === 'wyrm') && !m.hidden && (b.bloodT = (b.bloodT ?? 0) - dt) <= 0) {
+    b.bloodT = PHASE2.blood * (b.n > 1 ? 2 : 1); addPool(h, m.x, ground(ctx, m.x, m.z), m.z, 1.7, 4, m.dmg * 0.3, { color: 0xc00a18 });
+  }
   if (b.darkT > 0) { b.darkT -= dt; ctx.setDark?.(b.darkT > 0 ? 1 : 0); }
 
   // ---- locomotion (only when no move is controlling the body)
@@ -74,7 +86,7 @@ export function tickBoss(b, dt, ctx) {
   // ---- move scheduler
   if (!b.move && b.intro <= 0 && (b.cd -= dt) <= 0) {
     // shuffle bag: every move shows up once per cycle (no 4× the same attack), melee swipe only when close
-    if (!b.bag?.length) { b.bag = [...cfg.moves]; for (let i = b.bag.length - 1; i > 0; i--) { const j = Math.floor(ctx.rng.next() * (i + 1)); [b.bag[i], b.bag[j]] = [b.bag[j], b.bag[i]]; } if (b.bag[b.bag.length - 1] === b.last) b.bag.unshift(b.bag.pop()); }
+    if (!b.bag?.length) { b.bag = b.phase === 2 ? [...cfg.moves, ...cfg.rage] : [...cfg.moves]; for (let i = b.bag.length - 1; i > 0; i--) { const j = Math.floor(ctx.rng.next() * (i + 1)); [b.bag[i], b.bag[j]] = [b.bag[j], b.bag[i]]; } if (b.bag[b.bag.length - 1] === b.last) b.bag.unshift(b.bag.pop()); }
     let k = b.bag.pop();
     if (k === 'swipe' && dist > cfg.radius + 5) { k = b.bag.pop() ?? cfg.moves.find((x) => x !== 'swipe'); }
     if (HEAVY.has(k) && ctx.crowded?.(b)) k = cfg.moves.find((x) => !HEAVY.has(x) && x !== b.last && (x !== 'swipe' || dist < cfg.radius + 5)) ?? cfg.moves[0];
@@ -83,16 +95,26 @@ export function tickBoss(b, dt, ctx) {
   }
   if (b.move) {
     b.mt += dt;
-    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; b.cd = (1.9 + ctx.rng.next() * 1.4) * (b.phase === 2 ? 0.65 : 1) * (b.def.loop ? 0.85 : 1) * (b.pace ?? 1); }
+    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; const red = b.phase === 2, chain = red && !b.chained && !(b.n > 1) && ctx.rng.next() < PHASE2.chain; b.chained = chain;
+      b.cd = chain ? 0.25 : (CD[0] + ctx.rng.next() * CD[1]) * (red ? PHASE2.cd : 1) * (b.def.loop ? 0.85 : 1) * (b.pace ?? 1); }
   }
   syncParts(b, ctx, dt);
   return 'alive';
 }
 
+// Half health: whatever it was doing stops, it gathers blood, and the second phase begins.
+function turnRed(b, ctx, h) {
+  const { m, cfg } = b, pack = b.n > 1;
+  b.phase = 2; m.gate = null; m.hp = Math.max(m.hp, 1); b.turn = PHASE2.turn; m.invuln = true; m.hidden = false; b.glaiveOut = false;
+  b.move = null; b.mv = {}; b.mt = 0; b.bag = null; b.cd = 0.5; b.next = cfg.sig; m.vx = m.vz = 0;
+  m.dmg *= pack ? PHASE2.packDmg : PHASE2.dmg; b.quick = PHASE2.speed;
+  addRing(h, cfg.loco === 'heads' ? b.cx : m.x, ground(ctx, m.x, m.z), cfg.loco === 'heads' ? b.cz : m.z, pack ? 7 : 11, PHASE2.turn - 0.05, m.dmg * 1.2, { color: 0xff1c2c, vis: 'bone' });
+}
+
 function turn(a, target, k) { let d = target - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
 
 function locomote(b, ctx, dt, nx, nz, dist) {
-  const { m, cfg } = b, [kmin, kmax] = cfg.keep;
+  const { m } = b, cfg = b.quick ? { ...b.cfg, speed: b.cfg.speed * b.quick } : b.cfg, [kmin, kmax] = cfg.keep;
   const radial = dist < kmin ? -1 : dist > kmax ? 1 : 0, strafe = Math.sin(b.t * 0.6) * 0.6;
   let vx = (nx * radial - nz * strafe) * cfg.speed, vz = (nz * radial + nx * strafe) * cfg.speed;
   if (cfg.loco === 'wyrm') { const a = Math.sin(b.t * 1.4) * 0.9; vx = (nx * Math.cos(a) - nz * Math.sin(a)) * cfg.speed * 0.7; vz = (nz * Math.cos(a) + nx * Math.sin(a)) * cfg.speed * 0.7; }
@@ -163,10 +185,6 @@ const MOVES = {
     const { m } = b, mv = b.mv;
     if (!mv.set) { mv.set = 1; addRing(h, m.x, m.y, m.z, 8, 1.0, m.dmg * 1.2, { jumpable: true }); if (b.phase === 2) addShock(h, m.x, m.y, m.z, 22, 10, m.dmg * 0.8); }
     return b.mt > 1.4;
-  },
-  acolyteRing(b, ctx) {
-    if (!b.mv.set) { b.mv.set = 1; spawnAround(ctx, 'acolyte', ctx.player.x, ctx.player.z, b.phase === 2 ? 5 : 4, 16); ctx.fx?.blast(b.m.x, b.m.y + 3, b.m.z, 3, 0xffe9a0); }
-    return b.mt > 1.0;
   },
   holyBeams(b, ctx, dt, h) {
     const P = ctx.player, mv = b.mv, n = b.phase === 2 ? 6 : 4;

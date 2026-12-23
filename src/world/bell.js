@@ -1,7 +1,7 @@
 // The Last Bell — RoR2 teleporter loop, pure logic (rendering lives in main/bossRender).
 //   idle (hidden) --appearAfter--> ready (visible, interact to ring; auto-rings after autoRingAfter)
 //   ready: the longer it waits, the less armour its boss wears (BELL.armour); ring early and hard, or later and easier
-//   ready --ring--> tolling (boss summoned next to the Bell; director ×2 credits for `holdout` s)
+//   ready --ring--> tolling (boss summoned next to the Bell; while it lives only BELL.fightMobs of the usual horde walks, no mages)
 //   boss dead --> cleared: stage++, rewards queued (boss spin + boss card); after a pause the next Bell appears elsewhere.
 //   on the LAST location of the list the Bell calls a whole pack: BELL.pack bosses at the 1st, 2nd, 3rd ring (bell.boss leads, bell.pack follows)
 import { BELL } from '../data/balance.js';
@@ -69,5 +69,5 @@ const step = (b, ctx) => Math.min(BELL.armour.length - 1, Math.floor(b.t / (BELL
 /** Armour the boss gets if the Bell is rung now, and seconds until it weakens (0 = already gone). */
 export const bellArmour = (b, ctx) => BELL.armour[step(b, ctx)] * (ctx.run ? omenK(ctx.run, 'toll') : 1);
 export const bellArmourNext = (b, ctx) => (step(b, ctx) >= BELL.armour.length - 1 ? 0 : (step(b, ctx) + 1) * BELL.armourStep * bellWaitMul(ctx) - b.t);
-export const bellCreditMul = (b) => (b.phase === 'tolling' && b.holdT > 0 ? BELL.creditMul : 1);
+export const bellCreditMul = (b) => (b.phase === 'tolling' ? BELL.fightMobs : 1);
 export const canRing = (b, px, pz) => b.phase === 'ready' && Math.hypot(px - b.x, pz - b.z) < 3.4;

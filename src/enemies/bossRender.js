@@ -60,7 +60,7 @@ export function makeBossRender(scene) {
         const wob = Math.sin(t * 2);
         if (P.body) P.body.position.y = Math.sin(t * 1.6) * 0.06;
         if (P.sigil) { P.sigil.rotation.y = t * (ph2 ? 2.5 : 1.2); P.sigil.rotation.z = Math.sin(t) * 0.2; }
-        if (P.staff) P.staff.rotation.x = mv === 'holyBeams' || mv === 'acolyteRing' ? -0.7 * Math.min(1, k * 3) : wob * 0.05;
+        if (P.staff) P.staff.rotation.x = mv === 'holyBeams' || mv === 'lanceMarch' ? -0.7 * Math.min(1, k * 3) : wob * 0.05;
         if (P.armL && P.armR) { const up = mv === 'leapSlam' && k < 0.4 ? -1.2 : mv === 'swipe' ? -1.4 * Math.sin(Math.min(1, k / 0.8) * Math.PI) : wob * 0.15; P.armL.rotation.x = up; P.armR.rotation.x = mv === 'swipe' ? up * 0.4 : -wob * 0.15; }
         if (P.head) P.head.rotation.y = Math.sin(t * 0.7) * 0.25;
         if (P.fistL && P.fistR) { const raise = (mv === 'shockwave' || mv === 'stomp') && k < 0.9 ? -1.6 * (k / 0.9) : (mv === 'shockwave' || mv === 'stomp') ? 0.4 : 0; P.fistL.rotation.x = raise; P.fistR.rotation.x = raise; }
