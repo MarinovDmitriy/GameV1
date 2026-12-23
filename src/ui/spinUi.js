@@ -23,10 +23,10 @@ const CSS = `
 #spin .sub{letter-spacing:.06em;font-size:clamp(14px,2.9vh,26px);color:#b9a58c}
 #spin .sub.tier{color:var(--c)}
 #spin .machine{position:relative;width:var(--mw);height:calc(var(--mw) * .6957)}
-#spin .fr{position:absolute;left:-13.04%;top:-12.5%;width:126.09%;height:146.9%;z-index:3;pointer-events:none;filter:drop-shadow(0 0 22px rgba(120,0,14,.5))}
+#spin .fr{position:absolute;left:-13.04%;top:-12.5%;width:126.09%;height:146.9%;z-index:3;pointer-events:none}
 #spin .machine.hit{animation:spinHit .16s linear}@keyframes spinHit{30%{transform:translateY(.9vh) scale(1.012)}70%{transform:translateY(-.4vh)}}
 #spin .machine::before{content:'';position:absolute;left:11%;right:11%;top:16%;bottom:16%;background:#050102}
-#spin .seven{position:absolute;left:50%;bottom:89%;width:46%;transform:translateX(-50%);z-index:4;pointer-events:none;filter:drop-shadow(0 4px 10px #000)}
+#spin .seven{position:absolute;left:50%;bottom:89%;width:46%;transform:translateX(-50%);z-index:4;pointer-events:none}
 #spin .wrap{padding-top:max(14.5vh,calc(50vh - var(--mw) * .62))}#spin .sub,#spin .res{position:relative;z-index:5}
 #spin .sub{margin:calc(var(--mw) * .1) 0 0;line-height:1.1;padding:.2em 1.6em;background:radial-gradient(ellipse at center,rgba(4,0,1,.92) 30%,rgba(4,0,1,0) 72%)}#spin .res{margin-top:0!important;background:radial-gradient(ellipse at center,rgba(4,0,1,.94) 35%,rgba(4,0,1,0) 74%)}
 #spin .sub,#spin .l1,#spin .jack{text-shadow:0 2px 0 #000,0 0 6px #000}
@@ -61,7 +61,7 @@ const CSS = `
 #spin .cons .ds{font-family:${BOOK};font-size:clamp(10px,1.9vh,13px);line-height:1.4;color:#c9bfb2}
 #spin .hint{font-family:${BOOK};position:absolute;bottom:3vh;opacity:.45;font-size:clamp(9px,1.8vh,12px);letter-spacing:.2em;transition:opacity .2s}
 #spin .hint.off{opacity:0}
-#spin .flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(214,24,30,.8),rgba(110,4,12,.4) 45%,rgba(0,0,0,0) 75%);mix-blend-mode:screen}
+#spin .flash{position:absolute;inset:0;display:none;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(214,24,30,.8),rgba(110,4,12,.4) 45%,rgba(0,0,0,0) 75%)}
 `;
 
 const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7'];
@@ -81,7 +81,7 @@ export function makeSpinUi(root) {
     const s = document.createElement('style'); s.id = 'spin-css'; s.textContent = CSS; document.head.appendChild(s);
   }
   const el = document.createElement('div'); el.id = 'spin'; root.appendChild(el);
-  let result = null, onDone = null, t = 0, waitRelease = true, resultAt = -1, flash = 0, shake = 0;
+  let result = null, onDone = null, t = 0, waitRelease = true, resultAt = -1, flash = 0, shake = 0, lit = false;
   let reels = [], wrap, sub, res, hint, flashEl;
 
   function symHtml(g) {
@@ -93,7 +93,7 @@ export function makeSpinUi(root) {
     const tier = result.tier, glyph = TIER_GLYPH[tier], c = TIER_COLOR[tier]; el.classList.toggle('hot', false);
     el.style.setProperty('--c', c);
     el.innerHTML = `<div class="wrap"><div class="machine"><img class="seven" src="${seven}" alt="777"><img class="fr" src="${frame}" alt=""><div class="reels">${[0, 1, 2].map(() => '<div class="reel"><div class="strip"></div></div>').join('')}<div class="payline"></div></div></div>
-      <div class="sub">The Mask lets the dead deal</div><div class="res"></div></div><div class="hint">✕ / Enter / click — skip</div><div class="flash"></div>`;
+      <div class="sub">The Mask lets the dead deal</div><div class="res"></div></div><div class="hint">ANY BUTTON — skip</div><div class="flash"></div>`;
     wrap = el.querySelector('.wrap'); sub = el.querySelector('.sub'); res = el.querySelector('.res');
     hint = el.querySelector('.hint'); flashEl = el.querySelector('.flash');
     const pool = [...FILLER, ...TIER_GLYPH.slice(1)];
@@ -120,9 +120,7 @@ export function makeSpinUi(root) {
   function applyReels() {
     reels.forEach((r, i) => {
       const p = reelPos(r, i), x = t / STOP_T[i];
-      const speed = x < 1 ? (r.dist / STOP_T[i]) * 3 * (1 - x) * (1 - x) : 0;   // cells/s (approx derivative)
       r.strip.style.transform = `translateY(calc(var(--ch) * ${(-0.4 - p).toFixed(4)}))`;
-      r.strip.style.filter = speed > 6 ? `blur(${Math.min(3, speed / 14).toFixed(2)}px)` : '';
       if (!r.stopped && x >= 1) {
         r.stopped = true; r.node.classList.add('stop'); const M = el.querySelector('.machine'); M.classList.remove('hit'); void M.offsetWidth; M.classList.add('hit');
         flash = Math.max(flash, result.tier === 4 ? 0.35 : 0.12);
@@ -148,15 +146,16 @@ export function makeSpinUi(root) {
     hint.textContent = '✕ / Enter / click — take';
     if (tier === 4) { flash = 1; shake = 0.9; } else flash = Math.max(flash, 0.25);
   }
-  function skip() { if (resultAt < 0 && t > 0.4) { t = STOP_T[2]; applyReels(); showResult(); } }
-  function finish() { const cb = onDone; api.hide(); cb?.(); }
+  function finish(skipped = false) { const cb = onDone; api.hide(); cb?.(skipped); }   // skipped: the caller tells what it was in a banner
   el.addEventListener('click', () => {
     if (!result) return;
-    if (resultAt < 0) skip();
-    else if (t - resultAt > 0.3) finish();
+    if (resultAt < 0) { if (t > 0.25) finish(true); } else if (t - resultAt > 0.1) finish();
   });
 
+  const kept = [];
   const api = {
+    /** Decode the pictures before the first coffin: doing it at the opening cost a visible hitch. */
+    preload() { if (kept.length) return; for (const s of [frame, seven, s1, s2, s3, s4]) { const i = new Image(); i.src = s; i.decode?.().catch(() => {}); kept.push(i); } },
     get open() { return !!result; },
     show(r, cb) {
       result = r; onDone = cb; t = 0; resultAt = -1; flash = 0; shake = 0; waitRelease = true;
@@ -168,11 +167,11 @@ export function makeSpinUi(root) {
       t += dt;
       if (resultAt < 0) { applyReels(); if (t >= STOP_T[2] + 0.15) showResult(); }
       if (waitRelease && !confirmHeld && !inp?.fire) waitRelease = false;
-      const press = (inp?.confirm || inp?.back) && !waitRelease;
-      if (press) { if (resultAt < 0) skip(); else if (t - resultAt > 0.25) { finish(); return; } }
+      const press = (inp?.confirm || inp?.back || inp?.jump || inp?.interact || inp?.fire) && !waitRelease && t > 0.25;   // one press and back to the slaughter
+      if (press) { if (resultAt < 0) { finish(true); return; } if (t - resultAt > 0.1) { finish(); return; } }
       // jackpot / stop feedback
       flash = Math.max(0, flash - dt * 1.6); shake = Math.max(0, shake - dt * 1.4);
-      flashEl.style.opacity = flash.toFixed(3);
+      if (flash > 0 || lit) { flashEl.style.display = flash > 0 ? 'block' : 'none'; flashEl.style.opacity = flash.toFixed(3); } lit = flash > 0;
       if (shake > 0) {
         const a = shake * shake * 14, ph = t * 60;
         wrap.style.transform = `translate(${(Math.sin(ph) * a).toFixed(2)}px,${(Math.cos(ph * 1.3) * a * 0.7).toFixed(2)}px)`;

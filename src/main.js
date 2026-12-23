@@ -87,7 +87,7 @@ import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt, resolve } from './world/collision.js';
 import { playerDmgMul } from './progression/xp.js';
 import { PORTAL, makePortalRender } from './world/portal.js';
-import { makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
+import { plainHazard, makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
 import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
 import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
@@ -103,7 +103,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.29.1 — flayed';
+const VERSION = '0.29.3 — flayed';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -478,6 +478,7 @@ events.on('state', ({ prev, next }) => {
   hud.show(next === S.PLAYING || next === S.LEVELUP || next === S.SPIN);
   if (next === S.LEVELUP || next === S.GAMEOVER || next === S.SPIN) document.exitPointerLock?.();
   if (next === S.GAMEOVER) {
+    cards.hide(); spinUi.hide(); invUi.hide();
     overMenu.items[0].label = coop.active && coop.net?.role === 'client' && coop.connected ? 'Waiting for the host…' : 'Ring Again';
     const r = endRun('fallen'), h = loadHistory(localStorage), rec = records(h);
     const best = (k) => (rec[k] === r && h.length > 1 ? ' <b style="color:#ffd77a">★ RECORD</b>' : '');
@@ -627,12 +628,12 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
-  simTime = 0; safeT = 0; livePick = false; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false; myCorpse = null; raiseT = 0;
+  simTime = 0; safeT = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false; myCorpse = null; raiseT = 0;
   hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
   hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
   if (save) applySave(save);
@@ -652,11 +653,12 @@ function styleBias() {
   const eyes = run.stats.cursed_shepherd || SUMMON_STATS.some((k) => run.stats[k] > 0);
   return { melee: share > 0.2 ? 8 * share : 0.15, summon: eyes ? 0.8 : 0 };
 }
-// Co-op: a card is picked while the world goes on. The one who picks cannot be hurt, and stays so for SAFE_AFTER seconds. (The Mask's own offer still stops the clock.)
-const SAFE_AFTER = 1; let livePick = false, safeT = 0;
-const pickingLive = () => coop.active && livePick && fsm.state === S.LEVELUP;
+// Co-op has no pause: whatever a hunter has open (cards, 777, inventory, menu, settings), the world goes on. They stand there and cannot be hurt, and stay so for SAFE_AFTER seconds more.
+const SAFE_AFTER = 1; let safeT = 0;
+const OPEN = new Set([S.LEVELUP, S.SPIN, S.PAUSE, S.SETTINGS]);
+const openLive = () => coop.active && (OPEN.has(fsm.state) || (fsm.state === S.PLAYING && invUi.open));
+const choosing = () => coop.active && (fsm.state === S.LEVELUP || fsm.state === S.SPIN);   // seconds, not minutes: the portal waits for this
 function offerCard() {
-  livePick = true;
   const roll = () => makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, count: 3 + (run.stats.sealCards ?? 0), allowed: allowedCards(), cursed: true, bias: styleBias() });
   cards.arms = run.loadout; cards.show(roll(), run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     takeCard(pick); levelUp(run);
@@ -672,7 +674,7 @@ function nextReward() {
 const rerollWith = (roll) => ({ left: () => run.rerolls, roll: () => { run.rerolls--; return roll(); } });
 function bossCard(title = 'BOSS TRIBUTE') {
   const roll = () => makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false, bias: styleBias() });
-  fsm.go(S.LEVELUP); livePick = true;
+  fsm.go(S.LEVELUP);
   cards.arms = run.loadout; cards.show(roll(), run.stacks, title, (pick) => { takeCard(pick); nextReward(); }, rerollWith(roll));
 }
 
@@ -839,7 +841,6 @@ function clientKill(e, mine, cost) {
   if (mine) killProcs(combatCtx, e, {});
   comboKill();
 }
-const plainHazard = (o) => { const out = {}; for (const k in o) { const v = o[k]; if (typeof v === 'function') continue; out[k] = v && typeof v === 'object' ? { ...v } : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v; } return out; };
 function hurtPlayer(dmg, by) {
   if (godMode || coop.localDead) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
@@ -896,7 +897,7 @@ const dirCtx = {
     fx.puff(x, AI[type]?.fly ? m.y : 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
   },
   countType: (t) => { let n = 0; for (const m of mobs.list) if (m.active && m.type === t && m.state !== 'dead') n++; return n; },
-  hordeOk: () => bell.phase !== 'tolling' && (fsm.state === S.PLAYING || pickingLive()),
+  hordeOk: () => bell.phase !== 'tolling' && (fsm.state === S.PLAYING || openLive()),
   onHorde: (n) => { if (n < 8) return; hud.banner('THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`, 3); player.fovKick = 6; if (coop.isHost) coop.send('fx', ['banner', 'THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`]); },
 };
 const skillCtx = {
@@ -950,21 +951,21 @@ const bondHint = (id) => { const B = BONDS[id], C = COVENANTS[B.f], n = covCount
 function doSpin(boss, done) {
   if (!boss && rng.next() < 0.1) {   // one random reliquary in ten holds a relic instead of a weapon
     const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id;
-    fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, done); return;
+    fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, (skipped) => { done(); if (skipped) hud.banner(RELICS[id].name.toUpperCase(), RELICS[id].desc.toUpperCase(), 2.6); }); return;
   }
   const r = spin(rng, run.stage, boss, run.loadout, run.owned, run.stacks), w = WEAPONS[r.weapon];
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, weaponId: r.weapon, bond: bondHint(r.weapon), equip: r.equip, consolation: null };
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
-    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.equip(r.weapon);
+    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.warmUp(r.weapon, renderer);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
     takeCard(c);
     result.consolation = { name: c.name, rarity: c.rarity, desc: fmtVal(c.card, c.value) + (fresh ? ` · ${w.name.toUpperCase()} ADDED TO INVENTORY` : '') };
   }
   fsm.go(S.SPIN);
-  spinUi.show(result, done);
+  spinUi.show(result, (skipped) => { done(); if (skipped) hud.banner(w.name.toUpperCase(), r.equip ? 'NEW WEAPON IN YOUR HANDS' : result.consolation ? `${result.consolation.name.toUpperCase()} · ${result.consolation.desc.toUpperCase()}` : '', 2.6); });
 }
 
 // ---------- relics and shrines
@@ -1021,7 +1022,7 @@ function useShrine(s, remote = null) {
   }
   if (s.type === 'merchant' && !remote) {
     const offer = offerPacts(run, rng); if (!offer.length) { s.state = 'gone'; return; }
-    fsm.go(S.LEVELUP); livePick = false; cards.arms = run.loadout; cards.show(offer, run.stacks, 'THE BLOODMOON MASK', (pick) => {
+    fsm.go(S.LEVELUP); cards.arms = run.loadout; cards.show(offer, run.stacks, 'THE BLOODMOON MASK', (pick) => {
       if (coop.isClient) coop.send('shu', { id: s.id, pact: pick.id }); else leaveMerchant(s, pick.id);
       nextReward();
     }); return;
@@ -1123,7 +1124,7 @@ function tickPlace(dt) {
   if (run.rite && tickRite(run.rite, dt, riteCtx)) saveT = Math.min(saveT, 1);
   if (coop.isClient) { if (run.quest) run.quest.t = Math.max(0, run.quest.t - dt); return; }
   const quiet = !bell.boss && bell.phase !== 'tolling';
-  for (const s of shrines.list) if (s.type === 'merchant' && s.state === 'idle' && (s.left -= dt) <= 0) { leaveMerchant(s); hud.banner('', 'THE MASK IS GONE', 1.8); }
+  for (const s of shrines.list) if (s.type === 'merchant' && s.state === 'idle' && !(choosing() || coop.remote.picking) && (s.left -= dt) <= 0) { leaveMerchant(s); hud.banner('', 'THE MASK IS GONE', 1.8); }
   if (!quiet) return;
   if (run.quest && !run.wager) tickQuest(run, dt, questCtx);
   if (portal || run.wager) return;
@@ -1334,8 +1335,8 @@ function openPortal(x, z) {
 }
 function enterPortal() {
   if (!portal || coop.isClient) return;
-  if (pickingLive()) return;
-  if (coop.active && coop.remote.picking) { hud.banner('', 'YOUR PARTNER IS CHOOSING A CARD', 1.4); return; }
+  if (choosing()) return;
+  if (coop.active && coop.remote.picking) { hud.banner('', 'YOUR PARTNER IS CHOOSING', 1.4); return; }
   const i = nextLoc(), seed = (rng.next() * 0xffffffff) >>> 0;
   if (coop.isHost) coop.send('loc', { i, seed });
   switchLocation(i, seed);
@@ -1476,7 +1477,7 @@ function eliteInView() {
 
 let promptText = '';
 function simulate(dt, wdt, inp) {
-  const safe = pickingLive() || simTime < safeT, hp0 = run.hp; if (safe) player.dash.iframes = Math.max(player.dash.iframes, 0.1);   // blows miss, and nothing else bleeds you either
+  const safe = openLive() || simTime < safeT, hp0 = run.hp; if (safe) player.dash.iframes = Math.max(player.dash.iframes, 0.1);   // blows miss, and nothing else bleeds you either
   fx.step();
   tickRun(run, wdt);
   // player (real time; Sandevistan later slows only the world)
@@ -1507,7 +1508,7 @@ function simulate(dt, wdt, inp) {
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
-  if (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot]);
+  if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot]);
   // world
   dirCtx.yaw = player.yaw;
   if (coop.isClient) {   // the host runs the world; ease toward its snapshots
@@ -1538,7 +1539,7 @@ function simulate(dt, wdt, inp) {
   }
   if (!dead && !chest && shrine && inp.interact) useShrine(shrine);
   else if (!dead && ringable && inp.interact) { if (coop.isClient) coop.send('ring', 1); else ringBell(bell, bellCtx); }
-  else if (atPortal && !chest && !shrine && inp.interact) { if (!coop.isClient) enterPortal(); else if (coop.remote.picking) hud.banner('', 'YOUR PARTNER IS CHOOSING A CARD', 1.4); else coop.send('portal', 1); }
+  else if (atPortal && !chest && !shrine && inp.interact) { if (!coop.isClient) enterPortal(); else if (coop.remote.picking) hud.banner('', 'YOUR PARTNER IS CHOOSING', 1.4); else coop.send('portal', 1); }
   if (portal) portal.t += dt;
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= wdt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
   const xp = orbs.update(wdt, player, run.stats.magnet ?? 0);
@@ -1554,7 +1555,7 @@ function simulate(dt, wdt, inp) {
   }
   if (run.hp <= 0 && !coop.localDead) { run.hp = 0; if (coop.active) localDie(); else { fsm.go(S.GAMEOVER); return; } }
   if ((saveT -= dt) <= 0 || run.pendingLevels > 0) saveRun();
-  if (!fsm.simulating) return;   // cards already on the table
+  if (!fsm.simulating || invUi.open) return;   // something is already open
   if (run.pendingLevels > 0) { fsm.go(S.LEVELUP); offerCard(); }
   else if (rewards.length && simTime >= rewardAt) nextReward();
 }
@@ -1562,6 +1563,12 @@ function resume() { fsm.go(S.PLAYING); }
 
 // auto-pause: tab hidden / app backgrounded, or the gamepad drops out mid-run
 document.addEventListener('visibilitychange', () => { if (document.hidden && fsm.state === S.PLAYING) fsm.go(S.PAUSE); });
+// Co-op has no pause, so a hidden tab must keep its world going: page timers there run once a second, a worker's do not.
+let ticker = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && coop.active && !ticker) { try { ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' }))); ticker.onmessage = () => { if (document.hidden && coop.active) loop.pump(); }; } catch { ticker = null; } }
+  else if (!document.hidden && ticker) { ticker.terminate(); ticker = null; }
+});
 let padWas = false;
 document.addEventListener('pointerlockchange', () => {
   if (fsm.state === S.PLAYING && !invUi.open && input.state.mode === 'kbm' && !document.pointerLockElement) fsm.go(S.PAUSE);
@@ -1585,7 +1592,7 @@ const coop = makeCoop({
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
   netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
-  hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
+  hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0 && frozeAt < 0 && simTime >= safeT) hurtPlayer(dmg, by); },   // a blow already on its way when the world stopped lands on nobody
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
   netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') mageBeam(...a); else if (k === 'bonk') fx.bonk(...a); else if (k === 'slam') groundSlam(...a); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
@@ -1648,10 +1655,16 @@ const loop = makeLoop({
     interpP.mark(player); for (const m of mobs.list) if (m.active) interp.mark(m); for (const o of hazards.projs) interp.mark(o);
     input.poll(dt);
     if (holding) { frozeAt = simTime; if (coop.active) coop.tick(dt); return; }
-    if (!fsm.simulating || invUi.open || (coop.active && coop.partnerBusy)) frozeAt = simTime;
+    if (!fsm.simulating || invUi.open) frozeAt = simTime;
     { const k = coop.active || !fsm.simulating ? 1 : combatFx.hitstopTick(dt); if (k !== hitstopK) { hitstopK = k; applyScale(); } }   // blade hitstop (local only)
-    if (coop.active) coop.setBusy(pickingLive() ? 'cards' : invUi.open || fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
+    if (coop.active) coop.setBusy(choosing() ? 'cards' : openLive());
     const inp = input.state, pad = input.getPad();
+    if (coop.isClient && fsm.simulating && coop.heardAt && performance.now() - coop.heardAt > 1200) safeT = simTime + SAFE_AFTER;   // the host has gone quiet (a locked phone, a dead network): nothing here is real, so nothing hurts
+    if (openLive()) {   // co-op: the world does not wait for whoever has something open
+      arrival.tick(dt, false); bossFace.tick(dt, false); wagerUi.tick(false);
+      safeT = simTime + SAFE_AFTER; simulate(dt, wdt, { mode: inp.mode, move: [0, 0], look: [0, 0], nav: [0, 0] }); simTime += wdt;
+      if (fsm.state === S.GAMEOVER) return;
+    }
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
     menuFace.set(!menus.active || menus.active === 'viewmodel' || fsm.state === S.PAUSE ? '' : menus.active === 'title' || menus.active === 'gameover' ? 'near' : 'far'); menuFace.tick(dt);
@@ -1669,12 +1682,9 @@ const loop = makeLoop({
       inp.anyPressed = false; return;
     }
     if (fsm.state === S.LEVELUP) {
-      cards.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); if (!pickingLive()) return;
-      if (coop.partnerBusy) { coop.tick(dt); return; }   // a chest, a pause: that still stops the world for both
-      arrival.tick(dt, false); bossFace.tick(dt, false); wagerUi.tick(false);
-      safeT = simTime + SAFE_AFTER; simulate(dt, wdt, { mode: inp.mode, move: [0, 0], look: [0, 0], nav: [0, 0] }); simTime += wdt; return;
+      cards.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return;
     }
-    if (fsm.state === S.SPIN) { reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
+    if (fsm.state === S.SPIN) { if (!coop.active) reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (deathMaw.tick(dt, inp.jump || inp.confirm || inp.back || inp.interact)) { inp.anyPressed = false; return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
@@ -1687,18 +1697,11 @@ const loop = makeLoop({
       return;
     }
     if (fsm.simulating && inp.inventory) { invUi.show(run, WEAPONS, equipWeapon); document.exitPointerLock?.(); return; }
-    if (fsm.simulating && coop.active && coop.partnerBusy) {   // shared pause: the partner is choosing a card / spinning / paused
-      if (inp.pause) { fsm.go(S.PAUSE); return; }
-      // shared rewards (level-up from the shared XP bar, a reliquary both get) open at once instead of queueing behind the partner
-      if (run.pendingLevels > 0 && run.hp > 0) { fsm.go(S.LEVELUP); offerCard(); return; }
-      if (rewards.length && simTime >= rewardAt) { nextReward(); return; }
-      promptText = 'YOUR PARTNER IS CHOOSING…'; coop.tick(dt); return;
-    }
     if (fsm.simulating) {
       if (inp.pause) { fsm.go(S.PAUSE); return; }
       if (settings.invertY) inp.look[1] = -inp.look[1];
-      // back from any freeze (level-up card, 777 spin, chest, inventory, pause, partner choosing): 0.5 s of grace
-      if (frozeAt >= 0 && simTime > 0.5) player.dash.iframes = Math.max(player.dash.iframes, 0.5);
+      // back from any freeze (level-up card, 777 spin, chest, inventory, pause, loading): a second of safety
+      if (frozeAt >= 0 && simTime > 0.5) safeT = Math.max(safeT, simTime + SAFE_AFTER);
       const skip = inp.jump || inp.interact || inp.confirm || inp.back;
       if (arrival.tick(dt, skip) || bossFace.tick(dt, skip && !coop.active) || wagerUi.tick(skip && !coop.active)) {
         if (!coop.active) { frozeAt = simTime; inp.anyPressed = false; return; }
@@ -1736,7 +1739,7 @@ function draw(dt) {
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     if (fsm.state !== S.TITLE) wantBosses(dt);
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
-    const live = fsm.state !== S.TITLE; waveRender.update(fsm.simulating || pickingLive() ? dt : 0, live && combat ? combat.waves.list : []);
+    const live = fsm.state !== S.TITLE; waveRender.update(fsm.simulating || openLive() ? dt : 0, live && combat ? combat.waves.list : []);
     avatar.update(dt, coop.active ? (coop.remote.alive || !coop.corpse ? coop.remote : { ...coop.remote, ...coop.corpse }) : null);   // the body stays where it fell; the spirit wanders
     partnerEl.style.display = coop.active && live && fsm.state !== S.GAMEOVER ? 'block' : 'none';
     const showTag = coop.active && coop.remote.present && fsm.simulating;
@@ -1749,9 +1752,9 @@ function draw(dt) {
       partnerTag.textContent = `${r.alive ? '◆' : '✝'} PARTNER · ${Math.round(Math.hypot(r.x - player.x, r.z - player.z))}M`;
     }
     partnerTag.style.display = showTag ? 'block' : 'none';
-    if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : 'PARTNER'; }
+    if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {
@@ -1789,7 +1792,7 @@ loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;

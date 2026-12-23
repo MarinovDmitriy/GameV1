@@ -7,6 +7,8 @@ export function makeLoop({ update, render, onError = null, step = 1 / 60, maxFra
     resetFps() { frames = 0; fpsT = 0; },
     start() { running = true; last = performance.now(); requestAnimationFrame(tick); },
     stop() { running = false; },
+    /** One frame of the world without drawing it: a co-op host in a hidden tab gets no animation frames, but the partner is still fighting. */
+    pump() { if (!running) return; const now = performance.now(), dt = Math.min(maxFrame, (now - last) / 1000); last = now; acc += dt; try { while (acc >= step) { update(step, step * loop.worldScale); acc -= step; } } catch (e) { acc = 0; if (onError) onError(e); else throw e; } },
   };
   // one bad frame must not stop the game: the next one is asked for whatever happens in this one
   function tick(now) {

@@ -6,10 +6,10 @@ export const S = {
 const ALLOWED = {
   title: ['playing', 'settings', 'history'],
   playing: ['pause', 'levelup', 'spin', 'gameover'],
-  pause: ['playing', 'settings', 'title'],
+  pause: ['playing', 'settings', 'title', 'gameover'],
   levelup: ['playing', 'levelup', 'spin', 'gameover'],   // co-op: the world goes on behind the cards
-  spin: ['playing', 'levelup'],
-  settings: ['pause', 'title'],
+  spin: ['playing', 'levelup', 'spin', 'gameover'],
+  settings: ['pause', 'title', 'gameover'],
   gameover: ['playing', 'title', 'history'],
   history: ['title', 'gameover'],
 };

@@ -311,8 +311,14 @@ export function makeViewmodelLayer() {
     cases.instanceMatrix.needsUpdate = true; cases.visible = any;
   }
 
+  // The prize of a 777 goes to the GPU a picture at a time while the reels turn: all at once it was a stutter as the machine opened.
+  function warmUp(id, renderer) {
+    const tpl = glbTemplate(id), todo = new Set(); if (!tpl || cache[id] || !renderer?.initTexture) return;
+    (tpl.scene ?? tpl.group ?? tpl).traverse?.((o) => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && m[k].image) todo.add(m[k]); });
+    const L = [...todo], next = () => { const t = L.shift(); if (!t) return; renderer.initTexture(t); setTimeout(next, 45); }; setTimeout(next, 120);
+  }
   const api = {
-    scene, camera, equip, melee: mel,
+    scene, camera, equip, warmUp, melee: mel,
     /** Player framing: { gun, melee: {x,y,z,fov}, bob }. */
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return cur?.kind === 'melee' ? 'melee' : 'gun'; },

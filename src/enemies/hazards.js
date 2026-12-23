@@ -17,6 +17,12 @@ export function makeHazards() { return { rings: [], lines: [], shocks: [], sweep
 export function resetHazards(h) { for (const k of HAZARD_KINDS) h[k].length = 0; h.vis.length = 0; }
 // Every hazard gets an id; co-op hosts mirror new hazards to the client through h.onAdd(kind, obj).
 function put(h, kind, o) { o.id = ++h.nextId; h[kind].push(o); h.onAdd?.(kind, o); return o; }
+/** A hazard as it goes over the wire: no functions, short numbers, lists stay lists. */
+export function plainHazard(o) {
+  const val = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : Array.isArray(v) ? v.map(val) : v && typeof v === 'object' ? { ...v } : v), out = {};
+  for (const k in o) if (typeof o[k] !== 'function') out[k] = val(o[k]);
+  return out;
+}
 // Client side of co-op: recreate a hazard sent by the host (functions such as onBoom / getOrigin are not sent).
 export function mirrorHazard(h, kind, o, originOf) {
   if (!HAZARD_KINDS.includes(kind)) return;
