@@ -20,7 +20,14 @@ F=dict(
  herald=dict(ys=.6,lit=1.9,glb='reaper',face=(-.1,49.95,2.3),clip=('atkC',22),arms=[reach(L_,0.94,-1.0,-.55),reach(R_,1.36,-.2,.5,(-.1,-.6,.9))],cam=(1.75,.25,-.5,.16,22),mouth=dict(wide=1.3,drop=.42,rage=1),blood=1.2),
  sixfold=dict(dim=.4,glb='sixfold',face=(-.0015,.968,.1),clip=('x_pull',18),arms=[reach(L_,0.85,-1.0,-.7),reach(R_,0.89,-.9,-.45)],cam=(1.5,.12,-.28,-.16,22),mouth=dict(wide=1.2,drop=.36,rage=.8),blood=1.2),
  stag=dict(mouth=dict(eyes=0,wide=.75,drop=.34),lit=2.2,glb='stag',face=(0,.8,.23),clip=('s_roar',60),arms=[reach(L_,0.85,-.9,-.7),reach(R_,0.94,-.6,-.3)],cam=(1.6,.25,-.3,.24,22),glow=[(-.05,.8,.016),(.05,.8,.016)],blood=1),
- widow=dict(ys=.6,lit=1.4,glb='widow',face=(-.01,.905,.13),clip=('m_wail',38),arms=[(L_,(-.62,-.3,.05),(.4,-.3,.8),(-1,0,-.6)),reach(R_,0.81,-.9,-.6)],cam=(1.35,-.22,-.22,-.2,24),mouth=dict(drop=.42,wide=1.35,rage=.5),blood=1),
+ widow=dict(glb='widow',face=(-.012,.888,.085),off=('eyes','veil'),lit=1.4,ys=.8,clip=('m_wail',38),arms=[(L_,(-.95,-.4,.0),(.5,-.4,.8),(-1,0,-.6)),reach(R_,1.0,-.9,-.6)],cam=(1.9,-.22,-.22,-.2,24),mouth=dict(drop=.42,wide=1.25,rage=.6),blood=1),
+ count=dict(glb='count',face=(.008,.923,.098),off=('eyes',),clip=('y_q',30),arms=[reach(L_,.95,-.8,-.55),reach(R_,1.05,-.4,-.2)],cam=(1.6,.25,-.3,.24,24),mouth=dict(wide=1.3,drop=.38,rage=1),blood=1.1),
+ horn=dict(glb='horn',face=(0,.837,.075),off=('eyes',),lit=1.8,clip=('t_hit',12),arms=[],cam=(2.3,-.22,-.35,-.2,22),mouth=dict(wide=1.2,drop=.45,rage=.8),blood=1.2),
+ wing=dict(glb='wing',face=(0,.863,.077),off=('eyes',),clip=('a_e',30),arms=[reach(L_,1.2,-.8,-.7),reach(R_,1.2,-.5,-.35)],cam=(2.2,.22,-.35,.22,22),mouth=dict(wide=1.0,drop=.42,rage=.8),blood=1.2),
+ duke=dict(glb='duke',face=(0,.925,.076),off=('eyes',),lit=1.4,clip=('g_e',16),arms=[reach(L_,1.3,-.6,-.7),reach(R_,1.4,-.3,.2)],cam=(2.2,.2,-.3,-.2,22),mouth=dict(wide=1.1,drop=.36,rage=.6),blood=1.1),
+ clutch=dict(glb='clutch',face=(0,.676,.092),off=('eyes',),lit=1.6,clip=('c_idle',30),arms=[],cam=(1.7,-.12,-.2,.2,22),mouth=dict(wide=.95,drop=.4,rage=.5,tongue=1.2),blood=1.2),
+ hunter=dict(glb='hunter',face=(.0005,.925,.08),off=('eyes',),clip=('r_e',20),arms=[reach(L_,1.0,-.9,-.6)],cam=(1.7,-.25,-.28,-.22,24),mouth=dict(wide=1.3,drop=.36,rage=1),blood=1.2),
+ tyrant=dict(glb='tyrant',face=(0,.74,.15),lit=1.7,clip=('u_roar',18),arms=[reach(L_,1.3,-.6,-.6),reach(R_,1.3,-.4,-.4)],cam=(1.6,.3,-.3,.24,20),blood=1.4),
  matriarch=dict(glb='queen',face=(0,.72,.8),clip=('leap',34),cam=(1.15,.35,-.25,.24,20),blood=1.2),
  stalker=dict(lit=1.7,glb='stalker',face=(0,1.5,.8),turn=1,clip=('roar',24),glow=[(-.11,1.6,.05),(.11,1.6,.05),(-.2,1.52,.035),(.2,1.52,.035),(-.07,1.72,.03),(.07,1.72,.03)],cam=(1.72,.3,-0.33,.22,20),blood=1),
  wyrm=dict(glb='wyrm',face=(0,.8,2.4),skin=(.33,.27,.19),cam=(1.56,.42,-0.23,.2,20),blood=1.2),
@@ -172,7 +179,7 @@ def junk(S,c,k,what,seed):   # what flies round it
 for i in ids:
     o=F[i]; ex,ez,k=o['face']; seed=sum(map(ord,i))
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f"{A}/{o['glb']}.glb"); S=bpy.context.scene
-    for q in [q for q in S.objects if q.name.startswith('Icosphere')]: bpy.data.objects.remove(q)
+    for q in [q for q in S.objects if q.name.startswith('Icosphere') or q.name.split('.')[0] in o.get('off',())]: bpy.data.objects.remove(q)
     bpy.context.view_layer.update(); sg=-1 if o.get('turn') else 1; Tn=Matrix.Rotation(math.pi,4,'Z') if o.get('turn') else Matrix()
     fy=S.ray_cast(bpy.context.evaluated_depsgraph_get(),Vector((sg*ex,-900*sg,ez)),Vector((0,sg,0))); face=Vector((ex,(Tn@fy[1]).y if fy[0] else 0,ez)); arm=next((q for q in S.objects if q.type=='ARMATURE'),None)
     C=pose(S,arm,o,ex,ez,k,face) if arm and 'clip' in o else Matrix(); C=Tn@C
