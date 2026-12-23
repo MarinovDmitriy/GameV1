@@ -72,7 +72,9 @@ for (let k = 0; k < 4; k++) {
 }
 s = await P(); check(zd - s.z > 5, `dash failed dz=${(zd - s.z).toFixed(2)}`); check(s.ch === 0, 'dash charge not used');
 
-await axes([0, 0, 1, 0]); await page.waitForTimeout(400); await axes([0, 0, 0, 0]);
+await axes([0, 0, 1, 0]); await page.waitForTimeout(400);
+for (let i = 0; i < 12 && (await P()).yaw > -0.3; i++) await page.waitForTimeout(250);   // a slow software-rendered frame can eat the whole 400 ms
+await axes([0, 0, 0, 0]);
 const yawAfter = (await P()).yaw; check(yawAfter < -0.3, `look right failed yaw=${yawAfter.toFixed(2)}`);
 
 await press(B.OPTIONS); s = await P(); check(s.st === 'pause', 'pause failed: ' + s.st);
