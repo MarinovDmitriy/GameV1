@@ -24,7 +24,7 @@ const CSS = `
 #ui .menu h1{font:700 clamp(34px,12vh,92px)/1 ${SERIF};letter-spacing:.3em;margin:0 0 .6vh;padding-left:.3em;position:relative;z-index:1;
   background:linear-gradient(180deg,#fbeec4 0%,#e3c27a 38%,#a8772f 62%,#f0d792 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 14px rgba(190,16,32,.4)) drop-shadow(0 2px 0 #000);animation:mnGlow 5s ease-in-out infinite}
-#ui .menu h2{font:600 clamp(18px,4.6vh,32px)/1.1 ${SERIF};letter-spacing:.26em;padding-left:.26em;margin:0 0 1.2vh;color:#f1e3c4;text-shadow:0 0 18px rgba(200,20,40,.35),0 2px 0 #000;position:relative;z-index:1}
+#ui .menu h2{font:600 clamp(18px,4.6vh,32px)/1.1 ${SERIF};letter-spacing:.26em;padding-left:.26em;margin:0 0 1.2vh;text-align:center;color:#f1e3c4;text-shadow:0 0 18px rgba(200,20,40,.35),0 2px 0 #000;position:relative;z-index:1}
 #ui .menu h2::after{content:'';display:block;margin:1.1vh auto 0;width:min(320px,60vw);height:12px;
   background:radial-gradient(circle at 50% 50%,#c79a4e 0 2.5px,transparent 3px),linear-gradient(90deg,transparent,#8e6a32 30%,#f3dc9c 50%,#8e6a32 70%,transparent) center/100% 1px no-repeat}
 #ui .menu .sub{position:relative;z-index:1;letter-spacing:.32em;font:600 clamp(9px,1.7vh,12px)/1.4 ${SERIF};margin:0 0 3.4vh;text-align:center;max-width:90vw;color:#c79a4e;display:flex;align-items:center;justify-content:center;gap:14px;opacity:.85}
@@ -65,6 +65,17 @@ const CSS = `
 #ui .menu .hint{position:absolute;bottom:3vh;z-index:1;opacity:.6;font:italic 500 14px/1 ${BOOK};letter-spacing:.12em;color:#b8a688}
 #ui .menu .ver{position:absolute;bottom:8px;right:14px;z-index:1;opacity:.35;font:600 10px/1 ${SERIF};letter-spacing:.2em;color:#c79a4e}
 #ui .menu .crest + h1{margin-top:0}
+#ui .menu .duo{position:relative;z-index:1;display:flex;gap:clamp(14px,2.4vw,34px);align-items:stretch;justify-content:center;max-width:96vw}
+#ui .menu .duo .frame{align-self:flex-start}
+#ui .menu .side{width:clamp(230px,30vw,340px);box-sizing:border-box;padding:clamp(8px,1.6vh,16px);background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:1px solid #4a3620;box-shadow:0 0 0 1px #000,0 18px 50px rgba(0,0,0,.7),inset 0 0 30px rgba(0,0,0,.8);display:flex;flex-direction:column}
+#ui .menu .side .st{display:flex;justify-content:space-between;font:600 clamp(10px,1.9vh,13px)/1 ${SERIF};letter-spacing:.22em;color:#e3c27a;margin-bottom:clamp(6px,1.3vh,12px)}#ui .menu .side .st b{color:#ff6a5a;font-weight:600;letter-spacing:.1em}
+#ui .menu .side .g{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(4px,.9vh,8px)}
+#ui .menu .side .c{aspect-ratio:1;max-height:13vh;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#9b8a72;background:rgba(0,0,0,.45);border:1px solid #4a3620;cursor:pointer;transition:.15s}
+#ui .menu .side .c svg{width:60%;height:60%}
+#ui .menu .side .c.on{color:#ffe0b0;border-color:#e23a44;background:radial-gradient(circle,rgba(170,14,30,.75),rgba(50,3,8,.85));box-shadow:0 0 14px rgba(200,20,40,.55)}
+#ui .menu .side .c.cur{outline:2px solid #e8b75a;outline-offset:1px}
+#ui .menu .side .d{margin-top:clamp(6px,1.4vh,12px);min-height:5.6em;font:500 clamp(12px,2.1vh,15px)/1.3 ${BOOK};color:#cbb898}#ui .menu .side .d b{display:block;font:600 clamp(11px,2vh,14px)/1.3 ${SERIF};letter-spacing:.1em;color:#f3d99c}
+@media (orientation:portrait){#ui .menu h2{font-size:clamp(16px,5.4vw,30px);letter-spacing:.16em;text-align:center}#ui .menu .duo .frame{align-self:center}#ui .menu .duo{flex-direction:column;align-items:center}#ui .menu .side{width:min(360px,88vw)}#ui .menu .side .g{grid-template-columns:repeat(6,1fr)}}
 `;
 
 export function makeMenus(root) {
@@ -72,24 +83,25 @@ export function makeMenus(root) {
   const menus = {};
   let active = null, openedAt = 0, waitRelease = false;
 
-  function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver, dock }) {
+  function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver, dock, side }) {
     const el = document.createElement('div'); el.className = dock ? 'menu dock' : 'menu'; el.id = 'menu-' + id;
     root.appendChild(el);
-    menus[id] = { el, title, sub, items, hint, onBack, ver, sel: 0 };
+    menus[id] = { el, title, sub, items, hint, onBack, ver, side, sc: -1, sel: 0 };
     render(id);
     return menus[id];
   }
   function render(id) {
     const m = menus[id], keep = m.el.querySelector('.list')?.scrollTop ?? 0;
-    m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="frame"><i></i><i></i><i></i><i></i><div class="list">` +
+    m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="duo"><div class="frame"><i></i><i></i><i></i><i></i><div class="list">` +
       m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : it.slider ? `<span class="val"><span class="sl"><u></u><s></s></span><b></b></span>` : ''}</div>`).join('') +
-      `</div></div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
+      `</div></div>${sideHtml(m)}</div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
     // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
     const nodes = m.el.querySelectorAll('.item'), list = m.el.querySelector('.list');
     // short landscape screens (phones): the list scrolls, the selection stays in view
     list.scrollTop = keep;
     const sn = nodes[m.sel];   // keep the selection in view by scrolling the list only (scrollIntoView also scrolled #ui sideways)
     if (sn) { const t = sn.offsetTop, b = t + sn.offsetHeight; if (t < list.scrollTop) list.scrollTop = t; else if (b > list.scrollTop + list.clientHeight) list.scrollTop = b - list.clientHeight; }
+    m.el.querySelectorAll('.side .c').forEach((n) => { const i = +n.dataset.c; n.onclick = (e) => { e.stopPropagation(); m.sc = -1; m.sd = i; m.side.cells[i].toggle(); render(id); }; });
     nodes.forEach((n) => {
       const it0 = m.items[+n.dataset.i], bar = n.querySelector('.sl');
       if (bar) {   // dragging repaints this row only: a re-render would take the bar away from under the pointer
@@ -104,6 +116,12 @@ export function makeMenus(root) {
       n.oncontextmenu = (e) => { e.preventDefault(); m.sel = +n.dataset.i; activate(m, -1); };   // right click = previous value
     });
   }
+  /** Panel beside the list: a grid of signs; a press reads and toggles one. m.sc = the sign under the pad (-1: the list has focus), m.sd = the one described. */
+  function sideHtml(m) {
+    const S = m.side; if (!S) return ''; const D = S.cells[m.sd ?? -1];
+    return `<div class="side"><div class="st"><span>${S.title}</span><b>${S.note()}</b></div><div class="g">${S.cells.map((c, i) => `<div class="c ${c.on() ? 'on' : ''} ${i === m.sc ? 'cur' : ''}" data-c="${i}">${c.icon}</div>`).join('')}</div><div class="d">${D ? `<b>${D.name}</b>${D.text}` : S.empty}</div></div>`;
+  }
+  const cols = (m) => getComputedStyle(m.el.querySelector('.side .g')).gridTemplateColumns.split(' ').length;
   const snap = (v, lo, hi, step) => +Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / step) * step)).toFixed(3);
   function paint(n, it) {
     const [lo, hi] = it.slider, v = it.get(), k = (x) => (x - lo) / (hi - lo) * 100, z = lo < 0 ? k(0) : 0, p = k(v), [u, s] = n.querySelector('.sl').children;
@@ -122,7 +140,7 @@ export function makeMenus(root) {
     define,
     open(id) {
       if (active) menus[active].el.classList.remove('on');
-      active = id; if (!id) return;
+      active = id; if (!id) return; menus[id].sc = -1;
       menus[id].el.classList.add('on'); render(id); openedAt = performance.now(); waitRelease = true;
     },
     close() { if (active) menus[active].el.classList.remove('on'); active = null; },
@@ -133,6 +151,17 @@ export function makeMenus(root) {
       const m = menus[active];
       if (waitRelease && !confirmHeld) waitRelease = false;
       const [nx, ny] = inp.nav;
+      if (m.side && (m.sc >= 0 || (nx > 0 && !m.items[m.sel]?.values && !m.items[m.sel]?.slider))) {
+        const n = m.side.cells.length, C = cols(m), was = m.sc;
+        if (m.sc < 0) m.sc = 0;
+        else if (nx < 0 && m.sc % C === 0) m.sc = -1;
+        else if (nx) m.sc = Math.min(n - 1, m.sc + nx);
+        else if (ny) m.sc = (m.sc + ny * C + n) % n;
+        if (m.sc !== was) { if (m.sc >= 0) m.sd = m.sc; render(active); return; }
+        if (inp.confirm && !(performance.now() - openedAt < INPUT.confirmHoldGuardMs || waitRelease)) { m.side.cells[m.sc].toggle(); render(active); return; }
+        if (inp.back && m.onBack) { m.sc = -1; render(active); }
+        return;
+      }
       if (ny) { let s = m.sel; do { s = (s + ny + m.items.length) % m.items.length; } while (m.items[s].disabled && s !== m.sel); m.sel = s; render(active); }
       if (nx && (m.items[m.sel]?.values || m.items[m.sel]?.slider)) activate(m, nx);
       const guard = performance.now() - openedAt < INPUT.confirmHoldGuardMs || waitRelease;

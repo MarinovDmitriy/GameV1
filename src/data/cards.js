@@ -73,11 +73,18 @@ export const CARDS = [
   { id: 'hoard',    name: "Magpie's Hoard",     stat: 'hoard',    v: v(.01, .015, .02, .04), stack: 'add', fmt: '+{p} damage for every weapon you own' },
   { id: 'waxseal',  name: 'Wax Seal',           stat: 'sealCards', v: v(null, null, 1, 2),   stack: 'add', cap: 2, fmt: 'Level-ups offer {n} more card(s) to choose from' },
   { id: 'secondtoll', name: 'Second Toll',      stat: 'revives',  v: v(null, null, null, 1), stack: 'add', capStacks: 2, fmt: 'Death is refused once: rise with 50% HP' },
+  // Summoner style: blood-eyes that fight for you. ANY of these cards opens one eye by itself every 5 s; once you hold one, the rest find you
+  { id: 'mask',     name: 'Wailing Mask',       stat: 'ghostChance', style: 'summon', v: v(.04, .06, .09, .15), stack: 'add', cap: 1, fmt: '{p} chance on kill to raise a blood-eye that hunts for you' },
+  { id: 'brood',    name: "Widow's Brood",      stat: 'minionMax',  style: 'summon', v: v(1, 1, 2, 4),        stack: 'add', cap: 11, fmt: '+{n} blood-eyes at once' },
+  { id: 'cruelgaze',name: 'Cruel Gaze',         stat: 'minionDmg',  style: 'summon', v: v(.12, .22, .35, .7), stack: 'add', fmt: '+{p} blood-eye damage' },
+  { id: 'unblinking',name: 'Unblinking',        stat: 'minionRate', style: 'summon', v: v(.08, .15, .22, .4), stack: 'add', cap: 1.5, fmt: '+{p} blood-eye fire rate' },
+  { id: 'longwatch',name: 'The Long Watch',     stat: 'minionLife', style: 'summon', v: v(3, 5, 8, 15),       stack: 'add', cap: 45, fmt: 'Blood-eyes stay {n} s longer' },
+  { id: 'weeping',  name: 'Weeping Bolts',      stat: 'minionBlast', style: 'summon', v: v(null, 1.2, 1.8, 3), stack: 'add', cap: 6, fmt: 'Blood-eye bolts burst: +{n} m radius, 60% damage' },
+  { id: 'lastlook', name: 'Last Look',          stat: 'minionBurst', style: 'summon', v: v(null, 3, 5, 10),   stack: 'add', fmt: 'A dying blood-eye bursts for {p} of its damage in 5 m' },
   // --- gold-only legendaries ---
   { id: 'burstheart',name: 'Burst Heart',       stat: 'burstHeart', v: v(null, null, null, 1), stack: 'add', fmt: 'Crits Bleed. Bleeding enemies explode on death' },
   { id: 'daggers',  name: 'Funeral Daggers',    stat: 'daggers',  v: v(null, null, null, 3), stack: 'add', fmt: 'Kills launch {n} homing daggers (150%)' },
   { id: 'cannon',   name: 'Cathedral Cannon',   stat: 'hitBlast', v: v(null, null, null, .6), stack: 'add', fmt: 'All hits explode for {p} damage (4m)' },
-  { id: 'mask',     name: 'Wailing Mask',       stat: 'ghostChance', v: v(null, null, null, .07), stack: 'add', cap: 1, fmt: '{p} chance on kill to raise a blood-eye that hunts for you' },
   { id: 'catseye',  name: "Black Cat's Eye",    stat: 'luck',     v: v(null, null, null, 1), stack: 'add', capStacks: 2, fmt: 'Luck +1: rarity and chest rolls roll twice, keep best' },
   { id: 'unholy',   name: 'Unholy Frenzy',      stat: 'eliteNoCd', v: v(null, null, null, 8), stack: 'add', fmt: 'Elite kills reset all cooldowns (once per {n}s, faster with stacks)' },
   { id: 'holywater',name: 'Holy Water',         stat: 'healMul',  v: v(null, null, null, 1.0), stack: 'add', fmt: '+{p} all healing' },
@@ -91,6 +98,7 @@ export const CURSED = [
   { id: 'heresy',  name: "Heretic's Pact",   fmt: 'Cooldowns -50%. Skills auto-cast the moment they are ready.' },
   { id: 'gesture', name: 'Gesture of the Drowned', fmt: 'Relic cooldown -40%. Your relic fires itself the moment it is ready.' },
   { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'The Bell comes 45% sooner (stacks). Bosses +40% HP per Eye.' },
+  { id: 'shepherd', name: "Shepherd's Oath", style: 'summon', fmt: 'Blood-eyes deal +120% damage and 2 more follow you. Your own weapons deal 40% less.' },
   { id: 'famine',  name: "Famine's Feast",   fmt: 'Three random cards right now, at least one Purple. x0.75 experience.' },
   { id: 'duel',    name: "Duellist's Oath",  fmt: '+60% damage. You can no longer switch weapons by hand.' },
 ];

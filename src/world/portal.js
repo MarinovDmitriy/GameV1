@@ -1,7 +1,7 @@
 // The Grand Bell portal: opens where a location's grand boss falls. Step in (□ / F) to travel to the next location.
 import * as THREE from 'three';
 
-export const PORTAL = { grandAt: 2, radius: 3.2, grandHp: 2 };   // the 2nd boss of every location is the grand one
+export const PORTAL = { grandAt: 2, radius: 3.2, grandHp: 2 };   // the 2nd boss of every location is the grand one (the last location: its whole BELL.pack comes first)
 
 export function makePortalRender(scene) {
   const g = new THREE.Group(); g.visible = false; scene.add(g);

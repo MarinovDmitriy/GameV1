@@ -23,11 +23,13 @@ import chCross from '../assets/env/ch_cross.glb';
 import chPew from '../assets/env/ch_pew.glb';
 import chChandelier from '../assets/env/ch_chandelier.glb';
 import chGlassB from '../assets/env/ch_glassb.glb';
+import merchant from '../assets/env/mask.glb';
 import throne from '../assets/env/throne.glb';
 
 const SRC = {
   oakBare, oakBent, angel,
   ruins,    // kit: broken masonry pieces, 'ruins:<piece>' (tools/pipeline/gt/ruincut.mjs)
+  merchant, // the Bloodmoon Mask (tools/pipeline/py/mask.py)
   throne,   // kit: 'throne:throne|cloth|eye|hanger|candelabra' (tools/pipeline/gt/throneprep.mjs)
 };
 const cache = {};

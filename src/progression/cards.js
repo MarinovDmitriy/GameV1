@@ -33,7 +33,7 @@ export function makeOffer(rng, stats, stacks, { boss = false, luck = 0, count = 
   }
   if (cursed && !boss && rng.next() < RARITY.cursedChance) {
     const pool = allowed ? CURSED.filter((k) => allowed.has(k.id)) : CURSED;
-    const c = pool.length ? rng.pick(pool) : null; if (c) offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
+    const c = pool.length ? pool[+rng.weighted(Object.fromEntries(pool.map((k, j) => [j, 1 + (k.style ? bias?.[k.style] ?? 0 : 0)])))] : null; if (c) offer[rng.int(0, count - 1)] = { id: c.id, name: c.name, rarity: 'cursed', value: 1, card: c };
   }
   return offer;
 }

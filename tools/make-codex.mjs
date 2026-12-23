@@ -10,25 +10,34 @@ import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
 import { OMENS, OMEN } from '../src/progression/omens.js';
 import { VOWS } from '../src/progression/vows.js';
 import { DEEDS } from '../src/progression/deeds.js';
-import { SHRINE } from '../src/world/shrines.js';
 import { HORDE, MAX_ALIVE } from '../src/enemies/director.js';
 import { IMPLEMENTED_CARDS } from '../src/combat/combat.js';
 import { mobHpMul, mobDmgMul, coeff, mobLevel } from '../src/progression/difficulty.js';
 import { xpToNext } from '../src/progression/xp.js';
-import { RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
+import { PACTS, MERCHANT } from '../src/progression/pacts.js';
+import { RITES, RITE } from '../src/world/rites.js';
+import { QUESTS, QUEST } from '../src/progression/quests.js';
+import { MINION } from '../src/combat/minions.js';
+import { MOVE_CALL } from '../src/enemies/bossMoves.js';
+import { BOSS_CFG } from '../src/enemies/bossAI.js';
+import { BOSSES } from '../src/data/bosses.js';
+import { PRESETS, PRESET_NAMES } from '../src/core/gfx.js';
+import { RU_RITES, RU_QUESTS, RU_PACTS, RU_MOVES, RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
 
+// shrines.js reaches .glb files that only esbuild can load, so its table is read from the text
+const SHRINE = new Function(`return ${readFileSync(new URL('../src/world/shrines.js', import.meta.url), 'utf8').match(/export const SHRINE = (\{[^;]*\});/)[1]}`)();
 const P = B.PLAYER, pct = (x, d = 1) => `${+(x * 100).toFixed(d)}%`, need = (map, id, what) => { if (!map[id]) throw new Error(`codex-ru: нет описания ${what} «${id}»`); return map[id]; };
 const out = [], w = (...l) => out.push(...l, ''), row = (...c) => out.push(`| ${c.join(' | ')} |`), head = (...c) => { row(...c); row(...c.map(() => '---')); };
 const version = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
 
 w(`# LAST BELL: справочник`, `Версия ${version}. Все числа вытащены из данных игры скриптом \`node tools/make-codex.mjs\`: поменял баланс, перегенерил, справочник снова правдив. Названия английские, потому что в игре они такие.`);
-w('**Что внутри:** 1. Суть · 2. Скиллы и управление · 3. Оружие · 4. Карты навыков · 5. Ковенанты · 6. Реликвии · 7. Знамения · 8. Обеты · 9. Подвиги и Оружейная · 10. Локации · 11. Враги и боссы · 12. Баланс · 13. Кооп · 14. Сохранение и настройка рук');
+w('**Что внутри:** 1. Суть · 2. Скиллы и управление · 3. Оружие · 4. Карты навыков · 5. Ковенанты · 6. Реликвии · 7. Знамения · 8. Обеты · 9. Подвиги и Оружейная · 10. Локации · 11. Враги и боссы · 12. Баланс · 13. Кооп · 14. Сохранение и настройка рук · 15. Три класса · 16. Колокол и атаки боссов · 17. Обряды карт · 18. Поручения · 19. Модификаторы · 20. Графика');
 
 w('## 1. Суть за минуту');
 w('- Рогалик-шутер от первого лица: волны нежити идут бесконечно, угроза растёт со временем. Умер, начал заново.',
   `- Убийства дают опыт, уровень даёт выбор 1 из 3 карт. В сундуках (реликвариях) барабан 777 выдаёт оружие.`,
   `- Через ${B.BELL.appearAfter / 60} мин появляется Колокол, после каждого босса следующий приходит через ${B.BELL.reappear / 60} мин. Можно звонить сразу, но на боссе броня: режет ${B.BELL.armour.map((a) => pct(a)).join(' → ')} урона, шаг вниз каждую минуту ожидания. На нуле Колокол звонит сам.`,
-  `- Второй босс каждой локации особый (Grand, ×2 HP): его смерть открывает портал в следующую локацию. Каждый следующий босс минимум на 12% жирнее предыдущего.`,
+  `- Второй босс каждой локации особый (Grand, ×2 HP): его смерть открывает портал в следующую локацию. На последней карте Колокол зовёт по 2, 3 и 5 боссов сразу, см. раздел 16. Каждый следующий босс минимум на 12% жирнее предыдущего.`,
   '- Патроны бесконечные, перезарядки нет, всё оружие бьёт мгновенно по лучу. «Магазин» существует только как разгон урона.');
 
 w('## 2. Скиллы и управление');
@@ -114,5 +123,33 @@ w('## 13. Кооп на двоих', '- Хост создаёт комнату, 
 w('## 14. Сохранение, профиль, настройка рук', '- **Continue** на титуле: забег сохраняется сам каждые несколько секунд, на паузе, при сворачивании и закрытии вкладки. Мобы не сохраняются, босс тоже: выйдешь посреди босса, вернёшься в момент до Колокола. Смерть и Abandon стирают сохранение, новый забег записывает старый в историю как брошенный. В коопе сохранения нет.',
   '- **Profile:** имя, время, убийства, рекорды, любимое оружие, кто чаще всего тебя убивал. Там же бэкап в файл и загрузка из файла: сайт и скачанная версия хранят прогресс отдельно.', '- **Settings → Weapon & Hands:** ползунки положения оружия и рук, FOV рук, покачивание. Отдельно для стволов и клинков, 5 готовых пресетов.',
   '- **F3:** FPS, время кадра на процессоре и видеокарте, худший кадр и название видеокарты.');
+const G = B.BELL, mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), packName = (n) => mainSrc.match(new RegExp(`PACK_NAMES = \\{[^}]*\\b${n}: '([^']+)'`))?.[1] ?? `${n} боссов`;
+w('## 15. Три класса', 'Класс не выбирают в меню, он складывается из карт. Взял первую карту стиля, и остальные начинают приходить чаще.');
+head('Класс', 'Чем живёт', 'Что искать');
+row('**Стрелок**', 'револьверы и тяжёлое оружие', 'Slot I / III Damage, Rapid Litany, Deep Chamber, криты, ковенанты Бури и Ока');
+row('**Воин**', 'клинки, рывки, удары сверху', 'карты с пометкой WARRIOR, ковенант Стали; чем больше урона клинком, тем чаще они приходят');
+row('**Призыватель**', 'кровавые глаза стреляют за тебя', "карты с пометкой SUMMONER, ковенант Выводка, проклятая Shepherd's Oath"); out.push('');
+w(`**Глаза в числах:** база ${MINION.base} одновременно, потолок ${MINION.cap}, живут ${MINION.life} с, стреляют раз в ${MINION.cd} с, радиус поиска 30 м. С любой картой призывателя один глаз открывается сам каждые ${MINION.own} с, остальные дают убийства. Их урон растёт с твоим уровнем и от карт на общий урон.`);
+
+w('## 16. Колокол и сопротивление босса', `Колокол появляется через ${G.appearAfter / 60} мин после прихода на карту и после каждого босса. Панель сверху пишет, сколько урона босс срежет прямо сейчас. Звони раньше или фарми дольше: через ${G.autoRingAfter / 60} мин он позвонит сам.`);
+head('Колокол ждёт', ...G.armour.map((_, i) => `${i * G.armourStep / 60} мин`)); row('Босс срезает урона', ...G.armour.map((a) => pct(a))); out.push('');
+w(`**Последняя локация списка** (сейчас ${locs.at(-1).name}; добавится новая, правило перейдёт к ней): Колокол зовёт сразу нескольких. На экране одна общая полоска, но HP у каждого свои. Дальше открывает третий звонок.`);
+head('Звонок', 'Кто приходит', 'HP каждого от обычного'); G.pack.forEach((n, i) => row(i + 1, `${n}: **${packName(n)}**`, pct(G.packHp[n]))); out.push('');
+w('### Большие атаки боссов', 'Все сначала рисуются на полу, а под именем босса пишется подсказка. Вторая половина боя начинается с коронной.');
+head('Атака', 'Подсказка в игре', 'Что делать', 'У кого'); for (const id in RU_MOVES) { if (!MOVE_CALL[id]) throw new Error(`codex-ru: нет атаки ${id}`); row(`**${id}**`, MOVE_CALL[id], RU_MOVES[id], BOSSES.filter((b) => BOSS_CFG[b.id].moves.includes(id)).map((b) => b.name + (BOSS_CFG[b.id].sig === id ? ' (коронная)' : '')).join(', ')); } out.push('');
+
+w('## 17. Обряды: у каждой карты своё правило', `Первый через ${RITE.first} с после прихода, дальше каждые ${RITE.every.join('–')} с. Во время босса и знамения не начинаются. Выиграл, получил благословение.`);
+head('Локация', 'Обряд', 'Длится', 'Что делать', 'Награда'); for (const l of locs) { const r = RITES[need(RITES, l.id, 'обряда') && l.id], t = need(RU_RITES, l.id, 'обряда'); row(l.name, `**${r.name}**`, `${r.t} с`, t[0], `${t[1]}, на ${r.bless.t} с`); } out.push('');
+
+w('## 18. Поручения мёртвых', `Рядом поднимается могила Restless Grave: первая через ${QUEST.first} с, следующая через ${QUEST.every} с после прошлого поручения. Одно поручение за раз, пока жив босс, время стоит.`);
+head('Поручение', 'Время', 'Что делать', 'Награда'); for (const id in QUESTS) row(`**${QUESTS[id].name}**`, `${QUESTS[id].t} с`, need(RU_QUESTS, id, 'поручения'), { chest: 'реликварий', card: 'карта босс-уровня', relic: 'реликвия' }[QUESTS[id].give]); out.push('');
+
+w('## 19. Модификаторы', 'Действуют до конца забега, снять нельзя. Обычные включаются в меню рядом со сложностью, сколько хочешь сразу. В коопе решает хост.',
+  `**The Bloodmoon Mask:** в забеге из воздуха появляется вампирская маска (первая проверка через ${MERCHANT.first} с, дальше каждые ${MERCHANT.every} с с шансом ${pct(MERCHANT.chance)}, не больше ${MERCHANT.perPlace} на локацию, ждёт ${MERCHANT.stay} с). Предлагает 3 сделки из тех, что ещё не взяты, и хотя бы одна всегда тайная, пока они не кончились.`);
+const pactRows = (secret) => { head('Модификатор', 'Сделка'); for (const id in PACTS) if (!!PACTS[id].secret === secret) row(`**${PACTS[id].name}**`, need(RU_PACTS, id, 'модификатора')); out.push(''); };
+w('### В меню и у маски'); pactRows(false); w('### Тайные, только у маски'); pactRows(true);
+
+w('## 20. Графика', 'Settings → Graphics. **Competitive** для тех, кому нужны кадры: простые текстуры, но родная резкость и гладкие края. **Phone** на мобилках включается сам. Сглаживание, текстуры и рельеф применяются после перезагрузки страницы, забег при этом сохраняется.');
+head('Пресет', 'Резкость', 'Текстуры', 'Рельеф', 'Сглаживание', 'Врагов', 'Лимит FPS'); for (const id in PRESETS) { const g = PRESETS[id]; row(`**${PRESET_NAMES[id]}**`, `до ${g.pixelCap}× · ${pct(g.renderScale)}`, g.texMax >= 4096 ? 'полные' : `до ${g.texMax} px`, g.surface ? 'есть' : 'нет', g.antialias ? 'есть' : 'нет', g.maxMobs, g.fpsCap || 'нет'); } out.push('');
 writeFileSync(new URL('../СПРАВОЧНИК.md', import.meta.url), out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(\| --- \|\n)\n/g, '$1'));
 console.log(`СПРАВОЧНИК.md: ${live.length} карт, ${Object.keys(WEAPONS).length} стволов, ${locs.length} локаций`);

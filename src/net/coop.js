@@ -38,15 +38,15 @@ export function makeCoop(G) {
       net = null; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; co.localDead = false;
     },
     // host → both: start a run with a shared seed
-    begin(difficulty) {
+    begin(difficulty, pacts = []) {
       if (!net?.connected || net.role !== 'host') return false;
       const seed = (Math.random() * 2 ** 32) >>> 0;
-      net.send('start', { seed, difficulty }); co.startLocal(difficulty, seed); return true;
+      net.send('start', { seed, difficulty, pacts }); co.startLocal(difficulty, seed, pacts); return true;
     },
-    startLocal(difficulty, seed) {
+    startLocal(difficulty, seed, pacts = []) {
       co.active = true; co.partnerBusy = false; co.localBusy = false; co.remoteScale = 1; co.localDead = false; co.chestSeq = 0;
       remote.alive = true; remote.hpK = 1; sentGen.fill(-1); dmgOut.clear(); stOut.clear();
-      G.startRun(difficulty, seed);
+      G.startRun(difficulty, seed, null, pacts);
     },
     send(type, data) { if (co.active) net?.send(type, data); },
 
@@ -120,7 +120,7 @@ export function makeCoop(G) {
       if (kind === PK_POSE) { Object.assign(remote, decodePose(buf)); remote.present = co.active; }
       else if (kind === PK_SNAP && n.role === 'client' && co.active) applySnap(decodeSnap(buf));
     });
-    on('start', ({ seed, difficulty }) => { if (n.role === 'client') co.startLocal(difficulty, seed); });
+    on('start', ({ seed, difficulty, pacts }) => { if (n.role === 'client') co.startLocal(difficulty, seed, Array.isArray(pacts) ? pacts : []); });
     on('bye', () => { const was = co.active; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('left', { was }); });
     on('busy', (b) => { co.partnerBusy = !!b; });
     on('sande', (k) => { co.remoteScale = +k || 1; G.applyScale(); });
@@ -140,6 +140,11 @@ export function makeCoop(G) {
       }
     });
     on('st', (list) => { if (co.isHost) for (const [i, gen, dx, dz, root] of list) { const m = G.mobs.list[i]; if (m?.active && m.gen === gen && m.state !== 'dead') G.shove(m, +dx || 0, +dz || 0, Math.min(3, +root || 0)); } });
+    on('rite', (r) => { if (co.isClient) G.netRite(r); });
+    on('quest', (q) => { if (co.isClient) G.netQuest(q); });
+    on('questEnd', (e) => { if (co.isClient) G.netQuestEnd(e); });
+    on('pact', (id) => { if (co.isClient) G.netPact(id); });
+    on('pm', ([i, mv, phase]) => { if (co.isClient) G.packMove(i, mv >= 0 ? MOVE_NAMES[mv] : null, phase); });
     on('omen', ({ id, t }) => { if (co.isClient) G.netOmen(id, t); });
     on('claim', (id) => { if (co.isHost) G.claimChest(id); });
     on('ring', () => { if (co.isHost) G.ringFromRemote(); });

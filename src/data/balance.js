@@ -32,7 +32,7 @@ export const RARITY = {
   color: { white: '#d8d4cc', blue: '#4f8dff', purple: '#a24dff', gold: '#ffb52e', cursed: '#3fd8c8' },
 };
 // The Bell comes a minute in; its boss wears armour (share of damage ignored) that falls a step per minute of waiting. At 0 it tolls on its own.
-export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, creditMul: 2, bossHpBase: 2100, bossHpMul: 8 };
+export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, pack: [2, 3, 5], packHp: { 1: 1, 2: 0.65, 3: 0.52, 5: 0.4 }, creditMul: 2, bossHpBase: 2100, bossHpMul: 8 };
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 12, time: 0.2, cd: 3, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },

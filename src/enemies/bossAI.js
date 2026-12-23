@@ -4,28 +4,32 @@
 // Every attack is telegraphed through hazards.js. Phase 2 at 50% HP: cooldowns ×0.65, some moves double up.
 import { BOSSES } from '../data/bosses.js';
 import { BELL } from '../data/balance.js';
+import { omenK } from '../progression/omens.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve } from '../world/collision.js';
 import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazards.js';
+import { signatureMoves } from './bossMoves.js';
 
 // hit capsule + locomotion per boss (heights match the models in bossMeshesA/B)
 export const BOSS_CFG = {
-  bishop:     { height: 4.5, radius: 1.2, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs'] },
-  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe'] },
-  penitent:   { height: 5.6, radius: 1.7, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp'] },
-  bellwarden: { height: 4.0, radius: 1.1, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe'] },
-  moths:      { height: 3.8, radius: 1.4, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive'] },
-  choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs'] },
-  wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'burrow'] },
+  bishop:     { height: 4.5, radius: 1.2, loco: 'float', hover: 1.0, speed: 3.0, keep: [11, 22], moves: ['acolyteRing', 'holyBeams', 'orbs', 'requiem', 'halo'], sig: 'requiem' },
+  matriarch:  { height: 4.5, radius: 2.3, loco: 'walk', speed: 5.2, keep: [3.6, 5], moves: ['leapSlam', 'brood', 'swipe', 'gravebloom', 'cleave'], sig: 'gravebloom' },
+  penitent:   { height: 5.6, radius: 1.7, loco: 'walk', speed: 2.4, keep: [0, 5], moves: ['shockwave', 'eyeLaser', 'stomp', 'chainWell', 'furnace'], sig: 'furnace' },
+  bellwarden: { height: 4.0, radius: 1.1, loco: 'walk', speed: 4.6, keep: [0, 4], moves: ['glaiveDash', 'boomerang', 'swipe', 'bellDrop', 'crossCut'], sig: 'bellDrop' },
+  moths:      { height: 3.8, radius: 1.4, loco: 'fly', hover: 6.5, speed: 5.0, keep: [12, 24], moves: ['mothSwarm', 'darkPatches', 'dive', 'spiral', 'canon'], sig: 'spiral' },
+  choir:      { height: 2.6, radius: 1.4, loco: 'heads', hover: 4.0, speed: 3.0, keep: [10, 20], moves: ['crossBeams', 'harmony', 'orbs', 'canon', 'requiem'], sig: 'canon' },
+  wyrm:       { height: 3.0, radius: 1.6, loco: 'wyrm', speed: 9.0, keep: [0, 0], moves: ['burrow', 'arcLeap', 'garden', 'coil'], sig: 'garden' },
   // The Iron Stalker: a six-legged clockwork scorpion (Fab "Iron Stalker", clips authored in tools/blender/stalker_anim.py)
-  stalker:    { height: 4.2, radius: 2.0, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave'] },
-  verdigris:  { height: 3.9, radius: 1.1, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs'] },
-  unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe'] },
+  stalker:    { height: 4.2, radius: 2.0, loco: 'walk', speed: 5.0, keep: [0, 7], moves: ['tailSting', 'swipe', 'leapSlam', 'glaiveDash', 'shockwave', 'mortar', 'cleave'], sig: 'mortar' },
+  verdigris:  { height: 3.9, radius: 1.1, loco: 'walk', speed: 3.2, keep: [9, 18], moves: ['flasks', 'poisonPools', 'orbs', 'gasLanes', 'gravebloom'], sig: 'gasLanes' },
+  unlit:      { height: 4.8, radius: 1.1, loco: 'walk', speed: 4.2, keep: [0, 4], moves: ['douse', 'teleportStrike', 'swipe', 'voidWell', 'umbral'], sig: 'umbral' },
   herald:     { height: 5.4, radius: 1.4, loco: 'float', hover: 1.4, speed: 3.6, keep: [9, 20],
-    moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'acolyteRing', 'stomp'] },
+    moves: ['holyBeams', 'leapSlam', 'shockwave', 'eyeLaser', 'boomerang', 'mothSwarm', 'flasks', 'teleportStrike', 'requiem', 'bellDrop', 'canon', 'voidWell', 'cleave'], sig: 'requiem' },
 };
 const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in bossRender
 
+// Moves that own the arena: in a pack only one boss at a time may use one
+export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral']);
 export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
 
 // Every Bell boss is tougher than the one before it: a Grand boss (×2 HP) used to be followed by a weaker ordinary one.
@@ -39,7 +43,7 @@ export function spawnBoss(ctx, index, x, z) {
   const lvl = run.mobLevel, loopMul = 1 + 0.6 * def.loop;
   const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * 1.4 ** (ctx.eclipse ?? 0) * (ctx.hpMul ?? 1);
   const y = groundAt(ctx.world, x, z, cfg.radius, 30);
-  const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
+  const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * omenK(run, 'bossDmg') * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
     cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });
   const b = { def, cfg, m, parts: [], t: 0, cd: 2.2, move: null, mt: 0, mv: {}, phase: 1, intro: 1.6, cx: x, cz: z, trail: [], darkT: 0, glaiveOut: false, last: '' };
   if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i, variant: i }));
@@ -59,7 +63,7 @@ export function tickBoss(b, dt, ctx) {
   // fortitude: a leaky bucket that bounds how fast a boss can be melted (see absorb) — a fight lasts ≥ ~BOSS_FORT.minT s
   m.fortCap = m.maxHp * BOSS_FORT.cap; m.fort = Math.min(m.fortCap, (m.fort ?? m.fortCap) + (m.maxHp / BOSS_FORT.minT) * dt);
   m.fort2 = Math.min(m.fortCap * 0.6, (m.fort2 ?? m.fortCap * 0.6) + (m.maxHp / BOSS_FORT.minT) * 0.5 * dt);
-  if (b.phase === 1 && m.hp < m.maxHp * 0.5) { b.phase = 2; ctx.fx?.blast(m.x, m.y, m.z, 8, 0xff3048); b.cd = Math.min(b.cd, 0.8); }
+  if (b.phase === 1 && m.hp < m.maxHp * 0.5) { b.phase = 2; ctx.fx?.blast(m.x, m.y, m.z, 8, 0xff3048); b.cd = Math.min(b.cd, 0.8); b.next = cfg.sig; }   // the second half opens with the signature move
   if (b.darkT > 0) { b.darkT -= dt; ctx.setDark?.(b.darkT > 0 ? 1 : 0); }
 
   // ---- locomotion (only when no move is controlling the body)
@@ -73,11 +77,13 @@ export function tickBoss(b, dt, ctx) {
     if (!b.bag?.length) { b.bag = [...cfg.moves]; for (let i = b.bag.length - 1; i > 0; i--) { const j = Math.floor(ctx.rng.next() * (i + 1)); [b.bag[i], b.bag[j]] = [b.bag[j], b.bag[i]]; } if (b.bag[b.bag.length - 1] === b.last) b.bag.unshift(b.bag.pop()); }
     let k = b.bag.pop();
     if (k === 'swipe' && dist > cfg.radius + 5) { k = b.bag.pop() ?? cfg.moves.find((x) => x !== 'swipe'); }
+    if (HEAVY.has(k) && ctx.crowded?.(b)) k = cfg.moves.find((x) => !HEAVY.has(x) && x !== b.last && (x !== 'swipe' || dist < cfg.radius + 5)) ?? cfg.moves[0];
+    else if (b.next) { b.bag.unshift(k); k = b.next; b.next = null; }
     b.move = k; b.last = k; b.mt = 0; b.mv = {};
   }
   if (b.move) {
     b.mt += dt;
-    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; b.cd = (1.9 + ctx.rng.next() * 1.4) * (b.phase === 2 ? 0.65 : 1) * (b.def.loop ? 0.85 : 1); }
+    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; b.cd = (1.9 + ctx.rng.next() * 1.4) * (b.phase === 2 ? 0.65 : 1) * (b.def.loop ? 0.85 : 1) * (b.pace ?? 1); }
   }
   syncParts(b, ctx, dt);
   return 'alive';
@@ -211,14 +217,14 @@ const MOVES = {
     const { m } = b, mv = b.mv;
     if (b.mt > 0.9 && !mv.a) { mv.a = 1; addShock(h, m.x, m.y, m.z, 34, 12, m.dmg); ctx.fx?.blast(m.x, m.y, m.z, 5, 0xff7a30); }
     if (b.phase === 2 && b.mt > 1.6 && !mv.b) { mv.b = 1; addShock(h, m.x, m.y, m.z, 34, 14, m.dmg); }
-    if (b.mt < 0.9) ctx.fx?.telegraph(m.x, m.y, m.z, 4, b.mt / 0.9);
+    if (!mv.w) { mv.w = 1; addRing(h, m.x, ground(ctx, m.x, m.z), m.z, 4, 0.9, m.dmg * 0.5); }
     return b.mt > 2.0;
   },
   eyeLaser(b, ctx, dt, h) {
     const { m } = b, mv = b.mv, P = ctx.player;
     if (!mv.set) {
       mv.set = 1; mv.noFace = true; const a = angTo(m.x, m.z, P.x, P.z), dir = ctx.rng.next() < 0.5 ? 1 : -1, span = b.phase === 2 ? 1.5 : 1.0;
-      addSweep(h, { yaw0: a - span * dir, yaw1: a + span * dir, len: 45, dur: 2.6, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff2a2a, org: 'eye',
+      addSweep(h, { yaw0: a - span * dir, yaw1: a + span * dir, len: 45, dur: 2.6, dmg: m.dmg * 0.7, beamY: 1.0, color: 0xff2a2a, org: 'eye:' + m.i,
         getOrigin: () => ({ x: m.x + Math.sin(m.yaw) * 0.8, y: m.y + m.height * 0.86, z: m.z + Math.cos(m.yaw) * 0.8 }) });
       mv.a0 = a - span * dir; mv.a1 = a + span * dir;
     }
@@ -294,7 +300,7 @@ const MOVES = {
     if (!mv.set) {
       mv.set = 1; mv.free = false; mv.headR = 2.2;
       const span = b.phase === 2 ? 3.6 : 2.4, dir = ctx.rng.next() < 0.5 ? 1 : -1;
-      for (let i = 0; i < 3; i++) addSweep(h, { yaw0: i * 2.094, yaw1: i * 2.094 + span * dir, len: 34, dur: 4.0, warn: 1.1, dmg: b.m.dmg * 0.6, beamY: 1.0, color: 0xfff3c0, org: 'center',
+      for (let i = 0; i < 3; i++) addSweep(h, { yaw0: i * 2.094, yaw1: i * 2.094 + span * dir, len: 34, dur: 4.0, warn: 1.1, dmg: b.m.dmg * 0.6, beamY: 1.0, color: 0xfff3c0, org: 'center:' + b.m.i,
         getOrigin: () => ({ x: b.cx, y: b.m.y + 1.2, z: b.cz }) });
     }
     mv.headSpin = b.t * 0.5;
@@ -360,4 +366,5 @@ const MOVES = {
     return false;
   },
 };
+Object.assign(MOVES, signatureMoves({ ground, angTo, clampArena }));
 export const MOVE_NAMES = Object.keys(MOVES);

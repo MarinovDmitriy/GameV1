@@ -4,7 +4,7 @@ import { WEAPONS, START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
 import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
 import { hyperbolic, cooldown } from './cards.js';
-import { omenK } from './omens.js';
+import { omenK, omenSum } from './omens.js';
 
 export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
   return {
@@ -18,6 +18,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, killsByWeapon: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
     slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, omen: null, vow: null, vowsKept: 0,
+    pacts: [], rite: null, bless: null, quest: null, lastQuest: null, questsDone: 0, ritesWon: 0, riteIn: 40, questIn: 55, merchIn: 70, merchHere: 0,
   };
 }
 
@@ -26,12 +27,13 @@ export function tickRun(run, dt) {
   run.C = coeff(run.t, run.stage, run.D);
   run.mobLevel = mobLevel(run.C);
   for (const k in run.buff) run.buff[k] = Math.max(0, run.buff[k] - dt);
+  if (run.bless && (run.bless.t -= dt) <= 0) run.bless = null;
   if (!(run.buff.pred > 0)) run.predator = 0;   // timed buffs (relics, Berserker's Mantle, Predator)
 }
 
 export const maxHp = (run) =>
   ((PLAYER.baseHp + (run.stats.flatHp ?? 0)) * playerHpMul(run.level) * (1 + (run.stats.hpPct ?? 0)) + run.chaliceHp)
-  * 0.5 ** (run.stats.cursed_halo ?? 0) * (run.stats.cursed_shroud ? 1.5 : 1);
+  * 0.5 ** (run.stats.cursed_halo ?? 0) * (run.stats.cursed_shroud ? 1.5 : 1) * omenK(run, 'hp');
 
 export function addXp(run, amount) {
   run.xp += amount * Math.max(0.1, 1 + (run.stats.xpPct ?? 0)) * 0.75 ** (run.stats.cursed_famine ?? 0) * omenK(run, 'xp');
@@ -62,6 +64,8 @@ export function hitDamage(run, w, rampIndex, rng) {
   if (s.swapDmg && run.t < (run.swapT ?? -1)) d *= 1 + s.swapDmg;   // Changing of the Guard
   if (s.hoard) d *= 1 + s.hoard * ((run.owned?.[1]?.length ?? 0) + (run.owned?.[2]?.length ?? 0) + (run.owned?.[3]?.length ?? 0));   // Magpie's Hoard
   d *= omenK(run, 'dmg');
+  { const low = omenSum(run, 'low'); if (low) d *= 1 + low * Math.max(0, 1 - run.hp / maxHp(run)); }   // Martyr's Fever
+  if (s.cursed_shepherd) d *= 0.6 ** s.cursed_shepherd;   // Shepherd's Oath: the eyes fight, you do not
   if (s.cursed_duel) d *= 1 + 0.6 * s.cursed_duel;
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
@@ -92,7 +96,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
 }
 export function heal(run, amount, direct = false) {
   if (amount <= 0 || (run.stats.cursed_shroud && !direct)) return;   // Penitent's Shroud: no healing at all
-  if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1);
+  if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1) * omenK(run, 'heal');
   if (run.stats.cursed_rot && !direct) { run.rotPool += amount * 2; return; }   // Rotting Chalice: x2, but over time
   const mh = maxHp(run);
   const over = run.hp + amount - mh;
@@ -105,11 +109,12 @@ export function passives(run, dt, standingStill) {
   run.slowT = Math.max(0, run.slowT - dt); run.blightT = Math.max(0, run.blightT - dt); run.noCdT = Math.max(0, run.noCdT - dt);
   if (run.rotPool > 0) { const a = Math.min(run.rotPool, maxHp(run) * 0.1 * dt); run.rotPool -= a; heal(run, a, true); }
   if (s.cursed_shroud && run.t - run.lastHurt > 2) heal(run, maxHp(run) * 0.15 * dt, true);   // shield-like fast regen
+  { const drain = omenSum(run, 'drain'); if (drain) run.hp = Math.max(1, run.hp - maxHp(run) * drain * dt); }   // The Long Thirst never kills by itself
   if (s.regen) heal(run, s.regen * dt);
   if (s.stillHeal && standingStill) heal(run, maxHp(run) * s.stillHeal * dt);
   if (run.barrier > 0) run.barrier = Math.max(0, run.barrier - maxHp(run) * 0.04 * dt);   // RoR: barrier decays
 }
 export const outOfCombat = (run) => run.t - Math.max(run.lastCombat, run.lastHurt) > 1;
-export const moveBonus = (run) => (run.stats.movePct ?? 0) + (weaponOf(run)?.kind === 'melee' ? MELEE.baseMove + (run.stats.meleeMove ?? 0) : 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0) + (run.stats.oocMove && outOfCombat(run) ? run.stats.oocMove : 0);   // Hunter's Haste
+export const moveBonus = (run) => (1 + (run.stats.movePct ?? 0) + (weaponOf(run)?.kind === 'melee' ? MELEE.baseMove + (run.stats.meleeMove ?? 0) : 0) + (run.buff.mantle > 0 ? 0.3 : 0) - (run.slowT > 0 ? 0.5 : 0) + (run.stats.oocMove && outOfCombat(run) ? run.stats.oocMove : 0)) * omenK(run, 'move') - 1;   // Hunter's Haste is the last term
 export const dashCooldownMul = (run) => cooldown(1, run.stats);
 export { xpToNext };

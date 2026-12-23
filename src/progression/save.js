@@ -5,6 +5,9 @@ import { makeRun } from './run.js';
 import { WEAPONS } from '../data/weapons.js';
 import { DIFFICULTIES } from '../data/balance.js';
 import { RELICS } from './relics.js';
+import { PACTS } from './pacts.js';
+import { QUESTS } from './quests.js';
+import { RITES } from '../world/rites.js';
 
 export const SAVE_KEY = 'lastbell.save.v1';
 const DROP = new Set(['burstBuf', 'burstIdx', 'newDeeds', 'omen']);   // scratch buffers and things rebuilt on load
@@ -31,6 +34,9 @@ export function unpackRun(r) {
   const base = makeRun(r.difficulty);
   for (const s of [1, 2]) if (!run.loadout[s]) { run.loadout[s] = base.loadout[s]; run.owned[s] = [base.loadout[s]]; }
   if (!run.loadout[run.slot]) run.slot = 1;
+  run.pacts = (Array.isArray(run.pacts) ? run.pacts : []).filter((id) => PACTS[id]);
+  if (run.quest && !(QUESTS[run.quest.id]?.steps[run.quest.step] && Array.isArray(run.quest.pts))) run.quest = null;
+  if (run.rite && !(RITES[run.rite.id] && Array.isArray(run.rite.zones))) run.rite = null;
   if (run.relic && !RELICS[run.relic]) run.relic = null;
   return run;
 }

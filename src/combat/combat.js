@@ -577,7 +577,7 @@ export function killProcs(ctx, m, opts = {}) {
 }
 
 // Homing projectile, resolved instantly as a hit on the nearest living enemy (no ballistics) + a visible streak.
-export function seeker(ctx, from, dmg, color) {
+export function seeker(ctx, from, dmg, color, blast = 0) {
   let best = null, bd = 30;
   for (const o of ctx.mobs.near(from.x, from.z, 30)) {
     if (o.state === 'dead' || o.state === 'spawn') continue;
@@ -585,7 +585,12 @@ export function seeker(ctx, from, dmg, color) {
   }
   if (!best) return;
   ctx.fx?.zap?.(from.x, from.y + (from.height ?? 1) * 0.7, from.z, best.x, best.y + best.height * 0.6, best.z, color);
-  damageMob(ctx, best, dmg, { proc: 0, seeker: true, x: best.x, y: best.y + 1, z: best.z });
+  const { x, y, z } = best;
+  damageMob(ctx, best, dmg, { proc: 0, seeker: true, x, y: y + 1, z });
+  if (blast > 0) {   // Weeping Bolts
+    ctx.fx?.ring?.(x, y + 0.15, z, 0.3, color, 0.25, blast);
+    for (const o of [...ctx.mobs.near(x, z, blast)]) if (o !== best && o.state !== 'dead' && o.state !== 'spawn' && Math.hypot(o.x - x, o.z - z) < blast + (o.radius ?? 0)) damageMob(ctx, o, dmg * 0.6, { proc: 0, seeker: true, x: o.x, y: o.y + 1, z: o.z });
+  }
 }
 
 function chain(ctx, from, dmg) {
@@ -600,6 +605,7 @@ function chain(ctx, from, dmg) {
 }
 
 export const IMPLEMENTED_CARDS = new Set([
+  'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook', 'shepherd',
   'slot1', 'slot2', 'slot3', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
   'lantern', 'charm', 'boneward', 'saintward', 'feather',   // removed from the pool: moss (stand still), whip (out of combat)

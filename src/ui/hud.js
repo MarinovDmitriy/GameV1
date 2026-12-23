@@ -1,5 +1,6 @@
 // HUD v3 "reliquary": runic level sigil + blood vial, kill tally, clock + candles, weapon plaques, skill seals, ornate boss bar,
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
+import { makeBloodBar } from './bloodBar.js';
 import { crosshairSvg } from './crosshair.js';
 import { LABELS } from '../data/balance.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
@@ -15,7 +16,11 @@ const CSS = `
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
-#hud .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(90,0,8,.55) 75%,rgba(30,0,3,.9));opacity:0;transition:opacity .25s}
+/* near death: only the four corners bleed, in time with the heart */
+#hud .vig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 46vw 52vh at 0 0,rgba(150,4,16,.92),rgba(110,2,12,.4) 45%,transparent 72%),radial-gradient(ellipse 46vw 52vh at 100% 0,rgba(150,4,16,.92),rgba(110,2,12,.4) 45%,transparent 72%),radial-gradient(ellipse 50vw 56vh at 0 100%,rgba(150,4,16,.95),rgba(110,2,12,.42) 45%,transparent 72%),radial-gradient(ellipse 50vw 56vh at 100% 100%,rgba(150,4,16,.95),rgba(110,2,12,.42) 45%,transparent 72%)}
+/* struck: a torn smear on the edge the blow came from, never deeper than 18% of the screen */
+#hud .smear{position:absolute;opacity:0;pointer-events:none;will-change:opacity}
+#hud .smear svg{display:block;width:100%;height:100%;filter:blur(5px)}
 #hud .hurt{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(150,0,12,.85);opacity:0}
 /* ================= vitals: sigil + reliquary vial ================= */
 #hud .vit{position:absolute;left:18px;top:14px;display:flex;align-items:center}
@@ -31,28 +36,31 @@ const CSS = `
 #hud .lv small{font-size:7px;letter-spacing:.35em;color:#b8955a;margin-top:2px;margin-left:.35em}
 #hud .sigw.up{animation:hlvup .9s ease-out}
 @keyframes hlvup{0%{transform:scale(1.25);filter:drop-shadow(0 0 24px #ffd27a)}100%{transform:scale(1)}}
-#hud .vial{position:relative;margin-left:-16px;padding:8px 18px 8px 26px;width:min(360px,30vw)}
-#hud .vial .cap{position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,18,20,.92),rgba(8,6,7,.92));clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%);border-left:0}
-#hud .vial .cap:before{content:'';position:absolute;inset:2px;clip-path:polygon(0 0,calc(100% - 21px) 0,calc(100% - 1px) 50%,calc(100% - 21px) 100%,0 100%);box-shadow:inset 0 0 0 1px rgba(199,154,78,.55)}
-#hud .vial .row{position:relative;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;padding-right:14px}
-#hud .vial .row b{font:600 10px/1 ${SERIF};letter-spacing:.42em;color:#b01020;text-shadow:0 0 8px rgba(200,10,30,.5)}
-#hud .vial .row span{font:600 13px/1 ${SERIF};letter-spacing:.08em;color:#efe2cf}
-#hud .vial .row span i{font-style:normal;color:#b8955a;font-size:10px}
-#hud .tube{position:relative;height:18px;margin-right:10px;border-radius:9px;background:linear-gradient(180deg,#0b0405,#1d0709 60%,#0b0405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #6e4a1e,0 0 0 3px #000;overflow:hidden}
-#hud .tube .lag{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f3d6c8,#a88070);opacity:.55;border-radius:9px}
-#hud .tube .f{position:absolute;left:0;top:0;bottom:0;border-radius:9px 0 0 9px;background:linear-gradient(180deg,#ff5a60 0%,#c01424 30%,#7a0612 70%,#3a0207 100%);animation:hbeat var(--beat,1.1s) ease-in-out infinite;overflow:hidden}
-#hud .tube .f .wv{position:absolute;right:-9px;top:0;bottom:0;width:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M0 0h5c5 0 5 6 0 6s-5 6 0 6H0z' fill='%23c01424'/%3E%3C/svg%3E") 0 0/14px 12px repeat-y;animation:hwave 1.1s linear infinite;filter:brightness(1.1)}
-#hud .tube .f{overflow:visible}
-#hud .tube .f .sh{border-radius:9px 0 0 9px;overflow:hidden}
-@keyframes hwave{to{background-position:0 12px}}
-#hud .tube .f .sh{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,190,.28) 45%,transparent 60%) 0 0/220% 100%;animation:hsheen 3.4s linear infinite}
-@keyframes hsheen{from{background-position:140% 0}to{background-position:-80% 0}}
-#hud .tube .f i{position:absolute;bottom:-4px;width:3px;height:3px;border-radius:50%;background:rgba(255,170,170,.55);animation:hbub 2.6s linear infinite}
-@keyframes hbub{0%{transform:translateY(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-22px);opacity:0}}
-#hud .tube .gl{position:absolute;left:6px;right:6px;top:2px;height:5px;border-radius:5px;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
-#hud .tube .tk{position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(25% - 1px),rgba(0,0,0,.55) 0 calc(25% + 1px),transparent 0 calc(50% - 1px),rgba(0,0,0,.55) 0 calc(50% + 1px),transparent 0 calc(75% - 1px),rgba(0,0,0,.55) 0 calc(75% + 1px),transparent 0)}
-#hud .tube .b{position:absolute;left:0;top:0;height:100%;background:linear-gradient(180deg,rgba(235,240,255,.55),rgba(160,170,200,.25));box-shadow:inset 0 0 6px rgba(255,255,255,.5);border-radius:9px}
-#hud .vial.low .tube{box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #b01020,0 0 12px 3px rgba(200,10,30,.6)}
+#hud .vial{position:relative;margin-left:-10px;padding:0 0 0 18px;width:min(350px,30vw)}
+#hud .vial .row{display:flex;align-items:baseline;gap:10px;margin:0 0 5px 4px}
+#hud .vial .row .v{font:700 21px/1 ${SERIF};letter-spacing:.03em;color:#f3e2cc;text-shadow:0 0 12px rgba(190,8,26,.8),0 2px 2px #000,0 0 2px #000}
+#hud .vial .row .v i{font-style:normal;font-weight:600;font-size:11px;color:#b98a76;letter-spacing:.06em}
+#hud .vial .row .w{margin-left:auto;font:700 13px/1 ${SERIF};letter-spacing:.05em;color:#d6def0;text-shadow:0 0 8px rgba(150,180,255,.7),0 1px 2px #000;opacity:0;transition:opacity .25s}
+/* the vessel (bloodBar.js draws it): no frame, only a shadow so it reads on a bright window */
+#hud .tube{position:relative;height:29px;margin-top:-3px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.9)) drop-shadow(0 0 5px rgba(0,0,0,.55))}
+#hud .tube .bld{position:absolute;left:0;top:0}
+/* the ward: its own strip of cold plates under the blood, there only while a barrier holds */
+#hud .ward{position:relative;height:6px;margin:1px 8px 0 5px;opacity:0;transition:opacity .25s;filter:drop-shadow(0 0 4px rgba(150,185,255,.55)) drop-shadow(0 1px 1px #000)}
+#hud .ward .b{height:100%;width:0;background:repeating-linear-gradient(105deg,transparent 0 2px,#000 0 2px,#eef3ff 2px,#8ea2cc 15px,transparent 15px 17px),#8ea2cc;background:repeating-linear-gradient(105deg,#f1f5ff 0 3px,#a4b5da 9px,#6d7da6 15px,rgba(0,0,0,.75) 15px 17px);clip-path:polygon(0 0,100% 0,calc(100% - 3px) 100%,0 100%)}
+#hud .vial.warded .ward,#hud .vial.warded .row .w{opacity:1}
+#hud .vial.low .tube{filter:drop-shadow(0 0 8px rgba(230,10,30,.9))}
+#hud .vial.low .row .v{color:#ff5a5a;animation:hbeat var(--beat,.6s) ease-in-out infinite}
+#hud .cold{position:absolute;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 22vh 5vh rgba(190,225,255,.75);background:radial-gradient(ellipse at center,transparent 55%,rgba(160,205,255,.4))}
+#hud.bossed .toll{top:calc(max(13.5%,92px) + 104px);font-size:11px;opacity:.8}#hud.bossed .banner,#hud.bossed.titled .banner{top:36%}
+/* the Bell's bargain: what the boss would shrug off right now, and when that falls */
+#hud .resist{position:absolute;left:50%;top:max(12.5%,86px);transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .3s;white-space:nowrap;font-family:${SERIF};text-shadow:0 0 6px #000,0 1px 2px #000}
+#hud .resist .r1{font:700 clamp(12px,2vh,16px)/1 ${SERIF};letter-spacing:.2em;color:#f0d8a0}#hud .resist .r1 b{color:#ff5a5a;font-size:1.35em}#hud .resist.free .r1 b{color:#9fe08a}
+#hud .resist .rp{display:flex;gap:4px;justify-content:center;margin:7px 0 6px}#hud .resist .rp i{width:38px;height:5px;background:rgba(0,0,0,.6);box-shadow:0 0 0 1px rgba(199,154,78,.45);transform:skewX(-20deg)}#hud .resist .rp i.on{background:linear-gradient(90deg,#8e0e1c,#ff4a52)}#hud .resist .rp i.cur{animation:hbeat 1s infinite}
+#hud .resist .r2{font:600 clamp(9px,1.5vh,11px)/1 ${SERIF};letter-spacing:.16em;color:#c9b48c}
+#hud.cine .resist,#hud.titled .resist{opacity:0!important}
+#hud .boss .call{font:700 clamp(11px,1.9vh,15px)/1 ${SERIF};letter-spacing:.3em;color:#ffd77a;text-shadow:0 0 10px #d0142a,0 1px 2px #000;margin-top:9px;height:15px;opacity:0;transition:opacity .15s}#hud .boss .call.on{opacity:1}
+
+#hud .boss .bs em{font-style:normal;color:#ff7a6a}
 /* ================= top centre: kill tally ================= */
 #hud .kills{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:4px}
 #hud .kills .fl{width:96px;height:18px}
@@ -118,7 +126,7 @@ const CSS = `
 /* ================= misc ================= */
 #hud .dn{position:absolute;font:700 17px ${SERIF};transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#f2e6d4;text-shadow:0 0 4px #000,0 1px 0 #000}
 #hud .dn.crit{color:#f0c060;font-size:22px;text-shadow:0 0 8px rgba(220,30,30,.9),0 1px 0 #000}
-#hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:8px 26px;font:600 13px/1 ${SERIF};letter-spacing:.24em;color:#ecd3a0;opacity:0;transition:opacity .15s;
+#hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);white-space:nowrap;max-width:96vw;padding:8px 26px;font:600 clamp(9px,1.45vw,13px)/1 ${SERIF};letter-spacing:.18em;color:#ecd3a0;opacity:0;transition:opacity .15s;
   background:linear-gradient(90deg,transparent,rgba(10,4,6,.88) 18%,rgba(10,4,6,.88) 82%,transparent);border-top:1px solid rgba(199,154,78,.5);border-bottom:1px solid rgba(199,154,78,.5)}
 #hud .prompt.on{opacity:1}
 #hud .sande{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;mix-blend-mode:screen;
@@ -168,35 +176,44 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="xh"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="xh"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands">${LABELS.map(() => CANDLE).join('')}</div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
-    <div class="vial"><div class="cap"></div><div class="row"><b>VITALITY</b><span class="v">100 / 100</span></div>
-    <div class="tube"><div class="lag"></div><div class="f"><div class="sh"></div><div class="wv"></div>${[8, 23, 41, 57, 74, 90].map((x, k) => `<i style="left:${x}%;animation-delay:${(k * 0.47).toFixed(2)}s"></i>`).join('')}</div><div class="b"></div><div class="tk"></div><div class="gl"></div></div></div></div>
+    <div class="vial"><div class="row"><span class="v">100</span><span class="w"></span></div>
+    <div class="tube"></div><div class="ward"><div class="b"></div></div></div></div>
   <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
   <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk" id="sk-${k}"><div class="lbl">${SKILL[k] ?? '✦'}</div><div class="cdv"></div><div class="ring"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
-  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><div class="spire l"></div><div class="bb"><u></u><i></i><b></b></div><div class="spire r"></div></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
+  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><div class="spire l"></div><div class="bb"><u></u><i></i><b></b></div><div class="spire r"></div></div><div class="call"></div></div><div class="resist"><div class="r1"></div><div class="rp"><i></i><i></i><i></i><i></i></div><div class="r2"></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
   root.appendChild(el);
   const $ = (q) => el.querySelector(q);
   const dash = $('#sk-dash'), dcdv = dash.querySelector('.cdv'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
-  const hpF = $('.tube .f'), hpLag = $('.tube .lag'), hpB = $('.tube .b'), hpV = $('.vial .v'), lvEl = $('.lv b'), xpArc = $('.xparc'), vialEl = $('.vial'), sigW = $('.sigw');
+  const blood = makeBloodBar($('.tube')), hpB = $('.ward .b'), hpV = $('.vial .v'), wardV = $('.vial .w'), coldEl = $('.cold'), lvEl = $('.lv b'), xpArc = $('.xparc'), vialEl = $('.vial'), sigW = $('.sigw');
   let lastLv = -1, lastBeat = '';
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), track = [...el.querySelectorAll('.diff .cdl')], subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
-  let banT = 0, lastBoss = '', cineT = 0, storyT = 0, lastModal = false;
+  const resEl = $('.resist'), res1 = $('.resist .r1'), res2 = $('.resist .r2'), resP = [...el.querySelectorAll('.resist .rp i')], callEl = $('.boss .call'); let resK = '', hpT = '', wT = '', bossT = '', callT = '';
+  let banT = 0, lastBoss = '', cineT = 0, storyT = 0, storyAge = 0, lastModal = false;
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastRelic = '';
   const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
+  // being struck: u runs along the edge, v (0..100) goes inwards; the smear is torn anew every time
+  const smears = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'smear'; el.prepend(e); return { el: e, t: 0 }; });
+  function tear(side, at, half, deep) {
+    const n = 26, pts = []; let r = 0.5;
+    for (let i = 0; i <= n; i++) { const w = (i / n) * 2 - 1; r = r * 0.45 + Math.random() * 0.55; pts.push([at + w * half, (1 - w * w) ** 0.8 * deep * (0.35 + r * 0.65) * (i % 5 === 2 ? 1.25 : 1)]); }
+    const P = ([u, v]) => { v = Math.min(96, v); return (side === 'top' ? [u, v] : side === 'bottom' ? [u, 100 - v] : side === 'left' ? [v, u] : [100 - v, u]).map((q) => q.toFixed(1)).join(' '); };
+    return `M${P([at - half, 0])}L${pts.map(P).join('L')}L${P([at + half, 0])}z`;
+  }
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
   const byMob = new Map();
-  let lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lagHp = 1, lastLabel = -1;
+  let lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
   return {
     showDamage: true,
     show(v) { el.classList.toggle('on', v); },
@@ -204,10 +221,17 @@ export function makeHud(root) {
     toggleDebug() { dbg.classList.toggle('on'); },
     cinema(secs = 2.8) { cineT = secs; el.classList.add('cine'); },
     // a location's legend, line by line under the title card (pure text: never blocks input)
-    story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyEl.classList.add('on'); el.classList.add('titled'); },
-    banner(a, b = '', secs = 3) { ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
+    story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyAge = 0; storyEl.classList.add('on'); el.classList.add('titled'); },
+    banner(a, b = '', secs = 3) { if (a && storyT > 0 && storyAge > 0.5) storyT = 0.01; ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
+    /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */
+    struck(angle = 0) {
+      const c = smears.reduce((a, b) => (b.t < a.t ? b : a)), x = Math.sin(angle), y = -Math.cos(angle), flat = Math.abs(x) > Math.abs(y) * 0.8, side = flat ? (x > 0 ? 'right' : 'left') : y < 0 ? 'top' : 'bottom', at = 50 + (flat ? y : x) * 34;
+      c.el.style.cssText = `${flat ? `top:0;height:100%;width:18%;${side}:0` : `left:0;width:100%;height:18%;${side}:0`};opacity:1`;
+      c.el.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${tear(side, at, 40, 58)}" fill="#160104" opacity=".7"/><path d="${tear(side, at, 34, 36)}" fill="#42030b" opacity=".85"/><path d="${tear(side, at, 24, 15)}" fill="#7c0814" opacity=".8"/></svg>`;
+      c.t = 0.5;
+    },
     damage(m, dmg, crit) {
       if (!this.showDamage) return;
       let d = byMob.get(m);
@@ -218,7 +242,7 @@ export function makeHud(root) {
       }
       d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
     },
-    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); lagHp = 1; banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
       // dash
@@ -247,9 +271,11 @@ export function makeHud(root) {
       // boss bar (replaces the elite bar while a boss lives)
       if (g.boss) {
         if (g.boss.name !== lastBoss) { bossName.textContent = g.boss.name.toUpperCase(); lastBoss = g.boss.name; }
-        bossSub.textContent = g.boss.sub; bossEl.classList.add('on');
+        const bt = `${g.boss.dr ? `<em>RESISTS ${Math.round(g.boss.dr * 100)}%</em> · ` : ''}${g.boss.sub}`; if (bt !== bossT) bossSub.innerHTML = bossT = bt;
+        if (g.boss.call !== callT) { callT = g.boss.call; if (callT) callEl.textContent = callT; callEl.classList.toggle('on', !!callT); }
+        bossEl.classList.add('on'); el.classList.add('bossed'); if (storyT > 0.01) storyT = 0.01;
         const w = `${Math.max(0, g.boss.k) * 100}%`; bossBar.style.width = w; bossLag.style.width = w;
-      } else { bossEl.classList.remove('on'); lastBoss = ''; }
+      } else { bossEl.classList.remove('on'); el.classList.remove('bossed'); lastBoss = ''; }
       // Bell marker: on screen → over the Bell; off screen → clamped to the edge
       if (g.bell) {
         const p = g.project(g.bell.x, g.bell.y + 7.6, g.bell.z);
@@ -257,21 +283,34 @@ export function makeHud(root) {
         if (!p.vis) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = p.behind ? cx - x : x - cx, dy = p.behind ? cy - y : y - cy; const k = Math.min((cx - 40) / Math.abs(dx || 1), (cy - 50) / Math.abs(dy || 1)); x = cx + dx * k; y = cy + dy * k; }
         bellEl.style.left = `${x}px`; bellEl.style.top = `${y}px`; bellEl.style.opacity = 1; bellD.textContent = `${Math.round(g.bell.dist)} M`;
       } else bellEl.style.opacity = 0;
+      if (g.resist) {
+        const R = g.resist, pc = Math.round(R.k * 100), key = `${pc}|${R.n}|${Math.ceil(R.next)}|${Math.ceil(R.auto)}`;
+        if (key !== resK) {
+          resK = key; resEl.classList.toggle('free', pc === 0);
+          res1.innerHTML = `${R.n > 1 ? `${R.n} BOSSES RESIST` : 'THE BOSS RESISTS'} <b>${pc}%</b>`; const left = Math.ceil(R.k / 0.2 - 1e-6);
+          resP.forEach((p, i) => { p.className = `${i < left ? 'on' : ''} ${i === left - 1 ? 'cur' : ''}`; });
+          res2.textContent = R.next > 0.5 ? `WEAKENS IN ${R.clock(R.next)} · COMES BY ITSELF IN ${R.clock(R.auto)} · OR RING NOW` : `COMES BY ITSELF IN ${R.clock(R.auto)} · OR RING NOW`;
+        }
+        resEl.style.opacity = 1;
+      } else resEl.style.opacity = 0;
+      coldEl.style.opacity = g.cold ?? 0;
       tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
       if (cineT > 0) { cineT -= dt; if (cineT <= 0) el.classList.remove('cine'); }
       const modal = !!g.modal; if (modal !== lastModal) { lastModal = modal; banEl.style.visibility = storyEl.style.visibility = modal ? 'hidden' : ''; }   // cards / reel on screen: the banner waits its turn
       if (banT > 0 && !modal) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
-      if (storyT > 0) { storyT -= dt; if (storyT <= 0) { storyEl.classList.remove('on'); el.classList.remove('titled'); } }
+      if (storyT > 0) { storyT -= dt; storyAge += dt; if (g.run.rite) storyT = Math.min(storyT, 0.01); if (storyT <= 0) { storyEl.classList.remove('on'); el.classList.remove('titled'); } }
       if (g.boss) eliteEl.style.opacity = 0;
       else eliteEl.style.opacity = 0; // HP bars: bosses only (user request v0.11)
       // hp / barrier
-      const hpk = Math.max(0, run.hp / g.maxHp); lagHp = Math.max(hpk, lagHp - dt * 0.6);
-      hpF.style.width = `${hpk * 100}%`; hpLag.style.width = `${lagHp * 100}%`; hpB.style.width = `${Math.min(1, run.barrier / g.maxHp) * 100}%`;
-      hpV.innerHTML = `${Math.ceil(Math.max(0, run.hp))} <i>/ ${Math.round(g.maxHp)}${run.barrier > 1 ? ` · +${Math.round(run.barrier)}` : ''}</i>`;
+      const hpk = Math.max(0, run.hp / g.maxHp); blood.update(dt, hpk);
+      const wk = Math.min(1, run.barrier / g.maxHp), ward = run.barrier > 1; hpB.style.width = `${wk * 100}%`; vialEl.classList.toggle('warded', ward);
+      const ht = `${Math.ceil(Math.max(0, run.hp))} <i>/ ${Math.round(g.maxHp)}</i>`; if (ht !== hpT) hpV.innerHTML = hpT = ht;
+      if (ward) { const w = `◈ ${Math.round(run.barrier)}`; if (w !== wT) wardV.textContent = wT = w; }
       const beat = hpk < 0.3 ? '0.55s' : hpk < 0.6 ? '0.8s' : '1.15s'; if (beat !== lastBeat) { el.style.setProperty('--beat', beat); lastBeat = beat; } vialEl.classList.toggle('low', hpk < 0.3);
       if (run.level !== lastLv) { lvEl.textContent = `${run.level}`; if (lastLv > 0 && run.level > lastLv) { sigW.classList.remove('up'); void sigW.offsetWidth; sigW.classList.add('up'); } lastLv = run.level; }
       xpArc.style.strokeDashoffset = `${257.6 * (1 - Math.min(1, run.xp / g.xpNeed))}`;
-      vig.style.opacity = hpk < 0.3 ? (0.3 - hpk) / 0.3 * (0.75 + 0.25 * Math.sin(performance.now() / 180)) : 0;
+      { const lk = Math.max(0, Math.min(1, (0.35 - hpk) / 0.25)), ph = (performance.now() / (lk > 0.6 ? 620 : 860)) % 1, beat = Math.exp(-ph * 7) + 0.6 * Math.exp(-Math.max(0, ph - 0.22) * 8) * (ph > 0.22 ? 1 : 0); vig.style.opacity = lk > 0 && run.hp > 0 ? (0.22 + 0.5 * lk) * (0.62 + 0.38 * Math.min(1, beat)) : 0; }
+      for (const c of smears) if (c.t > 0) { c.t -= dt; c.el.style.opacity = Math.max(0, Math.min(1, c.t / 0.32)); }
       hurtT = Math.max(0, hurtT - dt * 2.5); hurtEl.style.opacity = hurtT;
       // slots
       const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}|${run.loadout[3]}`;

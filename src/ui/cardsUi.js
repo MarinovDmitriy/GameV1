@@ -57,6 +57,8 @@ const CSS = `
 #cards .hint{position:absolute;bottom:3vh;opacity:.5;font-size:12px;letter-spacing:.25em;color:#d8cbb4}
 @keyframes cdIn{from{opacity:0;transform:translateY(40px) rotateY(80deg) scale(.9)}}
 @keyframes cdFade{from{opacity:0}}
+#cards .card.pact{animation-name:none;filter:hue-rotate(196deg) saturate(1.5)}
+#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:2px 0 4px}#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
 @keyframes cdDrop{from{opacity:0;transform:translateY(-16px);letter-spacing:.8em}}
 @keyframes cdSpin{to{transform:rotate(360deg)}}
 @keyframes cdPulse{50%{opacity:.6;filter:drop-shadow(0 0 6px var(--c))}}
@@ -71,7 +73,7 @@ export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: '
   burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', hoard: '❖', sealCards: '✉', revives: '☥',
   meleeMove: '➳', meleeLeech: '⚔', meleeDashCdr: '↯', meleeReach: '⟲', finisherDmg: '⚒', meleeGuard: '⛉', sandeTime: '⧖', waveRadius: '◌', waveEcho: '⟳', dmgBoss: '♛',
   spearChance: '↟', execute: '⚖', mantle: '☗', critHeal: '☽', predator: '⋙', killPool: '☄', bands: '⚭', relicCdr: '⧗', killCdr: '♱', daggers: '†', ghostChance: '◉', eliteNoCd: '∞',
-  stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', healMul: '⚲' };
+  stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', minionMax: '⁘', minionDmg: '◬', minionRate: '⁜', minionLife: '☉', minionBlast: '❂', minionBurst: '⊛', healMul: '⚲' };
 
 export const fmtVal = (card, v) => card.fmt.replace('{p}', `${+(v * 100).toFixed(1)}%`).replace('{n}', `${v}`);
 
@@ -91,11 +93,11 @@ export function makeCardsUi(root) {
       const c = RARITY.color[o.rarity];
       const pips = o.rarity === 'cursed' ? 0 : RARITY.order.indexOf(o.rarity) + 1;
       const desc = (o.rarity === 'cursed' ? o.card.fmt : fmtVal(o.card, o.value)).replace(/([+-]?\d+(?:\.\d+)?%?)/g, '<b>$1</b>');
-      return `<div class="card ${o.rarity} ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${c}"><div class="shine"></div><div class="rar">${o.rarity.toUpperCase()}</div>
+      return `<div class="card ${o.rarity} ${o.pact ? 'pact' : ''} ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${c}"><div class="shine"></div><div class="rar">${o.label ?? o.rarity.toUpperCase()}</div>
       <div class="pips">${'<i></i>'.repeat(pips)}</div>
-      <div class="med"><div class="ico">${ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
+      <div class="med"><div class="ico">${o.icon ?? ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
       <div class="desc">${desc}</div>
-      ${covLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
+      ${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
     }).join('')}</div>${rr ? `<div class="rr ${rr.left() > 0 ? '' : 'off'}">□ / F · REROLL (${rr.left()})</div>` : ''}<div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
     const rb = el.querySelector('.rr'); if (rb) rb.onclick = () => { if (performance.now() - openedAt > 300) reroll(); };
     const nodes = el.querySelectorAll('.card');

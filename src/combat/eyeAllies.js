@@ -1,5 +1,5 @@
 // Wailing Mask allies (v0.15): a floating blood-eye instead of the old blue wisp. One shared shader sphere per eye
-// (pooled, max 8): milky bloodshot sclera, a dark-crimson iris, vertical slit pupil that narrows when it fires,
+// (pooled, max 16): milky bloodshot sclera, a dark-crimson iris, vertical slit pupil that narrows when it fires,
 // a heavy lid that blinks. The eye turns to look at whatever it is about to shoot (else at the player's aim).
 import * as THREE from 'three';
 
@@ -44,7 +44,7 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-export function makeEyeAllies(scene, N = 8) {
+export function makeEyeAllies(scene, N = 16) {
   const geo = new THREE.SphereGeometry(0.28, 28, 20);
   const eyes = [];
   for (let i = 0; i < N; i++) {
@@ -60,7 +60,7 @@ export function makeEyeAllies(scene, N = 8) {
         const E = eyes[i], g = ghosts[i], m = E.mesh;
         if (!g) { m.visible = false; continue; }
         m.visible = true;
-        const k = Math.min(1, (15 - g.t) * 3, g.t * 1.5);          // swell in, shrink out
+        const k = Math.min(1, ((g.life ?? 15) - g.t) * 3, g.t * 1.5);          // swell in, shrink out
         m.scale.setScalar(Math.max(0.01, k) * (1 + 0.04 * Math.sin(time * 5 + i)));
         m.position.set(g.x, g.y, g.z);
         if (g.lx !== undefined) tmp.set(g.lx, g.ly, g.lz); else tmp.set(aim.x, aim.y, aim.z);

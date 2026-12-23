@@ -13,6 +13,7 @@ import { COVENANTS, updateCovenants, familyOf } from '../../src/progression/cove
 import { OMENS, makeOmens, tickOmens, setOmen } from '../../src/progression/omens.js';
 import { VOWS, newVow, vowEvent } from '../../src/progression/vows.js';
 import { DEEDS, loadMeta, recordRun, unlocked, applyArmoury } from '../../src/progression/deeds.js';
+import { minionStats } from '../../src/combat/minions.js';
 import { makeWorld } from '../../src/world/collision.js';
 
 const rngK = (k) => { const r = makeRng(5); return { ...r, next: () => k, range: (a, b) => a + (b - a) * k, pick: (a) => a[Math.floor(k * a.length)], int: (a) => a, weighted: r.weighted }; };
@@ -113,7 +114,7 @@ const PROBE = {
   mantle: (n) => { const s = scene('sayo', [[0, -6]], { hp: 1 }); if (n) give(s.run, 'mantle', null, n); s.run.kill1s.push(0, 0, 0); s.step(1 / 60); return s.run.buff.mantle ?? 0; },
   predator: (n) => { const s = hitWith(n, 'predator', { next: 0.01, t: 1.9 }); return s.run.predator ?? 0; },
   pyre: (n) => { const s = hitWith(n, 'pyre', { hp: 1, next: 0.03, r: 'white' }); return s.pools.length + (n > 1 ? 1 : 0); },
-  mask: (n) => hitWith(n, 'mask', { hp: 1, next: 0.05 }).ghosts.length + (n > 1 ? 1 : 0),
+  mask: (n) => hitWith(n, 'mask', { hp: 1, next: 0.03 }).ghosts.length + (n > 1 ? 1 : 0),
   fuel: stat((r) => relicCooldown(r, 'opus'), -1)('fuel'), catalyst: (n) => -hitWith(n, 'catalyst', { hp: 1, pre: (s) => { s.run.relicCd = 30; } }).run.relicCd,
   unholy: (n) => { const s = scene('sayo', [[0, -6]], { hp: 1 }); s.list[0].elite = 1; if (n) give(s.run, 'unholy', null, n); s.step(1 / 60); return s.run.frenzyReadyT ? 100 - s.run.frenzyReadyT : 0; },
   writ: (n) => { const s = scene('sayo'); s.list[0].elite = 1; s.list[0].hp = n > 1 ? 2e5 : 1e5; if (n) give(s.run, 'writ', null, n); s.step(1 / 60); return s.kills.length + (n > 1 ? s.kills.length : 0); },
@@ -130,6 +131,8 @@ const PROBE = {
   momentum: dmg('momentum', { pre: (s) => { s.run.dashBuffT = 9; } }), guardchange: dmg('guardchange', { pre: (s) => { s.run.swapT = 9; } }), hoard: dmg('hoard'),
   cinderbrand: (n) => { const s = hitWith(n, 'cinderbrand', { next: 0.01 }); return s.list[0].burnN + (n > 1 ? 1 : 0); },
   shackle: (n) => hitWith(n, 'shackle', { next: 0.01 }).list[0].rootT + (n > 1 ? 1 : 0), ninth: dmg('ninth', { t: 2.6 }),
+  brood: stat((r) => minionStats(r).max)('brood'), cruelgaze: stat((r) => minionStats(r).dmg)('cruelgaze'), unblinking: stat((r) => minionStats(r).cd, -1)('unblinking'), longwatch: stat((r) => minionStats(r).life)('longwatch'),
+  weeping: stat((r) => minionStats(r).blast)('weeping'), lastlook: stat((r) => minionStats(r).burst)('lastlook'),
 };
 // consumed outside pure combat code (main.js / controller / orbs / cards UI): the stat itself must be what main reads
 const ELSEWHERE = { phantom: 'dashCharges', feather: 'extraJumps', gravepull: 'magnet', catseye: 'luck', razor: 'dashBlade', skyfall: 'slam', waxseal: 'sealCards', secondtoll: 'revives' };
@@ -165,7 +168,7 @@ test('vows: every one can be kept, rewarded exactly once', () => {
   const run = makeRun('requiem', 1); run.loadout[3] = 'rifle';
   for (const id in VOWS) {
     run.vow = { id, n: 0, need: 5, done: false }; let won = 0;
-    for (let i = 1; i <= 40; i++) for (const [e, x] of [['kill', { slot: (i % 3) + 1, elite: true, sande: true, air: true }], ['combo', { n: i }], ['wave', { n: 2 }]]) if (vowEvent(run, e, x)) won++;
+    for (let i = 1; i <= 40; i++) for (const [e, x] of [['kill', { slot: (i % 3) + 1, elite: true, sande: true, air: true }], ['combo', { n: i }], ['wave', { n: 2 }], ['quest'], ['rite'], ['ring', { armour: 0.8 }], ...(id === 'jailer' ? [['kill', { air: false }], ['kill', { air: false }]].flatMap((k) => [k, k, k]) : [])]) if (vowEvent(run, e, x)) won++;
     assert.equal(won, 1, id);
   }
   run.vow = { id: 'scent', n: 4, need: 5, done: false }; vowEvent(run, 'hurt'); assert.equal(run.vow.n, 0);

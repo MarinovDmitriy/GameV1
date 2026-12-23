@@ -10,11 +10,15 @@ export const VOWS = {
   raven:   { name: 'Vow of the Raven',     text: 'Slay {n} while airborne',                  need: 20, ev: once((e, x) => e === 'kill' && x.air) },
   tide:    { name: 'Vow of the Tide',      text: 'Strike {n} foes with Vampiric Wave',       need: 60, ev: (V, e, x) => (e === 'wave' ? x.n : 0) },
   iron:    { name: 'Vow of Heavy Iron',    text: 'Slay {n} with your heavy weapon',          need: 60, ev: once((e, x) => e === 'kill' && x.slot === 3), ok: (run) => !!run.loadout[3] },
+  pilgrim: { name: 'Vow of the Pilgrim',   text: 'Finish {n} errands of the dead',           need: 2,  step: 0, ev: once((e) => e === 'quest') },
+  rites:   { name: 'Vow of the Place',     text: 'Prevail in {n} rites of this place',       need: 2,  step: 0, ev: once((e) => e === 'rite') },
+  hubris:  { name: 'Vow of the Impatient', text: 'Ring the Bell while its boss resists 40% or more', need: 1, step: 0, ev: once((e, x) => e === 'ring' && x.armour >= 0.4) },
+  jailer:  { name: 'Vow of the Headsman',  text: 'Slay {n} without leaving the ground',      need: 70, ev: (V, e, x) => (e === 'kill' ? (x.air ? -V.n : 1) : 0) },
   faith:   { name: 'Vow of the Six-Shooter', text: 'Slay {n} with revolvers',                need: 50, ev: once((e, x) => e === 'kill' && x.slot === 1) },
 };
 export function newVow(run, rng) {
   const ids = Object.keys(VOWS).filter((k) => k !== run.vow?.id && (VOWS[k].ok?.(run) ?? true)), id = rng.pick(ids), v = VOWS[id], k = run.vowsKept ?? 0;
-  run.vow = { id, n: 0, need: v.step ? v.need + v.step * k : Math.round(v.need * (1 + 0.15 * k)), done: false };
+  run.vow = { id, n: 0, need: v.step !== undefined ? v.need + v.step * k : Math.round(v.need * (1 + 0.15 * k)), done: false };
   return run.vow;
 }
 /** Feed an event; returns true exactly once, when the vow is fulfilled. */

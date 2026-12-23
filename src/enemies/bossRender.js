@@ -1,5 +1,5 @@
 // Renders the active boss (one THREE.Group, animated parts), hazard projectiles (moths, flasks, glaives, orbs),
-// hazard pools (ground discs) and the Bell shrine.
+// and the Bell shrine. Ground warnings, beams and waves are attackRender.js.
 import * as THREE from 'three';
 import { buildBoss, buildBell, buildGlaive, buildMoth, buildFlask, buildWyrmSegment, buildHeadOrb, bossLitMaterials } from './bossMeshes.js';
 
@@ -19,12 +19,6 @@ export function makeBossRender(scene) {
   const makers = { glaive: buildGlaive, moth: buildMoth, flask: buildFlask, orb: () => orbProto.clone() };
   const projPool = {}; for (const k in makers) projPool[k] = [];
   const getProj = (kind, i) => { const p = projPool[kind]; while (p.length <= i) { const o = makers[kind](); scene.add(o); p.push(o); } return p[i]; };
-
-  // --- pools: instanced discs
-  const NP = 24, discGeo = new THREE.CircleGeometry(1, 20); discGeo.rotateX(-Math.PI / 2);
-  const discs = new THREE.InstancedMesh(discGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), NP);
-  discs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3); discs.frustumCulled = false; scene.add(discs);
-  const m4 = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
   function get(id) {
     if (!cache[id]) {
@@ -107,15 +101,6 @@ export function makeBossRender(scene) {
           const w = o.userData.wings; if (w) { const f = Math.sin(t * 28 + p.age * 3) * 0.8; w[0].rotation.z = f; w[1].rotation.z = -f; } }
       }
       for (const k in projPool) for (let i = used[k]; i < projPool[k].length; i++) projPool[k][i].visible = false;
-      // ---- pools
-      let n = 0;
-      for (const o of hazards.pools) {
-        if (n >= NP) break;
-        const life = Math.min(1, o.t / 0.5, (o.max - o.t) / 0.3 + 0.2);
-        m4.compose(v.set(o.x, o.y + 0.04 + n * 0.002, o.z), q.setFromAxisAngle(Y, t * 0.3 + n), s.set(o.r * life, 1, o.r * life));
-        discs.setMatrixAt(n, m4); discs.setColorAt(n, col.set(o.color).multiplyScalar(0.6 + 0.2 * Math.sin(t * 4 + n))); n++;
-      }
-      discs.count = n; discs.instanceMatrix.needsUpdate = true; if (discs.instanceColor) discs.instanceColor.needsUpdate = true;
       // ---- bell
       const bs = bellState, show = bs && bs.phase !== 'idle';
       bell.group.visible = !!show;

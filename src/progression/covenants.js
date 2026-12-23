@@ -14,8 +14,10 @@ export const COVENANTS = {
     tiers: [{ give: { armor: 20 }, text: '+20 armor' }, { give: { hpPct: .25, barrierOnKill: 15 }, text: '+25% max HP, kills grant 15 barrier' }] },
   shadow: { name: 'Covenant of Shadow', color: '#a878ff', icon: '⧗', cards: ['phantom', 'wraith', 'feather', 'hourglass', 'frozen', 'fuel', 'catalyst', 'gravepull', 'unholy'],
     tiers: [{ give: { movePct: .10, cdr: .08 }, text: '+10% move speed, −8% skill cooldowns' }, { give: { sandeTime: 2, extraJumps: 1 }, text: '+2 s Sandevistan, +1 mid-air jump' }] },
-  eye:    { name: 'Covenant of the Eye', color: '#ffd77a', icon: '◎', cards: ['eye', 'guillotine', 'headsman', 'writ', 'sanctified', 'closeq', 'mask', 'catseye', 'sin', 'rites', 'rosary', 'daggers'],
+  eye:    { name: 'Covenant of the Eye', color: '#ffd77a', icon: '◎', cards: ['eye', 'guillotine', 'headsman', 'writ', 'sanctified', 'closeq', 'catseye', 'sin', 'rites', 'rosary', 'daggers'],
     tiers: [{ give: { critChance: .08 }, text: '+8% crit chance' }, { give: { critDmg: .5, dmgBoss: .25 }, text: '+50% crit damage, +25% damage to bosses' }] },
+  brood:  { name: 'Covenant of the Brood', color: '#ff5a8a', icon: '◉', cards: ['mask', 'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook'],
+    tiers: [{ give: { minionMax: 2 }, text: '+2 blood-eyes at once' }, { give: { minionDmg: .4, minionBlast: 1.5 }, text: '+40% blood-eye damage, bolts burst 1.5 m wider' }] },
 };
 export const familyOf = Object.fromEntries(Object.entries(COVENANTS).flatMap(([id, c]) => c.cards.map((k) => [k, id])));
 export const covCount = (stacks, id) => COVENANTS[id].cards.reduce((n, k) => n + (stacks[k] > 0 ? 1 : 0), 0);
