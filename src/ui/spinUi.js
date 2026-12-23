@@ -138,7 +138,7 @@ export function makeSpinUi(root) {
     if (r.relic) {
       h += `<div class="l1">Relic: <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
     } else if (r.equip) {
-      h += `<div class="l1">New weapon: <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}</div>`;
+      h += `<div class="l1">New weapon: <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}${r.bond ? ` · <span style="color:${r.bond.color}">${esc(r.bond.text)}</span>` : ''}</div>`;
     } else {
       const cs = r.consolation, k = cs ? RARITY.color[cs.rarity] ?? RARITY.color.white : RARITY.color.white;
       h += `<div class="l1">${r.stored ? 'Stored in inventory' : 'Already yours'}: <span>consolation</span></div><div class="l2">${esc(r.weaponName)}</div>`;

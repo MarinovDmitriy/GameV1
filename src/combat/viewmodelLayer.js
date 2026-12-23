@@ -39,12 +39,24 @@ const FEEL = {
   cinder:   { kick: 0.15,  rise: 0.36,  up: 0.024, roll: 0.07, jit: 0.02,  k: 90,  c: 11, flash: 0xff6a14, burst: 0xffa030, size: 0.46, stretch: 1.25, light: 2.8, heat: 0, mass: 1.6 },
   hexnail:  { kick: 0.075, rise: 0.21,  up: 0.014, roll: 0.06, jit: 0.012, k: 150, c: 14, flash: 0xff2040, burst: 0xff6a80, size: 0.2,  stretch: 1.6, light: 0.9, heat: 0, mass: 0.9 },
   carillon: { kick: 0.09,  rise: 0.26,  up: 0.016, roll: 0.05, jit: 0.01,  k: 130, c: 13, flash: 0xffd070, burst: 0xfff0c0, size: 0.24, stretch: 1.9, light: 1.1, heat: 0, mass: 1.0 },
+  // v0.28: the idle collection
+  midwife:  { kick: 0.02,  rise: 0.035, up: 0.004, roll: 0.0,  jit: 0.024, k: 320, c: 24, flash: 0xff5a40, burst: 0xffb090, size: 0.13, stretch: 1.5, light: 0.4, heat: 0.03, mass: 1.0, casing: 0.6 },
+  sunday:   { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.03,  k: 300, c: 23, flash: 0xffa848, burst: 0xffd080, size: 0.17, stretch: 1.6, light: 0.5, heat: 0.04, mass: 1.3, casing: 0.7 },
+  widow:    { kick: 0.03,  rise: 0.06,  up: 0.005, roll: 0.01, jit: 0.014, k: 270, c: 23, flash: 0xffa060, burst: 0xff4038, size: 0.16, stretch: 2.0, light: 0.5, heat: 0.02, mass: 1.15, casing: 0.75 },
+  locust:   { kick: 0.02,  rise: 0.035, up: 0.004, roll: 0.0,  jit: 0.03,  k: 320, c: 24, flash: 0xff7038, burst: 0xffc070, size: 0.15, stretch: 1.4, light: 0.45, heat: 0.03, mass: 1.2, casing: 0.7 },
+  butcher:  { kick: 0.13,  rise: 0.34,  up: 0.022, roll: 0.07, jit: 0.02,  k: 100, c: 11, flash: 0xff6a24, burst: 0xffa050, size: 0.38, stretch: 1.3, light: 2.2, heat: 0, mass: 1.6, casing: 1.3 },
+  martyr:   { kick: 0.17,  rise: 0.42,  up: 0.026, roll: 0.07, jit: 0.012, k: 85,  c: 11, flash: 0xff2a20, burst: 0xffb070, size: 0.42, stretch: 2.2, light: 2.4, heat: 0, mass: 1.5 },
+  pallbearer:{ kick: 0.028, rise: 0.045, up: 0.005, roll: 0.0, jit: 0.035, k: 290, c: 23, flash: 0xffa050, burst: 0xffe0b0, size: 0.22, stretch: 1.8, light: 0.6, heat: 0.03, mass: 2.0, casing: 0.85 },
+  digger:   { kick: 0.03,  rise: 0.055, up: 0.005, roll: 0.01, jit: 0.02,  k: 280, c: 23, flash: 0xff8a48, burst: 0xffc890, size: 0.17, stretch: 1.7, light: 0.5, heat: 0.02, mass: 1.3, casing: 0.8 },
+  autodafe: { kick: 0.03,  rise: 0.055, up: 0.005, roll: 0.0,  jit: 0.026, k: 280, c: 23, flash: 0xff6a18, burst: 0xffa030, size: 0.22, stretch: 1.5, light: 0.8, heat: 0.04, mass: 1.4, casing: 0.8 },
+  stormcrow:{ kick: 0.03,  rise: 0.05,  up: 0.005, roll: 0.0,  jit: 0.018, k: 290, c: 24, flash: 0xffc0a0, burst: 0xfff0e0, size: 0.17, stretch: 2.2, light: 0.7, heat: 0.02, mass: 1.35, casing: 0 },
+  doomsday: { kick: 0.2,   rise: 0.5,   up: 0.032, roll: 0.1,  jit: 0.02,  k: 70,  c: 9.5, flash: 0xff5a20, burst: 0xffa050, size: 0.6, stretch: 1.3, light: 3.2, heat: 0, mass: 2.2 },
   maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.8 },
   reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.4 },
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 0.9 },
   waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.3 },
 };
-const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], organ: [1.0, 0.18, 0.12] };
+const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], organ: [1.0, 0.18, 0.12], sunday: [1.0, 0.3, 0.06], pallbearer: [1.0, 0.26, 0.08] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;

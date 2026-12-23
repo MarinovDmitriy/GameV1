@@ -54,9 +54,32 @@ export const WEAPONS = {
   rail:      { name: 'Longinus',   slot: 3, tier: 3, kind: 'rail',   dmg: 130, rate: 2.6, mag: 5, charge: { t: 0.85, mul: 3.2 }, width: 0.35, range: 120, tracer: 0xff5a3a },
   // Monstrance: a held beam that burns hotter the longer it stays on the same body
   beam:      { name: 'Monstrance', slot: 3, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xff3420 },
+  // ---- v0.28 arsenal: the guns that had been lying idle
+  // Midwife: MP40; what it bites is open to you, and what it kills feeds the brood
+  midwife:   { name: 'The Midwife', slot: 3, tier: 1, kind: 'ray',   dmg: 13, rate: 12,  mag: 32, spread: 1.7, bite: { v: 0.06, t: 3 }, hatch: { every: 20 }, tracer: 0xff6a70 },
+  // Black Sunday: drum gun; the first rounds after a weapon swap or a dash are the ones that matter
+  sunday:    { name: 'Black Sunday', slot: 3, tier: 1, kind: 'ray',  dmg: 14, rate: 11,  mag: 50, spread: 2.0, opening: { n: 14, mul: 1.8 }, tracer: 0xffc070 },
+  // Widowmaker: carbine; every 4th round is a sure crit
+  widow:     { name: 'Widowmaker', slot: 3, tier: 2, kind: 'ray',    dmg: 27, rate: 8.5, mag: 28, spread: 0.7, sting: { every: 4 }, tracer: 0xff5a4a },
+  // Locust: every 9th hit looses a homing locust
+  locust:    { name: 'Locust',     slot: 3, tier: 2, kind: 'ray',    dmg: 16, rate: 13,  mag: 36, spread: 1.8, swarm: { every: 9, mul: 1.5 }, tracer: 0xffa060 },
+  // Butcher: pump gun with a chainsaw for a bayonet; up close it drinks
+  butcher:   { name: 'The Butcher', slot: 3, tier: 2, kind: 'pellets', dmg: 16, rate: 1.45, mag: 7, pellets: 8, spread: 5.5, drink: { range: 6, heal: 0.0012, cap: 0.012 }, tracer: 0xff9050 },
+  // Martyr: a musket loaded with your own blood
+  martyr:    { name: 'Martyr',     slot: 3, tier: 3, kind: 'ray',    dmg: 290, rate: 1.3, mag: 5, spread: 0, pierce: 2, tithe: { cost: 0.04, back: 0.04 }, tracer: 0xff2030 },
+  // Pallbearer: heavy machine gun; every hit lays another plate of barrier on you
+  pallbearer:{ name: 'Pallbearer', slot: 3, tier: 3, kind: 'ray',    dmg: 33, rate: 11,  mag: 100, spread: 1.7, plate: { hit: 0.006, cap: 0.2 }, tracer: 0xffc880 },
+  // Gravedigger: bullpup with a spade; kills dig time out of your relic
+  digger:    { name: 'Gravedigger', slot: 3, tier: 3, kind: 'ray',   dmg: 36, rate: 10,  mag: 36, spread: 1.1, skillCdr: 0.15, tracer: 0xffa878 },
+  // Auto-da-Fe: feeds on fire, whoever lit it
+  autodafe:  { name: 'Auto-da-Fé', slot: 3, tier: 3, kind: 'ray',    dmg: 34, rate: 10.5, mag: 60, spread: 1.5, vsBurn: 1.5, kindle: { every: 4, mul: 0.35, max: 10, t: 3, spread: 4 }, tracer: 0xff7a28 },
+  // Stormcrow: every 14th hit calls down thunder
+  stormcrow: { name: 'Stormcrow',  slot: 3, tier: 3, kind: 'ray',    dmg: 32, rate: 9.5, mag: 40, spread: 0.9, thunder: { every: 14, mul: 5, r: 3.5 }, tracer: 0xffe0d0 },
+  // Doomsday: siege launcher; the blast throws bomblets
+  doomsday:  { name: 'Doomsday',   slot: 3, tier: 4, kind: 'ray',    dmg: 480, rate: 1.05, mag: 4, spread: 0.2, blast: { r: 6, mul: 0.7 }, cluster: { n: 4, mul: 0.3, r: 3 }, tracer: 0xff5028 },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper'], 3: ['skullmg', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers', 'midwife', 'sunday'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper', 'widow', 'locust', 'butcher'], 3: ['skullmg', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper', 'martyr', 'pallbearer', 'digger', 'autodafe', 'stormcrow'], 4: ['victoria', 'sayonara', 'organ', 'nocturne', 'doomsday'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
@@ -100,5 +123,16 @@ export const TRAIT = {
   rail: 'Hold to charge, release to loose: up to ×3.2, through every body and every wall.',
   beam: 'The longer the beam stays on one body, the hotter it burns: ×0.6 to ×1.6.',
   victoria: 'VERDICT: every 8th round is a burning lance, ×3 through the whole line.',
+  midwife: 'What it bites takes 6% more damage from you. Every 20 kills with it hatch a blood-eye.',
+  sunday: 'Opening: the first 14 rounds after a weapon swap or a dash hit for ×1.8.',
+  widow: 'Every 4th round is a sure crit.',
+  locust: 'Every 9th hit looses a locust that finds its own way: 150%.',
+  butcher: 'Every pellet that lands within 6 m gives you back a little blood.',
+  martyr: 'Loaded with you: each shot costs 4% of your current HP, never the last drop. A kill gives back 4% of the maximum.',
+  pallbearer: 'Every hit lays a plate of barrier on you, up to 20% of max HP.',
+  digger: 'Every kill takes 0.15 s off your relic.',
+  autodafe: 'Every 4th round ignites. ×1.5 to anything that burns, whoever lit it.',
+  stormcrow: 'Every 14th hit calls down thunder: ×5 across 3.5 m.',
+  doomsday: 'The shell takes out 6 m and throws four bomblets around.',
   organ: 'Spins up while you hold the trigger. Then it does not stop.',
 };

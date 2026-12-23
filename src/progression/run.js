@@ -1,4 +1,5 @@
 // Run state + all player-side combat math (pure, unit-tested).
+import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
 import { WEAPONS, START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
@@ -17,7 +18,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     owned: Object.fromEntries([1, 2, 3].map((s) => [s, START_LOADOUT[s] ? [START_LOADOUT[s]] : []])),   // every weapon won, per slot (inventory)
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, killsByWeapon: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
-    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, omen: null, vow: null, vowsKept: 0,
+    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, temper: {}, bossDmg: {}, omen: null, vow: null, vowsKept: 0,
     pacts: [], rite: null, bless: null, quest: null, lastQuest: null, questsDone: 0, ritesWon: 0, riteIn: 40, questIn: 55, merchIn: 70, merchHere: 0, wager: null, wagerIn: 170,
   };
 }
@@ -49,13 +50,13 @@ export function levelUp(run) {
 }
 
 // ---------- weapons
-export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? WEAPONS[run.loadout[slot]] : null);
+export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? forge(run, run.loadout[slot]) : null);   // bonds + temper included
 export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0) + (run.buff.opus > 0 ? 0.3 : 0) + (run.buff.mantle > 0 ? 0.3 : 0) + (run.predator ?? 0) * 0.08 + (run.buff.feast > 0 ? (run.feast ?? 0) * run.feastPer : 0)));
 export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
 export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (run.buff.censer > 0 ? 1 : 0); }
 
 // Damage for one hit (before enemy-specific conditionals). rampIndex = shots already fired in this magazine.
-export function hitDamage(run, w, rampIndex, rng) {
+export function hitDamage(run, w, rampIndex, rng, sure = false) {   // sure: a guaranteed crit
   const s = run.stats;
   let d = w.dmg * playerDmgMul(run.level) * (1 + (s['slotDmg' + w.slot] ?? 0)) * (1 + (s.dmgPct ?? 0));
   d *= 1 + MAG_RAMP.perShot * rampIndex;
@@ -70,7 +71,7 @@ export function hitDamage(run, w, rampIndex, rng) {
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
   const cc = critChance(run);
-  const crit = rng.next() < Math.min(1, cc);
+  const crit = rng.next() < Math.min(1, cc) || sure;
   if (crit) d *= 2 + (s.critDmg ?? 0) + Math.max(0, cc - 1);
   return { dmg: d, crit };
 }

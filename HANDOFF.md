@@ -1,4 +1,4 @@
-# LAST BELL — HANDOFF (v0.27.0 «the hostess», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
+# LAST BELL — HANDOFF (v0.28.0 «the armoury», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
 
 > **Новый чат: сначала читать `NEXT.md`** — там последний статус, требования и порядок работ.
 
@@ -306,3 +306,13 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - **Зависание после зимней карты НЕ воспроизведено** (117 переходов без ошибок). Подстелено: `core/loop.js` продолжает кадры после исключения и пишет ошибку на экран и в localStorage `sayo-last-error`; ожидание прогрева и декодирования картинок ограничено по времени; портал не ставится на крышу. Главный подозреваемый: память телефона.
 - **Боссы по требованию:** при `GFX.texMax < 2048` `skinned.want(ids)` держит только живых и следующих по очереди (`wantBosses` в main.js), остальное выгружается вместе с текстурами. На ПК грузятся все.
 - **777:** `tools/pipeline/py/reliquary.py` (рама с руками, надпись, 4 знака) → `reliquary_post.py`. Шрифт Eater (OFL) = `GORE` в `ui/fonts.js`, только для крупных заголовков. Маски и цветного свечения за знаками там нет, так просил пользователь.
+
+## v0.28 «the armoury» — у каждого ствола своя сборка
+- **Узы** (`progression/bonds.js`): `BONDS[id] = { f: семья, t: [3 карты, 5 карт] }`, `give` поверх полей из `data/weapons.js`. Ствол в руках берётся только через `weaponOf(run)` → `forge(run, id)` (узы + закалка, кэш, у результата есть `id`). Таблицу `WEAPONS` не менять на лету. Кровь и Выводок намеренно слабее остальных: на них был неубиваемый билд пользователя.
+- **Закалка:** `run.bossDmg` копит урон по боссу за ствол, `temper(run)` после победы поднимает лучший на тир (`temperMul`). Сохраняется в `run.temper`.
+- **Реликварий** чаще даёт оружие семей, чьи карты уже есть (`affinity`).
+- **Видно игроку:** строка STRENGTHENS / AWAKENS на карте (`cards.arms` = loadout), семья и кружки в инвентаре, `+N` закалки, подсказка в 777, баннер ковенанта.
+- **11 новых стволов**, все в слоте 3: midwife (MP40), sunday (Thompson), widow (M4A1), locust (G32), butcher (дробовик с бензопилой), martyr (мушкет), pallbearer (VXR), digger (Rhino), autodafe (Tommy), stormcrow (M254), doomsday (ракетница). Конфиги и украшения (`extra_<id>`, `skull`, `thorns`, `crown`, `engrave`) в `noir_guns_cfg.py`. `place` в конфиге ставит деталь, лежащую рядом со стволом; `wide` расширяет плоскую модель. Череп: `node tools/glb2obj.mjs src/assets/env/skull.glb <root>/skull.obj`.
+- **Не взяты** halobr, halorail, sombra: узнаваемые чужие игры.
+- **Новый ствол регистрировать:** weapons.js (WEAPONS, TIER_POOL, TRAIT), bonds.js, vmGlb.js, viewmodelLayer.js FEEL, viewmodels.js GUN_POSE + ARSENAL_GUNS, vmArms.js (arms-fingers → arms-apply → arms-check), hudArt.js + tools/icons.mjs + icons_outline.py, codex-ru.mjs (RU_WEAPONS, RU_BONDS), arsenal-live.mjs. Тест `bonds.test.js` ругается на забытое.
+- Не проверено: баланс уз и закалки на ощупь.

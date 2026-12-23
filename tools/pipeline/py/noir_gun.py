@@ -23,10 +23,16 @@ for o in list(sc.objects):
 for o in meshes:
     if o.data.users > 1: o.data = o.data.copy()
     o.data.transform(o.matrix_world); o.matrix_world = mathutils.Matrix()
+# parts that lie beside the gun in the source file: segment a-b (with a width direction) goes to segment c-d
+for pat, a, b, w, c, d, w2 in cfg.get('place', []):
+    fr = lambda p, q, w: (lambda f: (lambda n: mathutils.Matrix((f, n, f.cross(n))).transposed())((V(w) - f * V(w).dot(f)).normalized()))((V(q) - V(p)).normalized())
+    Q = fr(c, d, w2) @ fr(a, b, w).transposed()
+    for o in meshes:
+        if re.search(pat, o.name): o.data.transform(mathutils.Matrix.Translation(V(c)) @ Q.to_4x4() @ mathutils.Matrix.Translation(-V(a)))
 C, T, O = V(cfg['C']), V(cfg['T']), V(cfg['O'])
 F = (T - C).normalized(); U = V(cfg.get('U', (0, 0, 1))); U = (U - F * U.dot(F)).normalized(); R = F.cross(U)
 M = mathutils.Matrix(((R.x, R.y, R.z, 0), (F.x, F.y, F.z, 0), (U.x, U.y, U.z, 0), (0, 0, 0, 1)))
-S = mathutils.Matrix.Scale(cfg['scale'], 4) @ M @ mathutils.Matrix.Translation(-O)
+S = mathutils.Matrix.Diagonal((cfg.get('wide', 1), 1, 1, 1)) @ mathutils.Matrix.Scale(cfg['scale'], 4) @ M @ mathutils.Matrix.Translation(-O)
 for o in meshes: o.data.transform(S); o.data.update()
 G = lambda p: (S @ V(p).to_4d()).to_3d()
 

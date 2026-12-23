@@ -18,6 +18,7 @@ import { RARITY } from '../data/balance.js';
 import { CARDS, CURSED } from '../data/cards.js';
 import { ICON, fmtVal } from './cardsUi.js';
 import { TRAIT } from '../data/weapons.js';
+import { BONDS, bondOf, forge, temperMul } from '../progression/bonds.js';
 import { SERIF, BOOK } from './fonts.js';
 import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
@@ -30,6 +31,7 @@ const CSS = `
 #inv{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;overflow:auto;
   background:radial-gradient(ellipse at center,rgba(20,6,14,.8),rgba(0,0,0,.95));font-family:${SERIF};color:#efe6d6;padding:3vh 3vw;box-sizing:border-box}
 #inv.on{display:flex}
+#inv>*{flex-shrink:0}
 body:has(#inv.on) #hud{visibility:hidden}body:has(#inv.on) #hud *{visibility:hidden!important}
 #inv h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,3.6vh,26px);margin:0 0 .4vh}
 #inv .sub{opacity:.5;letter-spacing:.25em;font-size:11px;margin-bottom:2.2vh}
@@ -41,7 +43,7 @@ body:has(#inv.on) #hud{visibility:hidden}body:has(#inv.on) #hud *{visibility:hid
 #inv .w .wi{display:block;height:clamp(30px,5.5vh,46px);margin:2px 0 5px;-webkit-mask:var(--ico) left center/contain no-repeat;mask:var(--ico) left center/contain no-repeat;background:var(--c);opacity:.9}
 #inv .thr{font-size:12px;letter-spacing:.08em;line-height:1.7;color:#d8ccb8;padding:4px 2px 8px}#inv .thr b{color:#ffcf7a;font-weight:600}#inv .thr .why{opacity:.6;font-size:11px;letter-spacing:.04em;line-height:1.45;margin-top:3px;max-width:900px}
 #inv .w .n{font-size:clamp(12px,2.1vh,15px);letter-spacing:.12em;text-transform:uppercase}
-#inv .w .d{font-size:10px;letter-spacing:.14em;opacity:.65;margin-top:3px}
+#inv .w .d{font-size:10px;letter-spacing:.14em;opacity:.85;margin-top:3px}
 #inv .w.eq{background:linear-gradient(90deg,#3a0d16cc,#0d0a10cc)}
 #inv .w.eq:after{content:'EQUIPPED';position:absolute;right:8px;top:8px;font-size:9px;letter-spacing:.25em;color:#ff5a6a}
 #inv .w.empty{opacity:.3;cursor:default;border-left-color:#555}
@@ -90,11 +92,13 @@ export function makeInventoryUi(root) {
   function info(it) {
     if (!it) return '<span style="opacity:.5">Nothing here yet.</span>';
     if (it.kind === 'w') {
-      const w = WEAPONS[it.id], dps = Math.round(w.dmg * w.rate * (w.pellets ?? 1));
+      const w = forge(run, it.id), B = BONDS[it.id], C = COVENANTS[B.f], b = bondOf(run, it.id), up = run.temper?.[it.id] ?? 0, dps = Math.round(w.dmg * w.rate * (w.pellets ?? 1));
       return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II', 'III'][w.slot]}<br>`
-        + `${KIND[w.kind]} · ${w.dmg}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
+        + `${KIND[w.kind]} · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
         + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
         + `<br><span style="color:#e8c78a">${TRAIT[it.id] ?? ''}</span>`
+        + `<br><span style="color:${C.color}">${C.icon} ${C.name}</span> <span style="opacity:.6">· ${b.n} cards</span> · ${B.t.map((q, k) => `<span style="${k < b.tier ? `color:${C.color}` : 'opacity:.55'}">${COV_AT[k]}: ${q.text}</span>`).join(' · ')}`
+        + (up ? `<br><span style="color:#ff8a5a">GREW +${up}: ×${temperMul(w.tier, up).toFixed(2)} damage. It climbs a tier every time it is the one that kills a boss.</span>` : '')
         + `<br><span style="opacity:.6">${run.loadout[w.slot] === it.id ? 'Equipped.' : '✕ / Enter / click — equip'}</span>`;
     }
     const c = CARD_BY_ID[it.id], n = run.stacks[it.id], r = best(it.id), col = RARITY.color[r];
@@ -107,8 +111,8 @@ export function makeInventoryUi(root) {
     const col = (slot) => {
       const ws = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'w' && it.slot === slot);
       return `<div class="col"><div class="h">${SLOT_NAME[slot]}</div>${ws.length ? ws.map(([it, i]) => {
-        const w = WEAPONS[it.id];
-        return `<div class="w ${run.loadout[slot] === it.id ? 'eq' : ''} ${i === sel ? 'sel' : ''}" style="--c:${TIER_COL[w.tier]}" data-i="${i}"><i class="wi" style="--ico:url('${weaponIconUrl(it.id)}')"></i><div class="n">${w.name}</div><div class="d" style="color:${TIER_COL[w.tier]}">${TIER_NAME[w.tier]}</div></div>`;
+        const w = WEAPONS[it.id], C = COVENANTS[BONDS[it.id].f], b = bondOf(run, it.id), up = run.temper?.[it.id] ?? 0;
+        return `<div class="w ${run.loadout[slot] === it.id ? 'eq' : ''} ${i === sel ? 'sel' : ''}" style="--c:${TIER_COL[w.tier]}" data-i="${i}"><i class="wi" style="--ico:url('${weaponIconUrl(it.id)}')"></i><div class="n">${w.name}${up ? ` <span style="color:#ff8a5a">+${up}</span>` : ''}</div><div class="d"><span style="color:${TIER_COL[w.tier]}">${TIER_NAME[w.tier]}</span> · <span style="color:${C.color}${b.tier ? '' : ';opacity:.9'}">${C.icon} ${C.name.replace('Covenant of ', '').toUpperCase()} ${'●'.repeat(b.tier)}${'○'.repeat(2 - b.tier)}</span></div></div>`;
       }).join('') : '<div class="w empty"><div class="n">—</div><div class="d">EMPTY</div></div>'}</div>`;
     };
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');

@@ -1,5 +1,9 @@
 import { CHEST, SPIN_TABLES } from '../data/balance.js';
 import { TIER_POOL, WEAPONS } from '../data/weapons.js';
+import { bondFamily } from './bonds.js';
+import { covCount } from './covenants.js';
+// The reliquary listens to your build: a weapon of a family you hold cards of is likelier (×2.8 at three cards, ×4 at five)
+export const affinity = (id, stacks) => 1 + 0.6 * Math.min(5, stacks && bondFamily(id) ? covCount(stacks, bondFamily(id)) : 0);
 export const chestChance = (mobCost, C, luck = 0) => {
   const p = mobCost / (CHEST.X * (1 + CHEST.cPer * C));
   return 1 - (1 - p) ** (1 + luck);
@@ -14,7 +18,7 @@ export function spinTable(stage, boss) {
 // Candidates = weapons of unlocked tiers you don't own yet. Upgrades (empty slot, or tier >= the equipped one)
 // are preferred; the tier roll is re-weighted over tiers that still hold an upgrade. Only when nothing new
 // is left does the reel pay out a consolation card (and a lower-tier newcomer goes to the inventory).
-export function spin(rng, stage, boss, loadout, owned = null) {
+export function spin(rng, stage, boss, loadout, owned = null, stacks = null) {
   const table = spinTable(stage, boss);
   const have = new Set(Object.values(loadout).filter(Boolean));
   if (owned) for (const k in owned) for (const id of owned[k]) have.add(id);
@@ -23,7 +27,7 @@ export function spin(rng, stage, boss, loadout, owned = null) {
   const pickFrom = (filter) => {
     const w = {}; for (const t in table) if (table[t] > 0 && fresh(t).some(filter)) w[t] = table[t];
     if (!Object.keys(w).length) return null;
-    const tier = Number(rng.weighted(w)); return { tier, weapon: rng.pick(fresh(tier).filter(filter)) };
+    const tier = Number(rng.weighted(w)); return { tier, weapon: rng.weighted(Object.fromEntries(fresh(tier).filter(filter).map((id) => [id, affinity(id, stacks)]))) };
   };
   const cons = (t) => ['white', 'white', 'blue', 'purple', 'gold'][t];
   let r = pickFrom(isUp);

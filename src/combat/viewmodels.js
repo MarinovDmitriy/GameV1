@@ -389,11 +389,22 @@ const GUN_POSE = {
   beam:    { p: [0.25, -0.21, -0.64], r: [0.04, 0.15, -0.06], s: 1.4 },
   harpoon: { p: [0.245, -0.21, -0.62], r: [0.03, 0.14, -0.06], s: 1.45 },
   cinder:  { p: [0.245, -0.205, -0.62], r: [0.03, 0.13, -0.06], s: 1.45 },
+  midwife: { p: [0.22, -0.195, -0.62], r: [0.035, 0.12, -0.05], s: 1.5 },
+  sunday: { p: [0.23, -0.205, -0.62], r: [0.035, 0.12, -0.05], s: 1.45 },
+  widow: { p: [0.23, -0.205, -0.62], r: [0.035, 0.12, -0.05], s: 1.45 },
+  locust: { p: [0.235, -0.205, -0.62], r: [0.035, 0.12, -0.05], s: 1.45 },
+  butcher: { p: [0.235, -0.21, -0.62], r: [0.03, 0.12, -0.05], s: 1.45 },
+  martyr: { p: [0.235, -0.195, -0.62], r: [0.035, 0.13, -0.05], s: 1.45 },
+  pallbearer: { p: [0.245, -0.225, -0.64], r: [0.035, 0.14, -0.06], s: 1.4 },
+  digger: { p: [0.235, -0.205, -0.62], r: [0.035, 0.13, -0.05], s: 1.45 },
+  autodafe: { p: [0.235, -0.21, -0.62], r: [0.035, 0.12, -0.05], s: 1.45 },
+  stormcrow: { p: [0.24, -0.225, -0.64], r: [0.035, 0.14, -0.06], s: 1.35 },
+  doomsday: { p: [0.25, -0.215, -0.66], r: [0.035, 0.15, -0.06], s: 1.4 },
   hexnail: { p: [0.215, -0.16, -0.68], r: [0.05, 0.17, -0.07], s: 1.68 },
   carillon:{ p: [0.215, -0.16, -0.68], r: [0.05, 0.17, -0.07], s: 1.6 },
 };
 export const VIEWMODEL_IDS = Object.keys(GUN_POSE);
-export const ARSENAL_GUNS = ['rail', 'beam', 'harpoon', 'cinder', 'hexnail', 'carillon'];
+export const ARSENAL_GUNS = ['rail', 'beam', 'harpoon', 'cinder', 'hexnail', 'carillon', 'midwife', 'sunday', 'widow', 'locust', 'butcher', 'martyr', 'pallbearer', 'digger', 'autodafe', 'stormcrow', 'doomsday'];
 // melee: builder, model scale, edge twist
 
 

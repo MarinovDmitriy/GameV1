@@ -42,6 +42,38 @@ GUNS = {
  'crossbow': dict(src='x/flintlock/scene.usdc', C=(0, 3, .1), T=(0, -7.3, .1), O=(0, 5.85, -.62), scale=.085, cut=[((0, 2.3, 0), (0, 1, 0))], dec={'Details': .5}, muzzle=(0, .47, .092), grade=dict(gain=.9, white=.4, desat=.35)),
  # long gun wrapped in hide: stock and lock for the crossbow and the censer
  'censer': dict(src='x/flintlock/scene.usdc', C=(0, 3, .1), T=(0, -7.3, .1), O=(0, 5.85, -.62), scale=.085, cut=[((0, .9, 0), (0, 1, 0))], dec={'Details': .5}, muzzle=(0, .5, .062), grade=dict(gain=1.0, white=.42, desat=.35)),
+ # ---- v0.28: every gun of the collection that had been lying idle
+ # The Midwife (T1): MP40 with an eye in its receiver. The magazine lies beside the gun in the file
+ 'midwife': dict(src='x/mp40/scene.usdc', drop=r'^bullet', C=(-.002, .1, .0795), T=(-.002, -.162, .0795), O=(-.002, .107, .045), scale=1.85, place=[(r'^Mag_MP40', (.0445, -.044, .005), (-.0445, .044, .005), (0, 0, 1), (-.002, -.017, .063), (-.002, -.013, -.062), (1, 0, 0))],
+   parts={'mag': (r'Mag_MP40.*', (-.002, -.017, .04)), 'trigger': (r'trigger_MP40.*', (-.002, .107, .052)), 'bolt': (r'Bolt_MP40.*', (-.002, 0, .08))}, empties={'eject': (-.02, .09, .085)}, grade=dict(gain=1.3, white=.4)),
+ # Black Sunday (T1): the drum gun
+ 'sunday': dict(src='x/thompson/source/Thompson Sub Machine Gun.glb', C=(0, .1, .217), T=(0, -.5, .217), O=(0, .012, .148), scale=.82, empties={'eject': (-.03, .02, .22)}, size=2048, grade=dict(gain=.95, white=.4, desat=.35)),
+ # Widowmaker (T2): AR carbine
+ 'widow': dict(src='x/m4a1/source/Copilot3D-ad85c90b-3215-4133-bd33-4321b3f4bd96.glb', C=(-.1, 0, .063), T=(.5, 0, .063), O=(-.185, 0, -.005), scale=.85, dec={'.': .2}, empties={'eject': (-.11, -.03, .07)}, size=2048, grade=dict(gain=1.5, white=.4)),
+ # Locust (T2): G32
+ 'locust': dict(src='x/g32/scene.usdc', drop=r'Glass|Sight', C=(0, .1, .246), T=(0, -.39, .246), O=(0, .03, .185), scale=.8,
+   parts={'mag': (r'AmmoCartridgeModel.*', (0, .12, .12)), 'trigger': (r'GunTriggerModel.*', (0, .03, .198))}, empties={'eject': (-.03, .05, .26)}, grade=dict(gain=.55, white=.2, desat=.8, candy=(0, .16), smin=.45)),
+ # The Butcher (T2): pump gun with a chainsaw bolted to its side
+ 'butcher': dict(src='x/shotgun/source/Shotgun.fbx', texdir='x/shotgun/textures', C=(-.01, 0, .0203), T=(.0552, 0, .0203), O=(-.0165, 0, .0143), scale=7.4,
+   tex={n: dict(base='_%s_BaseColor' % f, metal='_%s_Metallic' % f) for n, f in (('PearlBrass', 'ShotgunMetal'), ('StockAndPump', 'ShotgunStockAndPump'), ('GasBracket', 'Brackets'), ('Hopper', 'Hopper'), ('Gearbox', 'Gearbox'), ('BrushedMetal', 'BrushedMetal'), ('ChainsawBody', 'ChainsawPlastic'), ('ChainsawGrip', 'ChainsawGrip'), ('BottleNeck', 'Regulator'), ('BottleBody', 'Bottle'), ('BottleGauge', 'Gauge'), ('MetalBrackets', 'Brackets'))},
+   empties={'eject': (-.004, -.002, .02)}, grade=dict(gain=.75, white=.32, desat=.5, rough=.42, candy=(0, .14), smin=.62), gradeBy={'Stock': dict(candy=(0, 0), gain=.6), 'Hopper|ChainsawBody': dict(candy=(0, 0), desat=.93, gain=.34, white=.2, rough=.55, tint=(1, .42, .36))}),
+ # Martyr (T3): carved flintlock musket, a scan
+ 'martyr': dict(src='x/musket/source/12858_low_u/12858_low.obj', texdir='x/musket/textures', C=(5, 0, -60), T=(5, 0, 552), U=(0, -1, 0), O=(-2, 28, -117), scale=.00082, dec={'.': .22}, tex={'.': dict(base='12858_low')},
+   size=2048, grade=dict(gain=2.2, white=.42, desat=.15, rough=.45, metal=.35)),
+ # Pallbearer (T3): belt-fed heavy
+ 'pallbearer': dict(src='x/vxr/scene.usdc', C=(0, 0, .035), T=(.5, 0, .035), O=(-.195, 0, -.045), scale=.95, empties={'eject': (-.05, -.04, .03)}, size=2048, grade=dict(gain=1.5, white=.4, desat=.85)),
+ # Gravedigger (T3): Rhino bullpup, a spade for a bayonet
+ 'digger': dict(src='x/rhino/scene.usdc', C=(0, .2, .049), T=(0, .54, .049), O=(0, .062, .025), scale=.82, dec={'.': .34}, parts={'trigger': (r'Trigger.*', (0, .06, .05)), 'bolt': (r'Bolt_Handle.*', (0, .2, .05)), 'mag': (r'Mag_.*', (0, 0, .1))},
+   empties={'eject': (-.04, .2, .05)}, grade=dict(gain=1.4, white=.38, desat=.92)),
+ # Auto-da-Fe (T3): tactical drum rifle with a stake burning at the muzzle
+ 'autodafe': dict(src='x/tommy/source/Tommy_u/Tommy.obj', texdir='x/tommy/textures', C=(0, 0, 35), T=(0, -126, 35), O=(0, 12, 19), scale=.003,
+   tex={'35': dict(base='^2d', rough='2_Rough', metal='2_Metal', nrm='2_Normal', ao='2_Mixed'), '36': dict(base='^1d', rough='1_1_png_R', metal='^1_Metal', nrm='^1_Normal', ao='^1_Mixed'), '37': dict(base='37_Base', rough='37_Rough', metal='37_Metal', nrm='37_Normal', ao='37_Mixed'), '38': dict(base='^5\\.', nrm='5_n')},
+   empties={'eject': (-7, 10, 35)}, grade=dict(gain=.9, white=.3, desat=.8, mmin=.3)),
+ # Stormcrow (T3): slab-sided pulse rifle, given a body and feathers
+ 'stormcrow': dict(src='x/m254/source/sci fi m254 gun - high poly_u/sci fi m254 gun - high poly.obj', C=(0, -.858, 7.02), T=(-9.3, -.858, 7.02), O=(2.2, -.858, 4.95), scale=.045, wide=1.75, dec={'.': .55}, swap={'blinn1': 'gunmetal', 'blinn2': 'iron'}, empties={'eject': (1, -.4, 6.5)}, grade={}),
+ # Doomsday (T4): the siege launcher
+ 'doomsday': dict(src='x/rocket/source/Rockets_Gun_UV_08.zip_u/Rockets_Gun_UV_08.obj', texdir='x/rocket/textures', C=(-31, 0, 110), T=(-31, -358, 110), O=(-31, 50, 58), scale=.001, dec={'.': .35}, tex={'.': dict(base='07_Diffus')}, size=2048,
+   empties={'eject': (0, 20, 100)}, grade=dict(gain=.8, white=.3, desat=.75, rough=.4, metal=.85)),
 }
 
 def named(bpy, name):
@@ -330,3 +362,122 @@ def extra_sayonara(k):
     for i in range(9):                                                                                                                                         # tassel
         a = i * 2.4; r = .0008 + .0011 * (i / 9) ** .5; w.append(k.sweep('silk', [c + V((math.cos(a) * r, math.sin(a) * r, -.012)), c + V((math.cos(a) * r * 1.8, math.sin(a) * r * 1.8, -.026)), c + V((math.cos(a) * r * 2.4, math.sin(a) * r * 2.4, -.044 - .003 * (i % 3)))], [.0011, .0013, .0007], seg=5))
     return {'body': b, 'swing': (w, P)}
+
+# ---------------------------------------------------------------- v0.28 ornaments
+def engrave(k, name, y0, y1, z0, z1, L, h, mat='goldText'):
+    """the name on both flanks, on the flattest patch of the given window"""
+    b = []
+    for sd in (-1, 1):
+        r = k.flat(y0, y1, z0, z1, L, h, sd)
+        if r and r[0] < .02: b.append(k.text(mat, name, r[1], r[2], L, h, sd))
+    return b
+def skull(k, c, size, fwd=(0, 1, 0), up=(0, 0, 1), mat='ivory', keep=.16):
+    """the game's own skull (tools/glb2obj.mjs src/assets/env/skull.glb <root>/skull.obj), face to `fwd`"""
+    import os, sys
+    bpy = k.bpy; before = set(bpy.data.objects); bpy.ops.wm.obj_import(filepath=os.path.join(sys.argv[-2], 'skull.obj')); o = next(x for x in bpy.data.objects if x not in before)
+    o.data.transform(o.matrix_world); o.matrix_world = mathutils.Matrix(); P = [v.co for v in o.data.vertices]; lo = V([min(p[i] for p in P) for i in range(3)]); hi = V([max(p[i] for p in P) for i in range(3)]); m = (lo + hi) / 2; s = size / (hi.z - lo.z)
+    f, u = V(fwd).normalized(), V(up); u = (u - f * u.dot(f)).normalized(); r = u.cross(f)          # the scan looks along -Y
+    o.data.transform(mathutils.Matrix.Translation(V(c)) @ mathutils.Matrix((r, -f, u)).transposed().to_4x4() @ mathutils.Matrix.Scale(s, 4) @ mathutils.Matrix.Translation(-m))
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, keep * 12000 / max(1, len(o.data.polygons))); bpy.ops.object.modifier_apply(modifier='d'); return k._fin(mat)
+def thorns(k, y0, y1, z, R, turns=2.5, x=0, mat='iron', r=.0022, every=6):
+    """a bramble wound round the barrel"""
+    n = int(turns * 16); q = [V((x + math.cos(i / 16 * math.tau) * R, y0 + (y1 - y0) * i / n, z + math.sin(i / 16 * math.tau) * R)) for i in range(n + 1)]; b = [k.sweep(mat, q, [r] * len(q), seg=7)]
+    for i in range(2, n, every):
+        o = V((x, q[i].y, z)); d = (q[i] - o).normalized(); t = (q[i + 1] - q[i]).normalized(); b.append(k.claw(mat, q[i], q[i] + d * R * .3 + t * .002, q[i] + d * R * .62 + t * .007, r=r * .95))
+    return b
+def crown(k, c, R, n, L, mat='iron', out=.35, r=.003, back=0):
+    """ring of claws round the muzzle, points forward"""
+    b = [k.torus(mat, c, R, r * 1.1)]; c = V(c)
+    for i in range(n):
+        a = (i + .5) / n * math.tau; d = V((math.cos(a), 0, math.sin(a))); b.append(k.claw(mat, c + d * R, c + d * (R + L * out) + V((0, L * .45, 0)), c + d * (R + L * out * .35) + V((0, L, 0)), r=r))
+    return b
+def eyeball(k, c, sd, R):
+    """a live eye set in iron lids"""
+    c = V(c); bpy = k.bpy; bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=R, location=c); b = [k._fin('ivory')]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=R * .62, location=c + V((sd * R * .5, 0, 0))); b.append(k._fin('ruby')); b.append(k.box('ember', c + V((sd * R * 1.02 - .0006, -R * .09, -R * .42)), c + V((sd * R * 1.02 + .0014, R * .09, R * .42)), .0003))
+    b.append(k.torus('iron', c + V((sd * R * .25, 0, 0)), R * 1.05, R * .2, 22, 'X'))
+    for i in range(8):
+        a = i / 8 * math.tau; d = V((0, math.cos(a), math.sin(a))); b.append(k.claw('iron', c + d * R * 1.05 + V((sd * R * .3, 0, 0)), c + d * R * 1.0 + V((sd * R * .85, 0, 0)), c + d * R * .62 + V((sd * R * 1.15, 0, 0)), r=R * .15))
+    return b
+def wrap(k, y0, y1, z, Rx, Rz, mat='leather', r=.0032, step=.0062):
+    b = []
+    for i in range(int((y1 - y0) / step)):
+        y = y0 + i * step; q = [V((math.cos(a / 18 * math.tau) * Rx, y + math.sin(a) * .0006, z + math.sin(a / 18 * math.tau) * Rz)) for a in range(19)]; b.append(k.sweep(mat, q, [r] * 19, seg=6))
+    return b
+
+def extra_midwife(k):
+    b = engrave(k, 'THE MIDWIFE', .02, .13, .024, .055, .1, .012)
+    for sd in (-1, 1): x = k.side_x(.198, .037, sd) or sd * .02; b += eyeball(k, (x - sd * .002, .198, .037), sd, .0115)
+    return {'body': b + crown(k, (0, .468, .064), .0165, 6, .034, 'ivory', .3, .0036)}
+def extra_sunday(k):
+    b = engrave(k, 'BLACK SUNDAY', -.12, .03, .046, .07, .135, .014, 'oldgold'); b += [k.torus('oldgold', (0, y, .0565), .0165, .0024) for y in (.3, .309)]
+    b.append(skull(k, (0, .352, .087), .032, (0, -1, .1))); return {'body': b + thorns(k, .315, .345, .0565, .015, 1.5)}
+def extra_widow(k):
+    b = engrave(k, 'WIDOWMAKER', .045, .11, .0, .04, .062, .009); b += thorns(k, .36, .5, .058, .0165, 4)
+    b += crown(k, (0, .56, .058), .017, 7, .03, 'iron', .4, .003)
+    for sd in (-1, 1):   # the hourglass of the widow
+        x = k.side_x(.215, .05, sd) or sd * .035
+        for s in (-1, 1): b.append(k.claw('blood', (x, .215, .05 + s * .017), (x + sd * .003, .215, .05 + s * .012), (x + sd * .001, .215, .05), r=.0085))
+    return {'body': b}
+def extra_locust(k):
+    b = engrave(k, 'LOCUST', -.05, .13, .03, .072, .085, .014)
+    for i, y in enumerate((.225, .25, .275)):
+        for sd in (-1, 1):
+            x = sd * .02; b.append(k.claw('iron', (x, y, .02), (sd * .05, y + .012, .034), (sd * .066, y + .03, .0), (sd * .05, y + .052, -.035 - i * .004), r=.0052)); b.append(k.torus('iron', (sd * .05, y + .012, .034), .004, .0022, 10, 'Y'))
+    for sd in (-1, 1):   # mandibles and compound eyes at the muzzle
+        b.append(k.claw('iron', (sd * .02, .32, .035), (sd * .042, .355, .03), (sd * .036, .395, .034), (sd * .008, .418, .036), r=.0075))
+        k.bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=.0145, location=(sd * .021, .3, .068)); b.append(k._fin('blood')); b.append(k.torus('iron', (sd * .024, .3, .068), .0145, .0026, 18, 'X'))
+    return {'body': b}
+def extra_butcher(k):
+    b = engrave(k, 'BUTCHER', -.02, .16, .028, .056, .09, .014)
+    y0, y1, z, h = .33, .62, -.004, .024; n = 16                                                  # the saw: a bar under the barrel, its chain and its teeth
+    prof = [(y0, -h), (y1 - h, -h)] + [(y1 - h + math.sin(a / 8 * math.pi) * h, -math.cos(a / 8 * math.pi) * h) for a in range(1, 8)] + [(y1 - h, h), (y0, h)]
+    m = len(prof); vs = [(s * .0022, y, z + q) for s in (-1, 1) for y, q in prof]; b.append(k.mesh('steel', vs, [tuple(range(m))[::-1], tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], bevel=.0004))
+    path = [V((0, y, z + q)) for y, q in prof]; L = [(path[i + 1] - path[i]).length for i in range(m - 1)]; tot = sum(L); step = tot / 46
+    for j in range(46):
+        d = j * step; i = 0
+        while i < m - 2 and d > L[i]: d -= L[i]; i += 1
+        t = (path[i + 1] - path[i]).normalized(); p = path[i] + t * d; nrm = V((0, t.z, -t.y)); sd = (-1, 1)[j % 2]
+        o = k.mesh('gunmetal' if j % 3 else 'edge', [p + t * a + nrm * c + V((e, 0, 0)) for e in (-.0034, .0034) for a, c in ((-.0045, -.001), (.0045, -.001), (.0048, .0035 if j % 3 else .0095), (-.001, .003))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]); b.append(o)
+    b += [k.box('iron', (-.009, .30, z - .016), (.009, .36, z + .02), .003), k.tube('brass', (-.012, .335, z), (.012, .335, z), .0055, seg=12, bevel=.0008)]
+    for y in (.345, .41): b.append(k.torus('iron', (0, y, .035), .021, .0042, 22))
+    return {'body': b}
+def extra_martyr(k):
+    b = thorns(k, .2, .5, .02, .021, 7, 0, 'iron', .0026, 5); b += crown(k, (0, .53, .02), .0175, 9, .03, 'iron', .55, .003)
+    x = -.032; y = -.005; z = .03                                                                 # what it is loaded with: a phial of your own
+    b += [k.tube('blood', (x, y - .035, z), (x, y + .028, z), .0085, seg=16), k.tube('glass', (x, y - .04, z), (x, y + .04, z), .0105, seg=18, bevel=.002)] + [k.torus('oldgold', (x, y + d, z), .0112, .002, 18) for d in (-.04, 0, .04)]
+    b += [k.claw('oldgold', (x, y + .04, z), (x, y + .055, z), (x, y + .078, z - .001), r=.004), k.sweep('oldgold', k.curve((x, y - .04, z), (x - .003, y - .06, z - .004), (x + .012, y - .072, z - .012)), [.0018] * 29, seg=8)]
+    b += engrave(k, 'MARTYR', .05, .17, .005, .028, .07, .011); return {'body': b}
+def extra_pallbearer(k):
+    b = engrave(k, 'PALLBEARER', .06, .24, .02, .07, .15, .021, 'oldgold'); b += [skull(k, (0, .325, .116), .046, (0, -1, .1), keep=.4), skull(k, (-.05, .285, .045), .034, (-1, .25, 0)), skull(k, (.05, .285, .045), .034, (1, .25, 0))]
+    b += thorns(k, .36, .56, .076, .024, 4, 0, 'iron', .003, 5); return {'body': b + crown(k, (0, .62, .076), .02, 8, .036, 'ivory', .45, .004)}
+def extra_digger(k):
+    b = engrave(k, 'GRAVEDIGGER', .09, .3, -.075, .03, .12, .013)
+    y, z = .325, -.036; prof = [(0, .012), (.012, .037), (.07, .04), (.115, .028), (.15, 0)]        # the spade
+    P = [(s * w, y + d, z + .012 * (1 - (abs(w) / .04) ** 2) * (1 if e else .8) + (e * .0022)) for e in (0, 1) for d, w0 in prof for s, w in ((-1, w0), (-1, w0 * .5), (1, 0), (1, w0 * .5), (1, w0))]; n = len(prof); q = n * 5; f = []
+    for e in (0, 1):
+        for i in range(n - 1):
+            for j in range(4): a = e * q + i * 5 + j; f.append((a, a + 1, a + 6, a + 5) if e else (a + 5, a + 6, a + 1, a))
+    for i in range(n - 1): f += [(i * 5, (i + 1) * 5, q + (i + 1) * 5, q + i * 5), (i * 5 + 4, q + i * 5 + 4, q + (i + 1) * 5 + 4, (i + 1) * 5 + 4)]
+    f += [(j, q + j, q + j + 1, j + 1) for j in range(4)]; b.append(k.mesh('iron', P, f)); b.append(k.sweep('edge', [(s * w, y + d, z + .003) for d, w, s in [(p[0], p[1], -1) for p in prof[1:]] + [(p[0], p[1], 1) for p in prof[1:-1][::-1]]], [.0016] * 7, seg=6))
+    b += [k.tube('walnut', (0, .24, z + .008), (0, y + .03, z + .013), .0095, seg=14), k.torus('iron', (0, .33, z + .012), .0105, .003, 16), k.torus('iron', (0, .30, z + .010), .0105, .003, 16)]; b.append(skull(k, (0, .2, .1), .034, (0, -1, .1))); return {'body': b}
+def extra_autodafe(k):
+    b = engrave(k, 'AUTO DA FE', -.13, .03, .025, .056, .1, .012); c = V((0, .385, .048)); b += crown(k, c, .024, 8, .055, 'iron', .55, .0045); b.append(k.torus('iron', c + V((0, .02, 0)), .033, .0028))
+    for i in range(5): a = i / 5 * math.tau; d = V((math.cos(a), 0, math.sin(a))); b.append(k.claw('coal', c + d * .012, c + d * .018 + V((0, .012, 0)), c + d * .013 + V((0, .03, 0)), r=.0044))
+    for sd in (-1, 1):   # faggots under the handguard, bound for the pyre
+        for i in range(3): b.append(k.sweep('walnut', k.curve((sd * (.018 + .004 * i), .11, .012 - i * .007), (sd * (.02 + .003 * i), .2, .010 - i * .006), (sd * (.017 + .005 * i), .3 + i * .012, .012 - i * .008)), [.0042 - i * .0005] * 29, seg=7))
+    return {'body': b + [k.torus('rope', (0, y, .025), .036, .003, 26) for y in (.13, .135, .27, .275)]}
+def extra_stormcrow(k):
+    b = engrave(k, 'STORMCROW', -.08, .12, .05, .1, .12, .015)
+    for sd in (-1, 1):   # wings folded back along the flanks
+        for i in range(7):
+            y = .2 - i * .022; z = .098 - i * .004; x = (k.side_x(y, z, sd) or sd * .03) + sd * .001; L = .12 - i * .007; q = k.curve((x, y, z), (x + sd * (.012 + i * .001), y - L * .5, z + .006 - i * .004), (x + sd * (.012 + i * .002), y - L, z - .006 - i * .008)); n = len(q)
+            b.append(k.sweep('plume', q, [.0088 * math.sin(math.pi * (.1 + .9 * j / (n - 1)) ** .75) + .0006 for j in range(n)], .26, 8))
+    b.append(k.claw('iron', (0, .50, .1), (0, .545, .112), (0, .585, .098), (0, .6, .072), r=.0125)); b.append(k.claw('iron', (0, .5, .083), (0, .54, .08), (0, .57, .076), r=.0085))   # beak
+    for sd in (-1, 1): k.bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.0055, location=(sd * .0135, .512, .103)); b.append(k._fin('storm'))
+    return {'body': b}
+def extra_doomsday(k):
+    b = engrave(k, 'DOOMSDAY', .03, .2, -.03, .08, .13, .02, 'oldgold'); b += [skull(k, (0, .35, .112), .05, (0, -1, .1), keep=.45), skull(k, (-.05, .30, .02), .04, (-1, .5, 0)), skull(k, (.05, .30, .02), .04, (1, .5, 0))]
+    c = V((0, .395, .052)); b += crown(k, c, .042, 11, .075, 'iron', .5, .0065); b.append(k.torus('oldgold', c + V((0, .012, 0)), .04, .0035)); return {'body': b}
+

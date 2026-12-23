@@ -40,6 +40,18 @@ const HINT = {
   hexnail:   { R: { trig: [0, -0.002, 0] } },
   cinder:    { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.008, -0.25] } },
   harpoon:   { R: { trig: [0, 0.011, 0.004] }, L: { fore: [0, 0.012, -0.24] } },
+  // v0.28 collection
+  midwife:   { R: { trig: [0, 0, 0] }, L: { fist: [0, -0.06, -0.231] } },
+  sunday:    { R: { trig: [0, 0, 0] }, L: { fist: [0, -0.035, -0.26] } },
+  widow:     { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.022, -0.21] } },
+  locust:    { R: { trig: [0, -0.002, 0.003] }, L: { fist: [0, -0.04, -0.165] } },
+  butcher:   { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.004, -0.262], opt: { range: [0.02, 0.04, 0.03] } } },
+  martyr:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.008, -0.145] } },
+  pallbearer:{ R: { trig: [0, 0, 0] }, L: { fore: [0, 0.002, -0.18] } },
+  digger:    { R: { trig: [0, 0, 0.004] }, L: { fore: [0, -0.108, -0.18] } },
+  autodafe:  { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.007, -0.2] } },
+  stormcrow: { R: { trig: [0, -0.003, 0.004] }, L: { fore: [0, 0.004, -0.235] } },
+  doomsday:  { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.039, -0.125] } },
 };
 const OUT = 'tests/out/arms'; mkdirSync(OUT, { recursive: true });
 const res = await build({ entryPoints: ['tools/preview-arms.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022',

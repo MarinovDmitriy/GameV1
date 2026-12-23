@@ -1,3 +1,5 @@
+import { BONDS } from '../progression/bonds.js';
+import { WEAPONS } from '../data/weapons.js';
 import { UNIONS, UNION_AT, unionHint } from '../progression/unions.js';
 import { CARDS } from '../data/cards.js';
 // Level-up card pick: 3 cards, D-pad / stick / mouse, confirm with ✕/Enter/click.
@@ -96,6 +98,14 @@ function unionLine(id, stacks) {
   const U = UNIONS[h.id], c = CARDS.find((k) => k.id === h.other); return `<div class="cov ${h.mine + 1 >= UNION_AT && h.n >= UNION_AT ? 'next' : ''}" style="--k:${U.color}">⚯ ${U.name.toUpperCase()} <b>${Math.min(UNION_AT, h.mine + 1)}+${Math.min(UNION_AT, h.n)}</b> <small>${c?.name ?? ''}</small></div>`;
 }
 
+// Which of the weapons in your hands this card helps to wake
+function bondLine(id, stacks, arms) {
+  const f = familyOf[id]; if (!f || !arms || stacks[id] > 0) return '';
+  const n = covCount(stacks, f), at = COV_AT.find((k) => k > n); if (!at) return '';
+  const w = Object.values(arms).filter((k) => k && BONDS[k]?.f === f); if (!w.length) return '';
+  return `<div class="cov bond ${at === n + 1 ? 'next' : ''}" style="--k:${COVENANTS[f].color}">⟡ ${at === n + 1 ? 'AWAKENS' : 'STRENGTHENS'} ${w.map((k) => WEAPONS[k].name.toUpperCase()).join(' + ')}</div>`;
+}
+
 export function makeCardsUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'cards'; root.appendChild(el);
@@ -109,7 +119,7 @@ export function makeCardsUi(root) {
       <div class="pips">${'<i></i>'.repeat(pips)}</div>
       <div class="med"><div class="ico">${o.icon ?? ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
       <div class="desc">${desc}</div>
-      <div class="foot">${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${o.pact ? '' : unionLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div></div>`;
+      <div class="foot">${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${o.pact ? '' : bondLine(o.id, stacks, api.arms)}${o.pact ? '' : unionLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div></div>`;
     }).join('')}</div>${rr ? `<div class="rr ${rr.left() > 0 ? '' : 'off'}">□ / F · REROLL (${rr.left()})</div>` : ''}<div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
     const rb = el.querySelector('.rr'); if (rb) rb.onclick = () => { if (performance.now() - openedAt > 300) reroll(); };
     const nodes = el.querySelectorAll('.card');
@@ -120,7 +130,8 @@ export function makeCardsUi(root) {
   }
   function reroll() { if (!rr || rr.left() <= 0) return; offer = rr.roll(); sel = Math.min(sel, offer.length - 1); openedAt = performance.now(); waitRelease = true; render(...args); }
   function pick(i) { const o = offer[i]; el.classList.remove('on'); offer = null; onPick?.(o); }
-  return {
+  const api = {
+    arms: null,   // the loadout, set by the game before show()
     get open() { return !!offer; },
     // reroll: { left() → number, roll() → new offer } or null
     show(o, stacks, title, cb, reroll_ = null) { rr = reroll_; args = [stacks, title]; offer = o; sel = 1; openedAt = performance.now(); waitRelease = true; onPick = cb; render(stacks, title); el.classList.add('on'); },
@@ -133,4 +144,5 @@ export function makeCardsUi(root) {
       if (inp.confirm && !waitRelease && performance.now() - openedAt > 450) pick(sel);
     },
   };
+  return api;
 }

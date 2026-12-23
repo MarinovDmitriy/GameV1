@@ -31,7 +31,8 @@ import { label, labelIndex, mobHpMul, mobDmgMul } from './progression/difficulty
 import { CARDS } from './data/cards.js';
 import { makeOffer, applyCard, sacrificial, removeCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
-import { COVENANTS, COV_AT, updateCovenants } from './progression/covenants.js';
+import { COVENANTS, COV_AT, covCount, updateCovenants } from './progression/covenants.js';
+import { BONDS, temper } from './progression/bonds.js';
 import { UNIONS, updateUnions } from './progression/unions.js';
 import { PACTS, MERCHANT, offerPacts, strikePact } from './progression/pacts.js';
 import { QUESTS, QUEST, takeQuest, tickQuest, nextQuestId, openPts, questHurt, questKill } from './progression/quests.js';
@@ -103,7 +104,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.27.0 — the hostess';
+const VERSION = '0.28.0 — the armoury';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -653,7 +654,7 @@ function styleBias() {
 }
 function offerCard() {
   const roll = () => makeOffer(rng, run.stats, run.stacks, { luck: run.stats.luck ?? 0, count: 3 + (run.stats.sealCards ?? 0), allowed: allowedCards(), cursed: true, bias: styleBias() });
-  cards.show(roll(), run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
+  cards.arms = run.loadout; cards.show(roll(), run.stacks, `LEVEL ${run.level + 1}`, (pick) => {
     takeCard(pick); levelUp(run);
     if (run.pendingLevels > 0) offerCard(); else nextReward();
   }, rerollWith(roll));
@@ -668,7 +669,7 @@ const rerollWith = (roll) => ({ left: () => run.rerolls, roll: () => { run.rerol
 function bossCard(title = 'BOSS TRIBUTE') {
   const roll = () => makeOffer(rng, run.stats, run.stacks, { boss: true, luck: run.stats.luck ?? 0, allowed: allowedCards(), cursed: false, bias: styleBias() });
   fsm.go(S.LEVELUP);
-  cards.show(roll(), run.stacks, title, (pick) => { takeCard(pick); nextReward(); }, rerollWith(roll));
+  cards.arms = run.loadout; cards.show(roll(), run.stacks, title, (pick) => { takeCard(pick); nextReward(); }, rerollWith(roll));
 }
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
@@ -925,7 +926,10 @@ function takeCard(pick) {
     got.forEach(takeCard); hud.banner("FAMINE'S FEAST", got.map((c) => c.name.toUpperCase()).join(' · '), 4);
   }
   forge();
-  for (const { id, tier } of updateCovenants(run)) hud.banner(COVENANTS[id].name.toUpperCase(), `${COV_AT[tier]} SWORN · ${COVENANTS[id].tiers[tier].text.toUpperCase()}`, 3.6);
+  for (const { id, tier } of updateCovenants(run)) {
+    const arm = Object.values(run.loadout).find((w) => w && BONDS[w]?.f === id);   // the family wakes the weapon too
+    hud.banner(COVENANTS[id].name.toUpperCase(), `${COV_AT[tier]} SWORN · ${COVENANTS[id].tiers[tier].text.toUpperCase()}${arm ? ` · ${WEAPONS[arm].name.toUpperCase()} AWAKENS` : ''}`, 3.8);
+  }
 }
 function equipWeapon(slot, id) {
   run.loadout[slot] = id; combat.railT = 0; combat.rampIdx = 0;
@@ -937,13 +941,15 @@ function giveRelic(id) {
   hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
   return old;
 }
+// 777: which cards wake this weapon, and how far you already are
+const bondHint = (id) => { const B = BONDS[id], C = COVENANTS[B.f], n = covCount(run.stacks, B.f), at = COV_AT.find((k) => k > n); return { color: C.color, text: `${C.icon} ${C.name.replace('Covenant of ', '')} · ${at ? `${n}/${at} cards` : 'fully awake'}` }; };
 function doSpin(boss, done) {
   if (!boss && rng.next() < 0.1) {   // one random reliquary in ten holds a relic instead of a weapon
     const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id;
     fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, done); return;
   }
-  const r = spin(rng, run.stage, boss, run.loadout, run.owned), w = WEAPONS[r.weapon];
-  const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, equip: r.equip, consolation: null };
+  const r = spin(rng, run.stage, boss, run.loadout, run.owned, run.stacks), w = WEAPONS[r.weapon];
+  const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, weaponId: r.weapon, bond: bondHint(r.weapon), equip: r.equip, consolation: null };
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
@@ -1011,7 +1017,7 @@ function useShrine(s, remote = null) {
   }
   if (s.type === 'merchant' && !remote) {
     const offer = offerPacts(run, rng); if (!offer.length) { s.state = 'gone'; return; }
-    fsm.go(S.LEVELUP); cards.show(offer, run.stacks, 'THE BLOODMOON MASK', (pick) => {
+    fsm.go(S.LEVELUP); cards.arms = run.loadout; cards.show(offer, run.stacks, 'THE BLOODMOON MASK', (pick) => {
       if (coop.isClient) coop.send('shu', { id: s.id, pact: pick.id }); else leaveMerchant(s, pick.id);
       nextReward();
     }); return;
@@ -1302,7 +1308,8 @@ function bossFallen(boss) {
   for (let k = 0; k < 6; k++) later.push({ t: k * 0.16, fn: () => { fx.blast(m.x + (Math.random() - 0.5) * m.radius * 2, m.y + H * (0.2 + k * 0.13), m.z + (Math.random() - 0.5) * m.radius * 2, 2 + k * 0.4, k % 2 ? 0xffd77a : 0xff3048); } });
   later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
     for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
-  hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
+  const grown = temper(run); if (grown && run.loadout[run.slot] === grown) combat.rampIdx = 0;   // the weapon that did it climbs a tier
+  hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN${grown ? ` · ${WEAPONS[grown].name.toUpperCase()} DRANK DEEP AND GREW +${run.temper[grown]}` : ` · STAGE ${run.stage + 1}`}`, 3.8);
   for (let k = 0, extra = (boss.mountain ?? 0) + ({ 2: 1, 4: 1, 6: 2, 8: 3 }[boss.n] ?? 0); k <= extra; k++) rewards.push(() => doSpin(true, nextReward), () => bossCard());
   rewardAt = simTime + 2.4;   // let the death + banner play first
   if (boss.grand && lastPlace()) later.push({ t: 5.8, fn: () => hud.banner('THE LAST BELL IS SILENT', 'THE MASK APPLAUDS · AND SETS THE TABLE AGAIN', 5) });
@@ -1407,7 +1414,7 @@ function summonBoss(index) {
 let razorId = -1; const razorHit = new Set();
 function movementProcs() {
   const st = run.stats, B = 30 * playerDmgMul(run.level) * (1 + (st.dmgPct ?? 0));
-  if (player.dashStarted) { player.dashStarted = false; if (st.dashDmg) run.dashBuffT = run.t + 2; }
+  if (player.dashStarted) { player.dashStarted = false; run.dashT = run.t; if (st.dashDmg) run.dashBuffT = run.t + 2; }
   if (st.dashBlade && player.dash.t > 0) {
     if (razorId !== player.dash.id) { razorId = player.dash.id; razorHit.clear(); }
     for (const m of mobs.list) {

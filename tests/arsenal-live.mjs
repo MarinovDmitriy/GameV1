@@ -7,8 +7,8 @@ const errs = [], out = {}; p.on('pageerror', (e) => errs.push(String(e))); p.on(
 await p.goto('file://' + resolve('docs/index.html')); await p.waitForFunction(() => window.__SAYO?.loop.fps > 0, null, { timeout: 60000 });
 await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; G.director.credits = -1e12; G.director.hordeT = 1e9; G.omens.next = 1e9; const P = G.player; P.x = 0; P.z = 30; P.yaw = 0; P.pitch = -0.08; });
 const only = process.argv[2];
-const guns = ['hexnail', 'carillon', 'flail', 'chakram', 'harpoon', 'cinder', 'rail', 'beam', 'vesper', 'absolver', 'reaper', 'organ', 'crossbow', 'censer'];   // `weapons1` / `weapons2` run half each (in parallel)
-if (!only || only.startsWith('weapons')) for (const id of only === 'weapons1' ? guns.slice(0, 7) : only === 'weapons2' ? guns.slice(7) : guns) {
+const guns = ['hexnail', 'carillon', 'flail', 'chakram', 'harpoon', 'cinder', 'rail', 'beam', 'vesper', 'absolver', 'reaper', 'organ', 'crossbow', 'censer', 'midwife', 'sunday', 'widow', 'locust', 'butcher', 'martyr', 'pallbearer', 'digger', 'autodafe', 'stormcrow', 'doomsday'];   // `weapons1` / `weapons2` run half each (in parallel)
+if (!only || only.startsWith('weapons')) for (const id of only === 'weapons1' ? guns.slice(0, 13) : only === 'weapons2' ? guns.slice(13) : guns) {
   await p.evaluate((id) => {
     const G = window.__SAYO, w = G.WEAPONS[id], P = G.player; G.mobs.reset(); G.run.loadout[w.slot] = id; G.run.slot = w.slot; P.x = 0; P.z = 30; P.yaw = 0;
     window.__t = [[0, 0], [2, -1], [-2, -2], [4, -3]].map(([dx, dz]) => { const m = G.mobs.spawn('ghoul', dx, 30 - (w.kind === 'melee' ? 3 : 7) + dz, G.run, { next: () => 0.5, range: (a, b) => (a + b) / 2, int: () => 0, pick: (a) => a[0], weighted: () => 'ghoul' }, {}); m.state = 'move'; m.maxHp = m.hp = 1e6; m.speed = 0; m.dmg = 0; return m; });

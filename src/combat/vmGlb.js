@@ -30,6 +30,18 @@ import noctGlb from '../assets/weapons/nocturne.glb';
 import geminiGlb from '../assets/weapons/twinkatana.glb';
 import maulGlb from '../assets/weapons/maul.glb';
 import daggersGlb from '../assets/weapons/daggers.glb';
+// v0.28: the rest of the player's collection
+import midwifeGlb from '../assets/weapons/midwife.glb';
+import sundayGlb from '../assets/weapons/sunday.glb';
+import widowGlb from '../assets/weapons/widow.glb';
+import locustGlb from '../assets/weapons/locust.glb';
+import butcherGlb from '../assets/weapons/butcher.glb';
+import martyrGlb from '../assets/weapons/martyr.glb';
+import pallbearerGlb from '../assets/weapons/pallbearer.glb';
+import diggerGlb from '../assets/weapons/digger.glb';
+import autodafeGlb from '../assets/weapons/autodafe.glb';
+import stormcrowGlb from '../assets/weapons/stormcrow.glb';
+import doomsdayGlb from '../assets/weapons/doomsday.glb';
 // v0.16 arsenal (Blender-built)
 import railGlb from '../assets/weapons/rail.glb';
 import beamGlb from '../assets/weapons/beam.glb';
@@ -66,6 +78,17 @@ const SRC = {
   cinder:   { glb: cinderGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   rail:     { glb: railGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   beam:     { glb: beamGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  midwife:   { glb: midwifeGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  sunday:    { glb: sundayGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  widow:     { glb: widowGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  locust:    { glb: locustGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  butcher:   { glb: butcherGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  martyr:    { glb: martyrGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  pallbearer:{ glb: pallbearerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  digger:    { glb: diggerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  autodafe:  { glb: autodafeGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  stormcrow: { glb: stormcrowGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  doomsday:  { glb: doomsdayGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   reaper:   { glb: reaperGlb, asset: true, blade: true, grade: { default: { cc: 0.2, ccr: 0.3, ei: 2.6, c: 1.2 }, n_Material_003: { cc: 0.3, ccr: 0.5, ei: 0.9, c: 1.2 } } },
   sayo:     { glb: sayoGlb, asset: true, grade: { default: { cc: 0.35, ccr: 0.2, ei: 2.6, c: 1.3 }, 'Blade_002': { ei: 2.2, r: 0.8 }, 'Pegangan_002': { cc: 0.6, ccr: 0.12 } } },
   runecannon: { glb: runeGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.1, ei: 2.4, ws: 0.15, ms: 0.25, mt: 0xd8d0d8, c: 1.2 }, Material_001: { e: 0xff2a1e } } },
