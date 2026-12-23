@@ -93,6 +93,7 @@ export function makeBossRender(scene) {
       // ---- projectiles
       const used = {}; for (const k in projPool) used[k] = 0;
       for (const p of hazards.projs) {
+        if (p.kind === 'globe') continue;   // eyeMobs.js
         const kind = makers[p.kind] ? p.kind : 'orb', o = getProj(kind, used[kind]++);
         o.visible = true; o.position.set(p.x, p.y, p.z);
         if (kind === 'orb') { o.scale.setScalar(p.r * 1.8 * (0.9 + 0.15 * Math.sin(t * 12 + p.age * 7))); o.rotation.y = p.age * 4; }

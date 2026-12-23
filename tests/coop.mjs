@@ -99,7 +99,9 @@ await H.evaluate((c) => { const S = window.__SAYO; S.player.x = c.x + 1; S.playe
 await H.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; }); await H.keyboard.down('KeyF'); await sleep(2600);
 check(await H.evaluate(() => { const S = window.__SAYO; return !S.coop.remote.alive && S.run.hp / S.maxHp() > 0.6; }), 'a wounded giver cannot raise anyone');
 await H.evaluate(() => { const S = window.__SAYO; S.run.hp = S.maxHp(); });
-check(await until(C, () => !window.__SAYO.coop.localDead, null, 15000), 'the partner is raised'); await H.keyboard.up('KeyF');
+const raised = await until(C, () => !window.__SAYO.coop.localDead, null, 15000);
+if (!raised) for (const p of [H, C]) console.log('state', await p.evaluate(() => { const S = window.__SAYO, P = S.player; return JSON.stringify({ st: S.fsm.state, t: S.run.t, busy: S.coop.partnerBusy, corpse: S.coop.corpse, at: [P.x, P.y, P.z], hp: S.run.hp, use: S.input.state.use, mode: S.input.state.mode, alive: S.coop.remote.alive, lvl: S.run.level, focus: document.hasFocus() }); }));
+check(raised, 'the partner is raised'); await H.keyboard.up('KeyF');
 const hk = await H.evaluate(() => window.__SAYO.run.hp / window.__SAYO.maxHp()), ck = await C.evaluate(() => { const S = window.__SAYO; return { hp: S.run.hp / S.maxHp(), x: S.player.x }; });
 check(hk < 0.3 && ck.hp > 0.15 && ck.hp < 0.35 && Math.abs(ck.x - body.x) < 1.5, `the price is paid (giver ${hk.toFixed(2)}, risen ${ck.hp.toFixed(2)})`);
 check(await until(H, () => window.__SAYO.coop.remote.alive), 'the host sees them stand');
@@ -107,7 +109,9 @@ await C.evaluate(() => window.__SAYO.setGod(true)); await H.evaluate(() => { con
 
 // reliquary: host spawns, client claims → client spins
 await H.evaluate(() => window.__SAYO.spawnChest(6, 6));
-check(await until(C, () => window.__SAYO.reliq.list.length === 1), 'chest appears on the client');
+const seen = await until(C, () => window.__SAYO.reliq.list.length === 1);
+if (!seen) for (const p of [H, C]) console.log('state', await p.evaluate(() => { const S = window.__SAYO; return JSON.stringify({ st: S.fsm.state, t: S.run.t, busy: S.coop.partnerBusy, dead: S.coop.localDead, chests: S.reliq.list.map((c) => [c.netId, c.state, c.x, c.z]), rtt: S.coop.net?.rtt, rewards: S.rewards.length, lvl: S.run.level, hp: S.run.hp, active: S.coop.active }); }));
+check(seen, 'chest appears on the client');
 await C.evaluate(() => window.__SAYO.coop.send('claim', window.__SAYO.reliq.list[0].netId));
 check(await until(C, () => window.__SAYO.fsm.state === 'spin'), 'client won the chest and spins');
 check(await until(H, () => window.__SAYO.reliq.list[0]?.state !== 'idle'), 'chest opened for the host too');

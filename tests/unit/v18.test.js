@@ -128,3 +128,8 @@ test('the Press takes exactly what a card gave, and never a capped or missing on
   for (const k in before) assert.ok(Math.abs(run.stats[k] - before[k]) < 1e-9, k); assert.equal(run.stacks.sin, 1); assert.deepEqual(run.picks, ['sin', 'hourglass']);
   assert.equal(sacrificial(run, 'gold').length, 0); run.stats.cdr = 0.7; assert.ok(!sacrificial(run, 'blue').some((c) => c.id === 'hourglass')); assert.ok(!sacrificial(run, 'blue', 'sin').length);
 });
+
+test('Night of Kin only calls broods that exist and walk', async () => {
+  const { OMENS } = await import('../../src/progression/omens.js'); const { MOBS } = await import('../../src/data/enemies.js');
+  for (const k of OMENS.kin.kin) { assert.ok(MOBS[k], k); assert.ok(!['gazer', 'weeper'].includes(k), 'flyers have their own cap'); }
+});

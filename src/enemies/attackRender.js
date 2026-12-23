@@ -49,9 +49,10 @@ void main(){ float ty = vA.x, k = vA.y, p = vA.z, a = 0.; vec3 c = vC.rgb; float
 const beamVS = `attribute vec4 iC; varying vec3 vN; varying vec3 vV; varying vec4 vC; varying float vL;
 void main(){ vec4 w = instanceMatrix * vec4(position,1.); vL = uv.y; vC = iC; vN = normalize(mat3(instanceMatrix)*vec3(normal.x,0.,normal.z)/vec3(1.)); vN = normalize(vN);
  vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
+// a negative alpha means blood-light: no white core
 const beamFS = `uniform float uT; varying vec3 vN; varying vec3 vV; varying vec4 vC; varying float vL;
 void main(){ float f = clamp(abs(dot(normalize(vN),normalize(vV))),0.,1.); float core = smoothstep(.62,.95,f), body = pow(f,1.6);
- float fl = .85+.15*sin(vL*60.-uT*40.); gl_FragColor = vec4(mix(vC.rgb, vec3(1.,.97,.9), core)*fl, (body*.75+core*.5)*vC.a); }`;
+ float fl = .85+.15*sin(vL*60.-uT*40.); gl_FragColor = vec4(mix(vC.rgb, vec3(1.,.97,.9), vC.a < 0. ? 0. : core)*fl, (body*.75+core*.5)*abs(vC.a)); }`;
 
 const wallVS = `attribute vec4 iC; attribute vec4 iG; varying vec4 vC; varying vec4 vG; varying vec3 vP; varying float vR;
 void main(){ vC = iC; vG = iG; vP = position; vR = length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.); }`;
@@ -114,7 +115,7 @@ export function makeAttackRender(scene) {
   function bellAt(x, y, z, size, tilt) { if (ng >= NG) return; e.set(tilt, 0, tilt * 0.6); m4.compose(v.set(x, y, z), q.setFromEuler(e), s.setScalar(size)); bells.setMatrixAt(ng++, m4); }
   const shots = [];   // short beams that are not hazards (acolytes)
   return {
-    beam(ax, ay, az, bx, by, bz, r, color, life) { if (shots.length < 24) shots.push({ ax, ay, az, bx, by, bz, r, color, t: life, max: life }); },
+    beam(ax, ay, az, bx, by, bz, r, color, life, dark = false) { if (shots.length < 24) shots.push({ dark, ax, ay, az, bx, by, bz, r, color, t: life, max: life }); },
     /** zones: objective / sanctuary circles of rites and quests: {type, x, y, z, r, k, color, pillar} */
     update(dt, h, { circles = [], mobs = null, zones = [] } = {}) {
       uT.value = (uT.value + dt) % 1000; nd = nb = nw = ns = ng = 0;
@@ -143,8 +144,10 @@ export function makeAttackRender(scene) {
         else if (o.k === 'flash') decal(DECAL.flash, o.x, o.y, o.z, o.r, o.r, 0, k, o.inner / o.r, o.color, 0.8);
       }
       for (const [x, y, z, r, k] of circles) decal(DECAL.disc, x, y, z, r, r, 0, k, 0, 0xff3a22, 0.9, x);
-      if (mobs) for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') { const k = Math.min(1, m.t / 0.95); beam(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, 0.03 + 0.05 * k, 0xff3a70, 0.25 + 0.55 * k); }
-      for (let i = shots.length - 1; i >= 0; i--) { const o = shots[i]; if ((o.t -= dt) <= 0) { shots.splice(i, 1); continue; } const k = o.t / o.max; beam(o.ax, o.ay, o.az, o.bx, o.by, o.bz, o.r * (0.3 + 0.7 * k), o.color, k); }
+      if (mobs) for (const m of mobs.list) if (m.active && m.type === 'acolyte' && m.state === 'windup') {   // the runway on the floor fills up, the tether above it thickens
+        const k = Math.min(1, m.t / 0.95), w = 0.09 + 0.17 * k * k + 0.02 * Math.sin(uT.value * 30 + m.i); lane(m.x, m.y, m.z, m.aimX, m.aimZ, 0.8, k, 0xb01038, 0.75);
+        beam(m.x, m.y + 2, m.z, m.aimX, m.aimY, m.aimZ, w, 0xc80c30, -(0.45 + 0.5 * k)); }
+      for (let i = shots.length - 1; i >= 0; i--) { const o = shots[i]; if ((o.t -= dt) <= 0) { shots.splice(i, 1); continue; } const k = o.t / o.max; beam(o.ax, o.ay, o.az, o.bx, o.by, o.bz, o.r * (0.3 + 0.7 * k), o.color, o.dark ? -Math.min(1, k * 1.5) : k); }
       const flush = (m, n, ...at) => { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; for (const a of at) if (a) a.needsUpdate = true; } };
       flush(decals, nd, dA, dC); ghost.count = nd; ghost.visible = nd > 0; flush(beams, nb, bC); flush(walls, nw, wC, wG); flush(spikes, ns, spikes.instanceColor); flush(bells, ng);
     },
