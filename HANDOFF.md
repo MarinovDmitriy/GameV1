@@ -1,4 +1,4 @@
-# LAST BELL — HANDOFF (v0.20.0 «cruor», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
+# LAST BELL — HANDOFF (v0.22.0 «danse macabre», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
 
 > **Новый чат: сначала читать `NEXT.md`** — там последний статус, требования и порядок работ.
 
@@ -257,3 +257,11 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - **Отделка** `combat/vmNoir.js`: потёртости, царапины, грязь и кровь процедурно поверх любого материала; крови больше после убийств (`bloodyKill`).
 - **Руки:** ориентиры в `tools/arms-fingers.mjs` HINT → `arms-apply.mjs` → `arms-check.mjs` (проникновение < 1 мм). `JSON=имя` позволяет считать параллельно.
 - **Эффекты клинков** `melee/worldFx.js`: только объёмные дуги, стены и лужи крови (`fx.im`), плоских линий и крестов нет. След клинка — рваная кровавая лента (`melee/anim.js` trailFS).
+
+## v0.22 «danse macabre» — анимации боссов
+- **Ритм:** `src/enemies/bossPose.js` (чистая логика, тест `bosspose.test.js`). Кадр удара клипа ставится на момент урона. `['a','b']` — серия, свой взмах на каждый удар; `{c,h:[a,b],out}` — держит позу и бьёт на выпуске. `turn` — поза перехода во 2 фазу.
+- **Клипы:** у каждого босса свой герой Paragon: Gideon→bishop, Muriel→choir, Morigesh→verdigris, Kwang→bellwarden, Narbash→penitent, Kallari→unlit, FengMao→herald. Пересборка: `tools/blender/rebuild_bosses.sh` (retarget.py: FINGERS, LIMB, STAFF) → `tools/pipeline/gt/injectclips.mjs`. matriarch, stalker, moths на родных клипах, wyrm процедурный.
+- **Грабли:** GLB писать с `VertexLayout.SEPARATE`: игра читает attribute.array напрямую, чередующийся буфер рвёт меш в лоскуты. Запечённые клипы общие на GLB: нужен union по всем типам.
+- **Ткань:** `drape()/skirt()` в `mobDetails.js`, вес на несколько костей; материалы `D_robe*` получают тёмную изнанку (uCloth).
+- **Плёнки:** `MOVES=all PHASE=1|2 OUT=... node tools/preview-skinned.mjs '^boss_(bishop)$'`; в игре `tools/shot-boss.mjs <index>`.
+- **Колокол:** свой материал `bellMaterial()` в `bossMeshesA.js` (бронза, дуб, кровь) вместо общего с лиловым контуром.

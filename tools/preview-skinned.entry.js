@@ -40,6 +40,10 @@ window.__setupClip = (type, clip) => {
   window.__setup(type, 'stand', null);
   const T = sk._types[type]; return T.baked.clips[clip]?.dur ?? 0;
 };
+// a boss move in real time (MOVES env): the same clips and moments as in the game; returns its length
+window.__setupMove = (id, move, phase, len) => { window.__setup('boss_' + id, 'move', null); boss.phase = phase; if (move === 'turn') { boss.turn = 2.6; boss.phase = 2; } else { boss.move = move; boss.mt = 0; } return len; };
+window.__moves = (id) => Object.keys(SKINNED_BOSS[id].moves);
+window.__shown = () => { const T = sk._types['boss_' + cur.id], S = sk._st?.[cur.m.i ?? 0]; return S ? S.clip + '@' + S.t.toFixed(2) : ''; };
 window.__cam = (p, l) => { const h = cur.h; camera.position.set(p[0] * h, p[1] * h, p[2] * h); camera.lookAt(l[0] * h, l[1] * h, l[2] * h); };
 window.__clips = (type) => Object.keys(sk._types[type].baked.clips);
 window.__ready = () => Object.keys(sk._types).length;
@@ -53,7 +57,7 @@ window.__setup = (type, kind, view) => {
   const m = list[0];
   Object.assign(m, { active: true, custom: isBoss, boss: isBoss, part: false, bossId: id, hidden: false, type: isBoss ? 'boss' : type, variant: 0, x: -spd * 0.4, y: 0, z: 0,
     yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, state: 'move', t: 0, spawnT: 0, hitFlash: 0, scale: 1, elite: null, radius: 0.5, height: h });
-  sk.boss = isBoss ? (boss = { move: null, mt: 0, phase: 1, intro: 0 }) : null;
+  sk.bosses = isBoss ? [(boss = { m, parts: [], move: null, mt: 0, phase: 1, intro: 0 })] : [];
   cur = { m, kind, spd, h, t: 0, isBoss, id, an: ANIM[type] ?? ANIM.ghoul, ai: AI[type] };
   if (kind !== 'walk') m.x = 0;
   // camera: side-on, framing ~2.6 body heights of travel
@@ -73,6 +77,7 @@ function step(dt, warm = false) {
   const o = cur; if (!o) return;
   const m = o.m; o.t += dt;
   if (o.kind === 'stand') { m.vx = 0; }
+  else if (o.kind === 'move') { if (!warm && boss.move) boss.mt += dt; if (!warm && boss.turn > 0) boss.turn -= dt; }
   else if (o.kind === 'walk') {
     if (warm) { m.vx = o.spd; m.x = -o.spd * 0.4; }
     else { m.vx = o.spd; m.x += o.spd * dt; }

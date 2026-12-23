@@ -42,6 +42,40 @@ function bellMaceW({ grip = 0.06, haft = 0.36, h = 0.1, r = 0.009 } = {}) {   //
   return { wood: [wrap], iron: [shaft, butt, ring], gold: [head] };
 }
 const held = (fac, opt, extra = {}) => Object.entries(fac(opt)).flatMap(([mat, gs]) => gs.map((g) => ({ frame: 'grip', hand: 'r', bone: 'hand_r', geo: () => g.clone(), mat, ...extra })));
+// A crozier: iron-shod black staff, a gilded crook curling round an ember. Held a little above its middle.
+function crozier({ len = 0.98, r = 0.0085, above = 0.5 } = {}) {
+  const lo = -len * (1 - above), hi = len * above, shaft = new THREE.CylinderGeometry(r, r * 0.85, len, 8); shaft.translate(0, (lo + hi) / 2, 0);
+  const pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = -Math.PI / 2 + k * Math.PI * 3.1, R = 0.062 * (1 - k * 0.72); pts.push(new THREE.Vector3(0, hi + 0.075 + Math.sin(a) * R + 0.0, Math.cos(a) * R)); }
+  const crook = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, hi - 0.01, 0), ...pts]), 60, r * 0.95, 7);
+  const spikes = []; for (const a of [0.2, 1.1, 2.0, 2.9]) { const c = spike(0.03, 0.006, 5); c.rotateX(Math.PI / 2 - a); c.translate(0, hi + 0.075 + Math.sin(a) * 0.058, Math.cos(a) * 0.058); spikes.push(c); }
+  const knop = lathe([[0.001, 0], [r * 1.9, 0.006], [r * 2.4, 0.02], [r * 1.9, 0.034], [0.001, 0.04]], 10); knop.translate(0, hi - 0.05, 0);
+  const ferrule = lathe([[0.001, -0.05], [r * 1.25, 0], [r * 1.25, 0.05], [0.001, 0.05]], 8); ferrule.translate(0, lo, 0);
+  const ember = new THREE.OctahedronGeometry(0.014, 1); ember.translate(0, hi + 0.08, 0);
+  return { wood: [shaft], gold: [crook, knop, ...spikes.map((g) => g)], iron: [ferrule], glow: [ember] };
+}
+// ---------------------------------------------------------------- cloth
+// A skirt or a cape: rows from y1 (top) down to y0 with folds and a torn hem; pinned by several bones at once (d.skin).
+//   rT/rB radii at top/bottom, zT/zB depth ratio, a0..a1 the arc it covers (0 = front), slit = opening at the front
+function drape({ y1, y0, rT, rB, zK = 0.8, a0 = 0, a1 = Math.PI * 2, folds = 11, depth = 0.1, torn = 0.05, cols = 56, rows = 14, zOff = 0, off = 0, seed = 1 }) {
+  const rnd = (i) => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const pos = [], idx = [], full = a1 - a0 > 6.2;
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    const v = r / rows, cc = full ? c % cols : c, a = a0 + (a1 - a0) * (cc / cols);
+    const fold = Math.sin(a * folds + seed) * 0.6 + Math.sin(a * (folds * 2 + 1) + seed * 2.3) * 0.4, R = (rT + (rB - rT) * v ** 0.8) * (1 + fold * depth * (0.15 + 0.85 * v)) + off;
+    const y = y1 + (y0 - y1) * v + (r === rows ? torn * (rnd(cc) ** 2) : r === rows - 1 ? torn * 0.3 * rnd(cc) : 0);
+    pos.push(Math.sin(a) * R, y, Math.cos(a) * R * zK + zOff);
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * (cols + 1) + c, j = i + cols + 1; idx.push(i, j, i + 1, i + 1, j, j + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// follows the legs: the waist rides the hips, the knees push the cloth, the hem goes with the shins
+const legWeights = (x, y) => { const s = sm(-0.07, 0.07, x), low = sm(0.56, 0.36, y), shin = sm(0.34, 0.2, y); return [[UE.pelvis, 1 - low * 0.93], ['thigh_l', low * 0.93 * (1 - shin) * s], ['thigh_r', low * 0.93 * (1 - shin) * (1 - s)], ['calf_l', low * 0.93 * shin * s], ['calf_r', low * 0.93 * shin * (1 - s)]]; };
+const capeWeights = (x, y) => { const low = sm(0.8, 0.45, y), hem = sm(0.45, 0.1, y), s = sm(-0.1, 0.1, x); return [[UE.chest, 1 - low], [UE.pelvis, low * (1 - hem * 0.5)], ['calf_l', low * hem * 0.5 * s], ['calf_r', low * hem * 0.5 * (1 - s)]]; };
+const skirt = (mat, trim, o) => [
+  { geo: () => drape(o), skin: legWeights, mat },
+  ...(trim ? [{ geo: () => drape({ ...o, y1: o.y0 + 0.075, y0: o.y0 + 0.05, rT: o.rT + (o.rB - o.rT) * 0.86, rB: o.rT + (o.rB - o.rT) * 0.92, torn: 0, rows: 2, off: 0.003, depth: (o.depth ?? 0.1) * 0.9 }), skin: legWeights, mat: trim }] : []),
+];
 function chain(n, link, dir = [0, -1, 0]) {   // alternating torus links hanging along dir
   const parts = [], d = new THREE.Vector3(...dir).normalize();
   for (let i = 0; i < n; i++) {
@@ -114,6 +148,10 @@ export const DETAIL_MATS = {
   wax: () => new THREE.MeshStandardMaterial({ name: 'D_wax', color: 0xd8cbb0, roughness: 0.6, metalness: 0.0 }),
   wood: () => new THREE.MeshStandardMaterial({ name: 'D_wood', color: 0x3a2618, roughness: 0.8, metalness: 0.0 }),
   glow: () => new THREE.MeshStandardMaterial({ name: 'D_glow', color: 0x000000, emissive: 0xffa040, emissiveIntensity: 2.2, roughness: 1, metalness: 0 }),
+  // vestments: heavy cloth, seen from both sides
+  robeWine: () => new THREE.MeshStandardMaterial({ name: 'D_robeWine', color: 0x2c070c, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide }),
+  robeBone: () => new THREE.MeshStandardMaterial({ name: 'D_robeBone', color: 0x7d705c, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide }),
+  robeMoss: () => new THREE.MeshStandardMaterial({ name: 'D_robeMoss', color: 0x10211b, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide }),
   blood: () => new THREE.MeshStandardMaterial({ name: 'D_blood', color: 0x000000, emissive: 0xc01018, emissiveIntensity: 1.6, roughness: 1, metalness: 0 }),
 };
 
@@ -150,11 +188,17 @@ export const DETAILS = {
     ...[0, 1, 2, 3, 4].map((i) => ({ bone: UE.head, geo: () => flame(0.025), at: R(Math.sin(i * 1.257) * 0.06, 0.13 + (i % 2) * 0.015, Math.cos(i * 1.257) * 0.06), mat: 'glow' })),
     ...both((s) => ({ bone: s > 0 ? UE.lsh : UE.rsh, geo: () => candle(0.06, 0.01), at: R(s * 0.09, 0.03, -0.02), mat: 'wax' })),
     ...both((s) => ({ bone: s > 0 ? UE.lsh : UE.rsh, geo: () => flame(0.03), at: R(s * 0.09, 0.09, -0.02), mat: 'glow' })),
+    // vestments: a wine-black cassock to the ground, a bone cope over the back, a gilded hem; the crozier in the right fist
+    ...skirt('robeWine', 'gold', { y1: 0.6, y0: 0.0, rT: 0.085, rB: 0.165, folds: 13, depth: 0.13, torn: 0.06 }),
+    { geo: () => drape({ y1: 0.835, y0: 0.05, rT: 0.1, rB: 0.2, zK: 0.75, a0: Math.PI * 0.55, a1: Math.PI * 1.45, folds: 15, depth: 0.09, torn: 0.09, zOff: -0.015, seed: 3 }), skin: capeWeights, mat: 'robeBone' },
+    { bone: UE.pelvis, geo: () => drape({ y1: 0, y0: -0.36, rT: 0.13, rB: 0.2, a0: -0.24, a1: 0.24, folds: 4, depth: 0.03, torn: 0.05, cols: 10, rows: 8 }), at: R(0, 0.04, 0.0), mat: 'gold' },
+    ...held(crozier),
   ],
   // The Choir: a gilded halo behind every cantor's head
-  choir: [{ bone: UE.head, geo: () => halo(0.075), at: R(0, 0.05, -0.06), mat: 'gold' }],
+  choir: [...skirt('robeBone', 'gold', { y1: 0.6, y0: -0.06, rT: 0.085, rB: 0.17, folds: 12, depth: 0.14, torn: 0.16, seed: 5 }), { bone: UE.head, geo: () => halo(0.075), at: R(0, 0.05, -0.06), mat: 'gold' }],
   // Lady Verdigris: copper-capped poison vials on the belt (opaque glass-green glow)
   verdigris: [
+    ...skirt('robeMoss', null, { y1: 0.59, y0: 0.05, rT: 0.088, rB: 0.165, folds: 13, depth: 0.16, torn: 0.26, seed: 8 }),
     ...[-1, -0.4, 0.4, 1].map((s) => ({ bone: UE.pelvis, geo: () => lathe([[0.001, 0], [0.012, 0.004], [0.014, 0.02], [0.006, 0.03], [0.006, 0.04], [0.001, 0.04]], 8), at: R(s * 0.1, -0.03, 0.11 - Math.abs(s) * 0.04), s: 1.7, mat: 'venom' })),
   ],
   // Acolyte: a small bone halo of spikes (heretic crown)
@@ -191,6 +235,9 @@ export function buildDetails(type, baked, bakeH) {
   const { sk, norm, restM } = baked, inv = restM.clone().invert(), nrmM = new THREE.Matrix3().getNormalMatrix(inv);
   const byMat = {}, Mb = new THREE.Matrix4(), o = new THREE.Vector3(), L = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), S = new THREE.Vector3();
   for (const d of spec) {
+    if (d.skin) {   // cloth in body space, several bones per vertex
+      const g = d.geo(); g.applyMatrix4(L.makeScale(bakeH, bakeH, bakeH)); (byMat[d.mat] ??= []).push({ g, skin: d.skin }); continue;
+    }
     const j = sk.bones.findIndex((b) => (d.bone instanceof RegExp ? d.bone.test(b.name) : b.name === d.bone));
     if (j < 0) { console.warn('mob detail: no bone', type, d.bone); continue; }
     Mb.copy(sk.boneInverses[j]).invert().premultiply(norm); o.setFromMatrixPosition(Mb);   // bone origin, baked space
@@ -208,13 +255,16 @@ export function buildDetails(type, baked, bakeH) {
   }
   const mats = [], parts = [];
   for (const [mk, list] of Object.entries(byMat)) {
-    for (const { g, j } of list) {
+    for (const { g, j, skin } of list) {
       const n = g.index ? g.toNonIndexed() : g, c = n.attributes.position.count;
       const rest = n.attributes.position.array.slice();
       n.setAttribute('restPos', new THREE.BufferAttribute(rest, 3));
       n.applyMatrix4(inv);   // into the mesh space the bone texture skins from
       const si = new Uint16Array(c * 4), sw = new Float32Array(c * 4);
-      for (let i = 0; i < c; i++) { si[i * 4] = j; sw[i * 4] = 1; }
+      if (skin) for (let i = 0; i < c; i++) {
+        const w = skin(rest[i * 3] / bakeH, rest[i * 3 + 1] / bakeH).filter((x) => x[1] > 1e-3).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((q, x) => q + x[1], 0);
+        w.forEach(([bn, v], k) => { si[i * 4 + k] = Math.max(0, sk.bones.findIndex((b) => b.name === bn)); sw[i * 4 + k] = v / sum; });
+      } else for (let i = 0; i < c; i++) { si[i * 4] = j; sw[i * 4] = 1; }
       n.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); n.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));
       parts.push({ geo: n, mi: mats.length });

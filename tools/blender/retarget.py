@@ -17,6 +17,9 @@ FACE = argv[6] if len(argv) > 6 else ''
 # OWN = 'action:canon,canon' — these bones and all their descendants keep the target's own action (looped), e.g.
 # walk:clavicle,upperarm keeps a staff-holding arm swing while legs/spine come from the source clip
 OWN = argv[7] if len(argv) > 7 else ''
+# FINGERS = 'action@t' — unmapped finger bones are frozen in the pose of the target's own action at fraction t (a closed fist
+# round a handle, a relaxed casting hand) instead of the bind pose. Env var, so the positional arguments stay as they were.
+FINGERS = os.environ.get('FINGERS', '')
 MANUAL = dict(kv.split(':') for kv in argv[4].split(';') if kv) if len(argv) > 4 and argv[4] else {}
 
 def imp(path):
@@ -95,8 +98,37 @@ if not KEEP:
 tad.action = None
 for pb in T.pose.bones: pb.rotation_mode = 'QUATERNION'
 order = [b.name for b in T.data.bones]
+# IK rigs (demon): hands and feet hang off the scene root, not off the forearm / calf. They are carried by the limb's last
+# bone instead, so they are posed after everything else and get location keys. LIMB = 'Foot.L:Leg3.L;…' (env)
+# STAFF='r' — the arm holds an upright staff in every frame: upper arm down, forearm forward, the fist's handle axis vertical
+STAFF = os.environ.get('STAFF', '')
+def staff_pose():
+    s_ = '.' + STAFF; sx = -1 if STAFF == 'r' else 1; o = {}
+    W = lambda n: (T.matrix_world @ T.data.bones[n].matrix_local)
+    U, Fa, H = tmap['upperarm' + s_], tmap['forearm' + s_], tmap['hand' + s_]; P_ = lambda n: W(n).translation
+    fn = lambda k: next(n for n in order if re.fullmatch(k + r'_01_' + STAFF, n, re.I))
+    ix, pk, md = P_(fn('index')), P_(fn('pinky')), P_(fn('middle'))
+    q0 = lambda n: W(n).to_quaternion()
+    o[U] = (P_(Fa) - P_(U)).normalized().rotation_difference(Vector((sx * 0.42, 0.02, -0.9)).normalized()) @ q0(U)
+    o[Fa] = (P_(H) - P_(Fa)).normalized().rotation_difference(Vector((sx * 0.12, -0.95, 0.12)).normalized()) @ q0(Fa)
+    def frame(y, f): y = y.normalized(); f = (f - y * f.dot(y)).normalized(); return Matrix((y.cross(f), y, f)).transposed()
+    o[H] = (frame(Vector((sx * 0.06, -0.1, 1)), Vector((sx * 0.1, -1, 0))) @ frame(ix - pk, md - P_(H)).inverted()).to_quaternion() @ q0(H)
+    return o
+LIMB = dict(kv.split(':') for kv in os.environ.get('LIMB', '').split(';') if kv)
+if LIMB:
+    late = [n for n in order if n in LIMB or any(q.name in LIMB for q in T.data.bones[n].parent_recursive)]
+    order = [n for n in order if n not in late] + late
 Trest = {n: T.data.bones[n].matrix_local.copy() for n in order}   # armature space
 Tpar = {n: (T.data.bones[n].parent.name if T.data.bones[n].parent else None) for n in order}
+finger_q = {}
+if FINGERS:
+    fa_, ft_ = (FINGERS.split('@') + ['0.5'])[:2]; fa = bpy.data.actions[fa_]
+    tad.action = fa
+    try: tad.action_slot = fa.slots[0]
+    except Exception: pass
+    bpy.context.scene.frame_set(int(fa.frame_range[0] + (fa.frame_range[1] - fa.frame_range[0]) * float(ft_)))
+    finger_q = {n: T.pose.bones[n].matrix_basis.to_quaternion() for n in order if any(k in n.lower() for k in FING)}
+    tad.action = None; print('FINGERS', fa_, len(finger_q))
 TW = T.matrix_world.copy(); TWi = TW.inverted()
 
 def leg_len(arm, m):
@@ -154,7 +186,7 @@ for name, spec in clips:
     own_basis = {}
     if OWN:
         oa_name, ocan = OWN.split(':'); oa = bpy.data.actions.get(oa_name)
-        roots = {tmap[c + s_] for c in ocan.split(',') for s_ in ('.l', '.r') if (c + s_) in tmap}
+        roots = {tmap[c + s_] for c in ocan.split(',') for s_ in (('',) if '.' in c else ('.l', '.r')) if (c + s_) in tmap}   # 'upperarm.r' = one side only
         own_set = set()
         for n in order:
             b = T.data.bones[n]
@@ -171,6 +203,7 @@ for name, spec in clips:
             tad.action = None
             for n in own_set: pairs.pop(n, None)
             print('OWN', oa_name, len(own_set), 'bones', len(frames), 'frames')
+    staff = staff_pose() if STAFF else {}
     new = bpy.data.actions.new(name); new.use_fake_user = True
     tad.action = new
     f0s, f1s = act.frame_range[0], act.frame_range[1]
@@ -184,11 +217,14 @@ for name, spec in clips:
         for n in order:
             p = Tpar[n]
             base = (PA[p] @ Trest[p].inverted() @ Trest[n]) if p else Trest[n].copy()
+            carry = LIMB.get(n)
+            if carry: base = PA[carry] @ Trest[carry].inverted() @ Trest[n]
             if n in pairs:
                 sn = pairs[n]
                 sq = (S.matrix_world @ S.pose.bones[sn].matrix).to_quaternion()
                 D = Y @ (sq @ srest_q[sn].inverted()) @ Y.inverted()
                 qw = D @ A[n] @ (TW.to_quaternion() @ Trest[n].to_quaternion())
+                if n in staff: qw = staff[n]
                 qa = TW.to_quaternion().inverted() @ qw
                 loc = base.translation.copy()
                 if n == hips_t and s_hip_rest is not None:
@@ -201,7 +237,7 @@ for name, spec in clips:
                 pb = T.pose.bones[n]
                 pb.rotation_quaternion = basis.to_quaternion()
                 pb.keyframe_insert('rotation_quaternion', frame=f - f0 + 1, group=n)
-                if n == hips_t:
+                if n == hips_t or carry:
                     pb.location = basis.translation; pb.keyframe_insert('location', frame=f - f0 + 1, group=n)
             elif own_basis and n in own_set:
                 fr = own_basis['frames']; ob = fr[(f - f0) % len(fr)][n]
@@ -209,6 +245,10 @@ for name, spec in clips:
                 pb = T.pose.bones[n]
                 pb.rotation_quaternion = ob.to_quaternion(); pb.keyframe_insert('rotation_quaternion', frame=f - f0 + 1, group=n)
                 if ob.translation.length > 1e-6: pb.location = ob.translation; pb.keyframe_insert('location', frame=f - f0 + 1, group=n)
+            elif n in finger_q:
+                PA[n] = base @ finger_q[n].to_matrix().to_4x4()
+                if f in (f0, f1):
+                    T.pose.bones[n].rotation_quaternion = finger_q[n]; T.pose.bones[n].keyframe_insert('rotation_quaternion', frame=f - f0 + 1, group=n)
             else:
                 PA[n] = base
     if FLAP:   # procedural wing beat on unmapped wing roots (keys every 2 frames), e.g. Bone_Wing_.*_01:Z:22:1.1

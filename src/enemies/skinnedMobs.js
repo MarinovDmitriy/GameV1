@@ -7,6 +7,7 @@
 // impact frame, recover = the rest of the swing, death = a death clip on a renderer-owned corpse, then sink + dissolve.
 // Until a GLB is parsed, mobRender's procedural model keeps drawing that type (has(type) is false).
 import * as THREE from 'three';
+import { bossPose } from './bossPose.js';
 import { gltfLoader } from '../core/gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetBuffer, assetUrl } from '../core/assets.js';
@@ -105,7 +106,6 @@ export const SKINNED = {
     move: { idle: 'idle', run: ['run', 3.0], sprint: ['run', 6.0] }, atk: ['atkB', 'atkC', 'cast'], impacts: { atkB: 0.27, atkC: 0.33, cast: 0.3 }, impact: 0.3, die: [], hit: 'hit', stride: false },
 };
 // seconds into each boss move at which its hazard lands (bossAI MOVES): the clip's impact frame is put there
-const MOVE_HIT = { swipe: 0.75, stomp: 1.0, leapSlam: 1.5, tailSting: 0.72, shockwave: 0.9, glaiveDash: 0.85, dive: 1.0, arcLeap: 1.8, cleave: 0.95, chainWell: 2.6, furnace: 0.9, requiem: 3.2, bellDrop: 1.35, gravebloom: 0.7, mortar: 1.0, gasLanes: 1.1, umbral: 1.1, voidWell: 1.6, garden: 0.8, crossCut: 0.9, thorns: 1.25, crescents: 0.65, lanceMarch: 1.2, bloodCage: 0.9, bloodWheel: 1.1 };
 // Bosses (bossAI masters, m.boss && !m.part). moves: boss move → clip (played once from the move's start). H = BOSS_CFG height × 1.25.
 const KNIGHT = { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle' };
 export const SKINNED_BOSS = {
@@ -113,51 +113,58 @@ export const SKINNED_BOSS = {
   // chest-laser, leaping stomp
   penitent: { glb: zombieGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 7, girth: 1.1, veins: 0.6, rim: [0.5, 0.08, 0.04, 0.2], variants: [[1, 1, 1]], pat: 6, veinC: [0.85, 0.06, 0.04],
     mats: { Mat_Armor: { tint: [0.55, 0.5, 0.48] }, Mat_Mask: { tint: [0.7, 0.62, 0.5] }, Mat_Weapon: { tint: [0.6, 0.55, 0.5] }, Mat_Body: { tint: [0.6, 0.5, 0.48] } },
-    move: { idle: 'idle', run: ['walk', 3.9], sprint: ['walk', 3.9] }, moves: { shockwave: 'slam', eyeLaser: 'scream', stomp: 'leap', chainWell: 'scream', furnace: 'scream', bloodWheel: 'scream', lanceMarch: 'slam' }, die: ['dieA', 'dieB'], dieSkip: { dieA: 2.7, dieB: 1.2 }, hit: 'dmg' },
+    move: { idle: 'n_idle', run: ['walk', 3.9], sprint: ['walk', 3.9] },
+    moves: { shockwave: ['n_1', 'n_2'], eyeLaser: { c: 'n_ri', h: [0.75, 1.3] }, stomp: 'n_2', chainWell: { c: 'n_stun', h: [0.9, 1.5], out: 'n_1' }, furnace: { c: 'n_ri', h: [0.75, 1.3] }, bloodWheel: { c: 'n_stun', h: [0.9, 1.5], out: 'n_2' }, lanceMarch: ['n_1', 'n_2'], turn: { c: 'n_stun', h: [0.8, 1.5], out: 'n_3', i: 1.0 } }, die: ['dieA', 'dieB'], dieSkip: { dieA: 2.7, dieB: 1.2 }, hit: 'dmg' },
   // The Unlit King: a pitch-black horned demon lord with a burning orb (own clip set): douse cast, blink claw, kick
   unlit: { glb: demonGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 5.6, girth: 1, veins: 1.0, rim: [0.5, 0.05, 0.05, 0.2], variants: [[1, 1, 1]], pat: 8, veinC: [0.2, 0.2, 0.25],
     mats: { Demon: { tint: [0.13, 0.11, 0.12], rough: 0.55 }, Ball: { tint: [1.6, 0.45, 0.15], rough: 0.3, veins: 0 } },
-    move: { idle: 'idle', run: ['walk', 5.1], sprint: ['walk', 5.1] }, moves: { douse: 'tele', teleportStrike: 'claw', swipe: 'kick', voidWell: 'tele', umbral: 'claw', crescents: 'claw', bloodCage: 'tele' }, die: ['die'], dieSkip: { die: 0.3 }, hit: 'hit' },
+    move: { idle: 'l_idle', run: ['l_walk', 5.1], sprint: ['l_walk', 5.1] },
+    moves: { douse: 'l_cast', teleportStrike: ['l_c', 'l_a'], swipe: 'l_b', voidWell: { c: 'l_rec', h: [0.02, 0.6], out: 'l_mark' }, umbral: ['l_ult', 'l_c', 'l_b'], crescents: ['l_b', 'l_c', 'l_mark'], bloodCage: 'l_mark', turn: { c: 'l_rec', h: [0.02, 0.6], out: 'l_cast' } }, die: ['l_dieB'], hit: 'hit' },
   // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
   bellwarden: { ...KNIGHT, height: 5.0, girth: 1.12, veins: 1.0, rim: [0.55, 0.1, 0.08, 0.18], variants: [[1, 1, 1]], pat: 5, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.78, 0.72, 0.66] }, Helmet: { tint: [0.7, 0.62, 0.55] }, Gauntlet: { tint: [0.55, 0.2, 0.18] }, Longsword: { tint: [0.6, 0.55, 0.5] } },
-    move: { idle: 'bw_idle', run: ['sprint', 4.6], sprint: ['sprint', 4.6] }, moves: { glaiveDash: 'bw_charge', boomerang: 'bw_riposte', swipe: 'bw_combo', bellDrop: 'bw_riposte', crossCut: 'bw_combo', crescents: 'bw_combo', bloodCage: 'bw_riposte', bloodWheel: 'bw_combo' }, gripClip: 'bw_combo', die: ['dieB'], hit: 'w_hit' },
+    move: { idle: 'k_idle', run: ['k_jog', 4.6], sprint: ['k_jog', 4.6] },
+    moves: { glaiveDash: 'bw_charge', boomerang: 'k_throw', swipe: 'k_a', bellDrop: ['k_r', 'k_b', 'k_c'], crossCut: ['k_a', 'k_b', 'k_c'], crescents: ['k_c', 'k_d', 'k_a'], bloodCage: 'k_r', bloodWheel: { c: 'k_r', h: [0.95, 1.2], out: 'k_d' }, turn: { c: 'k_r', h: [0.95, 1.2], out: 'k_b' } }, gripClip: 'k_idle', die: ['dieB'], hit: 'w_hit' },
   // The Hollow Bishop: a towering levitating prelate in bone and gold (witch): summoning circle, overhead storm, push
   bishop: { ...WITCH, height: 5.4, girth: 1.1, veins: 0.9, rim: [0.8, 0.6, 0.25, 0.2], variants: [[1, 1, 1]], pat: 7, veinC: [0.9, 0.5, 0.15],
     mats: { Body: { tint: [0.82, 0.76, 0.62] }, Helmet: { tint: [0.9, 0.82, 0.62] }, Gauntlet: { tint: [0.6, 0.45, 0.2] }, Staff: { tint: [0.7, 0.55, 0.25] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.4, 0.1, 0.1] } },
-    move: { idle: 'bi_idle', run: ['run', 2.0], sprint: ['run', 2.0] }, moves: { lanceMarch: 'bi_ring', bloodCage: 'bi_storm', thorns: 'bi_push', holyBeams: 'bi_storm', orbs: 'bi_push', requiem: 'bi_storm', halo: 'bi_ring' }, die: ['bi_die'], hit: 'hit' },
+    move: { idle: 'b_idle', run: ['b_glide', 3.0], sprint: ['b_glide', 3.0] },
+    moves: { lanceMarch: ['b_slam', 'b_thrust'], bloodCage: 'b_thrust', thorns: 'b_rift', holyBeams: 'b_rift', orbs: 'b_cast', requiem: { c: 'b_hole', h: [0.1, 2.1], out: 'b_rift' }, halo: ['b_thrust', 'b_slam'], turn: { c: 'b_hole', h: [0.1, 1.6], out: 'b_rift' } }, die: ['b_die'], hit: 'hit', gripClip: 'b_idle', stride: false },
   // Lady Verdigris: a poisoner in tarnished copper-green and black (witch): brewing idle, curse, sweeping fling, ritual
   verdigris: { ...WITCH, height: 4.8, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.15, 0.45, 0.25],
     mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },
       LipRim: { tint: [0.2, 0.3, 0.25] }, Mouth: { tint: [0.3, 0.1, 0.1] } },
-    move: { idle: 'v_idle', run: ['v_run', 1.6], sprint: ['v_run', 1.6] }, moves: { flasks: 'p_throw', poisonPools: 'v_curse', orbs: 'p_fling', gasLanes: 'p_throw', gravebloom: 'v_curse', bloodCage: 'v_curse', thorns: 'v_curse' }, impacts: { p_throw: 1.03 }, die: ['dieC'], hit: 'v_hit' },
+    move: { idle: 'v_idle', run: ['v_jog', 4.0], sprint: ['v_jog', 4.0] },
+    moves: { flasks: ['v_flingA', 'v_flingB'], poisonPools: 'v_hex', orbs: 'v_flingB', gasLanes: 'v_heave', gravebloom: { c: 'v_brew', h: [0.5, 1.1] }, bloodCage: 'v_hex', thorns: 'v_heave', turn: { c: 'v_brew', h: [0.5, 1.1], out: 'v_heave' } }, die: ['dieC'], hit: 'hit' },
   // Carrion Matriarch: the vampiric blight queen spider: leap, egg-laying brood, abdomen sweep; burrows away when slain
   matriarch: { glb: queenGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 4.2, girth: 1, veins: 1.0, rim: [0.6, 0.08, 0.05, 0.2], variants: [[1, 1, 1]], pat: 2, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.75, 0.6, 0.6] }, Legs: { tint: [0.6, 0.5, 0.5] } },
-    move: { idle: 'idle', run: ['run', 4.5], sprint: ['run', 4.5] }, moves: { leapSlam: 'leap', brood: 'brood', swipe: 'swipe', gravebloom: 'brood', cleave: 'swipe', thorns: 'brood', crescents: 'swipe' }, die: ['die'], hit: 'hit', stride: false },
+    move: { idle: 'idle', run: ['run', 4.5], sprint: ['run', 4.5] }, moves: { leapSlam: 'leap', brood: 'brood', swipe: 'swipe', gravebloom: 'brood', cleave: ['swipe', 'spray'], thorns: 'brood', crescents: ['spray', 'swipe'], turn: 'brood' }, die: ['die'], hit: 'hit', stride: false },
   // The Choir: three levitating cantors in bone-white and dried-blood robes (witch rig, one per head; the master and
   // its two linked parts each draw one). Moves are sung in unison.
   choir: { ...WITCH, height: 4.6, girth: 1, veins: 0.7, rim: [0.9, 0.75, 0.5, 0.25], pat: 7, veinC: [0.6, 0.05, 0.08], yOff: -2.2,
     variants: [[1, 1, 1], [0.92, 0.86, 0.8], [0.84, 0.78, 0.76]],
     mats: { Body: { tint: [0.86, 0.8, 0.72] }, Helmet: { tint: [0.5, 0.08, 0.08] }, Gauntlet: { tint: [0.7, 0.55, 0.3] }, Staff: { tint: [0.75, 0.6, 0.3] },
       LipRim: { tint: [0.35, 0.05, 0.05] }, Mouth: { tint: [0.3, 0.02, 0.02] } }, stride: false,
-    move: { idle: 'bi_idle', run: ['bi_idle', 3], sprint: ['bi_idle', 3] }, moves: { crossBeams: 'bi_storm', harmony: 'bi_ring', orbs: 'p_fling', canon: 'bi_push', requiem: 'bi_storm', lanceMarch: 'bi_storm', thorns: 'bi_push' }, impacts: { bi_ring: 3.8 }, die: ['dieC'], hit: 'hit' },
+    move: { idle: 'c_idle', run: ['c_idle', 3], sprint: ['c_idle', 3] },
+    moves: { crossBeams: 'c_castA', harmony: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' }, orbs: 'c_castB', canon: ['c_sing', 'c_castA'], requiem: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' }, lanceMarch: ['c_sing', 'c_castA'], thorns: 'c_castB', turn: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' } }, die: ['dieC'], hit: 'hit' },
   // Mother of Moths: the winged reaper rig gone dusty ash-ivory and brown, hovering high (Serath clips)
   moths: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 5.0, girth: 1.05, veins: 0.6, rim: [0.75, 0.6, 0.4, 0.25], variants: [[1, 1, 1]], pat: 3, veinC: [0.55, 0.4, 0.2],
     mats: { Material: { tint: [0.92, 0.82, 0.66] } }, stride: false,
-    move: { idle: 'hover', run: ['hover', 5], sprint: ['hover', 5] }, moves: { mothSwarm: 'flap', darkPatches: 'cast', dive: 'dive', spiral: 'flap', canon: 'cast', bloodCage: 'cast', lanceMarch: 'flap' }, die: ['die'], hit: 'hit' },
+    move: { idle: 'hover', run: ['hover', 5], sprint: ['hover', 5] },
+    moves: { mothSwarm: 'flap', darkPatches: 'cast', dive: 'dive', spiral: 'flap', canon: ['atkB', 'atkA'], bloodCage: 'atkC', lanceMarch: ['flap', 'atkB'], turn: { c: 'flap', h: [0.2, 1.7], out: 'atkB' } }, die: ['die'], hit: 'hit' },
   // The Iron Stalker: blackened clockwork scorpion, brass-lit joints. Six-leg tripod walk + sting / scythes / leap / roar
   // (all authored procedurally with IK in tools/blender/stalker_anim.py; stride measured there: 2.5 model-m/s at bakeH)
   stalker: { glb: stalkerGlb, bakeH: 1, yaw: Math.PI, idle: 'idle', height: 7, girth: 1, veins: 0.4, rim: [0.9, 0.5, 0.18, 0.3], variants: [[1, 1, 1]], pat: 6, veinC: [0.9, 0.45, 0.1],
     mats: { Body: { tint: [1.5, 1.38, 1.25] }, 'Tail Teeth and gear.002': { tint: [1.6, 1.45, 1.25] } }, stride: false,
-    move: { idle: 'idle', run: ['walk', 5.5], sprint: ['walk', 5.5] }, moves: { tailSting: 'sting', swipe: 'claw', leapSlam: 'leap', glaiveDash: 'charge', shockwave: 'roar', mortar: 'roar', cleave: 'claw', crescents: 'claw', bloodWheel: 'roar' },
+    move: { idle: 'idle', run: ['walk', 5.5], sprint: ['walk', 5.5] }, moves: { tailSting: 'sting', swipe: 'claw', leapSlam: 'leap', glaiveDash: 'charge', shockwave: ['roar'], mortar: 'roar', cleave: ['claw', 'sting'], crescents: ['sting', 'claw'], bloodWheel: 'roar', turn: 'roar' },
     die: ['die'], hit: 'hit' },
   // Herald of the Last Bell: the winged scythe-reaper, hovering on beating wings (Serath clips retargeted onto its rig)
   herald: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 6.5, girth: 1, veins: 0.9, rim: [0.7, 0.12, 0.08, 0.25], variants: [[1, 1, 1]], pat: 8, veinC: [0.85, 0.06, 0.04],
     mats: { Material: { tint: [0.55, 0.45, 0.45] } }, stride: false,
     move: { idle: 'hover', run: ['hover', 4], sprint: ['hover', 4] },
-    moves: { holyBeams: 'cast', bloodCage: 'cast', thorns: 'atkA', bloodWheel: 'flap', lanceMarch: 'atkC', eyeLaser: 'cast', shockwave: 'atkA', boomerang: 'atkB', flasks: 'atkC', leapSlam: 'dive', teleportStrike: 'dive', stomp: 'land', mothSwarm: 'flap', requiem: 'cast', bellDrop: 'atkA', canon: 'flap', voidWell: 'cast', cleave: 'atkB' },
+    moves: { holyBeams: 'cast', bloodCage: 'f_cast', thorns: 'f_mb', bloodWheel: { c: 'f_slow', h: [0.3, 0.8], out: 'f_ma' }, lanceMarch: ['f_slow', 'f_mb'], eyeLaser: { c: 'cast', h: [0.4, 0.8] }, shockwave: ['f_mb', 'f_c'], boomerang: 'f_ma', flasks: ['f_b', 'f_c'], leapSlam: 'dive', teleportStrike: ['f_c', 'f_ma'], stomp: 'land', mothSwarm: 'flap', requiem: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' }, bellDrop: ['f_slow', 'f_a', 'f_ma'], canon: ['f_a', 'f_d'], voidWell: { c: 'f_slow', h: [0.3, 0.8], out: 'f_mb' }, cleave: ['f_a', 'f_b', 'f_d'], turn: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' } }, 
     die: ['die'], hit: 'hit' },
 };
 for (const id in SKINNED_BOSS) { SKINNED_BOSS[id].boss = true; SKINNED_BOSS[id].outline = 0xff1626; }   // the line shows in the second phase only
@@ -375,7 +382,14 @@ function bake(gltf, cfg) {
   const footB = sk.bones.filter((b) => /foot|ankle/i.test(b.name) && !/toe|ball|end|twist|ik|index|finger|thumb|pinky|middle|ring/i.test(b.name));
   const LOOP = /idle|walk|run|sprint|jog|hover|shuffle/i;
   const clips = {}; let rows = 0;
-  for (const a of gltf.animations) { const n = Math.max(2, Math.ceil(a.duration * FPS) + 1); clips[a.name] = { row: rows, n, dur: a.duration, stride: 0 }; rows += n; }
+  // only what is played: rigs carry spare clips, and every baked frame costs texture memory. A bake may be shared by all the
+  // types on the same rig, so the list is theirs together
+  const used = new Set();
+  for (const c of [...Object.values(SKINNED), ...Object.values(SKINNED_BOSS), cfg]) if (c.glb === cfg.glb) {
+    for (const n of [c.idle, c.gripClip, c.block, c.hit, c.hold?.from, ...(c.die ?? []), ...(c.atk ?? []), ...Object.values(c.move).flat(), ...Object.values(c.moves ?? {}).flatMap((x) => (typeof x === 'object' && !Array.isArray(x) ? [x.c, x.out] : x))]) used.add(n);
+  }
+  const anims = globalThis.__allClips ? gltf.animations : gltf.animations.filter((a) => used.has(a.name));
+  for (const a of anims) { const n = Math.max(2, Math.ceil(a.duration * FPS) + 1); clips[a.name] = { row: rows, n, dur: a.duration, stride: 0 }; rows += n; }
   const W = nb * 4, data = new Float32Array(W * rows * 4);
   const pre = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
   const m = new THREE.Matrix4(), wp = new THREE.Vector3();
@@ -387,7 +401,7 @@ function bake(gltf, cfg) {
     act.stop();
     held = { clips: cfg.hold.clips, apply() { for (const [o, p, q] of keep) { o.position.copy(p); o.quaternion.copy(q); } } };
   }
-  for (const a of gltf.animations) {
+  for (const a of anims) {
     const c = clips[a.name], act = mixer.clipAction(a); act.play();
     const rp = [], pp = [], fp = [], bpos = [];
     for (let f = 0; f < c.n; f++) {
@@ -516,12 +530,13 @@ export function makeSkinnedMobs(scene, fx = null) {
   function patch(mat, cfg, type, baked, tint, veins, key) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
+      sh.uniforms.uCloth = { value: mat.name.startsWith('D_robe') ? 1 : 0 };   // sewn-on robes: soft edge light, dark lining
       sh.uniforms.uTint = { value: new THREE.Vector3(...tint) }; sh.uniforms.uVeins = { value: veins };
       sh.uniforms.uBoss = { value: cfg.boss ? 1 : 0 }; sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
         .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
         .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = iC.z;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uVeins; uniform float uBoss; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uCloth; uniform float uVeins; uniform float uBoss; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD)
         .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;')
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float nz = vnoise(vObj * 13.0), n2 = vnoise(vObj * 34.0 + 3.7), burn = 0.0;
@@ -535,11 +550,12 @@ export function makeSkinnedMobs(scene, fx = null) {
     float beat = 0.6 + 0.4 * pow(0.5 + 0.5 * sin(uNow * 2.4 - vObj.y / vH * 5.0), 3.0);
     outgoingLight = mix(outgoingLight, outgoingLight * 0.4, mk * 0.5) + uVeinC * mk * beat * uVeins * 1.25;
   }
-  if (uBoss > 0.5) outgoingLight += diffuseColor.rgb * 0.55 + (vRimC.rgb + 0.12) * pow(1.0 - abs(dot(normal, Vd)), 2.0) * 0.9;   // bosses must read against a black nave at 40 m
+  if (uBoss > 0.5) outgoingLight += diffuseColor.rgb * 0.55 + (vRimC.rgb + 0.12) * pow(1.0 - abs(dot(normal, Vd)), 2.0) * (0.9 - uCloth * 0.65);   // bosses must read against a black nave at 40 m
+  if (uCloth > 0.5 && !gl_FrontFacing) outgoingLight *= 0.22;
   outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.2 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
 #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'skinned-mob-v2';   // one program per define set; tint/veins are per-material uniforms
+    mat.customProgramCacheKey = () => 'skinned-mob-v3';   // one program per define set; tint/veins are per-material uniforms
     return mat;
   }
 
@@ -661,7 +677,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   return {
     bosses: [],   // bossAI states of the live bosses (main sets it each frame)
     hasBoss: (id) => !!types['boss_' + id],
-    has: (type) => !!types[type], _corpses: corpses, _types: types,
+    has: (type) => !!types[type], _corpses: corpses, _types: types, _st: st,
     // world positions of a live mob's feet this frame (debug: measure foot slip), or null while cross-fading
     debugFeet(m) {
       const S = st[m.i], T = m.boss && !m.part ? types['boss_' + m.bossId] : types[m.type];
@@ -714,17 +730,12 @@ export function makeSkinnedMobs(scene, fx = null) {
         let bossK = 1;
         if (isBoss && B) {
           if (B.intro > 0) bossK = 1 - (B.intro / 1.6) * 0.6;
-          if (B.move && cfg.moves[B.move]) {
-            if (S.bmove !== B.move || S.bmt > B.mt) setClip(S, cfg.moves[B.move]), S.t = 0;
-            S.bmove = B.move; S.bmt = B.mt; loop = false;
-            // the clip's impact frame lands exactly when the move's hazard goes off: start late if the clip's windup is
-            // longer, stretch the windup if it is shorter; after the hit the follow-through plays at clip speed
-            const hitT = MOVE_HIT[B.move], c = baked.clips[S.clip];
-            if (hitT && c?.imp) {
-              const imp = cfg.impacts?.[S.clip] ?? c.imp, slow = Math.min(1, imp / hitT);
-              S.t = B.mt < hitT ? Math.max(0, imp - hitT * slow) + B.mt * slow : imp + (B.mt - hitT);
-              rate = 0;
-            }
+          const mv = B.turn > 0 && cfg.moves.turn ? 'turn' : B.move, mt = mv === 'turn' ? 2.6 - B.turn : B.mt;
+          if (mv && cfg.moves[mv]) {
+            const P = bossPose(cfg.moves[mv], mv, mt, B.phase === 2, baked.clips, cfg.impacts), fresh = S.bmove !== mv || S.bmt > mt;
+            if (P.done) setClip(S, cfg.move.idle);   // the swing is over, the effect still lasts: stand ready, don't freeze in the last frame
+            else { if (fresh || S.bk !== P.k) S.clip === P.clip ? (S.pclip = S.clip, S.pt = S.t, S.fade = 1) : 0; setClip(S, P.clip); S.t = P.t; rate = 0; loop = false; }
+            S.bmove = mv; S.bmt = mt; S.bk = P.k;
           } else {
             S.bmove = null;
             const nr = native(T, cfg.move.run[0], cfg.move.run[1], bossK);

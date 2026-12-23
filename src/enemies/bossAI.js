@@ -262,7 +262,8 @@ const MOVES = {
   },
   boomerang(b, ctx, dt, h) {
     const { m } = b, mv = b.mv, P = ctx.player;
-    if (!mv.set) {
+    if (!mv.aim) { mv.aim = 1; const a = angTo(m.x, m.z, P.x, P.z); addLine(h, m.x, 1.0, m.z, m.x + Math.sin(a) * 30, 1.0, m.z + Math.cos(a) * 30, 0.01, 0.45, 0); }   // aim flash while the arm goes back
+    if (!mv.set && b.mt > 0.45) {
       mv.set = 1; b.glaiveOut = true;
       const throws = b.phase === 2 || b.def.id === 'herald' ? [-0.35, 0.35] : [0];
       for (const off of throws) {
@@ -271,10 +272,9 @@ const MOVES = {
         addProj(h, { kind: 'glaive', x: ox, y: 1.3, z: oz, r: 1.3, pierce: true, life: 9, dmg: m.dmg * 0.8, color: 0xffd35a, spin: 14,
           boom: { ox, oz, tx, tz }, home: 'boss', getHome: () => m });
       }
-      addLine(h, m.x, 1.0, m.z, m.x + Math.sin(angTo(m.x, m.z, P.x, P.z)) * 30, 1.0, m.z + Math.cos(angTo(m.x, m.z, P.x, P.z)) * 30, 0.01, 0.4, 0);   // brief aim flash
     }
-    if (b.mt > 2.3) b.glaiveOut = false;
-    return b.mt > 2.6;
+    if (b.mt > 2.75) b.glaiveOut = false;
+    return b.mt > 3.05;
   },
   mothSwarm(b, ctx, dt, h) {
     const { m } = b, mv = b.mv, n = b.phase === 2 ? 10 : 7;

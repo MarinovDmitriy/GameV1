@@ -24,6 +24,9 @@ function grunge() {
   return NOIR.tex;
 }
 
+/** The shared worn-surface texture (r smudges, g scratches, b clouds). */
+export const grungeTexture = () => grunge().value;
+
 /** Bake the rest position (root space) of every mesh into attribute aP. fwd = which way the business end lies: 'z' guns (-Z), 'y' blades (+Y). */
 export function restPositions(root) {
   root.updateMatrixWorld(true);

@@ -6,6 +6,7 @@
 // Materials (shared across all bosses / bell / projectiles): body (MeshStandard + cool fresnel rim), glow (MeshBasic vertex
 // colours, not tone-mapped), beam (additive, bell light column only).
 import * as THREE from 'three';
+import { grungeTexture } from '../combat/vmNoir.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const BOSS_MESH_A = {
@@ -664,6 +665,29 @@ export function buildBossA(id) {
 }
 
 // ---------------------------------------------------------------- THE BELL shrine
+// Old bronze, black oak, wet stone: grain and grime laid by the local position (no UVs), blood running down from the lip and the beam.
+function bellMaterial() {
+  const m = new THREE.MeshStandardMaterial({ name: 'bell', vertexColors: true, roughness: 0.8, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrunge = { value: grungeTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMetal; varying float vMetal; varying vec3 vLP; varying vec3 vLN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetal = aMetal; vLP = position; vLN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrunge; varying float vMetal; varying vec3 vLP; varying vec3 vLN;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 bw = pow(abs(normalize(vLN)), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
+      vec3 bg = texture2D(uGrunge, vLP.zy * 0.55).rgb * bw.x + texture2D(uGrunge, vLP.zx * 0.55 + 0.3).rgb * bw.y + texture2D(uGrunge, vLP.xy * 0.55 + 0.6).rgb * bw.z;
+      vec3 bf = texture2D(uGrunge, vec2(vLP.x + vLP.z, vLP.y * 0.22) * 1.9).rgb;
+      float dirt = smoothstep(0.25, 0.8, bg.b), run = smoothstep(0.5, 0.85, texture2D(uGrunge, vec2((vLP.x - vLP.z) * 0.8, vLP.y * 0.07)).b);
+      diffuseColor.rgb *= mix(0.45, 1.25, bg.b) * mix(0.75, 1.15, bf.r);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.075, 0.062), vMetal * run * 0.55);
+      float gore = run * smoothstep(0.35, 0.75, bg.r + bg.b * 0.5) * 0.85;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.004, 0.005), gore);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.92, 0.72, dirt), mix(0.5, 0.3, bg.b), vMetal); roughnessFactor = mix(roughnessFactor, 0.28, gore * 0.8);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMetal * 0.8 * (1.0 - gore);')
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.22;\n#include <opaque_fragment>');
+  };
+  return m;
+}
 export function buildBell() {
   const OAK = 0x3a2a20, OAK2 = 0x5a4232, IRON = 0x2e2a32, STONE = 0x4a4650, STONE2 = 0x34303a, BRONZE = 0x7a5a30, BRONZE2 = 0x4e5a48;
   const RUNE = E(0xffd060, 1.3), RUNE2 = E(0xffb030, 1.0);
@@ -707,9 +731,17 @@ export function buildBell() {
     b.add(Box(1.2, 0.36, 0.5), { p: [0, -0.15, 0], c: OAK }); // headstock
     b.add(Tor(0.22, 0.07, 4, 8), { p: [0, -0.35, 0], c: BRONZE }); // crown loop
     const prof = [[0.001, -0.45], [0.55, -0.48], [0.8, -0.62], [0.9, -0.95], [0.95, -1.5], [1.05, -2.05], [1.25, -2.55], [1.48, -2.88], [1.52, -3.0], [1.38, -3.0], [1.15, -2.7], [0.92, -2.2], [0.8, -1.4], [0.72, -0.75], [0.001, -0.62]];
-    b.add(Lathe(prof, 14), { c: BRONZE });
-    b.add(Tor(1.07, 0.05, 3, 16), { p: [0, -2.12, 0], r: [Math.PI / 2, 0, 0], c: BRONZE2 });
-    b.add(Tor(1.47, 0.06, 3, 18), { p: [0, -2.86, 0], r: [Math.PI / 2, 0, 0], c: BRONZE2 });
+    b.add(Lathe(prof, 40), { c: BRONZE });
+    for (const [y, r, w] of [[-0.98, 0.91, 0.035], [-1.08, 0.92, 0.02], [-1.92, 1.02, 0.025], [-2.68, 1.34, 0.03]]) b.add(Tor(r, w, 6, 40), { p: [0, y, 0], r: [Math.PI / 2, 0, 0], c: BRONZE });   // cast ribs
+    for (let i = 0; i < 6; i++) {   // the nailed: six cast figures round the waist
+      const a = (i / 6) * Math.PI * 2;
+      b.frame([Math.sin(a) * 0.96, -1.5, Math.cos(a) * 0.96], [0, a, 0], () => {
+        b.add(Box(0.07, 0.62, 0.07), { c: BRONZE2 }); b.add(Box(0.4, 0.07, 0.07), { p: [0, 0.14, 0], c: BRONZE2 });
+        b.seg([0, 0.14, 0.05], [0, -0.26, 0.05], 0.05, 0.03, 6, BRONZE); b.sym((k) => b.seg([0, 0.1, 0.05], [k * 0.19, 0.17, 0.05], 0.022, 0.018, 5, BRONZE)); b.add(Oct(0.05), { p: [0.02, 0.2, 0.07], c: BRONZE });
+      });
+    }
+    b.add(Tor(1.07, 0.05, 6, 40), { p: [0, -2.12, 0], r: [Math.PI / 2, 0, 0], c: BRONZE2 });
+    b.add(Tor(1.47, 0.06, 6, 40), { p: [0, -2.86, 0], r: [Math.PI / 2, 0, 0], c: BRONZE2 });
     // glowing gold runes around the lip
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2, r = 1.34, y = -2.55 + 0.0;
@@ -718,12 +750,19 @@ export function buildBell() {
         b.add(Box(0.18, 0.04, 0.04), { p: [0, (i % 3 - 1) * 0.1, 0], r: [0, 0, (i % 2 ? 0.5 : -0.5)], c: RUNE });
       }));
     }
-    b.add(Tor(1.5, 0.035, 3, 18), { p: [0, -2.97, 0], r: [Math.PI / 2, 0, 0], c: RUNE2 });
+    b.add(Tor(1.5, 0.035, 4, 40), { p: [0, -2.97, 0], r: [Math.PI / 2, 0, 0], c: RUNE2 });
     // clapper
     b.seg([0, -0.6, 0], [0, -2.5, 0], 0.05, 0.05, 4, IRON);
     b.add(Dod(0.22), { p: [0, -2.6, 0], s: [1, 1.3, 1], c: IRON });
   });
   b.finish();
+  const mat = bellMaterial(), metals = [BRONZE, BRONZE2, IRON].map((h) => new THREE.Color(h));
+  group.traverse((o) => {
+    if (!o.isMesh || o.material !== bossMaterialsA().body) return;
+    const c = o.geometry.attributes.color, a = new Float32Array(c.count);
+    for (let i = 0; i < c.count; i++) a[i] = metals.some((k) => Math.abs(k.r - c.getX(i)) + Math.abs(k.g - c.getY(i)) + Math.abs(k.b - c.getZ(i)) < 1e-3) ? 1 : 0;
+    o.geometry.setAttribute('aMetal', new THREE.BufferAttribute(a, 1)); o.material = mat;
+  });
   // fade the column: bright gold at the base → transparent at the top (vertex colours, additive)
   group.traverse((o) => {
     if (o.isMesh && o.name === 'beam') {
