@@ -55,6 +55,7 @@ export function makePartnerPose(rest) {
     s.sw += dt; s.cast += dt; s.kick *= Math.exp(-dt * 13); s.aim += ((s.aimT > 0 ? 1 : 0) - s.aim) * e(12);
     s.blade += ((i.kind === 'blade' ? 1 : 0) - s.blade) * e(12); s.heavy += ((i.kind === 'heavy' ? 1 : 0) - s.heavy) * e(12);
     s.dead = clamp(s.dead + (i.dead ? dt / 0.85 : -dt / 1.15), 0, 1);
+    const fold = Math.sin(s.dead * Math.PI) * (i.dead ? 0.45 : 1);   // knees buckle on the way down, the body sits up on the way back
     const live = 1 - sm(s.dead * 1.6), amp = s.amp * live * (1 - s.air), air = s.air * live, dash = s.dash * live, land = s.land * live, br = Math.sin(s.t * 1.9), W = s.ph * TAU;
     const n = Math.hypot(s.lx, s.lz) || 1, dx = s.lx / n, dz = s.lz / n, mv = Math.min(1, V_ / 2), back = dz > 0.25;
     // hips turn toward the way you run, never more than the waist allows; running backwards they turn the other way
@@ -67,9 +68,9 @@ export function makePartnerPose(rest) {
     // the chest looks where the player looks
     const pit = clamp(i.pitch, -1.2, 1.2) * live, sw = clamp(s.sw / 0.3, 0, 1), swing = s.sw < 0.42 ? Math.sin(Math.min(1, s.sw / 0.42) * Math.PI) : 0, arc = s.swDir * (1.9 - 3.9 * sm(sw));
     const cy = -tw * 0.9 - (1 - s.blade) * s.heavy * 0.34 * live + swing * arc * 0.3 * s.blade * live;
-    q1.setFromEuler(new THREE.Euler(lp * 0.8 + pit * 0.2 - land * 0.16, s.hy * 0.4 + cy * 0.5, lr * 0.8, 'YXZ')); put('spine'); D.spine.copy(q1);
-    q1.setFromEuler(new THREE.Euler(lp + pit * 0.42 - land * 0.12 + br * 0.012 * live + s.kick * 0.05, cy, lr, 'YXZ')); put('chest'); D.chest.copy(q1);
-    q1.setFromEuler(new THREE.Euler(pit * 0.8 + lp * 0.25, cy * 0.12, lr * 0.3 + (1 - live) * 0.25, 'YXZ')); put('head'); D.head.copy(q1);
+    q1.setFromEuler(new THREE.Euler(lp * 0.8 + pit * 0.2 - land * 0.16 - fold * 0.45, s.hy * 0.4 + cy * 0.5, lr * 0.8, 'YXZ')); put('spine'); D.spine.copy(q1);
+    q1.setFromEuler(new THREE.Euler(lp + pit * 0.42 - land * 0.12 - fold * 0.8 + br * 0.012 * live + s.kick * 0.05, cy, lr, 'YXZ')); put('chest'); D.chest.copy(q1);
+    q1.setFromEuler(new THREE.Euler(pit * 0.8 + lp * 0.25 - fold * 0.7, cy * 0.12, lr * 0.3 + (1 - live) * 0.25, 'YXZ')); put('head'); D.head.copy(q1);
 
     // ---- legs
     const L = strideFor(V_), duty = 0.55 - 0.29 * r1, half = L * duty / 2;
@@ -85,6 +86,7 @@ export function makePartnerPose(rest) {
       t3.set(S * 0.12 - dx * 0.12, A0.y + (S > 0 ? 0.36 : 0.17), A0.z + (S > 0 ? -0.2 : 0.26)); f.lerp(t3, air);
       t3.set(S * 0.13 - dx * (0.3 + 0.12 * S), A0.y + 0.1 + 0.08 * S, A0.z - dz * (0.34 + 0.18 * S)); f.lerp(t3, dash);
       t3.set(S * 0.2, A0.y + (S > 0 ? 0.1 : 0.01), A0.z - (S > 0 ? 0.17 : 0.02)); f.lerp(t3, 1 - live);
+      t3.set(S * 0.16, A0.y + 0.36 + S * 0.05, A0.z - 0.42); f.lerp(t3, fold);
       t4.set(S * 0.16, 0, -1).applyAxisAngle(UP, s.hy * 0.8); ik('thigh' + k, 'shin' + k, 'foot' + k, f, t4);
       const tp = toe * amp - 0.7 * air - 0.6 * dash - 0.45 * (1 - live);
       t4.set(S * (0.3 - 0.2 * amp), 0, -1).applyAxisAngle(UP, s.hy * 0.8); D['foot' + k].copy(frame(q1, t4, UP)).multiply(q2.setFromAxisAngle(X, tp)).multiply(TOE[k]);
@@ -112,7 +114,7 @@ export function makePartnerPose(rest) {
         H.L.lerp(t1.set(cz.x - 0.33, cz.y - 0.02, cz.z + 0.08), k);
       }
     }
-    if (s.cast < 0.55) { const k = Math.sin(Math.min(1, s.cast / 0.55) * Math.PI) ** 0.6 * live; at(t1, -0.16, 0.6, 0.12); H.L.lerp(t1, k); hd.L.lerp(aimU, k).normalize(); hu.L.lerp(t2.copy(aimD).negate(), k); }
+    if (s.cast < 0.55) { const k = Math.sin(Math.min(1, s.cast / 0.55) * Math.PI) ** 0.6 * live; at(t1, -0.16, 0.6, 0.12); H.L.lerp(t1, k); hd.L.lerp(t2.copy(aimD).addScaledVector(aimU, 0.7).normalize(), k).normalize(); hu.L.lerp(t2.copy(aimD).negate(), k); }
     if (air > 0.01) { H.L.lerp(t1.set(cz.x - 0.5, cz.y + 0.08, cz.z - 0.02), air * 0.75 * (1 - hv)); }
     if (dash > 0.01) H.L.lerp(t1.set(cz.x - 0.36 - dx * 0.2, cz.y - 0.05, cz.z + 0.1 - dz * 0.3), dash * (1 - hv));
     if (live < 1) for (const k of 'RL') { const S = side[k]; H[k].lerp(t1.set(cz.x + S * 0.52, cz.y + (S > 0 ? -0.02 : 0.24), cz.z + 0.06), 1 - live); hd[k].lerp(t2.set(S * 0.8, S > 0 ? -0.5 : 0.5, 0), 1 - live).normalize(); hu[k].lerp(t2.set(0, 0, -1), 1 - live); }

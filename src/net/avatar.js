@@ -52,7 +52,7 @@ export function makeAvatar(scene) {
       if (o.isBone && BONES.includes(o.name)) bones[o.name] = o;
       if (!o.isMesh) return;
       const m = o.material; m.side = THREE.FrontSide; m.transparent = false; m.metalness = Math.min(m.metalness, 0.4);
-      if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0x6a5a5a); }   // readable in the dark naves
+      if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0xb0a098); }   // readable in the dark naves
       mats.push(m); o.frustumCulled = false; o.castShadow = true;
     });
     for (const b of BONES) { rest[b] = bones[b].getWorldPosition(new THREE.Vector3()); q0[b] = bones[b].getWorldQuaternion(new THREE.Quaternion()); }
@@ -99,10 +99,10 @@ export function makeAvatar(scene) {
       }
       // the fall: knees first, then flat on the back; the same way up again
       const d = rig ? rig.pose.state.dead : alive ? 0 : 1, f = alive ? d * d * (3 - 2 * d) : d * d;
-      body.rotation.x = f * 1.55; body.position.set(0, f * 0.17 - Math.sin(Math.min(1, d) * Math.PI) * 0.12, -f * 0.75);
-      const tint = P.sande ? 0x2a7a90 : 0x6a5a5a; for (const m of mats) if (m.emissiveMap) m.emissive.setHex(tint);
+      body.rotation.x = f * 1.55; body.position.set(0, f * 0.06 - Math.sin(Math.min(1, d) * Math.PI) * (alive ? 0.36 : 0.12), -f * 0.75);
+      const tint = P.sande && alive ? 0x3a9ab0 : 0xb0a098; for (const m of mats) if (m.emissiveMap) m.emissive.setHex(tint);
       const pulse = 0.5 + 0.5 * Math.sin(s.t * 2.4); sigil.rotation.y = s.t * 2; sigil.position.y = (alive ? 2.25 : 1.1) + Math.sin(s.t * 2.5) * 0.06; sigil.scale.setScalar(alive ? 1 : 1.7);
-      glow.color.setHex(alive ? 0xff3048 : 0x8a0614); shaft.visible = ring.visible = !alive; mark.opacity = 0.12 + 0.1 * pulse; ring.scale.setScalar(1 + 0.08 * pulse);
+      glow.color.setHex(alive ? 0xff3048 : 0x8a0614); shaft.visible = ring.visible = !alive; mark.opacity = 0.08 + 0.07 * pulse; ring.scale.setScalar(1 + 0.08 * pulse);
     },
   };
 }
