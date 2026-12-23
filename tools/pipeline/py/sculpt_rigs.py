@@ -47,4 +47,40 @@ for i in range(8):
     S.update(chain(f'gown{"abcdefgh"[i]}_', [(c * r, s * r - .01, z) for r, z in ((.055, .58), (.095, .42), (.135, .24), (.185, .03))], 'pelvis'))
 SIX = dict(bones=S, rad={'pelvis': .08, 'spine': .08, 'neck_01': .03, 'head': .045, 'clavicle': .04, 'upperarm': .03, 'lowerarm': .025, 'hand': .025, 'gown': .05, 'grow': .03},
     caps=[('grow_l', (.06, .03, .87), (.115, .05, .92), .03), ('grow_r', (-.06, .03, .87), (-.115, .05, .92), .03)], smooth=16, dyn={'gown': dict(k=.17, damp=.80, wind=.07, per=2.8), 'grow': dict(k=.3, damp=.85, wind=.12, per=1.9)})
-RIGS = {'beast': BEAST, 'widow': WIDOW, 'six': SIX}
+
+def human(spine, neck, head, arm, leg, extra):   # spine: 5 points pelvis … top of the chest
+    b = {'pelvis': (spine[0], spine[1], ''), 'spine_01': (spine[1], spine[2], 'pelvis'), 'spine_02': (spine[2], spine[3], 'spine_01'), 'spine_03': (spine[3], spine[4], 'spine_02'), 'neck_01': (neck[0], neck[1], 'spine_03'), 'head': (head[0], head[1], 'neck_01'),
+         'clavicle_l': ((arm[0][0] * .3, arm[0][1], arm[0][2] + .01), arm[0], 'spine_03'), 'upperarm_l': (arm[0], arm[1], 'clavicle_l'), 'lowerarm_l': (arm[1], arm[2], 'upperarm_l'), 'hand_l': (arm[2], arm[3], 'lowerarm_l'),
+         'thigh_l': (leg[0], leg[1], 'pelvis'), 'calf_l': (leg[1], leg[2], 'thigh_l'), 'foot_l': (leg[2], leg[3], 'calf_l'), 'ball_l': (leg[3], leg[4], 'foot_l')}
+    return {**mir(b), **extra}
+def two(name, pts, parent='pelvis'): return {**chain(name + 'l', pts, parent), **chain(name + 'r', [(-p[0], p[1], p[2]) for p in pts], parent)}
+def sym(caps): return caps + [(b[:-2] + '_r' if b.endswith('_l') else b.replace('coatl', 'coatr'), (-p[0], p[1], p[2]), (-q[0], q[1], q[2]), r) for b, p, q, r in caps]
+R_MAN = {'pelvis': .08, 'spine': .1, 'neck_01': .045, 'head': .06, 'clavicle': .05, 'upperarm': .045, 'lowerarm': .035, 'hand': .035, 'thigh': .05, 'calf': .04, 'foot': .035, 'ball': .035, 'coat': .035}
+COAT = dict(k=.16, damp=.80, wind=.07, per=2.9)
+
+COUNT = dict(bones=human([(0, -.09, .51), (0, -.09, .58), (0, -.09, .66), (0, -.09, .74), (0, -.09, .85)], [(0, -.09, .86), (0, -.10, .90)], [(0, -.10, .90), (0, -.12, .99)],
+        [(.105, -.06, .81), (.145, -.06, .645), (.14, -.13, .49), (.13, -.16, .42)], [(.045, -.10, .50), (.05, -.13, .28), (.055, -.115, .06), (.06, -.17, .02), (.06, -.22, .015)],
+        {**two('coatf', [(.085, -.155, .50), (.095, -.15, .34), (.105, -.135, .18), (.125, -.12, .04)]), **two('coats', [(.12, -.06, .50), (.135, -.05, .34), (.155, -.04, .18), (.2, -.02, .02)]), **two('coatb', [(.05, .0, .52), (.06, .03, .34), (.075, .05, .18), (.09, .13, .02)])}),
+    rad=R_MAN, caps=sym([('spine_03', (.05, -.07, .87), (.09, -.10, .90), .045), ('spine_03', (0, -.035, .90), (.05, -.04, .91), .035)]), smooth=9, cut=(('lowerarm', 'hand', 'upperarm'), ('coat', 'pelvis', 'spine_01', 'thigh')), dyn={'coat': COAT})
+HUNTER = dict(bones=human([(0, .01, .50), (0, .01, .57), (0, .01, .65), (0, .01, .73), (0, .01, .83)], [(0, .01, .84), (0, .0, .89)], [(0, 0, .89), (0, -.01, .99)],
+        [(.095, .005, .82), (.185, .01, .67), (.255, -.03, .56), (.285, -.055, .50)], [(.045, .0, .48), (.08, .0, .28), (.095, .02, .06), (.095, -.05, .02), (.095, -.095, .015)],
+        {**two('coatf', [(.075, -.055, .48), (.10, -.065, .36), (.125, -.055, .25)]), **two('coats', [(.105, .02, .48), (.125, .03, .36), (.145, .02, .26)]), **two('coatb', [(.04, .075, .48), (.05, .09, .36), (.06, .10, .27)])}),
+    rad=R_MAN, caps=sym([('spine_03', (.06, 0, .87), (.1, -.01, .91), .05)]), smooth=10, dyn={'coat': COAT}, noskin=())
+HORN = dict(bones=human([(0, .0, .48), (0, .0, .56), (0, .0, .64), (0, .01, .72), (0, .01, .80)], [(0, .0, .80), (0, -.06, .84)], [(0, -.06, .84), (0, -.13, .80)],
+        [(.125, .01, .76), (.195, .0, .615), (.30, -.07, .485), (.34, -.13, .38)], [(.065, .0, .45), (.115, -.075, .27), (.125, .0, .13), (.125, -.045, .03), (.13, -.12, .01)], chain('tail', [(0, .06, .49), (0, .11, .465), (0, .17, .435)], 'pelvis')),
+    rad={**R_MAN, 'spine': .13, 'pelvis': .09, 'upperarm': .055, 'lowerarm': .045, 'thigh': .06, 'calf': .05, 'tail': .03}, smooth=14,
+    caps=sym([('head', (.03, -.08, .88), (.11, -.09, .91), .04), ('head', (.11, -.09, .91), (.12, -.08, .96), .04), ('head', (.12, -.08, .96), (.04, -.07, 1.0), .04), ('hand_l', (.30, -.08, .46), (.28, -.10, .40), .03)]), dyn={'tail': dict(k=.2, damp=.8, wind=.06, per=2.2)})
+CLUTCH = dict(bones={**human([(0, -.19, .36), (0, -.23, .44), (0, -.26, .52), (0, -.28, .60), (0, -.29, .72)], [(0, -.33, .67), (0, -.38, .67)], [(0, -.38, .67), (0, -.52, .66)],
+        [(.17, -.28, .65), (.31, -.33, .575), (.42, -.42, .45), (.42, -.54, .27)], [(.09, -.22, .42), (.14, -.33, .35), (.125, -.21, .13), (.12, -.32, .07), (.12, -.47, .02)], chain('tail', [(0, -.12, .33), (0, .0, .26), (0, .12, .205), (0, .25, .18), (0, .38, .17), (0, .56, .22)], 'pelvis')),
+        **mir({'clavicleB_l': ((.03, -.27, .52), (.07, -.29, .52), 'spine_01'), 'upperarmB_l': ((.07, -.29, .52), (.09, -.43, .49), 'clavicleB_l'), 'lowerarmB_l': ((.09, -.43, .49), (.085, -.46, .39), 'upperarmB_l'), 'handB_l': ((.085, -.46, .39), (.06, -.42, .31), 'lowerarmB_l')})},
+    rad={**R_MAN, 'pelvis': .07, 'spine': .10, 'spine_03': .17, 'head': .07, 'upperarm': .06, 'lowerarm': .06, 'hand': .06, 'thigh': .07, 'calf': .045, 'upperarmB': .025, 'lowerarmB': .025, 'handB': .025, 'clavicleB': .03, 'tail': .05}, smooth=8,
+    caps=sym([('lowerarm_l', (.32, -.36, .54), (.22, -.44, .42), .05), ('spine_03', (.12, -.30, .78), (.2, -.28, .88), .1)]), dyn={'tail': dict(k=.17, damp=.68, wind=.08, per=2.6, lim=26)})
+# rigs that came with bones: ours ← theirs (weights of bones not named here go up to the nearest named ancestor)
+def frm(m, ends=None): return dict(m, _ends=ends or {})
+def lr(m, a, b): return {**{k + '_l': v % a for k, v in m.items()}, **{k + '_r': v % b for k, v in m.items()}}
+WING = dict(own={'pelvis': 'Bassin', 'spine_01': 'Dos_1', 'spine_02': 'Dos_3', 'spine_03': 'Dos_4', 'neck_01': 'Cou_1', 'head': 'Tete', **lr({'clavicle': 'Clavicule_%s', 'upperarm': 'Bras_%s', 'lowerarm': 'Avant_Bras_%s', 'hand': 'Main_%s', 'thigh': 'Cuisse_%s', 'calf': 'Jambe_%s', 'foot': 'Pied_%s', 'ball': 'Orteils_%s'}, 'G', 'D'),
+        **{f'wing{s}{i}': f'Aile_{t}_{i}' for s, t in (('l', 'G'), ('r', 'D')) for i in range(1, 7)}, **{f'tail{i}': f'Queue_{i}' for i in range(1, 9)}}, smooth=6, dyn={'tail': dict(k=.14, damp=.8, wind=.14, per=2.0)})
+DUKE = dict(own={n: n for n in ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] + [f'{b}_{s}' for s in 'lr' for b in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball')]}, dyn={})
+TYRANT = dict(own={'pelvis': 'belt', 'spine_01': 'center', 'spine_03': 'chest', 'neck_01': 'neck1', 'head': 'head1', 'jaw': 'jaw_low_1', **lr({'clavicle': 'shoulder_%s1', 'upperarm': 'shoulder_%s2', 'lowerarm': 'arm_%s1', 'hand': 'palm_%s1', 'thigh': 'leg_%s2', 'calf': 'leg_%s3', 'foot': 'leg_%s5', 'ball': 'foot_%s1'}, 'l', 'r'),
+        **{f'tailc{i}': f'tail{i}' for i in (1, 2, 3)}, **{f'tail{s}{i}': f'tail{i}{s}' for s in 'lr' for i in (1, 2, 3, 4)}}, parent={'spine_01': 'pelvis'}, dyn={'tail': dict(k=.17, damp=.68, wind=.09, per=2.5, lim=26)})
+RIGS = {'beast': BEAST, 'widow': WIDOW, 'six': SIX, 'count': COUNT, 'hunter': HUNTER, 'horn': HORN, 'clutch': CLUTCH, 'wing': WING, 'duke': DUKE, 'tyrant': TYRANT}
