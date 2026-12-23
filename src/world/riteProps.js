@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames, smoke } from './loc/flames.js';
+import { drawn } from './rites.js';
 
 const rnd = (n) => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5; return v - Math.floor(v); };
 const C = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), W = new THREE.Vector3();
@@ -34,8 +35,15 @@ const BUILD = {
     for (const k of [-1, 1]) { const x = z.x + k * z.r * 0.72; bit(out, G.bone, 0xa89870, x, z.y + 1.1, z.z, 0, 0, k * 0.08, 1.7, 2.1, 1.7); bit(out, G.skull, 0xd8c8a0, x, z.y + 2.2, z.z, 0, 0, 0, 1.3, 1.4, 1.4); fire.push([x, z.y + 2.25, z.z, 0.7, 1.2]); }
     lit.push([z.x, z.y + 0.42, z.z, z.r * 1.05]);
   },
+  coven(z, out, fire, smk, lit) {   // an inverted star scratched in chalk and gold, six black candles that light as it draws itself
+    const r = z.r, pt = (k) => [Math.sin(k * 0.8 * Math.PI) * r * 0.9, Math.cos(k * 0.8 * Math.PI) * r * 0.9];
+    for (let k = 0; k < 5; k++) { const [ax, az] = pt(k), [bx, bz] = pt(k + 1); bit(out, G.box, 0x8a6cb0, z.x + (ax + bx) / 2, z.y + 0.02, z.z + (az + bz) / 2, 0, Math.atan2(bx - ax, bz - az), 0, 0.07, 0.02, Math.hypot(bx - ax, bz - az)); }
+    for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283; bit(out, G.box, 0xa88850, z.x + Math.sin(a) * r * 0.94, z.y + 0.02, z.z + Math.cos(a) * r * 0.94, 0, a, 0, r * 0.215, 0.02, 0.06); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.3, x = z.x + Math.sin(a) * r * 1.06, w = z.z + Math.cos(a) * r * 1.06, h = 0.3 + 0.35 * rnd(i + z.x); bit(out, G.wax, 0x1a141e, x, z.y + h / 2, w, 0, 0, 0, 1.7, h, 1.7); bit(out, G.skull, 0xb8a890, x + Math.sin(a) * 0.3, z.y + 0.16, w + Math.cos(a) * 0.3, 0, a, 0, 0.9, 0.95, 1.1); fire.push([x, z.y + h - 0.03, w, 0.42, 0.95]); }
+    lit.push([z.x, z.y + 0.06, z.z, r * 1.35]);
+  },
 };
-const TINT = { ossuary: { a: 0xc8ffe0, b: 0x20e090, c: 0x064a30 } }, POOL = { cloister: 0xff8a30, monastery: 0xffb050, ossuary: 0x30d890 };
+const TINT = { ossuary: { a: 0xc8ffe0, b: 0x20e090, c: 0x064a30 }, coven: { a: 0xf6dcff, b: 0xa638ff, c: 0x35108a } }, POOL = { coven: 0x9a40ff, cloister: 0xff8a30, monastery: 0xffb050, ossuary: 0x30d890 };
 
 export function makeRiteProps(scene) {
   let cur = null, g = null, ropes = null, flameO = null, base = null, litO = null, t = 0, up = 0, warmN = 0;
@@ -69,12 +77,13 @@ export function makeRiteProps(scene) {
       if (!R || !g) return;
       t += dt; up = Math.min(1, up + dt * 1.4);
       if (ropes) { R.zones.forEach((z, i) => { const c = Math.min(1, (z.cd ?? 0) / 0.6); ropes.setMatrixAt(i, M.compose(V.set(z.x, z.y + 11.9 + c * 2.6 + (1 - up) * 6, z.z), Q.setFromEuler(E.set(Math.sin(t * 1.1 + i * 2) * 0.05 * (1 + c * 2), i * 1.3, Math.cos(t * 0.9 + i) * 0.05 * (1 + c * 2))), W.set(1, 1, 1))); }); ropes.instanceMatrix.needsUpdate = true; return; }
-      if (R.id === 'monastery' && flameO) {   // six candles per altar, lit one after another as you pray
+      if ((R.id === 'monastery' || R.id === 'coven') && flameO) {   // six candles per altar, lit one after another as you pray (or as the circle draws itself)
+        const lit = (z) => (R.id === 'coven' ? drawn(R, z) : z.k);
         const a = flameO.geometry.attributes.iSize; let ch = false;
-        for (let i = 0; i < a.count; i++) { const k = Math.max(0, Math.min(1, R.zones[Math.floor(i / 6)].k * 6 - (i % 6))), w = base[i * 2] * k; if (Math.abs(a.array[i * 2] - w) > 0.002) { a.array[i * 2] = w; a.array[i * 2 + 1] = base[i * 2 + 1] * k; ch = true; } }
+        for (let i = 0; i < a.count; i++) { const k = Math.max(0, Math.min(1, lit(R.zones[Math.floor(i / 6)]) * 6 - (i % 6))), w = base[i * 2] * k; if (Math.abs(a.array[i * 2] - w) > 0.002) { a.array[i * 2] = w; a.array[i * 2 + 1] = base[i * 2 + 1] * k; ch = true; } }
         if (ch) a.needsUpdate = true;
       }
-      if (litO) litO.material.opacity = up * (R.id === 'monastery' ? 0.12 + 0.4 * R.zones.reduce((s, z) => s + z.k, 0) / R.zones.length : 0.5) * (0.9 + 0.1 * Math.sin(t * 11) * Math.sin(t * 7.3));
+      if (litO) litO.material.opacity = up * (R.id === 'monastery' ? 0.12 + 0.4 * R.zones.reduce((s, z) => s + z.k, 0) / R.zones.length : R.id === 'coven' ? 0.1 + 0.5 * Math.max(...R.zones.map((z) => drawn(R, z))) : 0.5) * (0.9 + 0.1 * Math.sin(t * 11) * Math.sin(t * 7.3));
       g.position.y = (1 - up) * -1.4;   // rises out of the floor
     },
     /** Build a stand-in out of sight so its shaders compile behind the loading screen; the next update clears it. */

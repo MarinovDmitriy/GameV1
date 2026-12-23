@@ -45,7 +45,7 @@ export function makeOmenUi(hudRoot) {
       if (Q) { const l = questLine(Q), t = Math.max(0, Math.ceil(Q.t)); quest.text('n', QUESTS[Q.id].name); quest.text('d', l.text.charAt(0) + l.text.slice(1).toLowerCase()); quest.bar(l.k); quest.text('cn', l.n); quest.text('tm', boss ? 'WAITS' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`); }
       const O = run.omen; omen.cls(O ? 'on' : ''); if (O) { const D = OMENS[O.id]; omen.color(D.color); omen.text('n', D.name); omen.text('d', D.text); omen.bar(O.t / D.t); }
       const T = run.rite; rite.cls(T ? `on ${(T.cold ?? 0) > 0.6 ? 'warn' : ''}` : '');
-      if (T) { const D = RITES[T.id]; rite.color(D.color); rite.text('n', D.name); rite.text('d', T.id === 'hangedwood' ? `${riteText(T)} · ${T.n}` : T.id === 'cloister' ? `${riteText(T)} · COLD ${Math.round((T.cold ?? 0) * 100)}%` : T.id === 'throne' ? `${riteText(T)} · ${Math.min(3, T.hit)} OF 3 SINS` : riteText(T)); rite.bar(T.t / D.t); }
+      if (T) { const D = RITES[T.id]; rite.color(D.color); rite.text('n', D.name); rite.text('d', T.id === 'hangedwood' ? `${riteText(T)} · ${T.n}` : T.id === 'coven' ? `${riteText(T)} · ${T.n} BROKEN` : T.id === 'cloister' ? `${riteText(T)} · COLD ${Math.round((T.cold ?? 0) * 100)}%` : T.id === 'throne' ? `${riteText(T)} · ${Math.min(3, T.hit)} OF 3 SINS` : riteText(T)); rite.bar(T.t / D.t); }
       const B = run.bless; bless.cls(B ? 'on' : ''); if (B) { bless.color('#f0c060'); bless.text('n', B.name); bless.text('d', `${Math.ceil(B.t)} S`); bless.bar(B.t / 30); }
       const key = (run.pacts ?? []).join(); if (key !== pk) { pk = key; pacts.innerHTML = (run.pacts ?? []).map((id) => `<div><b>${pactIcon(id)}</b>${PACTS[id]?.name ?? ''}</div>`).join(''); }
     },
