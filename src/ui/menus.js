@@ -1,4 +1,4 @@
-// Gamepad-navigable DOM menus. Items: {label, action} | {label, values:[...], get, set} (left/right to change).
+// Gamepad-navigable DOM menus. Items: {label, action} | {label, values:[...], get, set} (left/right to change) | {label, slider:[min,max,step], get, set, format} (drag, or left/right).
 // Confirm hold-guard: a menu ignores confirm for INPUT.confirmHoldGuardMs after opening and until the button was released.
 import { INPUT } from '../data/balance.js';
 import { SERIF, BOOK } from './fonts.js';
@@ -54,6 +54,14 @@ const CSS = `
 #ui .menu .val{color:#e8b75a;font-family:${SERIF}}
 #ui .menu .arr{display:inline-block;padding:0 10px;font-weight:400;cursor:pointer;color:#8e6a32}
 #ui .menu .arr:hover{color:#fff;text-shadow:0 0 8px #e23a44}
+#ui .menu .sl{position:relative;display:inline-block;vertical-align:middle;width:clamp(110px,19vw,220px);height:22px;margin-right:12px;cursor:ew-resize;touch-action:none}
+#ui .menu .sl::before{content:'';position:absolute;left:0;right:0;top:9px;height:4px;background:#2a1a12;box-shadow:0 0 0 1px #6e4a1e88}
+#ui .menu .sl u{position:absolute;top:9px;height:4px;background:linear-gradient(90deg,#8e0e1c,#e23a44)}
+#ui .menu .sl s{position:absolute;top:5px;width:11px;height:11px;margin-left:-6px;background:#e8b75a;transform:rotate(45deg);box-shadow:0 0 0 1px #000,0 0 8px rgba(232,183,90,.5)}
+#ui .menu .sl+b{display:inline-block;min-width:3.6em;text-align:right;font-weight:600}
+#ui .menu.dock{align-items:flex-start;padding-left:max(3vw,18px);box-sizing:border-box;background:linear-gradient(90deg,rgba(4,2,3,.9),rgba(4,2,3,.55) 34%,transparent 56%)}
+#ui .menu.dock::before,#ui .menu.dock::after{display:none}
+#ui .menu.dock .list{max-height:68vh}#ui .menu.dock .item{min-width:min(300px,46vw);gap:18px;padding-left:24px;padding-right:24px}#ui .menu.dock .sub{margin-bottom:2vh;justify-content:flex-start}#ui .menu.dock .sub::before,#ui .menu.dock .sub::after{display:none}
 #ui .menu .hint{position:absolute;bottom:3vh;z-index:1;opacity:.6;font:italic 500 14px/1 ${BOOK};letter-spacing:.12em;color:#b8a688}
 #ui .menu .ver{position:absolute;bottom:8px;right:14px;z-index:1;opacity:.35;font:600 10px/1 ${SERIF};letter-spacing:.2em;color:#c79a4e}
 #ui .menu .crest + h1{margin-top:0}
@@ -64,8 +72,8 @@ export function makeMenus(root) {
   const menus = {};
   let active = null, openedAt = 0, waitRelease = false;
 
-  function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver }) {
-    const el = document.createElement('div'); el.className = 'menu'; el.id = 'menu-' + id;
+  function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver, dock }) {
+    const el = document.createElement('div'); el.className = dock ? 'menu dock' : 'menu'; el.id = 'menu-' + id;
     root.appendChild(el);
     menus[id] = { el, title, sub, items, hint, onBack, ver, sel: 0 };
     render(id);
@@ -74,7 +82,7 @@ export function makeMenus(root) {
   function render(id) {
     const m = menus[id], keep = m.el.querySelector('.list')?.scrollTop ?? 0;
     m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="frame"><i></i><i></i><i></i><i></i><div class="list">` +
-      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : ''}</div>`).join('') +
+      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : it.slider ? `<span class="val"><span class="sl"><u></u><s></s></span><b></b></span>` : ''}</div>`).join('') +
       `</div></div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
     // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
     const nodes = m.el.querySelectorAll('.item'), list = m.el.querySelector('.list');
@@ -83,15 +91,29 @@ export function makeMenus(root) {
     const sn = nodes[m.sel];   // keep the selection in view by scrolling the list only (scrollIntoView also scrolled #ui sideways)
     if (sn) { const t = sn.offsetTop, b = t + sn.offsetHeight; if (t < list.scrollTop) list.scrollTop = t; else if (b > list.scrollTop + list.clientHeight) list.scrollTop = b - list.clientHeight; }
     nodes.forEach((n) => {
+      const it0 = m.items[+n.dataset.i], bar = n.querySelector('.sl');
+      if (bar) {   // dragging repaints this row only: a re-render would take the bar away from under the pointer
+        const [lo, hi, step] = it0.slider, at = (e) => { const r = bar.getBoundingClientRect(); it0.set(snap(lo + (hi - lo) * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), lo, hi, step)); m.items.forEach((o, i) => { if (o.slider) paint(nodes[i], o); }); };
+        paint(n, it0);
+        bar.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); m.sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); bar.setPointerCapture(e.pointerId); at(e); bar.onpointermove = at; };
+        bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = null; };
+        bar.onclick = (e) => e.stopPropagation();
+      }
       n.onmouseenter = () => { if (m.items[+n.dataset.i].disabled) return; m.sel = +n.dataset.i; nodes.forEach((o) => o.classList.toggle('sel', o === n)); };
       n.onclick = (e) => { e.stopPropagation(); m.sel = +n.dataset.i; const d = +(e.target.closest('.arr')?.dataset.dir ?? 0); activate(m, d); };
       n.oncontextmenu = (e) => { e.preventDefault(); m.sel = +n.dataset.i; activate(m, -1); };   // right click = previous value
     });
   }
+  const snap = (v, lo, hi, step) => +Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / step) * step)).toFixed(3);
+  function paint(n, it) {
+    const [lo, hi] = it.slider, v = it.get(), k = (x) => (x - lo) / (hi - lo) * 100, z = lo < 0 ? k(0) : 0, p = k(v), [u, s] = n.querySelector('.sl').children;
+    u.style.left = `${Math.min(z, p)}%`; u.style.width = `${Math.abs(p - z)}%`; s.style.left = `${p}%`; n.querySelector('.sl+b').textContent = it.format ? it.format(v) : v;
+  }
   const fmt = (it) => { const v = it.get(); return it.format ? it.format(v) : v; };
   function activate(m, dir) {
     const it = m.items[m.sel]; if (!it || it.disabled) return;
-    if (it.values) {
+    if (it.slider) { if (dir) { const [lo, hi, step] = it.slider; it.set(snap(it.get() + dir * step, lo, hi, step)); render(active); } }
+    else if (it.values) {
       const i = it.values.indexOf(it.get()); const n = it.values[(i + (dir || 1) + it.values.length) % it.values.length];
       it.set(n); render(active);
     } else if (!dir) it.action?.();
@@ -112,7 +134,7 @@ export function makeMenus(root) {
       if (waitRelease && !confirmHeld) waitRelease = false;
       const [nx, ny] = inp.nav;
       if (ny) { let s = m.sel; do { s = (s + ny + m.items.length) % m.items.length; } while (m.items[s].disabled && s !== m.sel); m.sel = s; render(active); }
-      if (nx && m.items[m.sel]?.values) activate(m, nx);
+      if (nx && (m.items[m.sel]?.values || m.items[m.sel]?.slider)) activate(m, nx);
       const guard = performance.now() - openedAt < INPUT.confirmHoldGuardMs || waitRelease;
       if (inp.confirm && !guard) activate(m, 0);
       else if (inp.back && !guard && m.onBack) m.onBack();

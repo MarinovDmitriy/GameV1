@@ -15,6 +15,8 @@ export const LABELS = [
 ];
 export const DIRECTOR = { creditK: 10, creditPerC: 0.4, minSpawnRadius: 18, maxSpawnRadius: 45, frontConeDeg: 70 };
 export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
+// No elite outlives a boss: HP stops at this share of an ordinary Bell boss, and an elite's tower shield lets more through.
+export const ELITE_CAP = 0.45, GUARD = { normal: 0.1, elite: 0.4 };
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 480 };   // ~1 random chest per 5-6 min; elites +1%; none for 8 min → next kill drops one
 export const SPIN_TABLES = {
@@ -29,7 +31,8 @@ export const RARITY = {
   cursedChance: 0.04,             // chance that one offered slot is replaced by a Cursed card
   color: { white: '#d8d4cc', blue: '#4f8dff', purple: '#a24dff', gold: '#ffb52e', cursed: '#3fd8c8' },
 };
-export const BELL = { appearAfter: 300, reappear: 270, holdout: 60, autoRingAfter: 300, creditMul: 2, bossHpBase: 2100, bossHpMul: 8 };
+// The Bell comes a minute in; its boss wears armour (share of damage ignored) that falls a step per minute of waiting. At 0 it tolls on its own.
+export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 0.6, 0.4, 0.2, 0], armourStep: 60, autoRingAfter: 240, creditMul: 2, bossHpBase: 2100, bossHpMul: 8 };
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 12, time: 0.2, cd: 3, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },

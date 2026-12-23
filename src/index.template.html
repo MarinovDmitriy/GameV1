@@ -46,7 +46,7 @@
   window.__ASSET_BLOB = {};
   // texture tier (Settings → Graphics → Texture Quality): only *_q1 or *_q2 files of the chosen tier are preloaded
   var g = {}; try { g = (JSON.parse(localStorage.getItem('lastbell.settings.v1') || '{}').gfx) || {}; } catch (e) {}
-  var tq = g.texQ || ({ low: 1, medium: 1, high: 2, ultra: 2 })[g.preset] || (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1 : 2);
+  var tq = g.texQ || ({ phone: 1, low: 1, medium: 1, high: 2, ultra: 2 })[g.preset] || (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1 : 2);
   L = L.filter(function (a) { return tq >= 2 ? !/_q1-/.test(a.u) : !/_q2-/.test(a.u); });
   L.forEach(function (a) { total += a.s; });
   if (location.protocol.indexOf('http') === 0 && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

@@ -23,11 +23,11 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
   const d = p.dash; d.max = 1 + (stats.dashCharges ?? 0);
   if (d.charges < d.max) { d.cd -= dt; if (d.cd <= 0) { d.charges++; d.cd = d.charges < d.max ? PLAYER.dash.cd * cdMul : 0; } }
   if (input.dash && d.charges > 0 && d.t <= 0) {
-    // movement direction: the stick/WASD vector decides where you go (horizontal);
-    // no input = camera forward in 3D (look up = sky dash, look down in the air = dive)
+    // The stick/WASD vector decides the way, relative to the camera. In the air (or looking well up) forward means where you LOOK,
+    // in 3D: W + eyes up climbs, W + eyes down dives, A / D stay level. On the ground it is horizontal. No input = camera forward.
     const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), [mx, my] = input.move, ml = Math.hypot(mx, my);
     let fx, fz, fy;
-    if (ml > 0.2) { const s0 = Math.sin(p.yaw), c0 = Math.cos(p.yaw), ux = mx / ml, uy = my / ml; fx = ux * c0 - uy * s0; fz = -ux * s0 - uy * c0; fy = 0; }
+    if (ml > 0.2) { const s0 = Math.sin(p.yaw), c0 = Math.cos(p.yaw), ux = mx / ml, uy = my / ml; const fly = !p.onGround || (uy > 0.5 && p.pitch > 0.6), k = fly ? cp : 1; fx = ux * c0 - uy * s0 * k; fz = -ux * s0 - uy * c0 * k; fy = fly ? uy * sp : 0; }
     else { fx = -Math.sin(p.yaw) * cp; fz = -Math.cos(p.yaw) * cp; fy = sp; }
     if (p.onGround && fy < 0) { const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; fy = 0; }
     d.dx = fx; d.dz = fz; d.dy = fy; d.t = PLAYER.dash.time; d.iframes = PLAYER.dash.iframes;

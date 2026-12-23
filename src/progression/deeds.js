@@ -15,16 +15,30 @@ export const DEEDS = [
   { id: 'travel',  name: 'Pilgrim',            text: 'Reach the third location in one run', get: (m) => m.bestLocs, need: 2, give: { keep: 'missiles' } },
   { id: 'damn',    name: 'Damned and Proud',   text: 'Slay 3 bosses in one Damnation run',  get: (m) => m.damnBosses, need: 3, give: { keep: 'singular' } },
 ];
-const ZERO = { kills: 0, bosses: 0, elites: 0, vows: 0, covenants: 0, bestTime: 0, bestCombo: 0, topHit: 0, bestLocs: 0, damnBosses: 0, runs: 0, done: [], pick: { gun: 'sayo', blade: 'katana', keep: 'none' } };
+const ZERO = { kills: 0, bosses: 0, elites: 0, vows: 0, covenants: 0, bestTime: 0, bestCombo: 0, topHit: 0, bestLocs: 0, damnBosses: 0, runs: 0, time: 0, damage: 0, deaths: 0, chests: 0, byType: {}, killers: {}, byWeapon: {}, done: [], pick: { gun: 'sayo', blade: 'katana', keep: 'none' } };
 export function loadMeta(storage) {
   let m = null; try { m = JSON.parse(storage.getItem(META_KEY) || 'null'); } catch { /* broken save: start clean */ }
   const out = { ...ZERO, ...(m && typeof m === 'object' ? m : {}) };
-  out.done = Array.isArray(m?.done) ? [...m.done] : []   /* never hand out ZERO's own array */; out.pick = { ...ZERO.pick, ...(out.pick ?? {}) }; return out;
+  out.done = Array.isArray(m?.done) ? [...m.done] : []   /* never hand out ZERO's own array */; out.pick = { ...ZERO.pick, ...(out.pick ?? {}) };
+  for (const k of ['byType', 'killers', 'byWeapon']) out[k] = { ...(m?.[k] ?? {}) };
+  if (m && m.time === undefined) backfill(out, storage);
+  return out;
+}
+// Profiles from before 0.17 kept fewer totals: take what the run history still remembers
+function backfill(m, storage) {
+  let h = []; try { h = JSON.parse(storage.getItem('lastbell.history.v1') || '[]'); } catch { /* no history */ }
+  if (Array.isArray(h)) for (const r of h) total(m, { t: r.time, damageDealt: r.damage, chests: r.chests, killsByType: r.killsByType }, r.outcome, r.cause);
+}
+const addAll = (to, from) => { for (const k in from ?? {}) to[k] = (to[k] ?? 0) + from[k]; };
+function total(m, run, outcome, cause) {
+  m.time += run.t ?? 0; m.damage += run.damageDealt ?? 0; m.chests += run.chests ?? 0; addAll(m.byType, run.killsByType); addAll(m.byWeapon, run.killsByWeapon);
+  if (outcome === 'fallen') { m.deaths++; if (cause) m.killers[cause] = (m.killers[cause] ?? 0) + 1; }
 }
 export function saveMeta(storage, m) { try { storage.setItem(META_KEY, JSON.stringify(m)); } catch { /* storage full / private mode */ } }
 
 /** Fold a finished run into the lifetime totals; returns the deeds it completed. */
-export function recordRun(m, run) {
+export function recordRun(m, run, outcome = 'abandoned') {
+  total(m, run, outcome, run.lastHitBy);
   m.runs++; m.kills += run.kills; m.bosses += run.bossKills ?? 0; m.elites += run.elites ?? 0; m.vows += run.vowsKept ?? 0;
   m.covenants += Object.values(run.cov ?? {}).filter((t) => t >= 2).length;
   m.bestTime = Math.max(m.bestTime, run.t); m.bestCombo = Math.max(m.bestCombo, run.bestCombo ?? 0, run.comboNow ?? 0);

@@ -121,7 +121,7 @@ const CSS = `
 #hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:8px 26px;font:600 13px/1 ${SERIF};letter-spacing:.24em;color:#ecd3a0;opacity:0;transition:opacity .15s;
   background:linear-gradient(90deg,transparent,rgba(10,4,6,.88) 18%,rgba(10,4,6,.88) 82%,transparent);border-top:1px solid rgba(199,154,78,.5);border-bottom:1px solid rgba(199,154,78,.5)}
 #hud .prompt.on{opacity:1}
-#hud .sande{position:absolute;inset:0;opacity:0;transition:opacity .25s;mix-blend-mode:screen;
+#hud .sande{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;mix-blend-mode:screen;
   background:radial-gradient(ellipse at center,rgba(20,90,200,.05) 35%,rgba(40,140,255,.42)),repeating-linear-gradient(0deg,rgba(120,200,255,.06) 0 2px,transparent 2px 5px)}
 #hud .sande svg{position:absolute;right:3vw;top:16vh;width:16vh;height:16vh;opacity:.32;filter:drop-shadow(0 0 12px #5ad0ff)}
 #hud .sande .bar{position:absolute;left:50%;bottom:clamp(90px,17vh,130px);width:22vw;height:3px;transform:translateX(-50%);background:rgba(90,208,255,.2)}
@@ -238,7 +238,7 @@ export function makeHud(root) {
         }
         const keys = g.pad ? 'L1×2|R1|L1+R1|L2|D↑' : 'SHIFT|E|Q|G|TAB';
         if (keys !== lastKeys) { const ks = keys.split('|'); ['dash', 'wave', 'sande', 'relic', 'inv'].forEach((k, i) => { $('#sk-' + k + ' .key').textContent = ks[i]; }); lastKeys = keys; }
-        sandeEl.style.opacity = g.skills.sande.live ? 1 : 0;
+        sandeEl.style.opacity = g.skills.sande.live ? 1 : 0; sandeEl.style.visibility = g.skills.sande.live ? 'visible' : 'hidden';   // hidden: a blended full-screen layer costs a pass even at opacity 0
         if (g.skills.sande.live) sandeBar.style.width = `${g.skills.sande.left * 100}%`;
       }
       const pr = g.prompt ?? '';

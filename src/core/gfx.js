@@ -4,13 +4,15 @@
 // otherwise. Antialiasing needs a page reload (WebGL context attribute). Texture tier also picks which
 // asset files the boot preloader downloads (files named *_q1 / *_q2): a higher tier is fetched on demand.
 export const PRESETS = {
-  low:    { pixelCap: 1,    renderScale: 0.75, lights: 2, particles: 0.35, texQ: 1, aniso: 2,  antialias: false, mobDetail: 0 },
-  medium: { pixelCap: 1.25, renderScale: 0.85, lights: 3, particles: 0.65, texQ: 1, aniso: 4,  antialias: true,  mobDetail: 1 },
-  high:   { pixelCap: 1.5,  renderScale: 1,    lights: 4, particles: 1,    texQ: 2, aniso: 8,  antialias: true,  mobDetail: 1 },
-  ultra:  { pixelCap: 2,    renderScale: 1,    lights: 6, particles: 1.4,  texQ: 2, aniso: 16, antialias: true,  mobDetail: 2 },
+  // phone: the browser kills a tab near 1 GB, and a chip that renders 120 FPS throttles within minutes
+  phone:  { pixelCap: 1,    renderScale: 0.85, lights: 2, particles: 0.35, texQ: 1, aniso: 2,  antialias: false, mobDetail: 0, texMax: 512, maxMobs: 130, fpsCap: 60 },
+  low:    { pixelCap: 1,    renderScale: 0.75, lights: 2, particles: 0.35, texQ: 1, aniso: 2,  antialias: false, mobDetail: 0, texMax: 1024, maxMobs: 260, fpsCap: 0 },
+  medium: { pixelCap: 1.25, renderScale: 0.85, lights: 3, particles: 0.65, texQ: 1, aniso: 4,  antialias: true,  mobDetail: 1, texMax: 1024, maxMobs: 260, fpsCap: 0 },
+  high:   { pixelCap: 1.5,  renderScale: 1,    lights: 4, particles: 1,    texQ: 2, aniso: 8,  antialias: true,  mobDetail: 1, texMax: 4096, maxMobs: 260, fpsCap: 0 },
+  ultra:  { pixelCap: 2,    renderScale: 1,    lights: 6, particles: 1.4,  texQ: 2, aniso: 16, antialias: true,  mobDetail: 2, texMax: 4096, maxMobs: 260, fpsCap: 0 },
 };
 export const PRESET_IDS = Object.keys(PRESETS);
-export const PRESET_NAMES = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom' };
+export const PRESET_NAMES = { phone: 'Phone', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom' };
 // advanced rows: key, label, values, formatter
 export const ADVANCED = [
   ['pixelCap', 'Pixel Density Cap', [1, 1.25, 1.5, 2], (v) => `${v}×`],
@@ -20,15 +22,19 @@ export const ADVANCED = [
   ['lights', 'Dynamic Torch Lights', [2, 3, 4, 6, 8], (v) => `${v}`],
   ['particles', 'Particles', [0.35, 0.65, 1, 1.4], (v) => ({ 0.35: 'Low', 0.65: 'Medium', 1: 'High', 1.4: 'Ultra' })[v] ?? v],
   ['mobDetail', 'Monster Detail', [0, 1, 2], (v) => ['Low', 'Medium', 'High'][v]],
+  ['texMax', 'Texture Size Limit (reload)', [256, 512, 1024, 4096], (v) => (v >= 4096 ? 'None' : `${v} px`)],
+  ['maxMobs', 'Monsters at Once', [90, 130, 180, 260], (v) => `${v}`],
+  ['fpsCap', 'FPS Limit', [0, 30, 60, 90, 120], (v) => (v ? `${v}` : 'Off')],
   ['antialias', 'Antialiasing (reload)', [false, true], (v) => (v ? 'MSAA' : 'Off')],
 ];
 
-/** Guess a preset from the device: software GL → low, phones/tablets → medium, else high (ultra is opt-in). */
+export const isMobile = (nav = typeof navigator !== 'undefined' ? navigator : {}) => nav.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(nav.userAgent ?? '');
+/** Guess a preset from the device: software GL → low, phones/tablets → phone, else high (ultra is opt-in). */
 export function detectPreset(gpu = '', nav = typeof navigator !== 'undefined' ? navigator : {}) {
   if (/swiftshader|llvmpipe|software|basic render|softpipe/i.test(gpu)) return 'low';
-  const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(nav.userAgent ?? '');
+  if (isMobile(nav)) return 'phone';
   const mem = nav.deviceMemory ?? 8;
-  if (mobile || mem <= 4) return 'medium';
+  if (mem <= 4) return 'medium';
   if (/Intel\(R\) (U)?HD|Intel.*Iris|Mali-[GT][0-9]{2}\b|Adreno \(TM\) [3-5]/i.test(gpu)) return 'medium';
   return 'high';
 }
@@ -37,16 +43,18 @@ export const GFX = { preset: 'high', ...PRESETS.high, fpsCounter: false };
 
 /** Load from settings.gfx (or detect on first run). Returns GFX. */
 export function initGfx(settings, gpu) {
+  // phones that were given Medium automatically (before 0.17) move to the Phone preset; a preset picked by hand stays
+  if (settings.gfx?.preset === 'medium' && !settings.gfx.picked && isMobile()) settings.gfx = { ...settings.gfx, preset: 'phone' };
   const g = settings.gfx ?? {};
   const preset = g.preset ?? detectPreset(gpu);
-  Object.assign(GFX, PRESETS[preset] ?? PRESETS.high, g, { preset });
+  Object.assign(GFX, PRESETS[preset] ?? (isMobile() ? PRESETS.phone : PRESETS.high), g, { preset });
   if (!settings.gfx) settings.gfx = { preset };
   return GFX;
 }
 /** Apply a preset (keeps the FPS counter choice). */
 export function setPreset(settings, id) {
   Object.assign(GFX, PRESETS[id], { preset: id });
-  settings.gfx = { preset: id, fpsCounter: GFX.fpsCounter };
+  settings.gfx = { preset: id, picked: true, fpsCounter: GFX.fpsCounter };
 }
 /** Change one advanced value → preset becomes 'custom'. */
 export function setGfx(settings, key, v) {

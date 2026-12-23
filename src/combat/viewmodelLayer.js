@@ -104,6 +104,15 @@ function smokeTexture() {
   return t;
 }
 
+// Player's own framing (Settings → Viewmodel). The viewmodel CAMERA moves, never the weapon: gun, arms, blade trails and muzzle fx
+// shift together, so no setting can pull the fingers off the grip. x right, y up, z away (cm); fov: degrees on top of the weapon's lens.
+export const VM_RANGE = { x: [-10, 10, 0.5], y: [-8, 6, 0.5], z: [-6, 12, 0.5], fov: [-10, 18, 1] };
+export const VM_PRESETS = {
+  classic: { name: 'Classic', x: 0, y: 0, z: 0, fov: 0 }, low: { name: 'Low Profile', x: 2, y: -3.5, z: 2, fov: 4 },
+  far: { name: 'At Arm\'s Length', x: 1, y: -1, z: 7, fov: 8 }, centre: { name: 'Centred', x: -6, y: -1.5, z: 2, fov: 2 }, close: { name: 'Up Close', x: -1, y: 1, z: -3, fov: -6 },
+};
+export const vmPlace = (o) => Object.fromEntries(Object.entries(VM_RANGE).map(([k, [lo, hi]]) => [k, Number.isFinite(o?.[k]) ? Math.max(lo, Math.min(hi, o[k])) : 0]));
+
 const ease3 = (x) => 1 - (1 - x) ** 3;
 const smooth = (x) => x * x * (3 - 2 * x);
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -124,6 +133,11 @@ export function makeViewmodelLayer() {
   const mel = makeMeleeAnim(scene);
   const arms = makeArms(scene, hasDom ? envTex() : null);
   const ars = makeArsenalAnim(scene);
+  const place = { gun: vmPlace(), melee: vmPlace(), bob: 1 };
+  const applyPlace = () => {
+    const kind = cur?.kind === 'melee' ? 'melee' : 'gun', V = place[kind]; camera.position.set(-V.x / 100, -V.y / 100, V.z / 100);
+    camera.fov = (VM_FOV[cur?.kind] ?? VM_FOV.gun) + V.fov; camera.updateProjectionMatrix();
+  };
   const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
 
   // muzzle flash: barrel tongue + front burst (additive), smoke puff (normal blend)
@@ -206,7 +220,7 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; camera.fov = VM_FOV[cur.kind] ?? VM_FOV.gun; camera.updateProjectionMatrix(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   function startInspect(id) {
@@ -285,6 +299,9 @@ export function makeViewmodelLayer() {
 
   const api = {
     scene, camera, equip, melee: mel,
+    /** Player framing: { gun, melee: {x,y,z,fov}, bob }. */
+    setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
+    get kind() { return cur?.kind === 'melee' ? 'melee' : 'gun'; },
     get current() { return pendingId ?? curId; },
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
     newRun() {
@@ -324,7 +341,7 @@ export function makeViewmodelLayer() {
     muzzleWorld(mainCam, out) {
       const mz = cur?.muzzles?.[st.hand] ?? cur?.group;
       if (!mz) return out.copy(mainCam.position);
-      mz.getWorldPosition(tmp);                     // in vm scene == camera space (vm camera at origin)
+      mz.getWorldPosition(tmp).sub(camera.position);   // vm camera space (the camera only ever shifts, never turns)
       // v0.11: the vm camera has its own FOV, so map by SCREEN position (not raw view coords): take the muzzle's
       // NDC under the vm camera and place a point at the same NDC / same depth under the main camera.
       const d = Math.max(0.05, -tmp.z);
@@ -351,7 +368,7 @@ export function makeViewmodelLayer() {
       const M = feel.mass ?? 1, lag = Math.min(1, dt * (12 / M));
       st.swayX += (-lookDX * 0.9 - st.swayX) * lag; st.swayY += (lookDY * 0.9 - st.swayY) * lag;
       st.rollV += (-lookDX * 0.6 - st.rollV) * Math.min(1, dt * 6);
-      const bobA = p.onGround ? Math.min(1, p.speedNow / 7.5) : 0;
+      const bobA = (p.onGround ? Math.min(1, p.speedNow / 7.5) : 0) * place.bob;
       st.airK += ((p.onGround ? 0 : 1) - st.airK) * Math.min(1, dt * 8);
       const land = p.landKick ?? 0, idle = 1 - bobA;
       const g = cur.group;

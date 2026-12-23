@@ -6,7 +6,7 @@
 // "ember" for the faint glow at the bottom of engraved recesses and runes (a slow pulse travels along it).
 import * as THREE from 'three';
 import { assetUrl, assetBuffer } from '../core/assets.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import victoriaGlb from '../assets/weapons/victoria.glb';
 import victoriaAo from '../assets/weapons/victoria_ao.webp';
@@ -187,7 +187,7 @@ function makeMats(src, env) {
  */
 export function loadWeaponGlbs(env, onReady) {
   if (typeof document === 'undefined') return;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loader = gltfLoader().setMeshoptDecoder(MeshoptDecoder);
   MeshoptDecoder.ready.then(() => {
     for (const id of GLB_IDS) {
       assetBuffer(SRC[id].glb).then((buf) => loader.parse(buf, '', (gltf) => {

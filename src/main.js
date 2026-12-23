@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
+import { makeInterp } from './core/interp.js';
+import { makePerf } from './core/perf.js';
+import { warm } from './core/warm.js';
 import { makeInput, PAD } from './input/input.js';
 import { buildArena } from './world/arena.js';
 import { LOCATIONS, buildLocation } from './world/locations.js';
-import { loadGlbProps } from './world/glbProps.js';
+import { loadGlbProps, glbAllReady } from './world/glbProps.js';
 import { buildLighting } from './world/lighting.js';
 import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
@@ -63,21 +66,23 @@ import { playerDmgMul } from './progression/xp.js';
 import { ARENA } from './world/arena.js';
 import { PORTAL, makePortalRender } from './world/portal.js';
 import { makeHazards, tickHazards, shootHazards, resetHazards } from './enemies/hazards.js';
-import { spawnBoss, tickBoss, BOSS_CFG } from './enemies/bossAI.js';
+import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
-import { makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait } from './world/bell.js';
+import { makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
 import { BOSSES } from './data/bosses.js';
 import { DIFFICULTIES } from './data/balance.js';
+import { SAVE_KEY, packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
+import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
+import { VM_RANGE, VM_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 import { GFX, initGfx, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.16.0 — covenants';
+const VERSION = '0.17.0 — reliquiae';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
-const SETTINGS_KEY = 'lastbell.settings.v1';
 const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, aimAssist: 1, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -101,8 +106,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: settings.gfx?.antialias ??
 // Which GPU actually renders? Software rasterizers (SwiftShader / llvmpipe / Microsoft Basic Render) = hardware acceleration is off.
 const GPU = (() => { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
   return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch { return 'unknown'; } })();
+const gpuName = (s) => (/ANGLE \([^,]+, ([^,(]+)/.exec(s)?.[1] ?? s).replace(/[<>]/g, '').replace(/ Direct3D.*/, '').trim().slice(0, 60).toUpperCase();
 const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|softpipe/i.test(GPU);
 initGfx(settings, GPU); saveSettings();
+renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, GFX.texMax);   // three.js shrinks anything larger while uploading
 const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
 // Dynamic resolution (phones): drops render scale in 10% steps while FPS < 40, recovers when it is comfortably above 57.
 let dynK = 1, dynLow = 0, dynHigh = 0;
@@ -115,6 +122,8 @@ function tickDynRes(dt, fps) {
   else if (dynHigh > 6 && dynK < 1) { dynK = Math.min(1, +(dynK + 0.1).toFixed(2)); dynHigh = 0; }
   if (dynK !== k0) { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); }
 }
+renderer.debug.checkShaderErrors = !!navigator.webdriver;   // asking for the log makes the driver finish every shader on the spot
+const perf = makePerf(renderer.getContext());
 applyRenderScale();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -136,7 +145,7 @@ let arena = buildArena(scene);
 loadGlbProps();   // oaks / angel for the outdoor locations (ready long before the first portal)
 let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots, arena.lightingPalette);
 locExposure = arena.lightingPalette?.exposure ?? 1; applyBrightness();
-let locIndex = 0, portal = null;   // portal: {x,y,z,t} once the location's Grand boss falls
+let locIndex = 0, locSeed = 1337, portal = null;   // portal: {x,y,z,t} once the location's Grand boss falls
 const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
@@ -148,6 +157,12 @@ let skills = makeSkills(), ghosts = [], aimTarget = null;
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
 const hazards = makeHazards(), bossRender = makeBossRender(scene);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
+// The driver took the GPU away (phones do it when memory runs out): the vigil is saved, a reload brings it back
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); saveRun(); loop.stop(); const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
+  d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
+});
 const activeBoss = () => bell.boss;
 const avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
@@ -159,6 +174,7 @@ const applySettings = () => {
   if (hud) hud.showDamage = settings.damageNumbers;
   input.state.sensitivity = settings.sensitivity; rig.baseFov = settings.fov;
   if (settings.inputMode) input.state.mode = settings.inputMode;
+  vm.setPlace(settings.vm);
 };
 applySettings();
 
@@ -180,16 +196,59 @@ const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLo
 const titleMenu = menus.define('title', {
   title: `<svg class="crest" viewBox="0 0 100 100"><defs><linearGradient id="mnG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".45" stop-color="#c79a4e"/><stop offset="1" stop-color="#6e4a1e"/></linearGradient><radialGradient id="mnC" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#7a0a16"/><stop offset=".55" stop-color="#2a0307"/><stop offset="1" stop-color="#080203"/></radialGradient></defs><g class="ring"><circle cx="50" cy="50" r="47" fill="none" stroke="url(#mnG)" stroke-width="1.4"/><circle cx="50" cy="50" r="43" fill="none" stroke="#4a3620" stroke-width=".8" stroke-dasharray="1.5 3.2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M50 3l1.6 4-1.6 2-1.6-2z" fill="#c79a4e" transform="rotate(${i * 30} 50 50)"/>`).join('')}</g><circle cx="50" cy="50" r="38" fill="url(#mnC)" stroke="#6e4a1e"/><path d="M50 22c-3 0-4 2-4 4-9 2-13 10-13 20v10l-5 7h44l-5-7V46c0-10-4-18-13-20 0-2-1-4-4-4z" fill="url(#mnG)" stroke="#2a1a0c" stroke-width=".8"/><path d="M36 58h28" stroke="#6e4a1e" stroke-width="1.4"/><circle cx="50" cy="69" r="4.2" fill="url(#mnG)" stroke="#2a1a0c" stroke-width=".8"/><path d="M50 30v24M44 38h12" stroke="#7a0a16" stroke-width="2.2"/></svg><h1>LAST BELL</h1>`, sub: 'PRESS ANY BUTTON', ver: VERSION, hint: '',
   items: [
-    { label: 'Begin the Vigil', action: () => { diffMenu.sel = Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); menus.open('difficulty'); } },
+    { label: 'Continue', action: () => continueRun() },
+    { label: 'Begin the Vigil', action: () => { diffMenu.sub = solo() ? 'YOUR SAVED VIGIL WILL END' : ''; diffMenu.sel = Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); menus.open('difficulty'); } },
     { label: 'Play Together', action: () => menus.open('coop') },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
     { label: 'Armoury & Deeds', action: () => { refreshArmoury(); menus.open('armoury'); } },
+    { label: 'Profile', action: () => { refreshProfile(); menus.open('profile'); } },
     { label: 'Run History', action: () => showHistory(true) },
     { label: 'Credits', action: () => menus.open('credits') },
   ],
 });
+// "Continue" stands first whenever a vigil is saved
+const TITLE_ITEMS = titleMenu.items, solo = () => loadSave(localStorage, LOCATIONS.length);
+function refreshTitle() {
+  const s = solo(), was = titleMenu.items[titleMenu.sel];
+  if (s) TITLE_ITEMS[0].label = `Continue  <small>${DIFFICULTIES[s.run.difficulty].name} · ${LOCATIONS[s.loc].name} · Lv ${s.run.level} · ${fmtT(s.run.t)}</small>`;
+  titleMenu.items = s ? TITLE_ITEMS : TITLE_ITEMS.slice(1); titleMenu.sel = Math.max(0, titleMenu.items.indexOf(was));
+  titleMenu.ver = `${loadProfile(localStorage).name.toUpperCase()} · ${VERSION.toUpperCase()}`;
+}
+// ---------- profile: who you are, what you have done, and a backup of it all
+const ago = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60); return h ? `${h} H ${m} MIN` : `${m} MIN`; };
+const typeName = (id) => MOBS[id]?.name ?? BOSSES.find((b) => b.id === id)?.name ?? id;
+const profMenu = menus.define('profile', { title: 'PROFILE', sub: '', items: [], onBack: () => menus.open('title') });
+let eraseArmed = false, profMsg = '';
+function refreshProfile() {
+  const p = profileStats(localStorage), m = p.m, rec = records(loadHistory(localStorage));
+  const cell = (k, v) => `<div style="padding:.5vh 0"><div style="opacity:.55;font-size:.8em">${k}</div><div style="color:#ffd77a;font-size:1.25em">${v}</div></div>`;
+  profMenu.title = p.name.toUpperCase();
+  profMenu.sub = `<div style="display:grid;grid-template-columns:repeat(4,auto);gap:0 clamp(16px,3.4vw,46px);letter-spacing:.12em">${[
+    ['VIGILS', m.runs], ['TIME IN THE DARK', ago(m.time)], ['SLAIN', fmtN(m.kills)], ['BOSSES', m.bosses],
+    ['AVERAGE VIGIL', fmtT(p.avg)], ['LONGEST', fmtT(m.bestTime)], ['BEST COMBO', `×${m.bestCombo}`], ['TOP HIT', fmtN(m.topHit)],
+    ['FAVOURITE WEAPON', p.weapon ? weaponName(p.weapon[0]) : '—'], ['MOST SLAIN', p.foe ? `${typeName(p.foe[0])} · ${fmtN(p.foe[1])}` : '—'], ['NEMESIS', p.nemesis ? `${p.nemesis[0]} · ${p.nemesis[1]}` : '—'], ['DEEDS', `${m.done.length} / ${DEEDS.length}`],
+    ['TOTAL DAMAGE', fmtN(m.damage)], ['ELITES', fmtN(m.elites)], ['VOWS KEPT', m.vows], ['SINCE', p.since ? new Date(p.since).toLocaleDateString() : 'TONIGHT'],
+  ].map(([k, v]) => cell(k, v)).join('')}</div>`;
+  profMenu.hint = profMsg || '✕ / Enter — select · ○ / Esc — back';
+  profMenu.items = [
+    { label: 'Change Name', action: () => { const n = prompt('Your name (up to 18 characters)', p.name); if (n !== null) { saveProfile(localStorage, { name: cleanName(n) || p.name, since: p.since ?? Date.now() }); profileMsg('NAME CHANGED'); } } },
+    { label: 'Run History', action: () => showHistory(true) },
+    { label: 'Save Backup to File', action: () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll(localStorage)], { type: 'application/json' })); a.download = `last-bell-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); profileMsg('BACKUP SAVED TO YOUR DOWNLOADS');
+    } },
+    { label: 'Load Backup from File', action: () => {
+      const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
+      f.onchange = async () => { const t = f.files[0] && f.files[0].size < 5e6 ? await f.files[0].text() : ''; if (importAll(localStorage, t)) location.reload(); else profileMsg('THIS FILE IS NOT A LAST BELL BACKUP · NOTHING CHANGED'); };
+      f.click();
+    } },
+    { label: eraseArmed ? 'Press again to erase everything' : 'Erase Profile', action: () => { if (!eraseArmed) { eraseArmed = true; profileMsg('PROGRESS, HISTORY AND THE SAVED VIGIL WILL BE LOST · SETTINGS STAY'); return; } eraseAll(localStorage); profileMsg('ERASED'); } },
+    { label: 'Back', action: () => menus.open('title') },
+  ];
+}
+function profileMsg(t) { const armed = eraseArmed && t.startsWith('PROGRESS'); profMsg = t; eraseArmed = armed; refreshProfile(); menus.rerender(); profMsg = ''; }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage);
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
@@ -213,7 +272,7 @@ const diffMenu = menus.define('difficulty', {
     { label: 'Back', action: () => menus.open('title') },
   ],
 });
-menus.define('pause', {
+const pauseMenu = menus.define('pause', {
   title: 'PAUSED', onBack: () => resume(),
   items: [
     { label: 'Resume', action: () => resume() },
@@ -221,6 +280,7 @@ menus.define('pause', {
     { label: 'Inventory', action: () => { resume(); invUi.show(run, WEAPONS, equipWeapon); } },
     { label: 'Controls', action: () => showControls(true) },
     { label: 'Trials (test)', action: () => menus.open('trials') },
+    { label: 'Save & Quit', action: () => saveAndQuit() },
     { label: 'Abandon Run', action: () => { endRun('abandoned'); coop.leave(); fsm.go(S.TITLE); } },
   ],
 });
@@ -251,15 +311,41 @@ menus.define('settings', {
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On (tap to restore)' : 'Off') }] : []),
     { label: 'Dynamic Resolution', values: [true, false], get: () => settings.dynRes !== false, set: (v) => { settings.dynRes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Weapon & Hands »', action: () => openVmMenu() },
     { label: 'Graphics »', action: () => menus.open('graphics') },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; applySettings(); saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Back', action: () => fsm.go(settingsReturn) },
   ],
 });
 
-const gfxApply = () => { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
+// ---------- viewmodel: sliders with the weapon in view. Guns and blades are framed separately; the previewed weapon decides which set moves.
+const VM_IDS = Object.keys(WEAPONS).sort((a, b) => WEAPONS[a].slot - WEAPONS[b].slot || WEAPONS[a].tier - WEAPONS[b].tier);
+let vmEdit = null, vmWalk = 0;   // vmEdit: id of the previewed weapon while the menu is open
+const vmKind = () => (WEAPONS[vmEdit ?? 'sayo'].kind === 'melee' ? 'melee' : 'gun');
+const vmSet = (o) => { settings.vm = { bob: 1, ...settings.vm, [vmKind()]: vmPlace({ ...settings.vm?.[vmKind()], ...o }) }; vm.setPlace(settings.vm); saveSettings(); };
+const vmGet = (k) => vmPlace(settings.vm?.[vmKind()])[k];
+const vmPreset = () => Object.keys(VM_PRESETS).find((id) => Object.keys(VM_RANGE).every((k) => VM_PRESETS[id][k] === vmGet(k))) ?? 'custom';
+const vmSlider = (k, label, unit) => ({ label, slider: VM_RANGE[k], get: () => vmGet(k), set: (v) => vmSet({ [k]: v }), format: (v) => `${v > 0 ? '+' : ''}${v}${unit}` });
+const vmMenu = menus.define('viewmodel', {
+  title: 'WEAPON & HANDS', dock: true, onBack: () => closeVmMenu(), hint: '◂ ▸ or drag — change · ○ / Esc — back',
+  items: [
+    { label: 'Preview', values: VM_IDS, get: () => vmEdit ?? 'sayo', set: (v) => { vmEdit = v; vm.equip(v); vmSub(); }, format: (v) => WEAPONS[v].name },
+    { label: 'Preset', values: [...Object.keys(VM_PRESETS), 'custom'], get: vmPreset, set: (v) => { if (v === 'custom') v = 'classic'; vmSet(VM_PRESETS[v]); }, format: (v) => VM_PRESETS[v]?.name ?? 'Custom' },
+    vmSlider('x', 'Left · Right', ''), vmSlider('y', 'Down · Up', ''), vmSlider('z', 'Near · Far', ''), vmSlider('fov', 'Lens (FOV)', '°'),
+    { label: 'Walk Sway', slider: [0, 1.5, 0.1], get: () => settings.vm?.bob ?? 1, set: (v) => { settings.vm = { ...settings.vm, bob: v }; vm.setPlace(settings.vm); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
+    { label: 'Same for Guns & Blades', action: () => { const v = vmPlace(settings.vm?.[vmKind()]); settings.vm = { bob: 1, ...settings.vm, gun: v, melee: { ...v } }; vm.setPlace(settings.vm); saveSettings(); vmMenu.sub = 'APPLIED TO BOTH'; menus.rerender(); } },
+    { label: 'Reset', action: () => { settings.vm = undefined; vm.setPlace(null); saveSettings(); menus.rerender(); } },
+    { label: 'Back', action: () => closeVmMenu() },
+  ],
+});
+const vmSub = () => { vmMenu.sub = vmKind() === 'melee' ? 'YOU ARE FRAMING THE BLADES' : 'YOU ARE FRAMING THE GUNS'; };
+const vmCross = document.createElement('div'); vmCross.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:none'; ui.appendChild(vmCross);
+function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdit); vmSub(); vmCross.innerHTML = crosshairSvg(settings.xhStyle, settings.xhColor, settings.xhSize); vmCross.style.display = 'block'; menus.open('viewmodel'); }
+function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
+
+const gfxApply = () => { loop.cap = GFX.fpsCap; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
 menus.define('graphics', {
-  title: 'GRAPHICS', sub: 'LIGHTS · PARTICLES · MONSTER DETAIL APPLY FROM THE NEXT AREA', onBack: () => menus.open('settings'), hint: '◂ ▸ — change · ○ / Esc — back',
+  title: 'GRAPHICS', sub: `RENDERING ON: ${gpuName(GPU)}<br>LIGHTS · PARTICLES · MONSTER DETAIL APPLY FROM THE NEXT AREA`, onBack: () => menus.open('settings'), hint: '◂ ▸ — change · ○ / Esc — back',
   items: [
     { label: 'Quality Preset', values: [...PRESET_IDS, 'custom'], get: () => GFX.preset, set: (v) => { if (v !== 'custom') { setPreset(settings, v); gfxApply(); } }, format: (v) => PRESET_NAMES[v] },
     { label: 'FPS Counter', values: [false, true], get: () => !!GFX.fpsCounter, set: (v) => { setGfx(settings, 'fpsCounter', v); gfxApply(); }, format: (v) => (v ? 'On' : 'Off') },
@@ -331,6 +417,7 @@ function refreshLobby() {
 setInterval(() => { if (menus.active === 'lobby') refreshLobby(); }, 1000);
 
 events.on('state', ({ prev, next }) => {
+  if (vmEdit && next !== S.SETTINGS) { vmEdit = null; vmCross.style.display = 'none'; }
   hud.show(next === S.PLAYING || next === S.LEVELUP || next === S.SPIN);
   if (next === S.LEVELUP || next === S.GAMEOVER || next === S.SPIN) document.exitPointerLock?.();
   if (next === S.GAMEOVER) {
@@ -347,13 +434,13 @@ events.on('state', ({ prev, next }) => {
   if (next === S.TITLE) {
     // back from Settings: stay ready. From a run: wait for a fresh press (a stale one must not re-pick the input mode)
     if (prev !== S.SETTINGS) { titleReady = false; input.state.anyPressed = false; titleMenu.sub = 'PRESS ANY BUTTON'; }
-    menus.open('title'); document.exitPointerLock?.(); }
-  else if (next === S.PAUSE) { menus.open('pause'); document.exitPointerLock?.(); }
+    refreshTitle(); menus.open('title'); document.exitPointerLock?.(); }
+  else if (next === S.PAUSE) { saveRun(); refreshPause(); menus.open('pause'); document.exitPointerLock?.(); }
   else if (next === S.SETTINGS) menus.open('settings');
-  else if (next === S.PLAYING) { menus.close(); lockPointer(); }
+  else if (next === S.PLAYING) { menus.close(); lockPointer(); saveT = Math.min(saveT, 0.5); }
   if (prev === S.SETTINGS && next === S.PAUSE) document.exitPointerLock?.();
 });
-menus.open('title');
+refreshTitle(); menus.open('title');
 
 // Controls overlay: both layouts, current device highlighted. Closed by back / confirm.
 const CTRL = [
@@ -380,7 +467,7 @@ ctrlEl.onclick = () => showControls(false);
 // Run History overlay: records + last runs. ◂ ▸ pages, back closes.
 const histEl = document.createElement('div'); histEl.className = 'menu'; histEl.id = 'menu-history';
 ui.appendChild(histEl);
-let historyOpen = false, histPage = 0;
+let historyOpen = false, histPage = 0, historyReturn = 'title';
 const HPAGE = 8;
 function renderHistory() {
   const h = loadHistory(localStorage), rec = records(h), pages = Math.max(1, Math.ceil(h.length / HPAGE));
@@ -403,8 +490,8 @@ function renderHistory() {
 }
 function showHistory(on) {
   historyOpen = on; histEl.classList.toggle('on', on);
-  if (!on) { menus.open('title'); return; }
-  menus.close(); histPage = 0; renderHistory();
+  if (!on) { menus.open(historyReturn); return; }
+  historyReturn = menus.active ?? 'title'; menus.close(); histPage = 0; renderHistory();
 }
 histEl.onclick = () => showHistory(false);
 
@@ -412,19 +499,78 @@ let runSaved = false;
 // Saves the run once (game over or abandon). Returns the record.
 function endRun(outcome) {
   const rec = makeRecord(run, outcome, run.lastHitBy ?? '');
-  if (!runSaved && run.t > 5) { saveRecord(localStorage, rec); meta = loadMeta(localStorage); run.newDeeds = recordRun(meta, run); saveMeta(localStorage, meta); }
+  if (!runSaved && run.t > 5) { saveRecord(localStorage, rec); meta = loadMeta(localStorage); run.newDeeds = recordRun(meta, run, outcome); saveMeta(localStorage, meta); }
+  if (!run.coop) clearSave(localStorage);   // this vigil is over: nothing to continue
   runSaved = true;
   return rec;
 }
-function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
-  if (locIndex !== 0) loadLocation(0, 1337);
+// ---------- the saved vigil (solo only: a co-op night belongs to two)
+let saveT = 3;
+const canSave = () => !coop.active && !run.coop && !runSaved && run.hp > 0 && run.t > 1 && !bell.boss && bell.phase !== 'tolling' && !rewards.length;
+/** Snapshot of the run; skipped (the last one stays) while a boss is up or a reward is on its way. False only if the browser refuses to store it. */
+function saveRun() {
+  saveT = 5; if (!canSave() || fsm.state === S.TITLE || fsm.state === S.GAMEOVER || fsm.state === S.SPIN || fsm.state === S.LEVELUP) return true;   // cards on the table were saved just before they were dealt
+  const O = run.omen, d = player.dash;
+  return writeSave(localStorage, {
+    date: Date.now(), ver: VERSION, run: packRun(run), loc: locIndex, locSeed, rng: rng.state(),
+    player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, charges: d.charges, cd: d.cd },
+    skills: { waveCd: skills.waveCd, sandeCd: skills.sandeT > 0 ? sandeCooldown(run) : skills.sandeCd }, bell: plain({ ...bell, boss: null }), portal: portal && plain(portal),
+    director: { credits: director.credits, hordeT: director.hordeT, spawned: director.spawned }, omens: { next: omens.next, last: omens.last, now: O && !OMENS[O.id].hunt ? { id: O.id, t: O.t } : null },
+    // champions of a combat shrine are not saved, so the shrine waits to be challenged again
+    shrines: plain({ ...shrines, list: shrines.list.map((s) => ({ ...s, state: s.pack.length ? 'idle' : s.state, pack: [] })) }),
+    chests: reliq.list.filter((c) => c.state === 'idle').map((c) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw })), xp: orbs.list.reduce((a, o) => a + (o.active ? o.value : 0), 0),
+  });
+}
+function refreshPause() {
+  const it = pauseMenu.items.find((i) => i.label.startsWith('Save & Quit')), co = coop.active || run.coop;
+  it.label = `Save & Quit${co ? '  <small>Solo vigils only</small>' : bell.boss || bell.phase === 'tolling' ? '  <small>You return to before the Bell tolled</small>' : ''}`; it.disabled = !!co;
+  pauseMenu.sub = '';
+}
+function saveAndQuit() {
+  const ok = saveRun(); if (!ok || !solo()) { pauseMenu.sub = ok ? 'NOTHING TO RETURN TO YET · FINISH THIS FIGHT' : 'COULD NOT SAVE · THIS BROWSER BLOCKS STORAGE'; menus.rerender(); return; }
+  runSaved = true; fsm.go(S.TITLE);   // runSaved: the vigil goes on later, it must not land in the history now
+}
+function continueRun() {
+  const s = solo(); if (!s) { refreshTitle(); menus.rerender(); return; }
+  if (s.loc > 0 && !glbAllReady() && performance.now() < 45000) {   // straight after boot the models of the later locations may still be loading
+    titleMenu.sub = 'FINDING THE WAY BACK…'; menus.rerender(); setTimeout(() => { if (fsm.state === S.TITLE && menus.active === 'title') continueRun(); }, 150); return;
+  }
+  titleMenu.sub = ''; coop.leave(); startRun(s.run.difficulty, s.run.seed, s);
+}
+function applySave(s) {
+  const P = s.player ?? {}, num = (v, d) => (Number.isFinite(v) ? v : d), H = arena.world.half - 1;
+  run = s.run; run.coop = false; run.mobHpK = 1; run.loc = s.loc; rng = makeRng(num(s.rng, run.seed));
+  if (Number.isFinite(P.x) && Number.isFinite(P.z)) Object.assign(player, { x: Math.max(-H, Math.min(H, P.x)), z: Math.max(-H, Math.min(H, P.z)), y: num(P.y, 0), yaw: num(P.yaw, 0), pitch: num(P.pitch, 0) });
+  player.dash.charges = num(P.charges, 1); player.dash.cd = num(P.cd, 0); player.dash.iframes = 2.5;
+  Object.assign(skills, { waveCd: num(s.skills?.waveCd, 0), sandeCd: num(s.skills?.sandeCd, 0) });
+  Object.assign(bell, s.bell, { boss: null }); if (bell.phase === 'tolling') bell.phase = 'ready';
+  Object.assign(director, s.director); omens.next = num(s.omens?.next, omens.next); omens.last = s.omens?.last ?? null;
+  if (OMENS[s.omens?.now?.id]) setOmen(run, s.omens.now.id, s.omens.now.t);
+  if (Array.isArray(s.shrines?.list)) { shrines = Object.assign(makeShrines(), s.shrines); shrines.list = shrines.list.filter((o) => SHRINE_TYPES[o?.type] && (o.type !== 'relic' || RELICS[o.relic])).map((o) => ({ ...o, pack: [] })); }
+  for (const c of s.chests ?? []) reliq.spawn(c.x, c.y, c.z, c.yaw).netId = ++coop.chestSeq;
+  if (s.portal) { portal = { ...s.portal }; portalRender.setColor(LOCATIONS[nextLoc()].portal); }
+  if (s.xp > 0) addXp(run, s.xp);   // shards that were still lying on the floor
+}
+// A saved vigil the player walks away from still counts for the history and the deeds
+function buryRun(r) {
+  if (r.t > 5) { saveRecord(localStorage, makeRecord(r, 'abandoned')); const m = loadMeta(localStorage); recordRun(m, r); saveMeta(localStorage, m); }
+  clearSave(localStorage);
+}
+// Autosave: every few seconds of play, when the page is hidden or closed, and right before a choice of cards
+addEventListener('pagehide', () => saveRun());
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+
+/** `save`: a loaded vigil (loadSave) to pick up instead of a fresh run. */
+function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = null) {
+  if (!save && !coop.active) { const old = solo(); if (old) buryRun(old.run); }
+  { const l = save?.loc ?? 0, ls = save?.locSeed ?? 1337; if (locIndex !== l || locSeed !== ls) { loadLocation(l, ls); holdWorld(); } }
   player = makePlayer(arena.spawnPoint); if (coop.isClient) player.x += 2.5; rig.reset(); runSaved = false;
   if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
   if (controlsOpen) { controlsOpen = false; ctrlEl.classList.remove('on'); }
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
-  applyArmoury(run, loadMeta(localStorage)); newVow(run, rng);
-  mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.newRun(); vm.equip(run.loadout[run.slot]);
+  if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); }
+  mobs.reset(); orbs.reset(); fx.reset(); hud.reset(); cards.hide(); invUi.hide(); vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -432,7 +578,10 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed) {
   simTime = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false;
   hazards.onAdd = coop.isHost ? (kind, o) => coop.send('hz', { kind, o: plainHazard(o) }) : null;
   hazards.onShot = coop.active ? (p) => coop.send('hzx', p.id) : null;
+  if (save) applySave(save);
+  vm.equip(run.loadout[run.slot]); saveT = 3;
   fsm.go(S.PLAYING);
+  if (save) { hud.banner('THE VIGIL GOES ON', `${locName(locIndex).toUpperCase()} · STAGE ${run.stage + 1}`, 4); return; }
   hud.banner(locName(0).toUpperCase(), (LOCATIONS[0].subtitle ?? '').toUpperCase(), 5); hud.story(LOCATIONS[0].story, 8);
 }
 
@@ -638,6 +787,7 @@ const mobCtx = {
   telegraph: (m, k, r) => fx.telegraph(m.x, m.y, m.z, r, k),
 };
 const dirCtx = {
+  get maxAlive() { return GFX.maxMobs; },
   alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell) * omenK(run, 'credit') * (coop.isHost ? COOP_CREDIT_MUL : 1), world: arena.world, get player() { return player; }, yaw: 0, get half() { return arena.world.half; },
   spawn: (type, x, z, opts) => {
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
@@ -683,13 +833,13 @@ function equipWeapon(slot, id) {
   vm.equip(run.loadout[run.slot]);
 }
 function giveRelic(id) {
-  const old = run.relic; run.relic = id; run.relicCd = 0;
+  const old = run.relic; run.relic = id;   // a running cooldown goes on: swapping at an altar is not a free recharge
   hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
   return old;
 }
 function doSpin(boss, done) {
   if (!boss && rng.next() < 0.1) {   // one random reliquary in ten holds a relic instead of a weapon
-    const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id; run.relicCd = 0;
+    const id = rng.pick(RELIC_IDS.filter((k) => k !== run.relic)); run.relic = id;
     fsm.go(S.SPIN); spinUi.show({ tier: 3, weaponName: RELICS[id].name, relic: true, relicDesc: RELICS[id].desc, equip: true }, done); return;
   }
   const r = spin(rng, run.stage, boss, run.loadout, run.owned), w = WEAPONS[r.weapon];
@@ -823,11 +973,12 @@ const bellCtx = {
   spawnBoss: (i, x, z, grand) => {
     const H = arena.world.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
     const b = spawnBoss(bossCtx, i, x, z);
-    if (bell.mountain) { b.mountain = bell.mountain; b.m.maxHp *= 1 + bell.mountain; b.m.hp = b.m.maxHp; bell.mountain = 0; }
-    if (grand) { b.grand = true; b.m.maxHp *= PORTAL.grandHp; b.m.hp = b.m.maxHp; }
+    if (grand) { b.grand = true; b.m.maxHp *= PORTAL.grandHp; }
+    b.m.hp = b.m.maxHp = bell.trial ? b.m.maxHp : bossHpAfter(run, b.m.maxHp);
+    if (bell.mountain) { b.mountain = bell.mountain; b.m.maxHp *= 1 + bell.mountain; b.m.hp = b.m.maxHp; bell.mountain = 0; }   // the shrine's extra is this fight only
     if (b.def.loop > 0 || grand) assignAffix(b.m, Math.max(grand ? 2 : 0, Math.min(2, b.def.loop)), rng);
     bossArrives(b);
-    if (coop.isHost) { coop.flushSpawns(); coop.send('boss', { index: i, m: b.m.i, parts: b.parts.map((p) => p.i), mountain: b.mountain ?? 0, grand: !!b.grand }); }
+    if (coop.isHost) { coop.flushSpawns(); coop.send('boss', { index: i, m: b.m.i, parts: b.parts.map((p) => p.i), mountain: b.mountain ?? 0, grand: !!b.grand, dr: bell.armour ?? 0 }); }
     return b;
   },
   onToll: () => {},
@@ -886,15 +1037,20 @@ function loadLocation(i, seed) {
   arena.dispose?.(); lighting.dispose?.();
   const L = buildLocation(scene, i, seed);
   const world = arena.world; Object.assign(world, L.world); L.world = world;   // keep the shared object every ctx holds
-  arena = L; locIndex = i;
+  arena = L; locIndex = i; locSeed = seed;
   lighting = buildLighting(scene, L.torchSpots, L.candleSpots, L.lightingPalette);
   locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness();
 }
+// The world waits behind a black screen until the new place is on the GPU
+let holding = 0;
+async function holdWorld() {
+  const fade = document.createElement('div'); holding++;
+  fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease'; document.body.appendChild(fade);
+  try { await warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.texMax < 2048, limit: 5000 }); } catch (e) { console.warn('warm-up', e); }
+  holding--; fade.style.opacity = '0'; setTimeout(() => fade.remove(), 1300);
+}
 function switchLocation(i, seed) {
-  const fade = document.createElement('div');
-  fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease';
-  document.body.appendChild(fade); setTimeout(() => { fade.style.opacity = '0'; setTimeout(() => fade.remove(), 1300); }, 120);
-  loadLocation(i, seed);
+  loadLocation(i, seed); holdWorld();
   run.loc = i; run.locsVisited = (run.locsVisited ?? 0) + 1; portal = null;
   mobs.reset(); orbs.reset(); reliq.reset(); shrines = makeShrines(); shrineRender.reset(); resetHazards(hazards); later = [];
   setOmen(run, null); omens.marks = []; omens.next = Math.max(omens.next, 45); combatFx.weaponFxReset(); newVow(run, rng);
@@ -929,6 +1085,7 @@ function summonBoss(index) {
   bell.x = player.x - Math.sin(player.yaw) * 14; bell.z = player.z - Math.cos(player.yaw) * 14;
   const H = arena.world.half - 6; bell.x = Math.max(-H, Math.min(H, bell.x)); bell.z = Math.max(-H, Math.min(H, bell.z));
   bell.y = bellCtx.groundY(bell.x, bell.z); bell.phase = 'ready';
+  bell.t = BELL.autoRingAfter * 2; bell.trial = true;   // called from Trials: does not raise the bar for the real ones
   ringBell(bell, bellCtx);
 }
 // Dash/landing cards: Razor Wake cuts what the dash passes through, Skyfall slams on a hard landing, Momentum buffs after a dash.
@@ -1060,6 +1217,7 @@ function simulate(dt, wdt, inp) {
     for (const m of mobs.near(player.x, player.z, 12)) if (m.active && m.state !== 'dead') { const dx = m.x - player.x, dz = m.z - player.z, L = Math.hypot(dx, dz) || 1; shove(combatCtx, m, dx / L * 6, dz / L * 6, 1.2); }
   }
   if (run.hp <= 0 && !coop.localDead) { run.hp = 0; if (coop.active) localDie(); else { fsm.go(S.GAMEOVER); return; } }
+  if ((saveT -= dt) <= 0 || run.pendingLevels > 0) saveRun();
   if (run.pendingLevels > 0) { fsm.go(S.LEVELUP); offerCard(); }
   else if (rewards.length && simTime >= rewardAt) nextReward();
 }
@@ -1105,7 +1263,7 @@ const coop = makeCoop({
   spawnChestNet: ({ id, x, y, z, yaw }) => { const c = reliq.spawn(x, y, z, yaw); c.netId = id; },
   ringFromRemote: () => { if (bell.phase === 'ready') ringBell(bell, bellCtx); },
   applyBell: (b) => { Object.assign(bell, b); },
-  clientBoss: (b) => { bell.boss = shadowBoss(mobs, b); bell.boss.mountain = b.mountain ?? 0; bell.boss.grand = !!b.grand; bossArrives(bell.boss); },
+  clientBoss: (b) => { bell.boss = shadowBoss(mobs, b); bell.boss.mountain = b.mountain ?? 0; bell.boss.grand = !!b.grand; bell.boss.m.dr = b.dr ?? 0; bossArrives(bell.boss); },
   enterPortal: () => enterPortal(), switchLocation: (i, seed) => switchLocation(i, seed),
   shrineAdd: (s) => { shrines.list.push({ ...s, pack: [] }); },
   shrineState: ({ id, state, gifts, relic }) => { const s = shrines.list.find((o) => o.id === id); if (s) Object.assign(s, { state, gifts, relic }); },
@@ -1131,10 +1289,13 @@ const coop = makeCoop({
 });
 
 // ---------- main loop
+const interp = makeInterp(), interpP = makeInterp(['x', 'y', 'z', 'bobT', 'landKick', 'fovKick', 'speedNow', 'pitch'], ['yaw'], 3);
 let simTime = 0, frozeAt = -1;   // frozeAt: sim time of the last freeze frame (-1 = none)
 const loop = makeLoop({
   update(dt, wdt) {
+    interpP.mark(player); for (const m of mobs.list) if (m.active) interp.mark(m); for (const o of hazards.projs) interp.mark(o);
     input.poll(dt);
+    if (holding) { frozeAt = simTime; if (coop.active) coop.tick(dt); return; }
     if (!fsm.simulating || invUi.open || (coop.active && coop.partnerBusy)) frozeAt = simTime;
     { const k = coop.active || !fsm.simulating ? 1 : combatFx.hitstopTick(dt); if (k !== hitstopK) { hitstopK = k; applyScale(); } }   // blade hitstop (local only)
     if (coop.active) coop.setBusy(invUi.open || fsm.state === S.LEVELUP || fsm.state === S.SPIN || fsm.state === S.PAUSE || fsm.state === S.SETTINGS);
@@ -1184,7 +1345,17 @@ const loop = makeLoop({
       simTime += wdt;
     }
   },
-  render(dt) {
+  render(dt, k = 1, now = 0) {
+    if (holding) { loop.resetFps(); return; }   // drawing now would force every unfinished shader
+    perf.begin(now);
+    const mouse = fsm.simulating && !invUi.open && !coop.localDead ? input.pending() : null, yaw = player.yaw, pitch = player.pitch;
+    interpP.begin(player, k); for (const m of mobs.list) if (m.active) interp.begin(m, k); for (const o of hazards.projs) interp.begin(o, k);
+    // mouse: the newest travel is on screen this very frame instead of waiting for the next step
+    if (mouse) { const lim = 1.48; player.yaw = yaw - mouse[0]; player.pitch = Math.max(-lim, Math.min(lim, pitch - mouse[1] * (settings.invertY ? -1 : 1))); }
+    try { draw(dt); } finally { interpP.end(); interp.end(); player.yaw = yaw; player.pitch = pitch; perf.end(); }
+  },
+});
+function draw(dt) {
     if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z);
@@ -1213,27 +1384,30 @@ const loop = makeLoop({
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
-        relic: run.relic ? { name: RELICS[run.relic].name, icon: RELICS[run.relic].icon, cd: run.relicCd, k: run.relicCd / relicCooldown(run, run.relic) } : null,
+        relic: run.relic ? { name: RELICS[run.relic].name, icon: RELICS[run.relic].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, run.relic)) } : null,
         sande: { cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
-      boss: (() => { const b = bell.boss; if (!b) return null; const m = b.m; return { name: b.def.name, sub: `${b.phase === 2 ? 'ENRAGED · ' : ''}STAGE ${run.stage + 1}${m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: (m.hp + (m.shield ?? 0)) / (m.maxHp + (m.shieldMax ?? 0)) }; })(),
+      boss: (() => { const b = bell.boss; if (!b) return null; const m = b.m; return { name: b.def.name, sub: `${b.phase === 2 ? 'ENRAGED · ' : ''}${m.dr ? `ARMOUR ${Math.round(m.dr * 100)}% · ` : ''}STAGE ${run.stage + 1}${m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: (m.hp + (m.shield ?? 0)) / (m.maxHp + (m.shieldMax ?? 0)) }; })(),
       bell: bell.phase === 'ready' ? { x: bell.x, y: bell.y, z: bell.z, dist: Math.hypot(bell.x - player.x, bell.z - player.z) } : null,
-      toll: bell.phase === 'tolling' && bell.holdT > 0 ? `THE BELL TOLLS · ${Math.ceil(bell.holdT)}` : bell.phase === 'ready' && bellWait(bell, bellCtx) < 60 ? `IT WILL TOLL ON ITS OWN · ${Math.ceil(bellWait(bell, bellCtx))}` : bell.phase === 'idle' && !bell.boss && bellWait(bell, bellCtx) < 45 ? `THE BELL WAKES IN ${fmtClock(bellWait(bell, bellCtx))}` : '',
+      toll: bell.phase === 'tolling' && bell.holdT > 0 ? `THE BELL TOLLS · ${Math.ceil(bell.holdT)}` : bell.phase === 'ready' ? `BOSS ARMOUR ${Math.round(bellArmour(bell, bellCtx) * 100)}% · ${bellWait(bell, bellCtx) < BELL.armourStep ? 'TOLLS ON ITS OWN' : 'WEAKENS'} IN ${fmtClock(Math.max(0, Math.min(bellArmourNext(bell, bellCtx), bellWait(bell, bellCtx))))}` : bell.phase === 'idle' && !bell.boss && bellWait(bell, bellCtx) < 45 ? `THE BELL WAKES IN ${fmtClock(bellWait(bell, bellCtx))}` : '',
       elite: (() => { const e = eliteInView(); return e ? { name: `${AFFIXES[e.affix]?.name ?? 'Elite'} ${MOBS[e.type].name}`.toUpperCase(), color: e.eliteColor, k: (e.hp + (e.shield ?? 0)) / (e.maxHp + (e.shieldMax ?? 0)) } : null; })(), rampK: w ? combat.rampIdx / magSize(run, w) : 0, weapons: WEAPONS,
       project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; },
       debugText: () => {
       const i = renderer.info.render;
-      return `FPS ${loop.fps.toFixed(0)}  calls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)} (dyn ${dynK.toFixed(1)})  ${renderer.domElement.width}x${renderer.domElement.height}`;
+      perf.on = true;
+      return `FPS ${loop.fps.toFixed(0)}  js ${perf.cpu.toFixed(1)} ms  gpu ${perf.gpu === null ? '?' : perf.gpu.toFixed(1) + ' ms'}  worst frame ${perf.worst.toFixed(0)} ms\ncalls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)} (dyn ${dynK.toFixed(1)})  ${renderer.domElement.width}x${renderer.domElement.height}`;
     } });
     renderer.info.reset(); renderer.clear();
     renderer.render(scene, camera);
-    if (live && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN)) {
-      vm.update(dt, player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
+    if (live && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
+      if (vmEdit) vmWalk += dt * 10;   // the sway slider walks on the spot
+      vm.update(dt, vmEdit && vmMenu.items[vmMenu.sel]?.label === 'Walk Sway' ? { onGround: true, speedNow: 7.5, bobT: vmWalk, landKick: 0 } : player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
       renderer.clearDepth(); renderer.render(vm.scene, vm.camera);
     }
-  },
-});
-loop.start();
+}
+loop.cap = GFX.fpsCap; loop.start();
+// on the title: get everything loaded so far onto the GPU a little at a time, then once more when the last models are in
+if (!navigator.webdriver) { const go = () => warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { LOCATIONS, WEAPONS, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

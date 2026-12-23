@@ -23,8 +23,9 @@ export function assignAffix(m, tier, rng) {
 // Called by damageMob before HP is touched. Returns the damage that reaches HP.
 // src: attacker position {x, z} (omit for DoTs): a shieldbearer's tower shield blocks most damage from its front arc.
 export function absorb(m, dmg, src) {
-  if (src) dmg *= guardMul(m, src.x, src.z);
-  if (m.warded > 0) dmg *= 0.5;
+  // a raised shield and a Hallowed ward do not multiply: the stronger one counts
+  dmg *= Math.min(src ? guardMul(m, src.x, src.z) : 1, m.warded > 0 ? 0.5 : 1);
+  if (m.dr) dmg *= 1 - m.dr;   // Bell armour: rung before its time
   if (m.shield > 0) { const a = Math.min(m.shield, dmg); m.shield -= a; dmg -= a; m.shieldT = 0; }
   if (m.fort != null) {   // boss fortitude (bossAI): bucket → 15% of the overflow through a second, slower bucket → 2% of the rest
     const full = Math.min(dmg, m.fort); m.fort -= full;
@@ -45,7 +46,7 @@ export function tickAffixes(af, dt, ctx) {
       if (af.fires.length > 160) af.fires.shift();
     }
     if (m.affix === 'stormbound' && m.shield < m.shieldMax && (m.shieldT += dt) > 3) m.shield = Math.min(m.shieldMax, m.shield + m.shieldMax * dt / 2);
-    if (m.affix === 'hallowed') for (const o of mobs.near(m.x, m.z, 10)) if (o !== m) o.warded = 1;
+    if (m.affix === 'hallowed') for (const o of mobs.near(m.x, m.z, 10)) if (o.affix !== 'hallowed') o.warded = 1;   // never each other
   }
   // burning ground
   for (let i = af.fires.length - 1; i >= 0; i--) {

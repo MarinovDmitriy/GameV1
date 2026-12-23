@@ -13,9 +13,9 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     level: 1, xp: 0, pendingLevels: 0,
     stats: {}, stacks: {}, picks: [],
     hp: PLAYER.baseHp, barrier: 0, chaliceHp: 0,
-    loadout: { ...START_LOADOUT }, slot: 1, cardRar: {}, relic: null, relicCd: 0, buff: {}, kill1s: [],
+    loadout: { ...START_LOADOUT }, slot: 1, cardRar: {}, relic: null, relicCd: 0, bossPeak: 0, buff: {}, kill1s: [],
     owned: Object.fromEntries([1, 2, 3].map((s) => [s, START_LOADOUT[s] ? [START_LOADOUT[s]] : []])),   // every weapon won, per slot (inventory)
-    kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, guardT: -1,
+    kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, killsByWeapon: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
     slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, omen: null, vow: null, vowsKept: 0,
   };

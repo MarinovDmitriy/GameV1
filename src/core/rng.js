@@ -10,6 +10,7 @@ export function makeRng(seed = Date.now() >>> 0) {
   };
   return {
     next,
+    state: () => a,   // makeRng(state()) goes on exactly from here
     range: (lo, hi) => lo + (hi - lo) * next(),
     int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
     pick: (arr) => arr[Math.floor(next() * arr.length)],

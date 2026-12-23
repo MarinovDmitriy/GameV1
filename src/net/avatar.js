@@ -2,7 +2,7 @@
 // a small crimson sigil overhead so she reads at range. No rig — the stride is a vertex-shader shear of the legs/coat
 // below the hips, plus body bob and lean; a fallen partner lies down, faded.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetBuffer } from '../core/assets.js';
 import partnerGlb from '../assets/partner.glb';
@@ -20,7 +20,7 @@ export function makeAvatar(scene) {
   stub.position.y = HEIGHT / 2; body.add(stub);
   const U = { uPhase: { value: 0 }, uAmp: { value: 0 } };
   const mats = [];
-  assetBuffer(partnerGlb).then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', (gltf) => {
+  assetBuffer(partnerGlb).then((buf) => gltfLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', (gltf) => {
     const s = gltf.scene, box = new THREE.Box3().setFromObject(s), sz = box.getSize(new THREE.Vector3());
     const k = HEIGHT / sz.y;
     s.scale.setScalar(k); s.rotation.y = Math.PI; s.position.set((box.min.x + sz.x / 2) * k, -box.min.y * k, (box.min.z + sz.z / 2) * k);   // model faces +Z; the avatar looks down -Z

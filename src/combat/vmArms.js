@@ -9,7 +9,7 @@
 //   NODE_PATH=$(npm root -g) node tools/arms-fingers.mjs <id> && node tools/arms-apply.mjs <id>
 // which seats the hand on the real surface and bakes p, f, b, k; look at it with tools/arms-check.mjs <id>.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
 import { POSES } from './armPoses.js';
 import armsGlb from '../assets/weapons/arms.glb';
@@ -93,7 +93,7 @@ const HAND_OFF = { R: new THREE.Quaternion().setFromRotationMatrix(basis(new THR
 /** Start parsing the arms GLB (inlined asset); `onReady` fires once. */
 export function loadArms(onReady) {
   if (typeof document === 'undefined' || TPL) return;
-  assetBuffer(armsGlb).then((buf) => new GLTFLoader().parse(buf, '', (gltf) => {
+  assetBuffer(armsGlb).then((buf) => gltfLoader().parse(buf, '', (gltf) => {
     TPL = gltf; onReady?.();
   }, (e) => console.warn('arms glb', e))).catch((e) => console.warn('arms glb', e));
 }

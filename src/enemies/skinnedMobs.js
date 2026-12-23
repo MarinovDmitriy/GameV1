@@ -7,7 +7,7 @@
 // impact frame, recover = the rest of the swing, death = a death clip on a renderer-owned corpse, then sink + dissolve.
 // Until a GLB is parsed, mobRender's procedural model keeps drawing that type (has(type) is false).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetBuffer, assetUrl } from '../core/assets.js';
 import { GFX } from '../core/gfx.js';
@@ -498,7 +498,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   const types = {};            // type → { cfg, baked, sets: [{ im, at, n }] (per skin) }
   const uNow = { value: 0 };
   const CAP = MAX_MOBS + 160;
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, pclip: '', pt: 0, fade: 0, atk: 0, dead: false, last: '', tail: 0 }));
   const corpses = [];
 

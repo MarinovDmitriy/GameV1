@@ -55,7 +55,7 @@ export function tickDirector(dir, dt, run, rng, ctx) {
     if (!dir.next) { dir.next = pickCard(rng, run.stage); if (dir.next === 'acolyte' && (ctx.countType?.('acolyte') ?? 0) >= ACOLYTE_CAP) dir.next = 'ghoul'; }
     const base = MOBS[dir.next].cost;
     if (dir.credits < base) break;
-    if (ctx.alive() >= MAX_ALIVE) { dir.credits = Math.min(dir.credits, base * 40); break; }   // bank, but cap the bank
+    if (ctx.alive() >= (ctx.maxAlive ?? MAX_ALIVE)) { dir.credits = Math.min(dir.credits, base * 40); break; }   // bank, but cap the bank
     let opts = {};
     if (ctx.elitesEnabled) {
       if (run.stage >= ELITES.t2.fromStage && dir.credits >= base * ELITES.t2.cost && rng.next() < ELITES.t2.chance) opts = { elite: 2, hpMul: ELITES.t2.hp, dmgMul: ELITES.t2.dmg, costMul: ELITES.t2.cost };
@@ -70,7 +70,7 @@ export function tickDirector(dir, dt, run, rng, ctx) {
 }
 
 export function spawnHorde(run, rng, ctx) {
-  const n = Math.min(HORDE.max, Math.round(HORDE.base + HORDE.perC * run.C), MAX_ALIVE - ctx.alive());
+  const n = Math.min(HORDE.max, Math.round(HORDE.base + HORDE.perC * run.C), (ctx.maxAlive ?? MAX_ALIVE) - ctx.alive());
   if (n <= 0) return 0;
   const P = ctx.player, H = ctx.half - 3, a0 = rng.next() * Math.PI * 2;
   let made = 0;

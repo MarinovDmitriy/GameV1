@@ -8,6 +8,7 @@
 //   burst   (bloater) — swells and glows, then explodes; also bursts ~0.4 s after it is killed; hurts other mobs too
 //   dive    (wraith) — hovers, phases out (untargetable) and back, rears up, then dives along a locked line
 // Shieldbearers block ~90% of non-DoT damage from attackers inside their front arc and turn slowly: flank or dash round.
+import { BELL, ELITE_CAP, GUARD } from '../data/balance.js';
 import { sidestep } from './steer.js';
 import { MOBS } from '../data/enemies.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
@@ -29,6 +30,8 @@ export const AI = {
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
 };
 const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
+// Boss fortitude (bossAI) must not survive in the pool: a ghoul reusing a dead boss's slot would take 2% damage forever
+const NO_FORT = { fort: undefined, fort2: undefined, fortCap: undefined, dr: 0 };
 export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35 };
 const FLASK = 0x9dff3a;
 
@@ -38,7 +41,7 @@ export function guardMul(m, sx, sz) {
   const dx = sx - m.x, dz = sz - m.z, L = Math.hypot(dx, dz) || 1;
   const front = (dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw)) / L;   // cos of the angle off its facing
   if (front < 0.42) return 1;                                         // ~±65° frontal arc
-  m.blockT = 1; return 0.1;
+  m.blockT = 1; return m.elite ? GUARD.elite : GUARD.normal;
 }
 
 // Weapon / card statuses. burn: stacks × dps, jumps to neighbours when the host dies; root: pinned in place;
@@ -72,8 +75,9 @@ export function makeMobs() {
         scale, variant: rng.int(0, 2), accent: rng.int(0, 2), tint: rng.range(0.75, 1.1), elite: opts.elite ?? null, boss: !!opts.boss,
         state: 'spawn', t: 0, cd: rng.range(0.2, 1.2), spawnT: 0.6, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, lastD: 1e9,
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
-        custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
+        custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_FORT, ...NO_STATUS,
       });
+      if (opts.elite) m.maxHp = Math.min(m.maxHp, BELL.bossHpBase * BELL.bossHpMul * ELITE_CAP * mobHpMul(lvl) * (run.mobHpK ?? 1));
       m.hp = m.maxHp; m.gen = ++api.gen; api.alive++;
       m.diving = false; m.frenzy = false; m.burst = false; m.phT = rng.range(0, 2); m.blockT = 0; m.bastion = false; m.hp0 = m.hp;
       if (type === 'shieldbearer' && opts.elite) { m.bastion = true; m.variant = 3; }   // elite form: Bastion (bash + shockwave)
@@ -92,7 +96,7 @@ export function makeMobs() {
       const i = free.pop(); if (i === undefined) return null;
       const m = list[i];
       Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
-        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_STATUS,
+        elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_FORT, ...NO_STATUS,
         warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
       m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; m.gen = ++api.gen; api.alive++;   // pooled objects keep stale fields
       return m;
@@ -102,7 +106,7 @@ export function makeMobs() {
       const m = list[i]; if (!m) return null;
       if (!m.active) { const k = free.indexOf(i); if (k >= 0) free.splice(k, 1); api.alive++; }
       Object.assign(m, { active: true, vx: 0, vy: 0, vz: 0, t: 0, spawnT: 0.6, hitFlash: 0, dieT: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
-        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn', ...NO_STATUS }, props);
+        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn', ...NO_FORT, ...NO_STATUS }, props);
       m.hp = props.hp ?? m.maxHp; m.tx = m.x; m.ty = m.y; m.tz = m.z; m.tyaw = m.yaw;
       return m;
     },

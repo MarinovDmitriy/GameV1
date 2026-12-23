@@ -28,6 +28,9 @@ const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in
 
 export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
 
+// Every Bell boss is tougher than the one before it: a Grand boss (×2 HP) used to be followed by a weaker ordinary one.
+export const BOSS_STEP = 1.12;
+export function bossHpAfter(run, hp) { const v = Math.max(hp, (run.bossPeak ?? 0) * BOSS_STEP); run.bossPeak = v; return v; }
 export function bossForIndex(i) { const b = BOSSES[i % BOSSES.length]; return { ...b, loop: Math.floor(i / BOSSES.length) }; }
 
 // ctx: { run, rng, player, world, mobs, hazards, half, spawnMob(type,x,z,opts), fx, setDark(k), eclipse }

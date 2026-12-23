@@ -548,6 +548,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
 // Everything the killer's own run gets from a kill (stats, on-kill cards), then ctx.onKill for world effects.
 export function killProcs(ctx, m, opts = {}) {
   const { run, rng } = ctx, s = run.stats;
+  { const id = run.loadout[run.slot]; if (id && run.killsByWeapon) run.killsByWeapon[id] = (run.killsByWeapon[id] ?? 0) + 1; }
   run.kills++; run.killsByType[m.type] = (run.killsByType[m.type] ?? 0) + 1;
   if (s.healOnKill) heal(run, s.healOnKill);
   if (s.barrierOnKill) run.barrier = Math.min(maxHp(run), run.barrier + s.barrierOnKill);

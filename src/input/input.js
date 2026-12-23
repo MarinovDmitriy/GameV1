@@ -86,5 +86,7 @@ export function makeInput(canvas) {
   const seen = new Set();
   function once(code) { if (keys.has(code)) { if (seen.has(code)) return false; seen.add(code); return true; } seen.delete(code); return false; }
 
-  return { state: st, poll, getPad };
+  /** Mouse travel not yet taken by a simulation step, in radians: the camera shows it at once. */
+  const pending = () => (st.mode === 'kbm' ? [mouseDX * 0.0022 * st.sensitivity, mouseDY * 0.0022 * st.sensitivity] : null);
+  return { state: st, poll, getPad, pending };
 }
