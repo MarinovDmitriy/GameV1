@@ -1,6 +1,7 @@
 // Before a boss: its face comes out of the dark over half the screen and speaks to you.
 import { SERIF, BOOK } from './fonts.js';
 import { BOSS_LINES, PACK_LINES } from '../data/bossLines.js';
+import { BOSSES } from '../data/bosses.js';
 import { FACES } from './faces.js';
 export const FACE_T = 3.1;
 const CSS = `#bf{position:fixed;inset:0;z-index:12;pointer-events:none;display:none;overflow:hidden;background:#000}
@@ -29,7 +30,7 @@ export function makeBossFace(root) {
     /** ids: who comes (leader first). Returns false when there is no face to show. skip: a line on how to skip, or ''. */
     show(ids, name, skip = '') {
       const list = ids.filter((id) => FACES[id]).slice(0, 3); if (!list.length) return false;
-      const pool = ids.length > 1 ? PACK_LINES : BOSS_LINES[ids[0]] ?? PACK_LINES, line = pool[Math.floor(Math.random() * pool.length)]; let n = 0;
+      const pool = ids.length > 1 ? PACK_LINES : BOSS_LINES[ids[0]] ?? [BOSSES.find((b) => b.id === ids[0])?.line ?? PACK_LINES[0]], line = pool[Math.floor(Math.random() * pool.length)]; let n = 0;
       side ^= 1; el.className = side ? '' : 'r'; el.innerHTML = '';
       list.forEach((id, k) => { const im = img(id).cloneNode(); im.className = `f${k}`; el.prepend(im); });
       const tx = document.createElement('div'); tx.className = 'tx'; tx.innerHTML = `<div class="nm"></div><div class="ln">${line.split(' ').map((w) => `<i style="animation-delay:${(0.62 + n++ * 0.085).toFixed(2)}s">${w}</i>`).join(' ')}</div>`; tx.firstChild.textContent = name; el.append(tx);

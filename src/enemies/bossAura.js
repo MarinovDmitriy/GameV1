@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { noiseTexture } from '../combat/impacts.js';
 import { PHASE2 } from './bossAI.js';
+import { NEW_TINT } from './newBosses.js';
 
 const N = 40, NOISE = 'uniform sampler2D uN; uniform float uT; float fb(vec2 p){ return texture2D(uN, p * 0.125).r; } float ns(vec2 p){ return texture2D(uN, p * 0.125).g; }';
 const FLAME_VS = `attribute vec4 aP; varying vec2 vU; varying vec4 vP;
@@ -38,7 +39,7 @@ export function makeBossAura(scene, fx, { ground, turned, scale = () => 1 }) {
   const flames = make(quad, FLAME_VS, FLAME_FS, 3), seals = make(flat, SEAL_VS, SEAL_FS, 1, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const m4 = new THREE.Matrix4();
   const put = (K, x, y, z, sx, sy, sz, a, b, c, d) => { if (K.n >= N) return; K.im.setMatrixAt(K.n, m4.makeScale(sx, sy, sz).setPosition(x, y, z)); K.P.setXYZW(K.n++, a, b, c, d); };
-  const TINT = { verdigris: 0x7dff4a, moths: 0xc9a0ff, unlit: 0x9a6bff, choir: 0xffe0a0, bishop: 0xffd27a, bellwarden: 0xffc24a, wyrm: 0xd8c8a0 };
+  const TINT = { verdigris: 0x7dff4a, moths: 0xc9a0ff, unlit: 0x9a6bff, choir: 0xffe0a0, bishop: 0xffd27a, bellwarden: 0xffc24a, wyrm: 0xd8c8a0, ...NEW_TINT };
   let ember = 0;
   return {
     update(dt, bosses) {

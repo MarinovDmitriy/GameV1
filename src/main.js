@@ -89,7 +89,7 @@ import { makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock
 import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
 import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
-import { BOSSES } from './data/bosses.js';
+import { BOSSES } from './data/bosses.js'; import { NEW_BODY } from './enemies/newBosses.js';
 import { bossForIndex } from './enemies/bossAI.js';
 import { DIFFICULTIES } from './data/balance.js';
 import { SAVE_KEY, packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
@@ -1257,7 +1257,7 @@ const bellCtx = {
   onToll: () => vow('ring', { armour: bell.armour ?? 0 }),
   onClear: (boss) => { bossFallen(boss); if (coop.isHost) { coop.send('clear', 1); coop.sendBell(); } },
 };
-const BODY_R = { matriarch: 3.1, penitent: 2.6, bellwarden: 1.5, unlit: 1.4, verdigris: 1.3 };   // visual body radius, for the shove
+const BODY_R = { matriarch: 3.1, penitent: 2.6, bellwarden: 1.5, unlit: 1.4, verdigris: 1.3, ...NEW_BODY };   // visual body radius, for the shove
 function bossArrives(b) {
   const { x, z } = b.m; if (!b.k) { run.rite = null; if (coop.isHost) coop.send('rite', null); }
   fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);

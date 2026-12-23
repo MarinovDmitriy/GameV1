@@ -1,6 +1,7 @@
 // Signature moves (v0.18): big, readable patterns. Each has its own answer: step into the light, run to the boss, run away, find the door,
 // keep moving, get behind it. T = helpers from bossAI. Same contract as MOVES: (b, ctx, dt, h) → true when finished.
 import { addRing, addLine, addShock, addProj, addPool, addCone, addNova, addSweep } from './hazards.js';
+import { NEW_CALL, NEW_TINT } from './newBosses.js';
 
 /** What to do, shown under the boss's name while the move runs. */
 export const MOVE_CALL = {
@@ -10,9 +11,9 @@ export const MOVE_CALL = {
   harmony: 'JUMP THE BEAMS', eyeLaser: 'JUMP THE BEAM', shockwave: 'JUMP', burrow: 'IT IS BENEATH YOU', teleportStrike: 'BEHIND YOU',
   thorns: 'STEP OVER, BEHIND THE THORNS', crescents: 'SIDESTEP THE CRESCENTS', lanceMarch: 'FIND THE GAP', bloodCage: 'CAGED · DODGE THE LANCES', bloodWheel: 'JUMP THE BLADES',
   leapSlam: 'IT LEAPS', arcLeap: 'IT LEAPS', glaiveDash: 'OUT OF ITS PATH', dive: 'OUT OF ITS PATH', tailSting: 'SIDESTEP', holyBeams: 'LEAVE THE LANES', crossBeams: 'LEAVE THE LANES', stomp: 'JUMP',
-  orbs: 'SHOOT THEM DOWN', mothSwarm: 'SHOOT THEM DOWN', flasks: 'WATCH YOUR FEET', darkPatches: 'LEAVE THE DARK', poisonPools: 'KEEP AWAY', boomerang: 'IT COMES BACK', brood: 'IT CALLS ITS YOUNG', swipe: 'STEP BACK',
+  orbs: 'SHOOT THEM DOWN', mothSwarm: 'SHOOT THEM DOWN', flasks: 'WATCH YOUR FEET', darkPatches: 'LEAVE THE DARK', poisonPools: 'KEEP AWAY', boomerang: 'IT COMES BACK', brood: 'IT CALLS ITS YOUNG', swipe: 'STEP BACK', ...NEW_CALL,
 };
-const TINT = { verdigris: 0x7dff4a, moths: 0xc9a0ff, unlit: 0x9a6bff, choir: 0xffe0a0, bishop: 0xffe0a0, bellwarden: 0xffc24a, wyrm: 0xd8c8a0 };
+const TINT = { verdigris: 0x7dff4a, moths: 0xc9a0ff, unlit: 0x9a6bff, choir: 0xffe0a0, bishop: 0xffe0a0, bellwarden: 0xffc24a, wyrm: 0xd8c8a0, ...NEW_TINT };
 const tint = (b, d = 0xff4a28) => TINT[b.def.id] ?? d;
 
 export function signatureMoves({ ground, angTo, clampArena }) {
