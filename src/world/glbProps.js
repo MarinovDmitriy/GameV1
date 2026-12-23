@@ -26,6 +26,7 @@ import chGlassB from '../assets/env/ch_glassb.glb';
 import merchant from '../assets/env/mask.glb';
 import coffin from '../assets/env/coffin.glb';
 import throne from '../assets/env/throne.glb';
+import coven from '../assets/env/coven.glb';
 import gazer from '../assets/env/gazer.glb';
 import weeper from '../assets/env/weeper.glb';
 
@@ -35,6 +36,7 @@ const SRC = {
   merchant, // the Bloodmoon Mask (tools/pipeline/py/mask.py)
   coffin,   // kit: 'coffin:body|lid|chainL|chainR', the reliquary (tools/pipeline/py/coffin.py)
   gazer, weeper,   // the flying eyes (tools/pipeline/py/eye.py)
+  coven,    // kit: 'coven:idol|seraph|beast', AO in vertex colours, 1 m tall (tools/pipeline/py/coven_idols.py)
   throne,   // kit: 'throne:throne|cloth|eye|hanger|candelabra' (tools/pipeline/gt/throneprep.mjs)
 };
 const cache = {};

@@ -1,0 +1,4 @@
+// node idolpack.mjs in.glb out.glb: weld + meshopt for untextured, vertex-coloured statues (coven_idols.py)
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { meshopt, weld } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer'; await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const d = await io.read(process.argv[2]); for (const m of d.getRoot().listMaterials()) m.setRoughnessFactor(0.5).setMetallicFactor(0); await d.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10 })); await io.write(process.argv[3], d);

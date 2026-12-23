@@ -36,7 +36,7 @@ import { UNIONS, updateUnions } from './progression/unions.js';
 import { PACTS, MERCHANT, offerPacts, strikePact } from './progression/pacts.js';
 import { QUESTS, QUEST, takeQuest, tickQuest, nextQuestId, openPts, questHurt, questKill } from './progression/quests.js';
 import { makeRiteProps } from './world/riteProps.js';
-import { RITES, RITE, startRite, tickRite, riteText } from './world/rites.js';
+import { RITES, RITE, startRite, tickRite, riteText, drawn } from './world/rites.js';
 import { makeMobSwings } from './enemies/mobSwings.js';
 import { makeAttackRender, DECAL } from './enemies/attackRender.js';
 import { makeBossAura } from './enemies/bossAura.js';
@@ -1055,6 +1055,7 @@ const riteCtx = {
     return n;
   },
   judge(d) { addRing(hazards, player.x, groundAt(arena.world, player.x, player.z, 0.5, player.y + 1), player.z, 3, 0.8, d, { vis: 'lance', color: 0xff2a3c, who: 'the verdict' }); hud.banner('', 'GUILTY', 0.9); },
+  raise(z) { fx.blast(z.x, z.y + 1, z.z, 3.5, 0xb050ff); dirCtx.spawn('champion', z.x, z.z, { elite: 1 }); questCtx.raid(z, 5); },   // The Violet Coven: a finished circle lets something in
   sync: () => { if (coop.isHost) coop.send('rite', run.rite); },
   done(R, won) {
     const D = RITES[R.id]; run.rite = null; run.riteIn = rng.range(...RITE.every);
@@ -1125,6 +1126,7 @@ function placeZones() {
     for (const z of R.zones) {
       if (R.id === 'hangedwood') { out.push({ type: DECAL.goal, ...z, k: 1 - Math.min(1, (z.cd ?? 0) / 1.1), color: z.cd > 0 ? 0x604028 : c, pillar: 0.05 }); continue; }
       if (R.id === 'monastery') { if (z.k < 1) out.push({ type: DECAL.goal, ...z, color: c, pillar: 0.4, alpha: 0.6 }); else out.push({ type: DECAL.safe, ...z, color: c, alpha: 0.35 }); continue; }
+      if (R.id === 'coven') { if (!z.done && z.k < 1) out.push({ type: DECAL.goal, ...z, k: drawn(R, z), color: age < z.at ? 0x5a3a80 : c, pillar: age < z.at ? 0.08 : 0.4, alpha: 0.6 }); continue; }
       out.push({ type: DECAL.safe, ...z, y: z.y + (R.id === 'ossuary' ? 0.45 : 0), color: R.id === 'cloister' ? 0xff9a48 : c, pillar: 0.3, alpha: 0.4 });
       if (R.id === 'cloister' && Math.random() < 0.35) fx.emit(z.x + (Math.random() - 0.5) * 1.6, z.y + 0.3, z.z + (Math.random() - 0.5) * 1.6, 0, 3 + Math.random() * 2, 0, 0.5, Math.random() < 0.5 ? 0xff8a30 : 0xffc060, 0.7, { drag: 0.6, a: 0.8 });
     }
@@ -1136,7 +1138,7 @@ function placeZones() {
 function placeSigns() {
   const out = [], R = run.rite, Q = run.quest;
   for (const s of shrines.list) if (s.state === 'idle' && (s.type === 'merchant' || (s.type === 'quest' && !Q))) out.push([s.x, s.y + 3.2, s.z, s.type === 'merchant' ? '⛧' : '✝', s.type === 'merchant' ? '#ff4a5a' : '#8fc8ff']);
-  if (R && ['monastery', 'ossuary', 'cloister'].includes(R.id)) for (const z of R.zones) if (z.k < 1) out.push([z.x, z.y + 2.4, z.z, R.id === 'monastery' ? '♱' : '◈', RITES[R.id].color]);
+  if (R && ['monastery', 'ossuary', 'cloister', 'coven'].includes(R.id)) for (const z of R.zones) if (z.k < 1 && !z.done) out.push([z.x, z.y + 2.4, z.z, R.id === 'monastery' ? '♱' : '◈', RITES[R.id].color]);
   if (Q && !bell.boss) for (const p of openPts(Q)) out.push([p.x, p.y + 2.6, p.z, QUESTS[Q.id].steps[Q.step].kind === 'slay' ? '☠' : '◆', '#8fc8ff']);
   return out;
 }

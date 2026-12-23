@@ -79,7 +79,7 @@ test('bargains: three on offer, never twice, all of them do something', () => {
 
 const spot = (x, z, lo, hi, a) => ({ x: x + Math.sin(a) * (lo + hi) / 2, y: 0, z: z + Math.cos(a) * (lo + hi) / 2 });
 test('rites: one per place, each can be won and (where it judges) lost', () => {
-  assert.equal(Object.keys(RITES).length, 7);
+  assert.equal(Object.keys(RITES).length, 8);
   const play = (id, how, law) => {
     const run = makeRun('requiem', 1), P = { x: 0, y: 0, z: 0, onGround: true }, h = makeHazards(); run.mobLevel = 1; let res = null;
     const ctx = { host: true, run, rng: makeRng(4), player: P, players: [P], hazards: h, spot, floor: () => 0, maxHp: 100, foe: 0.5, moving: how === 'good', slow() {}, hurt() {}, drown() {}, hang: () => (how === 'good' ? 1 : 0), judge() {}, sync() {}, done: (R, w) => { res = w; } };

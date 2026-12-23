@@ -14,9 +14,13 @@ export const RITES = {
   hangedwood:{ name: 'The Nooses', t: 35, color: '#ffa050', text: 'LEAD THE DAMNED UNDER THE ROPES · HANG {n}', need: 14, win: 'THE BRANCHES ARE FULL', lose: 'THE ROPES HANG EMPTY', bless: B('Harvest', 30, { chest: 4, xp: 1.3 }) },
   foundry:   { name: 'The Pour', t: 26, color: '#ff8a20', text: 'MOLTEN BRONZE IS COMING DOWN THE CHANNELS', win: 'TEMPERED', lose: 'THE BRONZE COOLS', bless: B('Tempered', 30, { dmg: 1.2, hurt: 0.75 }) },
   throne:    { name: 'The Verdict', t: 24, color: '#ff2a3c', text: '', win: 'ACQUITTED', lose: 'GUILTY', bless: B('Acquitted', 35, { dmg: 1.3, xp: 1.3 }) },
+  coven:     { name: 'The Summoning', t: 30, color: '#c080ff', text: 'FOUR CIRCLES ARE DRAWING THEMSELVES · STAND IN THEM, BREAK THREE', need: 3, win: 'NOBODY ANSWERS THEM', lose: 'SOMETHING HAS ANSWERED', bless: B('Heresy', 30, { dmg: 1.25, cd: 1.5 }) },
 };
 export const LAWS = { move: 'THOU SHALT NOT STAND STILL', earth: 'THOU SHALT NOT LEAVE THE GROUND', blood: 'THOU SHALT NOT CEASE KILLING' };
 export const riteText = (R) => (R.id === 'throne' ? LAWS[R.law] : RITES[R.id].text.replace('{n}', RITES[R.id].need ?? ''));
+/** The Summoning: how far a circle has drawn itself, 0..1. The four begin one after another. */
+export const DRAW = { first: 2, gap: 5, time: 10 };
+export const drawn = (R, z) => (z.done ? 0 : Math.max(0, Math.min(1, (RITES.coven.t - R.t - z.at) / DRAW.time)) * (1 - z.k));
 const inside = (P, z) => Math.hypot(P.x - z.x, P.z - z.z) < z.r && P.y - z.y < 4;
 
 // ctx: { host, run, rng, player, players: [..], hazards, half, spot(x, z, lo, hi) → {x,y,z}, hurt(dmg, who), slow(s), heal(k), foes(test, dmg), hang(z) → n,
@@ -28,6 +32,7 @@ export function startRite(place, ctx) {
   if (place === 'ossuary') ring(3, 6, 16, 4.6);
   if (place === 'cloister') ring(3, 5, 17, 5);
   if (place === 'hangedwood') ring(7, 6, 18, 2.6);
+  if (place === 'coven') { ring(4, 8, 19, 2.8); R.zones.forEach((z, i) => { z.at = DRAW.first + i * DRAW.gap; }); }
   if (place === 'throne') R.law = ctx.rng.pick(Object.keys(LAWS));
   return R;
 }
@@ -67,10 +72,17 @@ export function tickRite(R, dt, ctx) {
           onBoom: () => { for (let k = -2; k <= 2; k++) { const px = x + Math.sin(a) * k * 6, pz = z + Math.cos(a) * k * 6; addPool(ctx.hazards, px, ctx.floor(px, pz), pz, 2.4, 3, dmg * 0.8, { color: 0xff6a10, who: 'molten bronze' }); } } });
       }
     }
+  } else if (R.id === 'coven') {
+    if (ctx.host) for (const z of R.zones) {
+      if (z.done || z.k >= 1 || age < z.at) continue;
+      if (ctx.players.some((p) => inside(p, z))) { z.k = Math.min(1, z.k + dt / 1.6); if (z.k >= 1) R.n++; if (z.k >= 1 || (R.beat += dt) > 0.4) { R.beat = 0; ctx.sync(); } }
+      if (z.k < 1 && age >= z.at + DRAW.time) { z.done = 1; R.hit++; addRing(ctx.hazards, z.x, z.y, z.z, 6.5, 1.1, dmg * 1.3, { color: 0xb050ff, who: 'the summoning' }); ctx.raise?.(z); ctx.sync(); }
+    }
+    if (R.zones.every((z) => z.done || z.k >= 1)) return end(R.n >= D.need);
   } else if (R.id === 'throne' && on) {
     R.sin = (R.law === 'move' ? !ctx.moving : R.law === 'earth' ? !P.onGround : run.kills === R.kills) ? (R.sin ?? 0) + dt : 0; R.kills = run.kills;
     if (R.sin > { move: 0.9, earth: 0.25, blood: 5 }[R.law] && R.hurtT <= 0) { R.hurtT = 1.6; R.sin = 0; R.hit++; ctx.judge(dmg * 1.4); }
   }
-  if (R.t <= 0) return end({ monastery: false, hangedwood: false, ossuary: R.hit <= 3, cathedral: R.hit === 0, foundry: R.hit === 0, cloister: R.hit <= 1, throne: R.hit <= 2 }[R.id]);
+  if (R.t <= 0) return end({ monastery: false, hangedwood: false, coven: R.n >= (D.need ?? 0), ossuary: R.hit <= 3, cathedral: R.hit === 0, foundry: R.hit === 0, cloister: R.hit <= 1, throne: R.hit <= 2 }[R.id]);
   return false;
 }

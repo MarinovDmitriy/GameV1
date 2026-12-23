@@ -7,6 +7,7 @@
 //   5 Hanged Wood      — open sky, dead oaks on walkable hills, gallows knoll, roofless chapel (loc/hangedwood.js)
 //   6 Bell Foundry     — soot-black casting hall, molten runnels, the last bell over its mould (loc/foundry.js)
 //   7 Inquisitor's Hall — black tribunal under chains, crimson banners, a giant throne on a stepped dais (loc/throne.js)
+//   8 Violet Coven     — black-and-gold temple of a cult under an eclipse, horned colossus, a bare floor for eight bosses (loc/coven.js)
 // All are 160 m square (half = 80). Switch: oldLoc.dispose(); lighting.dispose(); then build the next location and
 // buildLighting(scene, loc.torchSpots, loc.candleSpots, loc.lightingPalette).
 import * as THREE from 'three';
@@ -19,6 +20,7 @@ import { buildCloister } from './loc/cloister.js';
 import { buildHangedWood } from './loc/hangedwood.js';
 import { buildFoundry } from './loc/foundry.js';
 import { buildThrone } from './loc/throne.js';
+import { buildCoven } from './loc/coven.js';
 
 export const LOC_HALF = 80;
 // portal: colour of the gate that leads here
@@ -37,8 +39,10 @@ export const LOCATIONS = [
     story: ['Every bell in the land was cast here, in bronze and in blood.', 'For the last one the founders ran short of metal, and gave themselves to the mould. It is still cooling.'] },
   { id: 'throne', portal: 0xff2a3c, name: "The Inquisitor's Hall", subtitle: 'The verdict was written before you came',
     story: ['The Inquisitor tried the bell for heresy, and it answered every question in his own voice.', 'He passed sentence on the hall instead. The jury never rose, and the throne has been waiting for you to plead.'] },
+  { id: 'coven', portal: 0xa040ff, name: 'The Violet Coven', subtitle: 'They dressed for the end of the world',
+    story: ['They never feared the last bell. They tailored robes for it, gilded the horns of their idol and rehearsed the hymns.', 'Four times it will ring beneath the eclipse, and each time more will answer. You are the only guest without an invitation.'] },
 ];
-const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister, hangedwood: buildHangedWood, foundry: buildFoundry, throne: buildThrone };
+const BUILDERS = { monastery: buildMonastery, ossuary: buildOssuary, cathedral: buildCathedral, cloister: buildCloister, hangedwood: buildHangedWood, foundry: buildFoundry, throne: buildThrone, coven: buildCoven };
 
 export function buildLocation(scene, id = 'monastery', seed = 1337) {
   if (typeof id === 'number') id = LOCATIONS[id % LOCATIONS.length].id;
