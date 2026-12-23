@@ -27,9 +27,11 @@ import { makeRng } from './core/rng.js';
 import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, heal, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
 import { killXp } from './progression/xp.js';
 import { label, labelIndex, mobHpMul, mobDmgMul } from './progression/difficulty.js';
-import { makeOffer, applyCard } from './progression/cards.js';
+import { CARDS } from './data/cards.js';
+import { makeOffer, applyCard, sacrificial, removeCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
 import { COVENANTS, COV_AT, updateCovenants } from './progression/covenants.js';
+import { UNIONS, updateUnions } from './progression/unions.js';
 import { PACTS, MERCHANT, offerPacts, strikePact } from './progression/pacts.js';
 import { QUESTS, QUEST, takeQuest, tickQuest, nextQuestId, openPts, questHurt, questKill } from './progression/quests.js';
 import { RITES, RITE, startRite, tickRite, riteText } from './world/rites.js';
@@ -787,10 +789,17 @@ function tickCombo(dt) {
   comboT -= dt; comboEl.style.opacity = comboN >= 5 ? String(Math.min(1, comboT / 0.6)) : '0';
   if (comboT <= 0) { if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN; comboN = 0; comboTier = 0; }
 }
+const CROWNS = {   // what a torn-off affix does for you
+  ashen: ['+40% DAMAGE', { dmg: 1.4 }], stormbound: ['SKILLS RECOVER TWICE AS FAST', { cd: 2 }], rimebound: ['35% LESS DAMAGE TAKEN', { hurt: 0.65 }],
+  blighted: ['KILLS HEAL 3%', { leech: 0.03 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
+};
+let kinType = null;   // the one brood of a Night of Kin
 function sharedKill(m) {
   if (m.affix) onEliteDeath(affixes, m);
   const pity = run.t - (run.lastChestT ?? 0) > CHEST.pity;
   if (pity || rng.next() < (chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) * omenK(run, 'chest')) spawnChest(m.x, m.z);
+  // Stolen Crown: now and then an elite's affix can be torn off and worn for a while
+  if (m.affix && !m.boss && !run.bless && rng.next() < 0.09) { const [t, K] = CROWNS[m.affix] ?? CROWNS.any, name = `Crown of ${AFFIXES[m.affix]?.name ?? 'Thorns'}`; run.bless = { name, t: 25, K }; fx.im.wall(player.x, player.y, player.z, 0.6, 4, 1.8, 0xd0142a, 0.7, 0.4); hud.banner('A STOLEN CROWN', `${name.toUpperCase()} · ${t} · 25 S`, 2.8); }
   if (omenSum(run, 'powder') && hazards.rings.length < 36) addRing(hazards, m.x, groundAt(arena.world, m.x, m.z, 0.5, m.y + 1), m.z, 2.7, 0.85, 11 * mobDmgMul(run.mobLevel), { foe: 0.35, color: 0xff3a20, who: 'powder blood' });
   killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C)); comboKill();
 }
@@ -846,6 +855,7 @@ const dirCtx = {
   get maxAlive() { return GFX.maxMobs; },
   alive: () => mobs.alive, elitesEnabled: true, creditMul: () => bellCreditMul(bell) * omenK(run, 'credit') * (coop.isHost ? COOP_CREDIT_MUL : 1), world: arena.world, get player() { return player; }, yaw: 0, get half() { return arena.world.half; },
   spawn: (type, x, z, opts) => {
+    if (run.omen?.id === 'kin' && kinType) type = kinType;   // Night of Kin
     if (!opts?.elite && omenK(run, 'elites') > 1) opts = { ...opts, elite: run.stage >= 5 && rng.next() < 0.25 ? 2 : 1, hpMul: ELITES.t1.hp * 0.1 * (opts?.hpMul ?? 1), dmgMul: ELITES.t1.dmg, costMul: (opts?.costMul ?? 1) * 1.3 };   // Court of Crowns
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
@@ -875,6 +885,9 @@ function openChest(chest) {
   reliq.open(chest); run.chests++;
   doSpin(false, () => fsm.go(S.PLAYING));
 }
+function forge() {   // Unions: two grown cards become one power
+  for (const id of updateUnions(run)) { const U = UNIONS[id], c = new THREE.Color(U.color).getHex(); hud.banner(U.name.toUpperCase(), `A UNION IS FORGED · ${U.text.toUpperCase()}`, 4.2); fx.im.ball(player.x, player.y + 1.2, player.z, 0.4, 5, c, 0.9, 0, 1); fx.im.wall(player.x, player.y, player.z, 0.6, 6, 2.2, c, 0.8, 0.3); }
+}
 function takeCard(pick) {
   applyCard(run.stats, run.stacks, pick); run.picks.push(pick.id);
   const r = (run.cardRar[pick.id] ??= {}); r[pick.rarity] = (r[pick.rarity] ?? 0) + 1;
@@ -882,6 +895,7 @@ function takeCard(pick) {
     const got = ['purple', null, null].map((q) => rollCard(rng, q ?? rollRarity(rng, { luck: run.stats.luck ?? 0 }), run.stats, run.stacks, new Set(), allowedCards()));
     got.forEach(takeCard); hud.banner("FAMINE'S FEAST", got.map((c) => c.name.toUpperCase()).join(' · '), 4);
   }
+  forge();
   for (const { id, tier } of updateCovenants(run)) hud.banner(COVENANTS[id].name.toUpperCase(), `${COV_AT[tier]} SWORN · ${COVENANTS[id].tiers[tier].text.toUpperCase()}`, 3.6);
 }
 function equipWeapon(slot, id) {
@@ -923,6 +937,11 @@ const relicCtx = {
 };
 const shrineCtx = {
   get rng() { return rng; }, get player() { return player; }, get half() { return arena.world.half; },
+  // the Press shows a card of a rarity you can pay with, one that can still grow
+  pressCard() {
+    const q = ['gold', 'purple', 'blue', 'white'].filter((k) => sacrificial(run, k).length), rarity = q.length ? q[Math.min(q.length - 1, Math.floor(rng.next() * 2))] : null; if (!rarity) return null;
+    const c = rollCard(rng, rarity, run.stats, run.stacks, new Set(), allowedCards(), styleBias()); return c.rarity === rarity && !c.card.capStacks ? { id: c.id, rarity } : null;
+  },
   groundY: (x, z) => groundAt(arena.world, x, z, 1.6, 30),
   blocked: (x, z) => groundAt(arena.world, x, z, 1.6, 30) > 0.6,   // keep shrines on the floor, off platforms
 };
@@ -944,6 +963,16 @@ function useShrine(s, remote = null) {
     if (coop.isClient) { coop.send('shu', { id: s.id, gift }); return; }
     if (gift && ++s.gifts >= SHRINE.chanceGifts) s.state = 'dark';
     shrineSync(s); return;
+  }
+  if (s.type === 'press') {
+    if (remote) { s.gifts = Math.max(s.gifts, remote.gifts ?? 0); if (s.gifts >= 3) s.state = 'dark'; shrineSync(s); return; }
+    const card = CARDS.find((c) => c.id === s.press.id), mine = sacrificial(run, s.press.rarity, s.press.id);
+    if (!mine.length) { hud.banner('', `IT WANTS A ${s.press.rarity.toUpperCase()} CARD YOU DO NOT HAVE`, 1.8); return; }
+    if ((card.cap != null && (run.stats[card.stat] ?? 0) >= card.cap - 1e-6) || (card.capStacks != null && (run.stacks[card.id] ?? 0) >= card.capStacks)) { hud.banner('', `${card.name.toUpperCase()} CAN GROW NO FURTHER`, 1.8); return; }
+    const lost = rng.pick(mine); removeCard(run, lost); s.gifts++; if (s.gifts >= 3) s.state = 'dark';
+    fx.blood(s.x, s.y + 1, s.z, 26, 0, 0.8, 0, 5, s.y); fx.im.splash(s.x, s.y + 1.1, s.z, 1.8, 0x9a0a16, 0.45); fx.im.crack(s.x, s.y, s.z, 2.6, 0x7a0612, 2, 1); rig.shake = Math.max(rig.shake, 0.25);
+    hud.banner(card.name.toUpperCase(), `THE PRESS TOOK ${lost.name.toUpperCase()}`, 2.4); takeCard({ id: card.id, name: card.name, rarity: s.press.rarity, value: card.v[s.press.rarity], card });
+    if (coop.isClient) coop.send('shu', { id: s.id, gifts: s.gifts }); else shrineSync(s); return;
   }
   if (s.type === 'relic') {
     const old = giveRelic(s.relic);
@@ -1106,6 +1135,7 @@ const omenCtx = {
   ok: () => !bell.boss && bell.phase !== 'tolling' && !portal && run.t > 60 && !run.rite,
   start(id) {
     announceOmen(id); if (coop.isHost) coop.send('omen', { id, t: OMENS[id].t });
+    kinType = OMENS[id].kin ? rng.pick(OMENS[id].kin.slice(0, 2 + Math.min(4, run.stage))) : null; if (kinType) hud.banner('NIGHT OF KIN', `ONLY THE ${(MOBS[kinType]?.name ?? kinType).toUpperCase()} WALKS`, 3.4);
     const marks = [], hunt = OMENS[id].hunt; if (!hunt) return marks;
     for (let i = 0, n = hunt === 'pack' ? 4 + Math.min(3, run.stage) : 1; i < n; i++) {
       const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (!p) continue;
@@ -1399,7 +1429,7 @@ function simulate(dt, wdt, inp) {
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
   const atPortal = !dead && portal && portal.t > 1 && Math.hypot(player.x - portal.x, player.z - portal.z) < PORTAL.radius + 0.8;
   const chest = reliq.nearest(player.x, player.z, 2.6), ringable = canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
-  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL · ${bellCtx.packAt(bell.here) > 1 ? `${bellCtx.packAt(bell.here)} BOSSES RESIST` : 'BOSS RESISTS'} ${Math.round(bellArmour(bell, bellCtx) * 100)}%` : atPortal ? `${key}  ENTER THE PORTAL · ${locName(nextLoc()).toUpperCase()}` : '';
+  promptText = dead ? 'FALLEN · SLAY THE BOSS TO RISE' : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : shrine.type === 'press' ? `${CARDS.find((c) => c.id === shrine.press.id).name.toUpperCase()} FOR A RANDOM ${shrine.press.rarity.toUpperCase()} CARD` : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL · ${bellCtx.packAt(bell.here) > 1 ? `${bellCtx.packAt(bell.here)} BOSSES RESIST` : 'BOSS RESISTS'} ${Math.round(bellArmour(bell, bellCtx) * 100)}%` : atPortal ? `${key}  ENTER THE PORTAL · ${locName(nextLoc()).toUpperCase()}` : '';
   if (!dead && chest && inp.interact && fsm.state === S.PLAYING) {
     if (!coop.isClient) { openChest(chest); return; }
     if (simTime > chestClaimT) { chestClaimT = simTime + 0.5; coop.send('claim', chest.netId); }   // host decides who gets it

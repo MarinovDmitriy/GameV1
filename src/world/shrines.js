@@ -2,6 +2,7 @@
 //   chance   — Shrine of Chance: pay 15% max HP, 45% to receive a card (3 gifts, then it goes dark)
 //   combat   — Shrine of Combat: summons an elite pack; slay it and a reliquary rises at the shrine
 //   mountain — Shrine of the Mountain: the next Bell boss has double HP, its rewards are doubled
+//   press    — Press of Flesh: shows one card; each use takes a random card of the same rarity from you and gives the one on show (3 uses)
 //   quest    — Restless Grave: an errand (progression/quests.js)
 //   merchant — the Pale Merchant: three dark bargains, one is yours for the run (progression/pacts.js); leaves after a while
 //   relic    — Relic Altar: take the relic it holds (replaces yours)
@@ -14,11 +15,14 @@ export const SHRINE_TYPES = {
   chance:   { name: 'Shrine of Chance',   color: 0xffc94a, verb: 'PRAY (15% HP)' },
   combat:   { name: 'Shrine of Combat',   color: 0xff3048, verb: 'CHALLENGE' },
   mountain: { name: 'Shrine of the Mountain', color: 0x9fd8ff, verb: 'INVOKE' },
+  press:    { name: 'Press of Flesh',     color: 0xc01828, verb: 'FEED IT A CARD' },
   quest:    { name: 'Restless Grave',     color: 0x8fc8ff, verb: 'HEAR THE DEAD' },
   merchant: { name: 'The Bloodmoon Mask',  color: 0xd0142a, verb: 'BARGAIN' },
   relic:    { name: 'Relic Altar',        color: 0xb07aff, verb: 'TAKE' },
 };
-const WEIGHTS = { chance: 40, combat: 25, mountain: 12, relic: 23 };
+const WEIGHTS = { chance: 40, combat: 25, mountain: 12, relic: 20, press: 22 };
+
+const PRESS_COLOR = { white: 0xd8d0c4, blue: 0x5a9aff, purple: 0xb060ff, gold: 0xffc040 };
 
 export function makeShrines() { return { list: [], t: 0, seq: 0, spawned: 0 }; }
 
@@ -39,7 +43,8 @@ export function spawnShrine(S, type, ctx, at = null) {
     const H = ctx.half - 6; x = ctx.rng.range(-H, H); z = ctx.rng.range(-H, H);
     if (Math.hypot(x - ctx.player.x, z - ctx.player.z) > 14 && !ctx.blocked?.(x, z) && S.list.every((o) => Math.hypot(o.x - x, o.z - z) > 10)) break;
   }
-  const s = { id: ++S.seq, type, x, z, y: ctx.groundY(x, z), state: 'idle', gifts: 0, relic: type === 'relic' ? ctx.rng.pick(RELIC_IDS) : null, t: 0, pack: [] };
+  const press = type === 'press' ? ctx.pressCard?.() ?? null : null; if (type === 'press' && !press) type = 'chance';
+  const s = { press, id: ++S.seq, type, x, z, y: ctx.groundY(x, z), state: 'idle', gifts: 0, relic: type === 'relic' ? ctx.rng.pick(RELIC_IDS) : null, t: 0, pack: [] };
   S.list.push(s);
   return s;
 }
@@ -74,6 +79,19 @@ export function makeShrineRender(scene) {
     g.position.set(s.x, s.y, s.z); scene.add(g);
     return { g, who, eyes, wares, beamM, merchant: true };
   }
+  // the Press of Flesh: a black screw press with iron jaws, blood in the trough and the promised card hanging in the light
+  function buildPress(s) {
+    const g = new THREE.Group(), iron = new THREE.MeshStandardMaterial({ color: 0x1c181c, roughness: 0.45, metalness: 0.8, flatShading: true }), gore = new THREE.MeshStandardMaterial({ color: 0x4a0208, roughness: 0.12, metalness: 0.15 }), bone = new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 0.8, flatShading: true });
+    const c = new THREE.Color(PRESS_COLOR[s.press.rarity] ?? 0xc01828), glow = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), beamM = new THREE.MeshBasicMaterial({ color: 0xc01828, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const put = (gg, m, x, y, z, rz = 0, rx = 0) => { const o = new THREE.Mesh(gg, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); return o; }, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    put(B(2.3, 0.35, 1.5), iron, 0, 0.18, 0); put(B(1.7, 0.45, 1.1), iron, 0, 0.55, 0); put(B(1.5, 0.06, 0.9), gore, 0, 0.8, 0);
+    for (const k of [-1, 1]) { put(B(0.24, 2.7, 0.34), iron, k * 1.0, 1.6, 0); put(new THREE.ConeGeometry(0.16, 0.7, 5), iron, k * 1.0, 3.3, 0); for (let i = 0; i < 5; i++) put(new THREE.ConeGeometry(0.055, 0.26, 4), bone, -0.6 + i * 0.3, 0.93, k * 0.42, 0, k * 0.25); }
+    put(B(2.3, 0.3, 0.42), iron, 0, 2.95, 0);
+    const jaw = new THREE.Group(); g.add(jaw); const J = (o) => { g.remove(o); jaw.add(o); }; J(put(B(1.6, 0.3, 0.95), iron, 0, 0, 0)); J(put(new THREE.CylinderGeometry(0.11, 0.11, 1.5, 8), iron, 0, 0.8, 0)); for (let i = 0; i < 5; i++) for (const k of [-1, 1]) J(put(new THREE.ConeGeometry(0.06, 0.3, 4), bone, -0.6 + i * 0.3, -0.28, k * 0.4, Math.PI));
+    const crystal = put(B(0.62, 0.92, 0.04), new THREE.MeshStandardMaterial({ color: 0x12080a, roughness: 0.5 }), 0, 1.65, 0.75); const rim = new THREE.LineSegments(new THREE.EdgesGeometry(B(0.66, 0.96, 0.05)), new THREE.LineBasicMaterial({ color: c, toneMapped: false })); crystal.add(rim); const gem = new THREE.Mesh(geo.crystal, glow); gem.scale.set(0.4, 0.6, 0.12); crystal.add(gem);
+    const beam = put(geo.beam, beamM, 0, 10, 0); g.position.set(s.x, s.y, s.z); scene.add(g);
+    return { g, jaw, crystal, beamM, press: true, slam: 0, gifts: s.gifts };
+  }
   function build(s) {
     const c = new THREE.Color(SHRINE_TYPES[s.type].color), g = new THREE.Group();
     const glow = new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
@@ -89,8 +107,14 @@ export function makeShrineRender(scene) {
   return {
     update(dt, S, P = null) {
       for (const s of S.list) {
-        let v = views.get(s.id); if (!v) { v = s.type === 'merchant' ? buildMerchant(s) : build(s); if (v.merchant && P) v.g.rotation.y = Math.atan2(P.x - s.x, P.z - s.z); views.set(s.id, v); }
+        let v = views.get(s.id); if (!v) { v = s.type === 'merchant' ? buildMerchant(s) : s.type === 'press' ? buildPress(s) : build(s); if (v.merchant && P) v.g.rotation.y = Math.atan2(P.x - s.x, P.z - s.z); views.set(s.id, v); }
         s.t += dt;
+        if (v.press) {
+          if (s.gifts !== v.gifts) { v.gifts = s.gifts; v.slam = 1; } v.slam = Math.max(0, v.slam - dt * 0.8);
+          const on = s.state === 'idle', q = v.slam; v.jaw.position.y = q > 0.8 ? 1.05 + (1 - (1 - q) / 0.2) * 1.05 : 2.1 - q * 1.31 + Math.sin(s.t * 0.7) * 0.03; v.crystal.visible = on; v.beamM.opacity = on ? 0.12 + 0.05 * Math.sin(s.t * 2) : 0;
+          v.crystal.position.y = 1.65 + Math.sin(s.t * 1.4) * 0.06; v.crystal.rotation.y = Math.sin(s.t * 0.8) * 0.35; if (P && Math.hypot(P.x - s.x, P.z - s.z) < 14) v.g.rotation.y += Math.atan2(Math.sin(Math.atan2(P.x - s.x, P.z - s.z) - v.g.rotation.y), Math.cos(Math.atan2(P.x - s.x, P.z - s.z) - v.g.rotation.y)) * Math.min(1, dt * 1.2);
+          v.g.visible = s.state !== 'gone'; continue;
+        }
         if (v.merchant) {
           const on = s.state === 'idle', k = Math.min(1, s.t * 1.6); v.g.visible = on; if (!on) continue;
           if (P) { const a = Math.atan2(P.x - s.x, P.z - s.z) - v.g.rotation.y - v.who.rotation.y; v.who.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); v.who.rotation.x = -Math.min(0.25, 0.5 / Math.max(1, Math.hypot(P.x - s.x, P.z - s.z))) + Math.sin(s.t * 0.8) * 0.04; }

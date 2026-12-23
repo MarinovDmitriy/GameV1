@@ -14,6 +14,7 @@ export const OMENS = {
   duel:     { name: 'The Pale Duellist', t: 75, color: '#e8e0ff', text: 'ONE CHALLENGER, WORTH AN ARMY · BRING IT DOWN', K: {}, hunt: 'duel' },
   unburied: { name: 'The Unburied',     t: 25, color: '#b8c890', text: 'THE FLOOR GIVES UP ITS DEAD ALL AROUND YOU', K: { xp: 1.6 }, beat: 1.6 },
   answer:   { name: 'The Answering Bells', t: 30, color: '#ffb03a', text: 'WAVES ROLL OUT OF THE DARK · JUMP THEM, LET THE HORDE DROWN', K: { credit: 1.4 }, beat: 3.1 },
+  kin:      { name: 'Night of Kin',     t: 45, color: '#c86a4a', text: 'ONE BROOD HAS THE NIGHT TO ITSELF', K: { credit: 1.3, xp: 1.6 }, kin: ['ghoul', 'imp', 'flayed', 'wraith', 'bloater', 'juggernaut'] },
 };
 export const OMEN = { first: 110, every: [130, 180] };
 /** Product of one multiplier over everything that is on: omen, rite, blessing, pacts. Additive keys (leech, drain, low) use omenSum. */

@@ -109,3 +109,22 @@ test('errands: every one can be finished, saved halfway, and failed', () => {
   }
   const run = makeRun('requiem', 1); run.quest = { id: 'flame', step: 1, t: 30, pts: [] }; questHurt(run); assert.equal(run.quest.t, 26);
 });
+
+test('unions: both halves at three copies, forged once, saved', async () => {
+  const { UNIONS, UNION_AT, updateUnions, unionHint } = await import('../../src/progression/unions.js'); const { CARDS } = await import('../../src/data/cards.js');
+  const stats = new Set(CARDS.map((c) => c.stat));
+  for (const id in UNIONS) {
+    const U = UNIONS[id], run = makeRun('requiem', 1); for (const c of U.cards) assert.ok(CARDS.some((k) => k.id === c), c); for (const k in U.give) assert.ok(stats.has(k), k);
+    run.stacks[U.cards[0]] = UNION_AT; run.stacks[U.cards[1]] = UNION_AT - 1; assert.deepEqual(updateUnions(run), []); assert.equal(unionHint(run.stacks, U.cards[1]).id, id);
+    run.stacks[U.cards[1]]++; assert.deepEqual(updateUnions(run), [id]); assert.deepEqual(updateUnions(run), []); for (const k in U.give) assert.ok(run.stats[k] >= U.give[k]);
+    assert.deepEqual(unpackRun(JSON.parse(JSON.stringify(packRun(run)))).unions, [id]);
+  }
+});
+test('the Press takes exactly what a card gave, and never a capped or missing one', async () => {
+  const { applyCard, removeCard, sacrificial } = await import('../../src/progression/cards.js'); const { CARDS } = await import('../../src/data/cards.js');
+  const run = makeRun('requiem', 1), take = (id, rarity) => { const c = CARDS.find((k) => k.id === id); applyCard(run.stats, run.stacks, { id, rarity, value: c.v[rarity], card: c }); run.picks.push(id); const r = (run.cardRar[id] ??= {}); r[rarity] = (r[rarity] ?? 0) + 1; };
+  take('sin', 'blue'); take('hourglass', 'blue'); const before = { ...run.stats }; take('sin', 'blue'); take('hourglass', 'blue');
+  for (const id of ['sin', 'hourglass']) removeCard(run, sacrificial(run, 'blue').find((c) => c.id === id));
+  for (const k in before) assert.ok(Math.abs(run.stats[k] - before[k]) < 1e-9, k); assert.equal(run.stacks.sin, 1); assert.deepEqual(run.picks, ['sin', 'hourglass']);
+  assert.equal(sacrificial(run, 'gold').length, 0); run.stats.cdr = 0.7; assert.ok(!sacrificial(run, 'blue').some((c) => c.id === 'hourglass')); assert.ok(!sacrificial(run, 'blue', 'sin').length);
+});

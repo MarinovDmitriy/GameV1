@@ -1,3 +1,4 @@
+import { UNIONS, UNION_AT } from '../progression/unions.js';
 import { weaponIconUrl } from './hudArt.js';
 import { mobHpMul, mobDmgMul, label } from '../progression/difficulty.js';
 import { playerDmgMul, playerHpMul } from '../progression/xp.js';
@@ -64,7 +65,8 @@ function covPanel(run) {
     const n = covCount(run.stacks, id), t = run.cov?.[id] ?? 0;
     return `<div class="cv ${t ? 'on' : ''}" style="--k:${c.color}"><b>${c.icon} ${c.name.replace('Covenant of ', '')}</b> <i>${n}/${COV_AT[Math.min(t, COV_AT.length - 1)]}</i>${c.tiers.map((q, k) => `<div class="${k < t ? 'got' : ''}">${COV_AT[k]} · ${q.text}</div>`).join('')}</div>`;
   }).join('');
-  return `<div class="sec">COVENANTS — HOLD DIFFERENT CARDS OF ONE FAMILY</div><div class="cvs">${rows}</div>`;
+  const un = Object.entries(UNIONS).map(([id, u]) => { const on = run.unions?.includes(id); return `<div class="cv ${on ? 'on' : ''}" style="--k:${u.color}"><b>⚯ ${u.name}</b> <i>${on ? 'FORGED' : ''}</i><div>${u.cards.map((c) => `${CARD_BY_ID[c].name} ${Math.min(UNION_AT, run.stacks[c] ?? 0)}/${UNION_AT}`).join(' + ')}</div><div class="${on ? 'got' : ''}">${u.text}</div></div>`; }).join('');
+  return `<div class="sec">UNIONS — ${UNION_AT} COPIES OF BOTH CARDS</div><div class="cvs">${un}</div><div class="sec">COVENANTS — HOLD DIFFERENT CARDS OF ONE FAMILY</div><div class="cvs">${rows}</div>`;
 }
 
 export function makeInventoryUi(root) {

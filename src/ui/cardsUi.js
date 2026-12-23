@@ -1,3 +1,5 @@
+import { UNIONS, UNION_AT, unionHint } from '../progression/unions.js';
+import { CARDS } from '../data/cards.js';
 // Level-up card pick: 3 cards, D-pad / stick / mouse, confirm with ✕/Enter/click.
 // Hold-guard: confirm is ignored for 450 ms after opening and until the confirm button has been released
 // (protects against accidentally picking while still holding jump/fire).
@@ -84,6 +86,12 @@ function covLine(id, stacks) {
   return `<div class="cov ${fresh && at === n + 1 ? 'next' : ''}" style="--k:${C.color}">${C.icon} ${C.name.replace('Covenant of ', '').toUpperCase()} <b>${at ? `${n + (fresh ? 1 : 0)}/${at}` : 'SWORN'}</b></div>`;
 }
 
+// A pair that is waiting for this card
+function unionLine(id, stacks) {
+  const h = unionHint(stacks, id); if (!h || (stacks[id] ?? 0) >= UNION_AT) return '';
+  const U = UNIONS[h.id], c = CARDS.find((k) => k.id === h.other); return `<div class="cov ${h.mine + 1 >= UNION_AT && h.n >= UNION_AT ? 'next' : ''}" style="--k:${U.color}">⚯ ${U.name.toUpperCase()} <b>${Math.min(UNION_AT, h.mine + 1)}+${Math.min(UNION_AT, h.n)}</b> <small>${c?.name ?? ''}</small></div>`;
+}
+
 export function makeCardsUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'cards'; root.appendChild(el);
@@ -97,7 +105,7 @@ export function makeCardsUi(root) {
       <div class="pips">${'<i></i>'.repeat(pips)}</div>
       <div class="med"><div class="ico">${o.icon ?? ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
       <div class="desc">${desc}</div>
-      ${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
+      ${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${o.pact ? '' : unionLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
     }).join('')}</div>${rr ? `<div class="rr ${rr.left() > 0 ? '' : 'off'}">□ / F · REROLL (${rr.left()})</div>` : ''}<div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
     const rb = el.querySelector('.rr'); if (rb) rb.onclick = () => { if (performance.now() - openedAt > 300) reroll(); };
     const nodes = el.querySelectorAll('.card');
