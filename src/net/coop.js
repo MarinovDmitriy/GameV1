@@ -5,7 +5,7 @@ import { makeNet, normCode } from './net.js';
 import { encodeSnap, decodeSnap, encodePose, decodePose, PK_SNAP, PK_POSE } from './snapshot.js';
 import { mirrorHazard } from '../enemies/hazards.js';
 import { absorb } from '../enemies/affixes.js';
-import { MOVE_NAMES, BOSS_CFG, bossForIndex } from '../enemies/bossAI.js';
+import { MOVE_NAMES, BOSS_CFG, PHASE2, bossForIndex } from '../enemies/bossAI.js';
 
 export const TURN_KEY = 'lastbell.turn';
 export const COOP_CREDIT_MUL = 1.5, COOP_BOSS_HP = 2, COOP_MOB_HP = 1.5;   // two players: bosses ×2 HP, every mob ×1.5
@@ -196,7 +196,7 @@ export function makeCoop(G) {
     }
     for (const m of mobs.list) if (m.active && !seen[m.i] && m.state !== 'dead' && (m.netAge ?? 0) > 0.6) mobs.release(m);
     const b = G.bell.boss;
-    if (b && s.boss) { b.phase = s.boss.phase; b.move = s.boss.move >= 0 ? MOVE_NAMES[s.boss.move] : null; b.mt = s.boss.mt; b.intro = s.boss.intro; b.cx = s.boss.cx; b.cz = s.boss.cz; b.glaiveOut = s.boss.glaiveOut; }
+    if (b && s.boss) { if (s.boss.phase === 2 && b.phase === 1) b.redT = s.t; b.turn = b.redT !== undefined ? Math.max(0, PHASE2.turn - (s.t - b.redT)) : 0; b.phase = s.boss.phase; b.move = s.boss.move >= 0 ? MOVE_NAMES[s.boss.move] : null; b.mt = s.boss.mt; b.intro = s.boss.intro; b.cx = s.boss.cx; b.cz = s.boss.cz; b.glaiveOut = s.boss.glaiveOut; }
   }
   return co;
 }

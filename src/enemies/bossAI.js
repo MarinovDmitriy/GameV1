@@ -53,6 +53,7 @@ export function spawnBoss(ctx, index, x, z) {
   if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i, variant: i }));
   if (def.id === 'wyrm') for (let i = 0; i < WYRM_SEGMENTS; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'wyrm', linkTo: m, maxHp: 1, hp: 1, radius: 1.15 * SCALE, height: 2.3 * SCALE, x, y, z, segIndex: i }));
   m.headIndex = 0;
+  if (cfg.loco === 'wyrm') { b.hd = angTo(x, z, ctx.player.x, ctx.player.z); m.yaw = b.hd; b.g0 = y; for (let i = 0; i < 90; i++) b.trail.push({ x, y: y - 5 - i * 0.3, z, g: y }); m.y = y - 5; }   // it comes out of the floor
   return b;
 }
 
@@ -63,7 +64,7 @@ export function tickBoss(b, dt, ctx) {
   const { m, cfg } = b, P = ctx.player, h = ctx.hazards;
   if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
   b.t += dt;
-  if (b.intro > 0) { b.intro -= dt; if (b.intro <= 0) m.invuln = false; }
+  if (b.intro > 0) { b.intro -= dt; if (b.intro <= 0) m.invuln = false; if (cfg.loco === 'wyrm') { emerge(b, ctx, dt); syncParts(b, ctx, dt); return 'alive'; } }
   // fortitude: a leaky bucket that bounds how fast a boss can be melted (see absorb) — a fight lasts ≥ ~BOSS_FORT.minT s
   m.fortCap = m.maxHp * BOSS_FORT.cap; m.fort = Math.min(m.fortCap, (m.fort ?? m.fortCap) + (m.maxHp / BOSS_FORT.minT) * dt);
   m.fort2 = Math.min(m.fortCap * 0.6, (m.fort2 ?? m.fortCap * 0.6) + (m.maxHp / BOSS_FORT.minT) * 0.5 * dt);
@@ -81,7 +82,7 @@ export function tickBoss(b, dt, ctx) {
   // ---- locomotion (only when no move is controlling the body)
   const dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
   if (!b.move || b.mv.free) locomote(b, ctx, dt, dx / dist, dz / dist, dist);
-  if (!b.mv.noFace) m.yaw = turn(m.yaw, angTo(m.x, m.z, P.x, P.z), dt * 3);
+  if (!b.mv.noFace && !(cfg.loco === 'wyrm' && (!b.move || b.mv.free))) m.yaw = turn(m.yaw, angTo(m.x, m.z, P.x, P.z), dt * 3);
 
   // ---- move scheduler
   if (!b.move && b.intro <= 0 && (b.cd -= dt) <= 0) {
@@ -117,11 +118,16 @@ function locomote(b, ctx, dt, nx, nz, dist) {
   const { m } = b, cfg = b.quick ? { ...b.cfg, speed: b.cfg.speed * b.quick } : b.cfg, [kmin, kmax] = cfg.keep;
   const radial = dist < kmin ? -1 : dist > kmax ? 1 : 0, strafe = Math.sin(b.t * 0.6) * 0.6;
   let vx = (nx * radial - nz * strafe) * cfg.speed, vz = (nz * radial + nx * strafe) * cfg.speed;
-  if (cfg.loco === 'wyrm') { const a = Math.sin(b.t * 1.4) * 0.9; vx = (nx * Math.cos(a) - nz * Math.sin(a)) * cfg.speed * 0.7; vz = (nz * Math.cos(a) + nx * Math.sin(a)) * cfg.speed * 0.7; }
+  if (cfg.loco === 'wyrm') {   // it cannot step sideways: it steers, weaves on the way in and circles you when it is close
+    const near = 1 - Math.min(1, Math.max(0, (dist - 7) / 7)), side = (b.side ??= ctx.rng.next() < 0.5 ? -1 : 1), want = Math.atan2(nx, nz) + Math.sin(b.t * 1.4) * 0.55 * (1 - near) + side * near * 1.45;
+    const d = Math.atan2(Math.sin(want - b.hd), Math.cos(want - b.hd)), rate = 2.3 * (b.quick ?? 1) * dt; b.hd += Math.max(-rate, Math.min(rate, d)); m.yaw = b.hd;
+    vx = Math.sin(b.hd) * cfg.speed * 0.75; vz = Math.cos(b.hd) * cfg.speed * 0.75;
+  }
   if (cfg.loco === 'heads') { b.cx += (nx * radial - nz * strafe) * cfg.speed * dt; b.cz += (nz * radial + nx * strafe) * cfg.speed * dt; const p = { x: b.cx, z: b.cz }; clampArena(b, ctx, p); b.cx = p.x; b.cz = p.z; return; }
   const p = { x: m.x + vx * dt, y: m.y, z: m.z + vz * dt };
   if (cfg.loco === 'walk' || cfg.loco === 'wyrm') resolve(ctx.world, p, Math.min(m.radius, 1.6), 2);
   clampArena(b, ctx, p);
+  if (cfg.loco === 'wyrm' && Math.hypot(p.x - m.x, p.z - m.z) < cfg.speed * 0.3 * dt) { b.side = -(b.side ?? 1); b.hd += b.side * 3 * dt; }   // nose against a wall: turn away
   m.x = p.x; m.z = p.z;
   const g = groundAt(ctx.world, m.x, m.z, Math.min(m.radius, 1.2), m.y + 1);
   if (cfg.loco === 'float') m.y += (g + cfg.hover + Math.sin(b.t * 1.3) * 0.35 - m.y) * Math.min(1, dt * 3);
@@ -142,13 +148,14 @@ function syncParts(b, ctx, dt) {
     });
   }
   if (b.cfg.loco === 'wyrm') {
-    b.trail.unshift({ x: m.x, y: m.y, z: m.z }); if (b.trail.length > 600) b.trail.length = 600;
+    const T0 = b.trail[1], g = ground(ctx, m.x, m.z), now = { x: m.x, y: m.y, z: m.z, g };   // the trail grows by distance, not by time: a resting wyrm keeps its length
+    if (T0 && Math.hypot(m.x - T0.x, m.y - T0.y, m.z - T0.z) < 0.12) b.trail[0] = now; else b.trail.unshift(now); if (b.trail.length > 420) b.trail.length = 420;
     let acc = 0, ti = 0;
     for (let i = 0; i < b.parts.length; i++) {
       const want = SEG_GAP * (i + 1);
       while (ti < b.trail.length - 1 && acc < want) { acc += Math.hypot(b.trail[ti + 1].x - b.trail[ti].x, b.trail[ti + 1].y - b.trail[ti].y, b.trail[ti + 1].z - b.trail[ti].z); ti++; }
       const q = b.trail[ti] ?? m, s = b.parts[i], nq = b.trail[Math.max(0, ti - 1)] ?? m;
-      s.x = q.x; s.y = q.y; s.z = q.z; s.yaw = angTo(q.x, q.z, nq.x, nq.z); s.hidden = m.hidden || q.y < -1.5;
+      s.x = q.x; s.y = q.y; s.z = q.z; s.yaw = angTo(q.x, q.z, nq.x, nq.z); s.hidden = q.y < (q.g ?? 0) - 2.2;
     }
   }
 }
@@ -173,6 +180,12 @@ function dash(b, ctx, dt, mv, speed) {   // straight dash toward mv.tx,mv.tz (us
   return false;
 }
 const lerp = (a, b, k) => a + (b - a) * k;
+// The wyrm arrives: a mound swells, then it breaks the floor and comes down in front of the hole
+function emerge(b, ctx) {
+  const { m } = b, k = 1 - Math.max(0, b.intro) / 1.6; if (k < 0.3) { m.hidden = true; return; }
+  const q = (k - 0.3) / 0.7, p = { x: m.x, z: m.z }; b.ox ??= m.x; b.oz ??= m.z; p.x = b.ox + Math.sin(b.hd) * q * q * 7; p.z = b.oz + Math.cos(b.hd) * q * q * 7; p.y = ground(ctx, p.x, p.z); resolve(ctx.world, p, 1.6, 2); clampArena(b, ctx, p); m.x = p.x; m.z = p.z;
+  const g = ground(ctx, m.x, m.z); m.y = q >= 1 ? g : g - 5 * (1 - q) ** 2 + Math.sin(Math.min(1, q * 1.02) * Math.PI) * 5.5; m.hidden = m.y < g - 2;
+}
 
 // Each move: (b, ctx, dt, h) → true when finished. b.mt = time in move, b.mv = scratch.
 const MOVES = {
@@ -324,25 +337,32 @@ const MOVES = {
     mv.headSpin = b.t * 0.5;
     return b.mt > 5.3;
   },
+  // Wyrm: arches, dives through the floor (the body pours in after the head), runs under it as a mound, breaks out where you stood
   burrow(b, ctx, dt, h) {
-    const { m } = b, mv = b.mv, P = ctx.player;
-    if (!mv.set) { mv.set = 1; m.hidden = true; m.invuln = true; mv.y0 = m.y; }
-    if (b.mt < 1.6) {   // travel underground toward the player, dust trail
-      const dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, 14 * dt);
-      m.x += dx / d * s; m.z += dz / d * s; m.y = lerp(m.y, -4, Math.min(1, dt * 5));
-      ctx.fx?.emit(m.x, 0.2, m.z, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 0.6, 0x8a7a6a, 0.5, { grow: 1.5, a: 0.6 });
-      return false;
-    }
-    if (!mv.ring) { mv.ring = 1; mv.tx = P.x; mv.tz = P.z; addRing(h, P.x, ground(ctx, P.x, P.z), P.z, 4.6, 1.0, m.dmg * 1.3); m.x = P.x; m.z = P.z; }
-    if (b.mt > 2.6) { m.hidden = false; m.invuln = false; const k = Math.min(1, (b.mt - 2.6) / 0.9); m.y = ground(ctx, m.x, m.z) + Math.sin(k * Math.PI) * 8 - 1 + k; }
-    if (b.mt > 3.5) { m.y = ground(ctx, m.x, m.z); return true; }
-    return false;
+    const { m } = b, mv = b.mv, P = ctx.player, DIVE = 0.8, RUN = 1.9, OUT = 2.9, END = 4.0;
+    mv.noFace = true;
+    if (!mv.set) { mv.set = 1; b.hd = angTo(m.x, m.z, P.x, P.z); mv.sx = m.x; mv.sz = m.z; mv.sy = m.y; }
+    const step = (d) => { const p = { x: m.x + Math.sin(b.hd) * d, z: m.z + Math.cos(b.hd) * d }; if (mv.out) { p.y = ground(ctx, p.x, p.z); resolve(ctx.world, p, 1.6, 2); } clampArena(b, ctx, p); m.x = p.x; m.z = p.z; }, g = ground(ctx, m.x, m.z);   // out in the open it goes round walls and pillars
+    m.yaw = turn(m.yaw, b.hd, dt * 8);
+    if (b.mt < DIVE) { const k = b.mt / DIVE; step(7 * dt); m.y = mv.sy + Math.sin(Math.min(1, k * 1.25) * Math.PI) * 2.6 - Math.max(0, k - 0.6) / 0.4 * 5.5; m.hidden = m.y < g - 2; return false; }
+    // under the floor it never stops: it rushes in and circles its prey, so the whole body is dragged down after it
+    const prowl = (x, z) => { const d = Math.hypot(x - m.x, z - m.z), to = angTo(m.x, m.z, x, z); b.hd = d > 5 ? to : to + 1.5 * Math.min(1, Math.max(-0.2, (5.6 - d) / 2.2)); step(24 * dt); m.y = lerp(m.y, ground(ctx, m.x, m.z) - 5.5, Math.min(1, dt * 8)); m.hidden = m.invuln = true; };
+    if (b.mt < RUN) { prowl(P.x, P.z); return false; }
+    if (!mv.ring) { mv.ring = 1; mv.tx = P.x; mv.tz = P.z; addRing(h, P.x, ground(ctx, P.x, P.z), P.z, 4.6, OUT - RUN, m.dmg * 1.3); }
+    if (b.mt < OUT) { prowl(mv.tx, mv.tz); return false; }
+    if (!mv.out) { mv.out = 1; m.x = mv.tx; m.z = mv.tz; b.hd = angTo(m.x, m.z, P.x, P.z) + (Math.hypot(P.x - m.x, P.z - m.z) < 2 ? ctx.rng.next() * 6.283 : 0); m.yaw = b.hd; }
+    const k = Math.min(1, (b.mt - OUT) / (END - OUT)); step(k * 13 * dt); const q = ground(ctx, m.x, m.z);
+    m.y = q - 4 * Math.max(0, 1 - k * 5) + Math.sin(k * Math.PI) * 8.5; m.hidden = m.y < q - 2; m.invuln = m.hidden;
+    if (k < 1) return false;
+    m.y = q; m.hidden = m.invuln = false; return true;
   },
   arcLeap(b, ctx, dt, h) {
-    const { m } = b, mv = b.mv, P = ctx.player;
-    if (!mv.set) { mv.set = 1; mv.sx = m.x; mv.sz = m.z; mv.sy = m.y; mv.tx = P.x; mv.tz = P.z; mv.ty = ground(ctx, P.x, P.z); addRing(h, mv.tx, mv.ty, mv.tz, 5.2, 1.8, m.dmg * 1.3); }
-    const k = Math.min(1, b.mt / 1.8);
-    m.x = lerp(mv.sx, mv.tx, k); m.z = lerp(mv.sz, mv.tz, k); m.y = lerp(mv.sy, mv.ty, k) + Math.sin(k * Math.PI) * 12;
+    const { m } = b, mv = b.mv, P = ctx.player, G0 = 0.35;
+    if (!mv.set) { mv.set = 1; mv.noFace = true; mv.sx = m.x; mv.sz = m.z; mv.sy = m.y; mv.tx = P.x; mv.tz = P.z; mv.ty = ground(ctx, P.x, P.z); b.hd = angTo(m.x, m.z, P.x, P.z); addRing(h, mv.tx, mv.ty, mv.tz, 5.2, 1.8, m.dmg * 1.3); }
+    m.yaw = turn(m.yaw, b.hd, dt * 9);
+    if (b.mt < G0) return false;   // gathers itself
+    const k = Math.min(1, (b.mt - G0) / (1.8 - G0));
+    m.x = lerp(mv.sx, mv.tx, k); m.z = lerp(mv.sz, mv.tz, k); m.y = lerp(mv.sy, mv.ty, k) + Math.sin(k * Math.PI) * 11;
     if (k >= 1 && !mv.landed) { mv.landed = 1; if (b.phase === 2) addShock(h, m.x, m.y, m.z, 20, 12, m.dmg * 0.7); }
     return b.mt > 2.4;
   },

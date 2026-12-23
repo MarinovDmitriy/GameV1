@@ -1,12 +1,13 @@
 // Renders the active boss (one THREE.Group, animated parts), hazard projectiles (moths, flasks, glaives, orbs),
 // and the Bell shrine. Ground warnings, beams and waves are attackRender.js.
 import * as THREE from 'three';
-import { buildBoss, buildBell, buildGlaive, buildMoth, buildFlask, buildWyrmSegment, buildHeadOrb, bossLitMaterials } from './bossMeshes.js';
+import { buildBoss, buildBell, buildGlaive, buildMoth, buildFlask, buildHeadOrb, bossLitMaterials } from './bossMeshes.js';
+import { makeWyrm } from './wyrm.js';
 
-const SEGS = 9;
 export const BOSS_SCALE = 1.25;   // bosses read small at 20 m; hit capsules use the same factor (bossAI)
 
-export function makeBossRender(scene) {
+export function makeBossRender(scene, env = {}) {
+  const wyrm = makeWyrm(scene, env);
   const cache = {};   // id → {group, parts, extra}
   let cur = null, curId = null;
 
@@ -22,9 +23,8 @@ export function makeBossRender(scene) {
 
   function get(id) {
     if (!cache[id]) {
-      let r; try { r = buildBoss(id); } catch { r = { group: new THREE.Group(), parts: {} }; }   // skinned-only bosses (stalker)
+      let r; try { r = id === 'wyrm' ? { group: new THREE.Group(), parts: {} } : buildBoss(id); } catch { r = { group: new THREE.Group(), parts: {} }; }   // skinned-only bosses (stalker)
       const e = { ...r, extra: [] };
-      if (id === 'wyrm') for (let i = 0; i < SEGS; i++) { const g = buildWyrmSegment(); g.visible = false; scene.add(g); e.extra.push(g); }
       r.group.visible = false; scene.add(r.group); cache[id] = e;
     }
     return cache[id];
@@ -83,13 +83,8 @@ export function makeBossRender(scene) {
         if (P.wings) P.wings.rotation.y = Math.sin(t * 1.2) * 0.08;
         if (P.phase2) P.phase2.visible = ph2;
         if (P.horn) P.horn.rotation.x = mv === 'shockwave' ? -0.8 : 0;
-        // wyrm body
-        cur.extra.forEach((sg, i) => {
-          const e = boss.parts[i]; if (!e) { sg.visible = false; return; }
-          sg.visible = !e.hidden && g.visible !== false && !(dead && dk <= 0);
-          sg.position.set(e.x, e.y + 1.0 * sc - (1 - dk) * 2, e.z); sg.rotation.y = e.yaw; sg.scale.setScalar(sc * (1 - i * 0.045));
-        });
       }
+      wyrm.update(dt, boss?.def.id === 'wyrm' ? boss : null, flashC);
       // ---- projectiles
       const used = {}; for (const k in projPool) used[k] = 0;
       for (const p of hazards.projs) {
@@ -112,6 +107,6 @@ export function makeBossRender(scene) {
         for (const o of beams) o.visible = bs.phase === 'ready';
       }
     },
-    reset() { hide(); },
+    reset() { hide(); wyrm.reset(); },
   };
 }

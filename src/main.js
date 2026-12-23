@@ -95,7 +95,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.22.0 — danse macabre';
+const VERSION = '0.23.0 — ossuary';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -174,7 +174,7 @@ let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat 
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
-const hazards = makeHazards(), bossRender = makeBossRender(scene), attacks = makeAttackRender(scene), bossAura = makeBossAura(scene, fx, { ground: (x, z, y) => groundAt(arena.world, x, z, 1, y + 1), turned: (b) => bossTurns(b), scale: () => Math.min(1, GFX.particles) }), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
+const hazards = makeHazards(), bossRender = makeBossRender(scene, { fx, ground: (x, z, y) => groundAt(arena.world, x, z, 0.6, y) }), attacks = makeAttackRender(scene), bossAura = makeBossAura(scene, fx, { ground: (x, z, y) => groundAt(arena.world, x, z, 1, y + 1), turned: (b) => bossTurns(b), scale: () => Math.min(1, GFX.particles) }), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
 // The driver took the GPU away (phones do it when memory runs out): the vigil is saved, a reload brings it back
 renderer.domElement.addEventListener('webglcontextlost', (e) => {

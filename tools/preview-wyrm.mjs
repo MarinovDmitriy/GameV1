@@ -1,0 +1,13 @@
+// NODE_PATH=$(npm root -g) node tools/preview-wyrm.mjs out.png '[["burrow",1,4.2],["close",…]]'  : one row of 8 frames per [move, phase, seconds, view?, delay?]
+import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs'; import { resolve, basename } from 'node:path'; import { execFileSync } from 'node:child_process'; import { build } from 'esbuild';
+const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]), rows = JSON.parse(process.argv[3]), D = `tests/out/wyrm_${basename(out, '.png')}`; mkdirSync(D, { recursive: true });
+const r = await build({ entryPoints: ['tools/preview-wyrm.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl' } });
+writeFileSync(`${D}/index.html`, `<!doctype html><body style="margin:0"><script>${r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script>`);
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = [];
+p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 600)); });
+await p.goto('file://' + resolve(`${D}/index.html`)); await p.waitForFunction(() => window.__ready?.(), null, { timeout: 20000 }).catch(() => {}); if (errs.length) console.log(errs.slice(0, 3).join('\n'));
+const files = []; let tris = 0;
+for (const [i, [mv, ph, len, view, delay]] of rows.entries()) { await p.evaluate(([m, q, w, v]) => window.__setup(m, q, w, v), [mv, ph, 4, view ?? null]); if (delay) await p.evaluate((d) => window.__step(d), delay);
+  for (let f = 0; f < 8; f++) { tris = Math.max(tris, await p.evaluate((d) => window.__step(d), f ? len / 8 : 0.02)); const q = `${D}/${i}_${f}.png`; await p.screenshot({ path: q }); files.push(q); } }
+execFileSync('python3', ['-c', `import sys\nfrom PIL import Image,ImageDraw\nfs=sys.argv[3:]; names=sys.argv[2].split(',')\nW=Image.new('RGB',(480*4,270*(len(fs)//4)))\nfor i,f in enumerate(fs):\n im=Image.open(f).resize((480,270)); ImageDraw.Draw(im).text((4,4),names[i//8],fill=(255,255,0)); W.paste(im,(i%4*480,i//4*270))\nW.save(sys.argv[1])`, out, rows.map((x) => x[0]).join(','), ...files]);
+console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].slice(0, 4).join(' | ') : 'no page errors', tris, 'tris', (await p.evaluate(() => window.__bench())).toFixed(3), 'ms CPU per frame'); await b.close();

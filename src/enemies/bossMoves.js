@@ -162,8 +162,13 @@ export function signatureMoves({ ground, angTo, clampArena }) {
     // The body closes round you: first the ring, then what is inside it
     coil(b, ctx, dt, h) {
       const { m, mv } = b, P = ctx.player;
-      if (!mv.set) { mv.set = 1; mv.free = true; mv.x = P.x; mv.z = P.z; mv.y = ground(ctx, P.x, P.z); addRing(h, mv.x, mv.y, mv.z, 15, 1.5, m.dmg * 1.2, { inner: 5, vis: 'bone', color: tint(b) }); }
+      if (!mv.set) { mv.set = 1; mv.noFace = true; mv.a = angTo(P.x, P.z, m.x, m.z); mv.x = P.x; mv.z = P.z; mv.y = ground(ctx, P.x, P.z); addRing(h, mv.x, mv.y, mv.z, 15, 1.5, m.dmg * 1.2, { inner: 5, vis: 'bone', color: tint(b) }); }
       if (b.mt > 1.5 && !mv.two) { mv.two = 1; addRing(h, mv.x, mv.y, mv.z, 6, 1.15, m.dmg * 1.3, { vis: 'bone', color: 0xff5a30 }); }
+      // the head races round the place (inside the outer ring), then lunges into the middle with the second blow
+      const px = m.x, pz = m.z, lunge = b.mt > 2.2, R = lunge ? Math.max(0, 9.5 * (1 - (b.mt - 2.2) / 0.45)) : 9.5; if (!lunge) mv.a += dt * 2.5;
+      const tx = mv.x + Math.sin(mv.a) * R, tz = mv.z + Math.cos(mv.a) * R, d = Math.hypot(tx - px, tz - pz) || 1, s = Math.min(d, 27 * dt), H = ctx.half - 4;
+      m.x = Math.max(-H, Math.min(H, px + (tx - px) / d * s)); m.z = Math.max(-H, Math.min(H, pz + (tz - pz) / d * s)); m.y = ground(ctx, m.x, m.z) + (lunge && b.mt < 2.65 ? Math.sin((b.mt - 2.2) / 0.45 * Math.PI) * 2.6 : 0);
+      if (Math.hypot(m.x - px, m.z - pz) > 0.02) { b.hd = angTo(px, pz, m.x, m.z); m.yaw = b.hd; }
       return b.mt > 3.2;
     },
     mortar(b, ctx, dt, h) {

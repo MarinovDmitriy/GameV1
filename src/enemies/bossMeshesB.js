@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export const BOSS_MESH_B = {
   choir:     { height: 7.0, radius: 1.4 },   // radius = per-head hit radius (3 heads, see parts.heads)
-  wyrm:      { height: 3.0, radius: 1.6 },   // head only; body = buildWyrmSegment() × N (segment radius ≈ 1.1)
+  wyrm:      { height: 3.0, radius: 1.6 },   // head only; the model is wyrm.js
   verdigris: { height: 5.0, radius: 1.5 },
   unlit:     { height: 6.5, radius: 1.3 },
   herald:    { height: 7.5, radius: 1.5 },
@@ -200,78 +200,6 @@ function buildChoir() {
     h.add(mouth); group.add(h); heads.push(h); mouths.push(mouth);
   }
   return { group, height: BOSS_MESH_B.choir.height, radius: BOSS_MESH_B.choir.radius, parts: { heads, mouths } };
-}
-
-// ================================================================ 7. OSSUARY WYRM
-const WY = { BONE: 0xa89878, BONE2: 0x7a6a54, BONE3: 0x463c30, DARK: 0x0e0a0a, EYE: 0xff3a1e };   // aged ossuary bone, ember eyes
-function buildWyrm() {
-  const { BONE, BONE2, BONE3, DARK, EYE } = WY, OY = -0.75;
-  const group = new THREE.Group();
-  const head = part('wyrm-head', (k) => k.frame([0, OY, 0], [0, 0, 0], () => {
-    k.add(Dod(1), { p: [0, 2.0, -0.4], s: [1.3, 1.0, 1.3], c: BONE }); // cranium
-    k.seg([0, 1.88, 0.3], [0, 1.6, 2.6], 0.88, 0.44, 6, BONE, { sq: [1.32, 0.68], tw: PI / 6 }); // snout
-    k.add(Oct(0.42), { p: [0, 1.55, 2.68], s: [1.15, 0.65, 0.9], c: BONE2 });
-    k.sym((s) => {
-      k.add(Box(0.12, 0.08, 0.3), { p: [s * 0.17, 1.8, 2.45], r: [0.3, s * 0.2, 0], c: DARK }); // nostrils
-      // brow ridge + glowing socket
-      k.add(Box(0.75, 0.26, 0.95), { p: [s * 0.68, 2.55, 0.55], r: [0.28, s * 0.3, s * 0.28], c: BONE2 });
-      k.add(Ico(0.38), { p: [s * 0.7, 2.18, 0.82], s: [1.15, 0.78, 0.6], c: DARK });
-      k.add(Oct(0.2), { p: [s * 0.74, 2.18, 0.98], r: [0, s * 0.35, -s * 0.25], s: [1.6, 0.75, 0.6], ...G(EYE, 1.5) });
-      k.add(Oct(0.42), { p: [s * 0.76, 2.18, 1.0], r: [0, s * 0.35, -s * 0.25], s: [1.6, 0.6, 0.25], ...A(EYE, 0.45) });
-      // cheek flares, horns
-      k.spike([s * 1.05, 1.75, 0.35], [s * 1.95, 1.5, -0.55], 0.26, 4, BONE2);
-      k.chain([[s * 0.68, 2.65, -0.5], [s * 1.2, 3.15, -1.25], [s * 1.5, 3.08, -2.0], [s * 1.38, 2.62, -2.55]], [0.34, 0.25, 0.15, 0], 5, BONE);
-      k.chain([[s * 1.0, 2.05, -0.95], [s * 1.55, 1.85, -1.55], [s * 1.75, 1.45, -1.95]], [0.2, 0.12, 0], 4, BONE2);
-      // upper teeth along the snout + fangs
-      for (let j = 0; j < 6; j++) {
-        const t = j / 5, z = 0.75 + t * 1.65, x = s * (0.98 - t * 0.45);
-        k.spike([x, 1.32, z], [x * 0.97, 0.98 - (j % 2) * 0.08, z + 0.06], 0.075, 3, BONE);
-      }
-      k.spike([s * 0.42, 1.3, 2.55], [s * 0.46, 0.55, 2.7], 0.12, 4, BONE);
-    });
-    // spine ridge
-    for (let j = 0; j < 6; j++) {
-      const z = 0.55 - j * 0.48, y = 2.95 - (j / 5) ** 2 * 0.5 + (j === 0 ? -0.25 : 0), L = 0.75 - j * 0.07;
-      k.spike([0, y - 0.1, z], [0, y + L, z - 0.45], 0.2, 3, j % 2 ? BONE2 : BONE, { sq: [0.4, 1] });
-    }
-    // palate + throat glow (seen when the jaw opens), neck socket + first vertebra
-    k.add(Box(1.35, 0.08, 2.2), { p: [0, 1.28, 1.15], c: DARK });
-    k.add(Box(1.0, 0.3, 1.5), { p: [0, 1.15, 0.45], ...G(EYE, 0.9) });
-    k.add(Cyl(0.62, 0.62, 0.3, 8), { p: [0, 1.65, -1.55], r: [PI / 2, 0, 0], c: BONE3 });
-    k.seg([0, 1.65, -1.5], [0, 1.65, -2.3], 0.5, 0.48, 8, BONE2);
-  }));
-  const jaw = part('wyrm-jaw', (k) => {
-    k.sym((s) => {
-      k.seg([s * 0.95, 0, -0.1], [s * 0.42, -0.2, 3.1], 0.24, 0.15, 5, BONE2);
-      k.spike([s * 0.95, -0.05, -0.05], [s * 1.25, -0.45, -0.55], 0.2, 4, BONE3); // angle barb
-      for (let j = 0; j < 5; j++) {
-        const t = j / 4, z = 0.7 + t * 1.9, x = s * (0.88 - t * 0.42);
-        k.spike([x, 0.05, z], [x * 0.96, 0.36 + (j % 2) * 0.08, z - 0.04], 0.07, 3, BONE);
-      }
-      k.spike([s * 0.38, 0.0, 2.9], [s * 0.36, 0.62, 2.82], 0.11, 4, BONE);
-    });
-    k.add(Oct(0.38), { p: [0, -0.22, 3.15], s: [1.3, 0.6, 0.8], c: BONE2 });
-    k.add(Box(1.2, 0.12, 2.8), { p: [0, -0.22, 1.5], c: BONE3 });
-    k.add(Box(0.5, 0.06, 2.0), { p: [0, -0.14, 1.3], ...G(EYE, 0.55) }); // tongue glow
-    for (let j = 0; j < 3; j++) k.spike([0, -0.25, 0.8 + j * 0.8], [0, -0.6, 0.6 + j * 0.8], 0.12, 3, BONE3, { sq: [0.4, 1] });
-  }, [0, 1.2 + OY, -0.5]);
-  head.add(jaw); group.add(head);
-  return { group, height: BOSS_MESH_B.wyrm.height, radius: BOSS_MESH_B.wyrm.radius, parts: { head, jaw } };
-}
-
-export function buildWyrmSegment() {
-  const { BONE, BONE2, BONE3, EYE } = WY;
-  return part('wyrm-segment', (k) => {
-    k.add(Cyl(0.5, 0.5, 1.0, 8), { r: [PI / 2, 0, 0], c: BONE2 });
-    k.sym((s) => k.add(Cyl(0.62, 0.62, 0.14, 8), { p: [0, 0, s * 0.5], r: [PI / 2, 0, 0], c: BONE }));
-    k.add(Box(0.55, 0.45, 0.8), { p: [0, 0.55, -0.05], c: BONE });
-    k.spike([0, 0.7, 0.1], [0, 1.45, -0.55], 0.24, 3, BONE, { sq: [0.4, 1.2] });
-    k.sym((s) => {
-      k.spike([s * 0.45, 0.15, 0], [s * 1.0, 0.35, -0.2], 0.14, 4, BONE);
-      for (const z of [0.25, -0.25]) k.chain([[s * 0.48, 0.1, z], [s * 1.05, -0.12, z - 0.05], [s * 1.12, -0.72, z - 0.12], [s * 0.72, -1.12, z - 0.2]], [0.1, 0.085, 0.065, 0.02], 4, BONE3);
-    });
-    k.add(Oct(0.24), { p: [0, -0.62, 0], s: [1, 1.3, 1], ...G(EYE, 1.0) });
-  });
 }
 
 // ================================================================ 8. LADY VERDIGRIS
@@ -600,7 +528,7 @@ export function buildHeadOrb() {
   return g;
 }
 
-const BUILD = { choir: buildChoir, wyrm: buildWyrm, verdigris: buildVerdigris, unlit: buildUnlit, herald: buildHerald };
+const BUILD = { choir: buildChoir, verdigris: buildVerdigris, unlit: buildUnlit, herald: buildHerald };
 export function buildBossB(id) {
   const fn = BUILD[id];
   if (!fn) throw new Error('unknown boss (set B): ' + id);
