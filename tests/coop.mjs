@@ -43,6 +43,28 @@ await H.evaluate(() => window.__SAYO.setGod(true)); await C.evaluate(() => windo
 await C.evaluate(() => { window.__SAYO.player.x = 6; window.__SAYO.player.z = 3; });
 check(await until(H, () => Math.abs(window.__SAYO.coop.remote.x - 6) < 0.5 && window.__SAYO.coop.remote.present), 'host sees the partner move');
 
+// the partner is a moving body, not a statue: real steps, cadence tied to the speed stat, jumps, shots, cuts
+check(await until(H, () => window.__SAYO.avatar?.rig), 'partner rig loaded');
+const bones = () => H.evaluate(() => { const b = window.__SAYO.avatar.rig.bones; return ['thighR', 'shinL', 'footR', 'uarmL', 'spine', 'handR'].map((k) => b[k].quaternion.toArray()); });
+const moved = (a, b) => a.map((q, i) => 2 * Math.acos(Math.min(1, Math.abs(q.reduce((s, v, j) => s + v * b[i][j], 0)))));
+const spot = await C.evaluate(() => { const P = window.__SAYO.player; return { x: P.x, y: P.y, z: P.z }; });
+async function cadenceAt(movePct, key = 'KeyW') {
+  await C.evaluate(([m, p]) => { const S = window.__SAYO; S.run.stats.movePct = m; S.input.state.mode = 'kbm'; Object.assign(S.player, p, { yaw: 0, vx: 0, vz: 0 }); }, [movePct, spot]);
+  await sleep(500); await C.keyboard.down(key); await sleep(450);
+  const a = await bones(), r = await H.evaluate(() => new Promise((res) => { const S = window.__SAYO, st = S.avatar.rig.pose.state, A = S.avatar.state, c = st.cycles, t = performance.now(); let d = 0, x = A.x, z = A.z; const f = () => { d += Math.hypot(A.x - x, A.z - z); x = A.x; z = A.z; const T = (performance.now() - t) / 1000; if (T < 0.8) requestAnimationFrame(f); else res({ hz: (st.cycles - c) / T, v: d / T }); }; f(); }));
+  const b = await bones(); await C.keyboard.up(key); return { ...r, turn: moved(a, b) };
+}
+const c0 = await cadenceAt(0), c5 = await cadenceAt(0.5), c1 = await cadenceAt(1), side = await cadenceAt(0, 'KeyD'), rear = await cadenceAt(0, 'KeyS'); await C.evaluate(() => { window.__SAYO.run.stats.movePct = 0; });
+console.log('     partner', [c0, c5, c1, side, rear].map((c) => `${c.v.toFixed(1)} m/s → ${c.hz.toFixed(2)} cycles/s, bones ${c.turn.map((t) => t.toFixed(2)).join(' ')}`).join('\n             '));
+check(c0.hz > 1.5 && Math.max(...c0.turn.slice(0, 4)) > 0.1, 'the partner runs with moving legs and arms');
+check(Math.abs(c5.hz / c0.hz - c5.v / c0.v) < 0.15 * c5.v / c0.v && Math.abs(c1.hz / c0.hz - c1.v / c0.v) < 0.15 * c1.v / c0.v && c1.hz > c5.hz * 1.15 && c5.hz > c0.hz * 1.25, `cadence follows the speed stat (×${(c5.hz / c0.hz).toFixed(2)} at +50%, ×${(c1.hz / c0.hz).toFixed(2)} at +100%)`);
+check([side, rear].every((c) => c.hz > 1 && Math.max(...c.turn.slice(0, 3)) > 0.08), 'strafing and backing step too');
+await C.evaluate(() => { window.__SAYO.player.vy = 9; window.__SAYO.player.onGround = false; }); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.air > 0.3), 'the jump shows');
+await C.evaluate(() => { window.__SAYO.input.state.fire = true; window.__SAYO.run.slot = 1; });
+await C.mouse.move(240, 135); await C.mouse.down(); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.kick > 0.05), 'shots kick the partner\'s gun'); await C.mouse.up();
+await C.evaluate(() => { window.__SAYO.run.slot = 2; }); check(await until(H, () => window.__SAYO.coop.remote.weapon === 'katana'), 'the partner holds the blade');
+await C.mouse.down(); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.sw < 0.3), 'cuts swing'); await C.mouse.up(); await C.evaluate(() => { window.__SAYO.run.slot = 1; window.__SAYO.input.state.fire = false; });
+
 // enemies replicate, client damage kills on the host, kill comes back
 const mi = await H.evaluate(() => { const S = window.__SAYO; const m = S.spawnMob('juggernaut', 10, 10); return m.i; });
 check(await until(C, (i) => window.__SAYO.mobs.list[i].active && Math.abs(window.__SAYO.mobs.list[i].x - 10) < 1, mi), 'enemy appears on the client');
@@ -89,9 +111,11 @@ console.log(`host upstream in a boss fight ≈ ${((await H.evaluate(() => window
 // client dies, boss falls → client rises
 await C.evaluate(() => { window.__SAYO.setGod(false); window.__SAYO.run.hp = 0; });
 check(await until(H, () => window.__SAYO.coop.remote.alive === false), 'host sees partner fallen');
+check(await until(H, () => window.__SAYO.avatar.rig.pose.state.dead === 1), 'the partner lies on the floor');
 check(await H.evaluate(() => window.__SAYO.fsm.state === 'playing'), 'one death is not a wipe');
 await C.evaluate(() => { const S = window.__SAYO; const b = S.bell.boss; S.damage(b.m.i, 1e12); });
 check(await until(C, () => !window.__SAYO.coop.localDead && window.__SAYO.run.hp > 0, null, 15000), 'boss kill revives the fallen partner');
+check(await until(H, () => window.__SAYO.avatar.rig.pose.state.dead < 0.5), 'and gets back up');
 check(await until(H, () => window.__SAYO.run.stage === 1) && await until(C, () => window.__SAYO.run.stage === 1), 'stage advanced on both');
 
 // wipe: both fall → game over on both
