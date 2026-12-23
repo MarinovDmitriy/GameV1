@@ -6,20 +6,23 @@ import { RARITY } from '../data/balance.js';
 import { SERIF } from './fonts.js';
 const CSS = `
 #spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
-  background:radial-gradient(ellipse at center,rgba(30,14,6,.74),rgba(0,0,0,.94));font-family:${SERIF};color:#efe6d6;overflow:hidden;
+  isolation:isolate;font-family:${SERIF};color:#efe6d6;overflow:hidden;
   --ch:clamp(38px,12vh,104px);--rw:clamp(62px,13vh,128px)}
 #spin.on{display:flex}
+/* the dark closes in slowly: the coffin bursts open behind the reels first */
+#spin::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,rgba(34,4,8,.72),rgba(0,0,0,.95));animation:spinDark 1.1s ease-in both}
+@keyframes spinDark{0%{opacity:.1}45%{opacity:.3}100%{opacity:1}}
 #spin .wrap{display:flex;flex-direction:column;align-items:center;will-change:transform}
 #spin h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,4.5vh,30px);margin:0 0 .4vh;padding-left:.4em;color:#efe6d6}
-#spin h2 b{font-weight:400;color:#ffb52e;text-shadow:0 0 14px rgba(255,181,46,.7)}
+#spin h2 b{font-weight:400;color:#d3202a;text-shadow:0 0 14px rgba(190,14,24,.8)}
 #spin .sub{opacity:.55;letter-spacing:.25em;font-size:clamp(9px,1.8vh,12px);margin-bottom:clamp(8px,3vh,30px);min-height:1.2em;text-transform:uppercase}
 #spin .sub.tier{opacity:1;color:var(--c);text-shadow:0 0 12px var(--c)}
-#spin .machine{position:relative;padding:clamp(8px,2.2vh,22px) clamp(14px,3.4vh,36px);background:linear-gradient(170deg,#211a16,#0b090c);
-  border:1px solid #6a5428;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%);box-shadow:inset 0 0 30px rgba(0,0,0,.8)}
-#spin .machine::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:#ffb52e;box-shadow:0 0 14px #ffb52e;opacity:.85}
+#spin .machine{position:relative;padding:clamp(8px,2.2vh,22px) clamp(14px,3.4vh,36px);background:linear-gradient(170deg,#1c0b0e,#070406);
+  border:1px solid #5a141a;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%);box-shadow:inset 0 0 30px rgba(0,0,0,.8)}
+#spin .machine::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:#a8121c;box-shadow:0 0 14px #a8121c;opacity:.85}
 #spin .reels{display:flex;gap:clamp(6px,1.6vh,16px);position:relative}
-#spin .reel{width:var(--rw);height:calc(var(--ch) * 2.2);overflow:hidden;position:relative;background:linear-gradient(#050405,#151018 50%,#050405);
-  border:1px solid #3a2e1c;clip-path:polygon(0 0,86% 0,100% 10%,100% 100%,14% 100%,0 90%)}
+#spin .reel{width:var(--rw);height:calc(var(--ch) * 2.2);overflow:hidden;position:relative;background:linear-gradient(#050304,#170a0e 50%,#050304);
+  border:1px solid #3a1216;clip-path:polygon(0 0,86% 0,100% 10%,100% 100%,14% 100%,0 90%)}
 #spin .reel::after{content:'';position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(rgba(0,0,0,.92),rgba(0,0,0,0) 32%,rgba(0,0,0,0) 68%,rgba(0,0,0,.92))}
 #spin .reel.stop{border-color:var(--c);box-shadow:0 0 22px var(--c)}
@@ -30,10 +33,10 @@ const CSS = `
 #spin .sym.t2{color:${RARITY.color.blue};text-shadow:0 0 12px ${RARITY.color.blue}}
 #spin .sym.t3{color:${RARITY.color.purple};text-shadow:0 0 12px ${RARITY.color.purple}}
 #spin .sym.t4{font-weight:700;color:#ff3a2a;text-shadow:0 0 6px #ffb52e,0 0 18px #ff5a1a;-webkit-text-stroke:1px #ffd36a}
-#spin .payline{position:absolute;left:-10px;right:-10px;top:50%;height:0;border-top:1px solid rgba(255,181,46,.35);pointer-events:none}
+#spin .payline{position:absolute;left:-10px;right:-10px;top:50%;height:0;border-top:1px solid rgba(190,20,30,.45);pointer-events:none}
 #spin .payline::before,#spin .payline::after{content:'';position:absolute;top:-6px;border:6px solid transparent}
-#spin .payline::before{left:-4px;border-left-color:#ffb52e}
-#spin .payline::after{right:-4px;border-right-color:#ffb52e}
+#spin .payline::before{left:-4px;border-left-color:#b3141e}
+#spin .payline::after{right:-4px;border-right-color:#b3141e}
 #spin .res{margin-top:clamp(8px,3vh,30px);display:flex;flex-direction:column;align-items:center;min-height:clamp(54px,20vh,170px);opacity:0;transition:opacity .25s}
 #spin .res.on{opacity:1}
 #spin .jack{font-size:clamp(18px,6vh,46px);letter-spacing:.35em;padding-left:.35em;font-weight:700;color:#ffd36a;text-shadow:0 0 18px #ffb52e,0 0 40px #ff7a1a;margin-bottom:.6vh}
@@ -49,7 +52,7 @@ const CSS = `
 #spin .cons .ds{font-size:clamp(10px,1.9vh,13px);line-height:1.4;color:#c9bfb2}
 #spin .hint{position:absolute;bottom:3vh;opacity:.45;font-size:clamp(9px,1.8vh,12px);letter-spacing:.2em;transition:opacity .2s}
 #spin .hint.off{opacity:0}
-#spin .flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,220,140,.95),rgba(255,150,30,.35) 45%,rgba(0,0,0,0) 75%);mix-blend-mode:screen}
+#spin .flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(214,24,30,.8),rgba(110,4,12,.4) 45%,rgba(0,0,0,0) 75%);mix-blend-mode:screen}
 `;
 
 const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7'];
