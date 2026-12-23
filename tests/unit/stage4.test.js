@@ -24,7 +24,7 @@ function setup(seed = 1) {
 }
 
 test('every boss: config exists, all moves run, telegraphs hurt a stationary player, no NaN', () => {
-  assert.ok(BOSSES.length >= 14);
+  assert.ok(BOSSES.length >= 21);
   for (let i = 0; i < BOSSES.length; i++) {
     const S = setup(i + 1), b = spawnBoss(S.ctx, i, 0, 0), id = b.def.id;
     assert.ok(BOSS_CFG[id], id);
