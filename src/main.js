@@ -58,6 +58,8 @@ import { NET_ERRORS } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
 import { makeWaveRender } from './combat/waveRender.js';
+import { makeBossFace } from './ui/bossFace.js';
+import { makeArrival } from './ui/arrival.js';
 import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill } from './progression/wager.js';
 import { makeWagerUi } from './ui/wagerUi.js';
 import { makeEyeAllies } from './combat/eyeAllies.js';
@@ -88,6 +90,7 @@ import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 }
 import { makeBossRender } from './enemies/bossRender.js';
 import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
 import { BOSSES } from './data/bosses.js';
+import { bossForIndex } from './enemies/bossAI.js';
 import { DIFFICULTIES } from './data/balance.js';
 import { SAVE_KEY, packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
 import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
@@ -209,7 +212,14 @@ fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChi
 let fpsT = 0;
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
-const waveRender = makeWaveRender(scene);
+const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body);
+// Cutscenes stop the world when you play alone; with a partner they run over it. Automated runs skip them unless they ask.
+const scenesOn = () => settings.scenes !== false && (!navigator.webdriver || window.__scenes);
+const skipHint = () => (input.state.mode === 'gamepad' ? 'CROSS · SKIP' : input.state.mode === 'touch' ? '' : 'SPACE · SKIP');
+function arrive(i) {
+  if (!scenesOn()) return false;
+  arrival.start(arena.world, { x: player.x, y: player.y + PLAYER.eyeHeight, z: player.z }, player.yaw, LOCATIONS[i], skipHint()); return true;
+}
 const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud')), wagerUi = makeWagerUi(document.getElementById('hud')), markers = makeMarkers(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
@@ -335,6 +345,7 @@ menus.define('settings', {
     { label: 'Look Sensitivity', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2], get: () => settings.sensitivity, set: (v) => { settings.sensitivity = v; applySettings(); saveSettings(); }, format: (v) => v.toFixed(2) },
     { label: 'Brightness', values: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 2], get: () => settings.brightness ?? 1, set: (v) => { settings.brightness = v; applyBrightness(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
+    { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Aim Assist (gamepad)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
@@ -613,7 +624,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); cards.hide(); invUi.hide(); vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); cards.hide(); invUi.hide(); vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -625,7 +636,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   vm.equip(run.loadout[run.slot]); saveT = 3;
   fsm.go(S.PLAYING);
   if (save) { hud.banner('THE VIGIL GOES ON', `${locName(locIndex).toUpperCase()} · STAGE ${run.stage + 1}`, 4); return; }
-  hud.banner(locName(0).toUpperCase(), (LOCATIONS[0].subtitle ?? '').toUpperCase(), 5); hud.story(LOCATIONS[0].story, 8);
+  if (!arrive(0)) { hud.banner(locName(0).toUpperCase(), (LOCATIONS[0].subtitle ?? '').toUpperCase(), 5); hud.story(LOCATIONS[0].story, 8); }
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
@@ -1148,7 +1159,7 @@ function placeSigns() {
 
 // ---------- the Grinning Mask: a borrowed gun, a mad horde, a count to fill (progression/wager.js)
 function beginWager(id) {
-  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; combat.rampIdx = 0; vm.equip(W.id); wagerUi.grin(`${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`); rig.shake = Math.max(rig.shake, 0.6);
+  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; combat.rampIdx = 0; vm.equip(W.id); wagerUi.grin(`${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.off.length ? `${W.off.length} of your cards fall silent. ` : ''}${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`); rig.shake = Math.max(rig.shake, 0.6);
   if (coop.isHost) coop.send('wager', 1);
 }
 function settleWager(won) {
@@ -1260,6 +1271,10 @@ function bossArrives(b) {
     const gen = m.gen; m.burst = true; later.push({ t: 0.15 + d * 0.03, fn: () => { if (m.active && m.gen === gen && m.state !== 'dead') { m.vy = 5 + Math.random() * 3; mobs.kill(m); } } });
   }
   if (b.k) return;
+  if (scenesOn()) bossFace.show(Array.from({ length: Math.max(1, b.n ?? 1) }, (_, k) => bossForIndex(bell.bossIndex + k).id).map((id, k) => (k ? id : b.def.id)), b.n > 1 ? PACK_NAMES[b.n] ?? 'The Host' : b.def.name, coop.active ? '' : skipHint());
+  later.push({ t: 0.02, fn: () => bossBanner(b) });
+}
+function bossBanner(b) {
   if (b.n > 1) { hud.banner((PACK_NAMES[b.n] ?? 'THE HOST').toUpperCase(), b.grand ? `${b.n} ANSWER THE BELL · BURY THEM ALL TO OPEN THE WAY` : `${b.n} ANSWER THE BELL`, 3.8); return; }
   if (b.grand) { hud.banner(`GRAND ${b.def.name.toUpperCase()}`, 'SLAY IT TO OPEN THE WAY ONWARD', 3.6); return; }
   hud.banner(b.def.name.toUpperCase(), b.def.loop ? `RETURNED · ${['', 'II', 'III', 'IV', 'V'][Math.min(4, b.def.loop)] || b.def.loop + 1}` : 'THE BELL HAS SUMMONED', 3.2);
@@ -1336,6 +1351,7 @@ function switchLocation(i, seed) {
   const bi = bell.bossIndex; bell = makeBell(); bell.bossIndex = bi;
   const sp = arena.spawnPoint; player.x = sp.x + (coop.isClient ? 2.5 : 0); player.z = sp.z; player.y = sp.y ?? 0; player.vy = 0; player.dash.iframes = 2;
   if (coop.isHost) coop.sendBell();
+  if (arrive(i)) return;
   hud.banner(locName(i).toUpperCase(), `${(LOCATIONS[i].subtitle ?? '').toUpperCase()} · STAGE ${run.stage + 1}`, 6);
   hud.story(LOCATIONS[i].story, 9);
 }
@@ -1479,6 +1495,7 @@ function simulate(dt, wdt, inp) {
     tickDirector(director, wdt, run, rng, dirCtx);
     mobs.update(wdt, mobCtx);
     tickAffixes(affixes, wdt, affixCtx);
+    if (bell.phase === 'ready' && facesFor !== bell.bossIndex) { facesFor = bell.bossIndex; bossFace.preload([0, 1, 2].map((k) => bossForIndex(bell.bossIndex + k).id)); }
     if (!run.wager) tickBell(bell, wdt, bellCtx);   // even the Bell waits for the Mask
     if (bell.boss && bell.t < BELL.bounty) bell.boss.m.cost += creditRate(run.C) * (1 - BELL.fightMobs) * wdt;   // the boss carries the experience of the horde that did not come
     for (const b of bossesOf(bell)) { const mv = b.move, ph = b.phase; tickBoss(b, wdt, bossCtx); if (coop.isHost && b !== bell.boss && (b.move !== mv || b.phase !== ph)) coop.send('pm', [b.m.i, b.move ? MOVE_NAMES.indexOf(b.move) : -1, b.phase]); }
@@ -1641,6 +1658,11 @@ const loop = makeLoop({
       if (settings.invertY) inp.look[1] = -inp.look[1];
       // back from any freeze (level-up card, 777 spin, chest, inventory, pause, partner choosing): 0.5 s of grace
       if (frozeAt >= 0 && simTime > 0.5) player.dash.iframes = Math.max(player.dash.iframes, 0.5);
+      const skip = inp.jump || inp.interact || inp.confirm || inp.back;
+      if (arrival.tick(dt, skip) || bossFace.tick(dt, skip && !coop.active)) {
+        if (!coop.active) { frozeAt = simTime; inp.anyPressed = false; return; }
+        if (arrival.on) { player.dash.iframes = Math.max(player.dash.iframes, 0.3); inp.move[0] = inp.move[1] = 0; inp.look[0] = inp.look[1] = 0; inp.fire = false; }
+      }
       frozeAt = -1;
       simulate(dt, wdt, inp);
       simTime += wdt;
@@ -1656,10 +1678,12 @@ const loop = makeLoop({
     try { draw(dt); } finally { interpP.end(); interp.end(); player.yaw = yaw; player.pitch = pitch; perf.end(); }
   },
 });
+let facesFor = -1;
 const PACK_NAMES = { 2: 'The Twin Heresies', 3: 'Trio of the Fallen', 4: 'The Four Unforgiven', 5: 'The Last Tribunal', 6: 'The Six Silent Tongues', 8: 'The Violet Conclave' }; let packTop = 0;
 const projectHud = (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; };
 function draw(dt) {
-    if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } }
+    const live0 = fsm.state !== S.TITLE; if (!live0 && (arrival.on || bossFace.on)) { arrival.stop(); bossFace.hide(); }
+    if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } if (live0) arrival.apply(camera); }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
@@ -1706,7 +1730,7 @@ function draw(dt) {
     } });
     renderer.info.reset(); renderer.clear();
     renderer.render(scene, camera);
-    if (live && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
+    if (live && !arrival.on && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
       if (vmEdit) vmWalk += dt * 10;   // the sway slider walks on the spot
       vm.update(dt, vmEdit && vmMenu.items[vmMenu.sel]?.label === 'Walk Sway' ? { onGround: true, speedNow: 7.5, bobT: vmWalk, landKick: 0 } : player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
       renderer.clearDepth(); renderer.render(vm.scene, vm.camera);
