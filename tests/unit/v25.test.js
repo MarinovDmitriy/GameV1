@@ -36,3 +36,19 @@ test('the last place: four Bells, 2, 4, 6 and 8 bosses, every pack has a name', 
 test('the night deepens over the whole road: the last label is for the last places', () => {
   const at = (ring, D) => labelIndex(coeff(ring * 130, ring, D)); for (const D of [1, 2, 3]) { assert.ok(at(8, D) <= 5, `${D}: half way ${at(8, D)}`); assert.ok(at(17, D) >= 7, `${D}: end ${at(17, D)}`); } assert.equal(label(1), 'Dusk');
 });
+
+test('five cards fall silent and wake exactly as they were, with what was gained meanwhile', async () => {
+  const { CARDS } = await import('../../src/data/cards.js'), { applyCard } = await import('../../src/progression/cards.js');
+  const run = makeRun('requiem', 1), give = (id, r) => { const c = CARDS.find((k) => k.id === id); applyCard(run.stats, run.stacks, { id, rarity: r, value: c.v[r], card: c }); (run.cardRar[id] ??= {})[r] = (run.cardRar[id][r] ?? 0) + 1; };
+  for (const id of ['sin', 'eye', 'litany', 'closeq', 'rosary', 'spark', 'boneward', 'moss']) { give(id, 'white'); give(id, 'blue'); } const was = { ...run.stats };
+  const W = startWager(run, makeRng(4), 'rifle'); assert.equal(W.off.length, 5); let dead = 0; for (const o of W.off) { const c = CARDS.find((k) => k.id === o.id); if (run.stats[c.stat] < 1e-9) dead++; } assert.equal(dead, 5);
+  const c = CARDS.find((k) => k.id === W.off[0].id); give(c.id, 'white'); endWager(run, false);
+  for (const k in was) assert.ok(Math.abs(run.stats[k] - was[k] - (k === c.stat ? c.v.white : 0)) < 1e-9 || c.stack === 'mul', `${k}: ${was[k]} → ${run.stats[k]}`);
+});
+test('the Wave Blade: a flying crescent, reaches late, cuts through everyone once, stops at a wall', async () => {
+  const { makeWaves, throwWave, tickWaves } = await import('../../src/combat/waveShots.js'), W = WEAPONS.waveblade.wave;
+  const mob = (z, x = 0) => ({ active: true, state: 'move', x, y: 0, z, radius: 0.5, height: 1.9 }), list = [mob(5), mob(20), mob(12, 6)], mobs = { near: () => list }, hits = [];
+  const st = makeWaves(); throwWave(st, { colliders: [] }, { x: 0, y: 1.2, z: 0, dir: [0, 0, 1], W, k: 1, mul: 1, roll: 0, weapon: WEAPONS.waveblade, ramp: 0 });
+  let t = 0; while (st.list.length && t < 3) { tickWaves(st, 1 / 60, mobs, (w, m) => hits.push([m.z, t])); t += 1 / 60; }
+  assert.deepEqual(hits.map((h) => h[0]), [5, 20]); assert.ok(hits[1][1] - hits[0][1] > 0.3, 'it travels'); assert.ok(t > 0.7 && t < 1.1);
+});

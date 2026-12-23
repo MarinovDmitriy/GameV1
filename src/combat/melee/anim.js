@@ -191,7 +191,7 @@ const SPEC = {
   twinkatana: { dual: true, rest: R([0.27, -0.21, -0.56], [0.05, 0.9, -0.42]),
     set: ['slashDown', 'slashDown'], fin: 'slashDown', heavy: 'cleave', trail: [0xb40c1c, 0xffd0c0], trailB: [0x5a0610, 0xffb070], width: 1 },
   waveblade: { rest: R([0.27, -0.21, -0.56], [-0.24, 0.88, -0.4]),
-    set: ['horizR2L', 'slashUp'], fin: 'spin', heavy: 'spin', trail: [0x8a1a2c, 0xffd8d0], width: 1.15 },
+    set: ['horizR2L', 'slashUp'], fin: 'cleave', heavy: 'cleave', trail: [0x8a1a2c, 0xffd8d0], width: 1.15 },
   maul: { big: true, rest: R([0.2, -0.13, -0.56], [0.42, 0.85, -0.3]),
     set: ['overhead', 'horizR2L'], fin: 'cleave', heavy: 'cleave', trail: [0x8a2410, 0xffb070], width: 1.3, off: [0, 0.03, 0], durK: 1.0 },
   reaper: { big: true, rest: R([0.25, -0.2, -0.56], [-0.12, 0.93, -0.33]),

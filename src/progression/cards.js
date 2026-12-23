@@ -50,7 +50,7 @@ export function applyCard(stats, stacks, pick) {
 /** Cards the Press of Flesh may take: plain sums and products that never hit a ceiling (what is past a cap cannot be given back). */
 export function sacrificial(run, rarity, except) {
   const out = [];
-  for (const id in run.cardRar) { const c = CARDS.find((k) => k.id === id); if (!c || id === except || !(run.cardRar[id][rarity] > 0) || c.v[rarity] == null || !(run.stacks[id] > 0)) continue; if (c.stack === 'flag' || (c.cap != null && (run.stats[c.stat] ?? 0) >= c.cap - 1e-6)) continue; out.push({ id, name: c.name, rarity, value: c.v[rarity], card: c }); }
+  for (const id in run.cardRar) { const c = CARDS.find((k) => k.id === id); if (!c || id === except || run.wager?.off?.some((o) => o.id === id) || !(run.cardRar[id][rarity] > 0) || c.v[rarity] == null || !(run.stacks[id] > 0)) continue; if (c.stack === 'flag' || (c.cap != null && (run.stats[c.stat] ?? 0) >= c.cap - 1e-6)) continue; out.push({ id, name: c.name, rarity, value: c.v[rarity], card: c }); }
   return out;
 }
 export function removeCard(run, pick) {

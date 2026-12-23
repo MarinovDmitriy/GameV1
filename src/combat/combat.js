@@ -1,5 +1,6 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
+import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MAG_RAMP, MELEE } from '../data/weapons.js';
 import { rayBlocked, groundAt } from '../world/collision.js';
@@ -11,7 +12,7 @@ import { absorb } from '../enemies/affixes.js';
 const DEG = Math.PI / 180;
 
 export function makeCombat() {
-  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true };
+  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true, waves: makeWaves() };
 }
 
 export function viewDir(yaw, pitch) {
@@ -37,6 +38,9 @@ export function tickCombat(cb, dt, input, ctx) {
   if (input.cycle && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
     for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
+  if (cb.waves.list.length) tickWaves(cb.waves, dt, ctx.mobs, (v, m, L) => {
+    const { dmg, crit } = hitDamage(run, v.weapon, v.ramp, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
+  }, (v) => ctx.fx?.waveEnd?.(v));
   const w = weaponOf(run); if (!w) return;
   if (cb.sinceShot > 0.6 && cb.rampIdx) cb.rampIdx = 0;   // ramp needs consecutive fire
   // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
@@ -435,17 +439,12 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     };
     if (ctx.later) ctx.later(Q.delay, go); else go();
   }
-  if (w.wave) for (const ang of fin?.waves || heavy ? [-0.38, 0, 0.38] : [0]) {   // Wave Blade: a hitscan crescent forward (finisher / heavy: a fan of three)
-    const W = w.wave, half = W.width / 2, ca = Math.cos(ang), sa = Math.sin(ang), gx = fx * ca - fz * sa, gz = fx * sa + fz * ca;
-    for (const m of mobs.list) if (alive(m)) {
-      const mx = m.x - eye.x, mz = m.z - eye.z, along = mx * gx + mz * gz;
-      if (along < 0 || along > W.range + m.radius) continue;
-      if (Math.abs(mx * -gz + mz * gx) > half + m.radius || !vertOk(m, eye.y, 1.5)) continue;
-      if (rayBlocked(ctx.world, eye.x, eye.y, eye.z, gx, 0, gz, along) < along - m.radius) continue;
-      const { dmg, crit } = hitDamage(run, w, ramp, rng);
-      damageMob(ctx, m, dmg * W.dmg * targetMul(run, m, along), { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
+  if (w.wave && mode !== 'dash') {   // Wave Blade: every swing throws its cut; the third and the heavy blow throw three, bigger
+    const W = w.wave, all = !!fin || !!heavy, py = Math.max(-0.1, Math.min(0.75, d[1])), pc = Math.sqrt(1 - py * py);   // it skims the floor instead of diving into it
+    for (const ang of all ? [0, -W.fan, W.fan] : [0]) {
+      const ca = Math.cos(ang), sa = Math.sin(ang), dir = [(fx * ca - fz * sa) * pc, py, (fx * sa + fz * ca) * pc];
+      throwWave(cb.waves, ctx.world, { x: eye.x + dir[0] * 0.5, y: eye.y - 0.45, z: eye.z + dir[2] * 0.5, dir, W, k: all ? W.big : 1, mul: all ? 1.35 : 1, roll: all ? ang * 0.6 : cb.combo % 2 ? 0.5 : -0.42, weapon: w, ramp });
     }
-    ctx.fx?.crescent?.(gx, gz, W.range, W.width);
   }
   void big;
 }

@@ -57,6 +57,7 @@ import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, COOP_MOB_HP, TURN_
 import { NET_ERRORS } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
+import { makeWaveRender } from './combat/waveRender.js';
 import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill } from './progression/wager.js';
 import { makeWagerUi } from './ui/wagerUi.js';
 import { makeEyeAllies } from './combat/eyeAllies.js';
@@ -208,6 +209,7 @@ fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChi
 let fpsT = 0;
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
+const waveRender = makeWaveRender(scene);
 const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud')), wagerUi = makeWagerUi(document.getElementById('hud')), markers = makeMarkers(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
@@ -701,10 +703,8 @@ const combatFx = {
   },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
-  crescent(fx0, fz0, range, width) {   // Wave Blade: three torn crescents running out, wider as they go
-    const e = eyePos, yaw = Math.atan2(fx0, fz0);
-    for (let i = 0; i < 3; i++) { const d = range * (0.12 + i * 0.3); later.push({ t: i * 0.05, fn: () => fx.im.arc(e.x + fx0 * d, e.y - 0.45, e.z + fz0 * d, yaw, width * (0.6 + 0.2 * i), 0xc01020, 0.36, 2, 0.12, i % 2 ? 1 : -1, 0.7) }); }
-  },
+  waveHit(v, m) { fx.blood(m.x, m.y + m.height * 0.6, m.z, 8, v.dx * 5, 1.5, v.dz * 5, 3, m.y); },
+  waveEnd(v) { if (v.wall) { fx.im.splash(v.x - v.dx * 0.3, v.y, v.z - v.dz * 0.3, 1.1 * v.k, 0xa00c1a, 0.4); fx.sparks(v.x - v.dx * 0.2, v.y, v.z - v.dz * 0.2, 0xff5a40, 8, 6); } },
 };
 const skillFx = {
   // Vampiric Wave: a wall of blood runs out, the struck burst, and threads of it come home to you
@@ -871,7 +871,7 @@ const dirCtx = {
   spawn: (type, x, z, opts) => {
     if (run.omen?.id === 'kin' && kinType) type = kinType;   // Night of Kin
     if (bell.phase === 'tolling' && NO_MAGES.has(type)) type = 'ghoul';
-    if (run.wager && !opts?.elite && rng.next() < WAGER.elites) opts = { ...opts, elite: 1, hpMul: ELITES.t1.hp * WAGER.eliteHp, dmgMul: ELITES.t1.dmg, costMul: ELITES.t1.cost * 0.5 };   // the Grinning Mask: three in ten wear a crown
+    if (run.wager && !opts?.elite && rng.next() < WAGER.elites) opts = { ...opts, elite: 1, hpMul: ELITES.t1.hp * WAGER.eliteHp, dmgMul: ELITES.t1.dmg * WAGER.dmgMul, costMul: ELITES.t1.cost * 0.5 };   // the Grinning Mask: three in ten wear a crown
     if (!opts?.elite && omenK(run, 'elites') > 1) opts = { ...opts, elite: run.stage >= 5 && rng.next() < 0.25 ? 2 : 1, hpMul: ELITES.t1.hp * 0.1 * (opts?.hpMul ?? 1), dmgMul: ELITES.t1.dmg, costMul: (opts?.costMul ?? 1) * 1.3 };   // Court of Crowns
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
@@ -1161,7 +1161,7 @@ function tickMask(dt, dead) {
   const r = dead ? false : tickWager(run, dt); if (r !== null) { settleWager(r); return; }
   if (coop.isClient || (W.beat -= dt) > 0) return;
   W.beat = WAGER.beat; const n = rng.int(...WAGER.wave), room = Math.floor(dirCtx.maxAlive * 0.75);
-  for (let i = 0; i < n && mobs.alive < room; i++) { const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (p) dirCtx.spawn(rng.pick(['ghoul', 'ghoul', 'ghoul', 'bloater', run.stage > 0 ? 'gazer' : 'ghoul', run.stage > 1 ? 'flayed' : 'ghoul']), p.x, p.z, { hpMul: WAGER.hpMul, costMul: 0.5 }); }
+  for (let i = 0; i < n && mobs.alive < room; i++) { const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (p) dirCtx.spawn(rng.pick(['ghoul', 'ghoul', 'ghoul', 'bloater', run.stage > 0 ? 'gazer' : 'ghoul', run.stage > 1 ? 'flayed' : 'ghoul']), p.x, p.z, { hpMul: WAGER.hpMul, dmgMul: WAGER.dmgMul, costMul: 0.5 }); }
 }
 
 // ---------- omens (host / solo rolls them, a co-op client mirrors the banner and the effect table)
@@ -1662,7 +1662,7 @@ function draw(dt) {
     lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
-    const live = fsm.state !== S.TITLE;
+    const live = fsm.state !== S.TITLE; waveRender.update(fsm.simulating ? dt : 0, live && combat ? combat.waves.list : []);
     avatar.update(dt, coop.active ? (coop.remote.alive || !coop.corpse ? coop.remote : { ...coop.remote, ...coop.corpse }) : null);   // the body stays where it fell; the spirit wanders
     partnerEl.style.display = coop.active && live && fsm.state !== S.GAMEOVER ? 'block' : 'none';
     const showTag = coop.active && coop.remote.present && fsm.simulating;
@@ -1717,5 +1717,5 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
-Object.assign(window.__SAYO, { startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
+Object.assign(window.__SAYO, { THREE, BOSSES, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;
