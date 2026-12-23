@@ -7,6 +7,7 @@ import * as B from '../src/data/balance.js';
 import { MOBS, AFFIXES } from '../src/data/enemies.js';
 import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
+import { UNIONS, UNION_AT } from '../src/progression/unions.js';
 import { OMENS, OMEN } from '../src/progression/omens.js';
 import { VOWS } from '../src/progression/vows.js';
 import { DEEDS } from '../src/progression/deeds.js';
@@ -22,7 +23,7 @@ import { MOVE_CALL } from '../src/enemies/bossMoves.js';
 import { BOSS_CFG } from '../src/enemies/bossAI.js';
 import { BOSSES } from '../src/data/bosses.js';
 import { PRESETS, PRESET_NAMES } from '../src/core/gfx.js';
-import { RU_RITES, RU_QUESTS, RU_PACTS, RU_MOVES, RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
+import { RU_RITES, RU_QUESTS, RU_PACTS, RU_MOVES, RU_CARDS, RU_CURSED, RU_WEAPONS, RU_COV, RU_RELICS, RU_OMENS, RU_UNIONS, RU_VOWS, RU_DEEDS, RU_MOBS, RU_AFFIX, RU_BOSSES, RU_LOCS } from './codex-ru.mjs';
 
 // shrines.js reaches .glb files that only esbuild can load, so its table is read from the text
 const SHRINE = new Function(`return ${readFileSync(new URL('../src/world/shrines.js', import.meta.url), 'utf8').match(/export const SHRINE = (\{[^;]*\});/)[1]}`)();
@@ -83,6 +84,9 @@ w('## 5. Ковенанты: бонусы за сборку');
 w(`Каждая карта принадлежит семье. Собрал ${COV_AT[0]} **разные** карты одной семьи, получил первый бонус, ${COV_AT[1]} карт дают второй. Копии одной карты не считаются. Прогресс виден прямо на карте при выборе и в инвентаре.`);
 head('Ковенант', `${COV_AT[0]} карты`, `${COV_AT[1]} карт`); for (const id in COVENANTS) row(`${COVENANTS[id].icon} **${COVENANTS[id].name}** (${RU_COV[id].name})`, ...RU_COV[id].tiers); out.push('');
 
+w('### Слияния', `Собери по ${UNION_AT} копии обеих карт, и они срастутся в новую силу. Один раз за забег, бонус остаётся насовсем. Подсказка есть на самой карте и в инвентаре.`);
+head('Слияние', 'Из чего', 'Что даёт'); for (const id in UNIONS) row(`**${UNIONS[id].name}**`, UNIONS[id].cards.map((c) => CARDS.find((k) => k.id === c).name).join(' + '), need(RU_UNIONS, id, 'слияния')); out.push('');
+
 w('## 6. Реликвии'); w('Одна активная за раз. При смене откат не сбрасывается. Берутся с алтаря, из реликвария или как подарок из Оружейной.');
 head('Реликвия', 'Эффект', 'Откат'); for (const id in RELICS) row(`${RELICS[id].icon} **${RELICS[id].name}**`, need(RU_RELICS, id, 'реликвии'), `${RELICS[id].cd} с`); out.push('');
 
@@ -101,6 +105,7 @@ const src = readFileSync(new URL('../src/world/locations.js', import.meta.url), 
 if (locs.length < 7) throw new Error('локации не прочитались'); head('№', 'Локация', 'Что там'); locs.forEach((l, i) => row(i + 1, `**${l.name}**`, need(RU_LOCS, l.id, 'локации'))); out.push('');
 w('### Алтари на карте', `Первый на ${SHRINE.first}-й секунде, дальше каждые ${SHRINE.every} с, одновременно до ${SHRINE.maxAlive}.`,
   `- **Relic Altar:** забираешь реликвию (старая остаётся на алтаре).`, `- **Shrine of Chance:** платишь ${pct(SHRINE.chanceCost)} HP, с шансом ${pct(SHRINE.chanceP)} получаешь карту. Дарит ${SHRINE.chanceGifts} раза.`,
+  '- **Press of Flesh:** показывает карту. Каждый раз забирает у тебя случайную карту той же редкости и даёт показанную, всего 3 раза.', '- **Украденная корона:** с убитой элиты с шансом 9% срывается корона её аффикса, 25 с усиления.',
   '- **Shrine of Combat:** призывает пачку элиты, за победу реликварий.', '- **Shrine of the Mountain:** у следующего босса вдвое больше HP и вдвое больше наград.');
 
 w('## 11. Враги и боссы', 'Обычные мобы идут к тебе по прямой, а упёршись в стену, обходят её. После дэша мелочь на полсекунды расступается, боссы и крупные нет.'); head('Враг', 'HP', 'Урон', 'Скорость', 'Со стадии', 'Повадки');

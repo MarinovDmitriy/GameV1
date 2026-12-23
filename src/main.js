@@ -276,7 +276,7 @@ function refreshArmoury() {
   ];
 }
 const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED · TIME SCALES ×2', damnation: 'MERCILESS · TIME SCALES ×3' };
-// Modifiers (the Pale Merchant's bargains) taken before the run even starts. Shown beside the difficulty and in the co-op lobby (host decides).
+// Modifiers (the Bloodmoon Mask's bargains) taken before the run even starts. Shown beside the difficulty and in the co-op lobby (host decides).
 const startPacts = () => (settings.pacts ?? []).filter((id) => PACTS[id] && !PACTS[id].secret);
 const pactSide = {
   title: 'MODIFIERS', empty: 'Press a sign to read it and take it. Press again to let it go. They last the whole vigil.',
@@ -789,6 +789,11 @@ function tickCombo(dt) {
   comboT -= dt; comboEl.style.opacity = comboN >= 5 ? String(Math.min(1, comboT / 0.6)) : '0';
   if (comboT <= 0) { if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN; comboN = 0; comboTier = 0; }
 }
+// A heavy blow on the floor: stone breaks and dust rolls out. No fire.
+function groundSlam(x, y, z, r) {
+  fx.im.crack(x, y, z, r * 0.95, 0xc05020, 1.8); fx.im.wall(x, y - 0.1, z, 0.5, r, 1.3, 0x9a8c7c, 0.6, 0.5); fx.im.wall(x, y - 0.1, z, 0.3, r * 0.55, 2.1, 0x6a5e54, 0.5, 0.55);
+  fx.puff(x, y, z, r * 0.5, 0x7a6c60); fx.sparks(x, y + 0.2, z, 0xd8a070, 9, 6);
+}
 const CROWNS = {   // what a torn-off affix does for you
   ashen: ['+40% DAMAGE', { dmg: 1.4 }], stormbound: ['SKILLS RECOVER TWICE AS FAST', { cd: 2 }], rimebound: ['35% LESS DAMAGE TAKEN', { hurt: 0.65 }],
   blighted: ['KILLS HEAL 3%', { leech: 0.03 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
@@ -831,7 +836,7 @@ const mobEvents = {
   explode(x, y, z, r) { fx.explode(x, y + 1, z, r); const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) { rig.shake = Math.max(rig.shake, 0.55 * (1 - d / (r * 3))); player.fovKick = Math.max(player.fovKick, 4 * (1 - d / (r * 3))); }
     if (coop.isHost) coop.send('fx', ['boom', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
   frenzy(m) { const h = (m.height ?? 2) * 0.6; fx.sparks(m.x, m.y + h, m.z, 0xd01822, 18, 5); fx.puff(m.x, m.y + h, m.z, 1.2, 0x8a0710); },
-  slam(x, y, z, r) { fx.blast(x, y, z, r, 0xff7a30); fx.im.wall(x, y - 0.1, z, 0.5, r, 1.1, 0x9a8c7c, 0.55, 0.42); { const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) rig.shake = Math.max(rig.shake, 0.3 * (1 - d / (r * 3))); } if (coop.isHost) coop.send('fx', ['slam', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  slam(x, y, z, r) { groundSlam(x, y, z, r); { const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) rig.shake = Math.max(rig.shake, 0.3 * (1 - d / (r * 3))); } if (coop.isHost) coop.send('fx', ['slam', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
 };
 const hazardCtx = {
   get player() { return player; }, world: arena.world, fx,
@@ -1014,7 +1019,7 @@ function tickShrinePacks() {
   }
 }
 
-// ---------- the place itself: its rite, errands of the dead, the Pale Merchant
+// ---------- the place itself: its rite, errands of the dead, the Bloodmoon Mask
 function openSpot(x, z, lo, hi, a0 = rng.next() * 6.283, avoid = []) {
   const H = arena.world.half - 6, c = (v) => Math.max(-H, Math.min(H, v)); let best = null;
   for (let i = 0; i < 60; i++) {
@@ -1345,7 +1350,7 @@ function movementProcs() {
 }
 function tickGhosts(dt) {
   const M = minionStats(run), a0 = simTime * 1.3;
-  if (M.on && !coop.localDead && (eyeIn -= dt) <= 0) { eyeIn = MINION.own; if (ghosts.length < M.max) { combatFx.spawnGhost(player.x, player.y + 1, player.z); fx.puff(player.x, player.y + 2, player.z, 0.6, 0x5a0810); } }
+  if (M.on && !coop.localDead && (eyeIn -= dt) <= 0) { eyeIn = MINION.own; if (ghosts.length < M.max) { combatCtx.spawnGhost(player.x, player.y + 1, player.z); fx.puff(player.x, player.y + 2, player.z, 0.6, 0x5a0810); } }
   for (let i = ghosts.length - 1; i >= 0; i--) {
     const g = ghosts[i], n = ghosts.length; g.t -= dt;
     if (g.t <= 0) {
@@ -1483,7 +1488,7 @@ const coop = makeCoop({
   netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
-  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { attacks.beam(...a, 0.16, 0xff4ad8, 0.22); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
+  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { attacks.beam(...a, 0.16, 0xff4ad8, 0.22); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') groundSlam(...a); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
   clientClear: () => { const b = bell.boss; bell.boss = null; bell.pack = []; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
   claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); run.chests++; rewards.push(() => doSpin(false, nextReward)); rewardAt = Math.min(rewardAt, simTime); } },

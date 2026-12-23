@@ -4,7 +4,7 @@
 //   mountain — Shrine of the Mountain: the next Bell boss has double HP, its rewards are doubled
 //   press    — Press of Flesh: shows one card; each use takes a random card of the same rarity from you and gives the one on show (3 uses)
 //   quest    — Restless Grave: an errand (progression/quests.js)
-//   merchant — the Pale Merchant: three dark bargains, one is yours for the run (progression/pacts.js); leaves after a while
+//   merchant — the Bloodmoon Mask: three dark bargains, one is yours for the run (progression/pacts.js); leaves after a while
 //   relic    — Relic Altar: take the relic it holds (replaces yours)
 import * as THREE from 'three';
 import { glbParts } from './glbProps.js';
