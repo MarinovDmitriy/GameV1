@@ -18,7 +18,7 @@ import { RARITY } from '../data/balance.js';
 import { CARDS, CURSED } from '../data/cards.js';
 import { ICON, fmtVal } from './cardsUi.js';
 import { TRAIT } from '../data/weapons.js';
-import { BONDS, bondOf, forge, temperMul } from '../progression/bonds.js';
+import { BONDS, bondOf, forge, temperMul, TEMPER } from '../progression/bonds.js';
 import { SERIF, BOOK } from './fonts.js';
 import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
@@ -98,7 +98,7 @@ export function makeInventoryUi(root) {
         + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
         + `<br><span style="color:#e8c78a">${TRAIT[it.id] ?? ''}</span>`
         + `<br><span style="color:${C.color}">${C.icon} ${C.name}</span> <span style="opacity:.6">· ${b.n} cards</span> · ${B.t.map((q, k) => `<span style="${k < b.tier ? `color:${C.color}` : 'opacity:.55'}">${COV_AT[k]}: ${q.text}</span>`).join(' · ')}`
-        + (up ? `<br><span style="color:#ff8a5a">GREW +${up}: ×${temperMul(w.tier, up).toFixed(2)} damage. It climbs a tier every time it is the one that kills a boss.</span>` : '')
+        + (up ? `<br><span style="color:#ff8a5a">GREW +${up} of ${TEMPER.max}: ×${temperMul(w.tier, up).toFixed(2)} damage. Every second boss it hurts the most feeds it.</span>` : '')
         + `<br><span style="opacity:.6">${run.loadout[w.slot] === it.id ? 'Equipped.' : '✕ / Enter / click — equip'}</span>`;
     }
     const c = CARD_BY_ID[it.id], n = run.stacks[it.id], r = best(it.id), col = RARITY.color[r];

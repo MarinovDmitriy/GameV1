@@ -7,7 +7,7 @@ import * as B from '../src/data/balance.js';
 import { MOBS, AFFIXES } from '../src/data/enemies.js';
 import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
-import { BONDS, temperMul } from '../src/progression/bonds.js';
+import { BONDS, temperMul, TEMPER } from '../src/progression/bonds.js';
 import { UNIONS, UNION_AT } from '../src/progression/unions.js';
 import { OMENS, OMEN } from '../src/progression/omens.js';
 import { VOWS } from '../src/progression/vows.js';
@@ -66,7 +66,7 @@ for (const s of [1, 2, 3]) {
 }
 w('### Узы: у каждого ствола своя семья карт', `Семьи те же, что у ковенантов (раздел 5). Держишь ${COV_AT[0]} разные карты семьи ствола: просыпается первый подарок, ${COV_AT[1]} карт: второй. На карте при выборе написано STRENGTHENS или AWAKENS и имя твоего ствола. Реликварий чаще даёт оружие твоих семей.`);
 head('Семья', 'Оружие', `${COV_AT[0]} карты`, `${COV_AT[1]} карт`); for (const f in COVENANTS) for (const id in BONDS) if (BONDS[id].f === f) row(`${COVENANTS[f].icon} ${RU_COV[f].name}`, `**${WEAPONS[id].name}**`, ...need(RU_BONDS, id, 'уз')); out.push('');
-w('### Закалка: любимый ствол растёт', `Убил босса: ствол, который снял с него больше всех, поднимается на тир по урону. T1: ×${temperMul(1, 1).toFixed(2)}, ×${temperMul(1, 2).toFixed(2)}, ×${temperMul(1, 3).toFixed(2)}; T2: ×${temperMul(2, 1).toFixed(2)}, ×${temperMul(2, 2).toFixed(2)}; T3: ×${temperMul(3, 1).toFixed(2)}. Дальше золотого тира каждый шаг даёт только +6%.`);
+w('### Закалка: любимый ствол растёт', `Каждый второй босс, с которого ствол снял больше всех HP, делает его чуть сильнее, максимум ${TEMPER.max} раза. Полная закалка: T1 ×${temperMul(1, 3).toFixed(2)}, T2 ×${temperMul(2, 3).toFixed(2)}, T3 ×${temperMul(3, 3).toFixed(2)}, T4 ×${temperMul(4, 3).toFixed(2)}.`);
 const R = B.SPIN_TABLES;
 w('**Откуда берётся.** Барабан сначала ищет то, чего у тебя нет, дубликатов не бывает. Проигравшее оружие лежит в инвентаре.');
 head('Источник', 'T1', 'T2', 'T3', 'T4'); row('Обычный реликварий', ...[1, 2, 3, 4].map((t) => R.random[t] + '%')); row('После босса', ...[1, 2, 3, 4].map((t) => R.boss[t] + '%')); out.push('');

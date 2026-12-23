@@ -7,7 +7,7 @@ const ALLOWED = {
   title: ['playing', 'settings', 'history'],
   playing: ['pause', 'levelup', 'spin', 'gameover'],
   pause: ['playing', 'settings', 'title'],
-  levelup: ['playing', 'levelup', 'spin'],
+  levelup: ['playing', 'levelup', 'spin', 'gameover'],   // co-op: the world goes on behind the cards
   spin: ['playing', 'levelup'],
   settings: ['pause', 'title'],
   gameover: ['playing', 'title', 'history'],

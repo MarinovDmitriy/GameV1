@@ -40,7 +40,7 @@ const seeds = await Promise.all([H, C].map((p) => p.evaluate(() => window.__SAYO
 check(seeds[0] === seeds[1], 'shared seed');
 await H.evaluate(() => window.__SAYO.setGod(true)); await C.evaluate(() => window.__SAYO.setGod(true));
 // a level-up on one side pauses both by design; nobody sits at these pages, so the hand of cards is waved away
-for (const p of [H, C]) await p.evaluate(() => setInterval(() => { const S = window.__SAYO; if (S.fsm.state === 'levelup') { S.cards.hide(); S.run.pendingLevels = 0; S.fsm.go('playing'); } }, 150));
+for (const p of [H, C]) await p.evaluate(() => setInterval(() => { const S = window.__SAYO; if (S.fsm.state === 'levelup' && !window.__keepCards) { S.cards.hide(); S.run.pendingLevels = 0; S.fsm.go('playing'); } }, 150));
 
 // poses
 await C.evaluate(() => { window.__SAYO.player.x = 6; window.__SAYO.player.z = 3; });
@@ -92,6 +92,18 @@ const t0 = await H.evaluate(() => window.__SAYO.t); await sleep(600);
 check(await H.evaluate((t) => window.__SAYO.t === t, t0), 'host world time stopped');
 await C.evaluate(() => window.__SAYO.fsm.go('playing'));
 check(await until(H, () => !window.__SAYO.coop.partnerBusy), 'resumes together');
+
+// cards do not stop the world: the one who picks is untouchable, and for one second more
+for (const [P, Q, who] of [[C, H, 'client'], [H, C, 'host']]) {
+  await Q.evaluate(() => window.__SAYO.setGod(true)); await P.evaluate(() => { const S = window.__SAYO; window.__keepCards = true; S.setGod(false); S.run.hp = 60; S.run.pendingLevels = 1; });
+  check(await until(P, () => window.__SAYO.fsm.state === 'levelup') && await until(Q, () => window.__SAYO.coop.remote.picking), `${who} picks a card, the partner is told`);
+  const a = await Promise.all([P, Q].map((p) => p.evaluate(() => window.__SAYO.t))); await Q.evaluate(() => { for (let i = 0; i < 5; i++) window.__SAYO.coop.send('hit', { dmg: 50, by: 'Test' }); }); await sleep(900);
+  const c = await Promise.all([P, Q].map((p) => p.evaluate(() => window.__SAYO.t))); check(c[0] > a[0] && c[1] > a[1], `the world goes on for both while the ${who} picks`);
+  check(await P.evaluate(() => window.__SAYO.run.hp >= 60 && window.__SAYO.fsm.state === 'levelup'), `${who} cannot be hurt over the cards`);
+  const t1 = await P.evaluate(async () => { const S = window.__SAYO; document.querySelector('#cards .card').click(); const t = S.t, w = () => new Promise((r) => setTimeout(r, 10)); while (S.player.dash.iframes > 0.02 && S.t - t < 5) await w(); return [S.fsm.state, S.t - t]; });
+  check(t1[0] === 'playing' && t1[1] > 0.8 && t1[1] < 1.4, `${who} stays safe for a second after the pick (${t1[1].toFixed(2)} s)`); check(await until(Q, () => !window.__SAYO.coop.remote.picking), 'and the partner sees it end'); await P.evaluate(() => { window.__keepCards = false; });
+}
+await C.evaluate(() => window.__SAYO.setGod(true)); await H.evaluate(() => { window.__SAYO.setGod(true); window.__SAYO.run.hp = window.__SAYO.maxHp(); });
 
 // the client falls, wanders off as a spirit; the host pays 80% of their max HP over the body and the client rises where they fell with 20%
 await C.evaluate(() => { const S = window.__SAYO; S.setGod(false); S.run.hp = 0; });

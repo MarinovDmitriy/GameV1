@@ -1,5 +1,5 @@
 // Bonds (v0.28): every weapon belongs to one card family. Holding 3 / 5 different cards of that family (the covenant thresholds) awakens the weapon's
-// own trait; and the weapon that hurt a boss the most climbs a tier when the boss falls (temper). `forge` returns the weapon as it is right now.
+// own trait; and the weapon that hurts bosses the most grows a little (temper). `forge` returns the weapon as it is right now.
 import { WEAPONS } from '../data/weapons.js';
 import { COV_AT, covCount } from './covenants.js';
 
@@ -52,14 +52,16 @@ export function bondOf(run, id) {
   const n = covCount(run.stacks ?? {}, B.f); return { n, tier: COV_AT.filter((k) => n >= k).length };
 }
 
-// Temper. A weapon of tier T with n tempers hits like tier T + n; past tier IV every step is worth 6%.
-const POWER = [118, 160, 200, 340, 600];
-export const temperMul = (tier, n = 0) => (n > 0 ? POWER[Math.min(4, tier + n)] / POWER[tier] * (1 + 0.06 * Math.max(0, tier + n - 4)) : 1);
-/** A boss fell: the weapon that hurt it most climbs a tier. Returns its id (or null). */
+// Temper: a favourite keeps up, it does not take over. Every second boss a weapon leads on makes it grow, three times at most; the better the weapon, the smaller the step.
+export const TEMPER = { every: 2, max: 3, step: [0.25, 0.25, 0.25, 0.15, 0.08] };
+export const temperMul = (tier, n = 0) => 1 + TEMPER.step[tier] * Math.min(TEMPER.max, n);
+/** A boss fell: the weapon that hurt it most takes the credit. Returns its id when that made it grow, else null. */
 export function temper(run) {
   const d = run.bossDmg ?? {}, id = Object.keys(d).filter((k) => WEAPONS[k]).sort((a, b) => d[b] - d[a])[0] ?? run.loadout[run.slot];
   run.bossDmg = {}; if (!id || !WEAPONS[id]) return null;
-  run.temper ??= {}; run.temper[id] = (run.temper[id] ?? 0) + 1; return id;
+  run.temper ??= {}; run.temperWins ??= {}; if ((run.temper[id] ?? 0) >= TEMPER.max) return null;
+  if ((run.temperWins[id] = (run.temperWins[id] ?? 0) + 1) < TEMPER.every) return null;
+  run.temperWins[id] = 0; run.temper[id] = (run.temper[id] ?? 0) + 1; return id;
 }
 
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' ? merge(o[k] ?? {}, b[k]) : b[k]; return o; };

@@ -35,7 +35,7 @@ export function makeCoop(G) {
     join(code) { co.leave(true); net = makeNet({ turn: loadTurn() }); wire(); net.join(normCode(code)).catch((e) => G.onNet?.('error', e)); return net; },
     leave(silent = false) {
       if (net) { if (!silent && net.connected) net.send('bye', 1); net.close(); }
-      net = null; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; co.localDead = false;
+      net = null; co.active = false; remote.present = false; remote.picking = false; co.partnerBusy = false; co.remoteScale = 1; co.localDead = false;
     },
     // host → both: start a run with a shared seed
     begin(difficulty, pacts = []) {
@@ -45,7 +45,7 @@ export function makeCoop(G) {
     },
     startLocal(difficulty, seed, pacts = []) {
       co.active = true; co.partnerBusy = false; co.localBusy = false; co.remoteScale = 1; co.localDead = false; co.corpse = null; co.chestSeq = 0;
-      remote.alive = true; remote.hpK = 1; sentGen.fill(-1); dmgOut.clear(); stOut.clear();
+      remote.alive = true; remote.hpK = 1; remote.picking = false; sentGen.fill(-1); dmgOut.clear(); stOut.clear();
       G.startRun(difficulty, seed, null, pacts);
     },
     send(type, data) { if (co.active) net?.send(type, data); },
@@ -76,7 +76,7 @@ export function makeCoop(G) {
     hostKilled(m) { co.send('k', killMsg(m, 'h')); },
     flushSpawns,
     sendBell,
-    // client: local busy state (level-up, spin, pause) freezes the shared world
+    // true (spin, pause, inventory) freezes the shared world; 'cards' only says that this hunter stands untouchable over a choice
     setBusy(b) { if (b !== co.localBusy) { co.localBusy = b; co.send('busy', b); } },
     setScale(k) { co.send('sande', k); },
     // nearest living player for an enemy (host)
@@ -114,15 +114,15 @@ export function makeCoop(G) {
   function wire() {
     const n = net, on = (type, fn) => n.on(type, (d) => { if (net === n) fn(d); });   // ignore a closed session's stragglers
     on('connected', () => { co.status = 'connected'; G.onNet?.('connected'); });
-    on('disconnected', (why) => { const was = co.active; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
+    on('disconnected', (why) => { const was = co.active; co.active = false; remote.present = false; remote.picking = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
     on('u', (buf) => {
       const kind = new DataView(buf).getUint8(0);
       if (kind === PK_POSE) { Object.assign(remote, decodePose(buf)); remote.n = ((remote.n ?? 0) + 1) & 0xffff; remote.present = co.active; }
       else if (kind === PK_SNAP && n.role === 'client' && co.active) applySnap(decodeSnap(buf));
     });
     on('start', ({ seed, difficulty, pacts }) => { if (n.role === 'client') co.startLocal(difficulty, seed, Array.isArray(pacts) ? pacts : []); });
-    on('bye', () => { const was = co.active; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('left', { was }); });
-    on('busy', (b) => { co.partnerBusy = !!b; });
+    on('bye', () => { const was = co.active; co.active = false; remote.present = false; remote.picking = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('left', { was }); });
+    on('busy', (b) => { co.partnerBusy = b === true; remote.picking = b === 'cards'; });
     on('sande', (k) => { co.remoteScale = +k || 1; G.applyScale(); });
     on('hit', ({ dmg, by }) => { if (co.active) G.hurtLocal(dmg, by); });
     on('fx', (a) => { if (co.active) G.netFx(a); });

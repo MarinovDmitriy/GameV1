@@ -45,12 +45,14 @@ test('awakened guns hit harder in play, not only on paper', () => {
     const a = sum(0), c = sum(2); assert.ok(c > a * 1.05, `${id}: ${a.toFixed(0)} -> ${c.toFixed(0)}`);
   }
 });
-test('temper: the weapon that hurt the boss climbs a tier, survives a save, and does not pass a gold one', () => {
+test('temper: every second boss, three times at most, small steps, survives a save', () => {
   const run = makeRun('requiem', 1); run.loadout[3] = 'smg'; run.owned[3] = ['smg']; run.bossDmg = { sayo: 10, smg: 500 };
+  assert.equal(temper(run), null, 'one boss is not enough'); run.bossDmg = { sayo: 10, smg: 500 };
   assert.equal(temper(run), 'smg'); assert.equal(run.temper.smg, 1); assert.deepEqual(run.bossDmg, {});
   assert.ok(forge(run, 'smg').dmg > WEAPONS.smg.dmg * 1.2);
   const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(forge(back, 'smg').dmg, forge(run, 'smg').dmg);
-  assert.ok(Math.abs(160 * temperMul(1, 3) - 600) < 1e-6); assert.ok(temperMul(4, 1) < 1.1); assert.equal(temperMul(3, 0), 1);
+  assert.equal(temperMul(3, 0), 1); assert.ok(temperMul(1, 3) < 1.8 && temperMul(4, 3) < 1.25); assert.equal(temperMul(1, 9), temperMul(1, 3), 'an old save with more is held to the cap');
+  for (let i = 0; i < 20; i++) { back.bossDmg = { smg: 5 }; temper(back); } assert.equal(back.temper.smg, 3);
   const s = scene('smg'); s.list[0].boss = true; s.go(0.5); assert.ok(s.run.bossDmg.smg > 0);
 });
 test('the reliquary leans toward your families', () => {
