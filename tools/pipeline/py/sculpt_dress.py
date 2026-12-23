@@ -123,7 +123,17 @@ elif which == 'widow':
 EMBER = lambda c=(1, .1, .03), k=6: mat('ember', (.02, 0, 0), emit=c, strength=k)
 if which == 'count':
     import numpy as np   # the pale trousers and patched hem go nearly black
-    im = img('material_0_baseColor.jpg'); q = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(q); q = q.reshape(-1, 4); r_, b_ = q[:, 0], q[:, 2]; k_ = (r_ > q[:, 1]) & (q[:, 1] > b_) & (r_ < .78) & (r_ > .2) & ((r_ - b_) / np.maximum(r_, .01) > .08) & ((r_ - b_) / np.maximum(r_, .01) < .42); q[k_, :3] *= .28; im.pixels.foreach_set(q.ravel()); im.update(); im.pack()
+    im = img('material_0_baseColor.jpg'); q = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(q); q = q.reshape(-1, 4); r_, b_ = q[:, 0], q[:, 2]; k_ = (r_ > q[:, 1]) & (q[:, 1] > b_) & (r_ < .78) & (r_ > .2) & ((r_ - b_) / np.maximum(r_, .01) > .08) & ((r_ - b_) / np.maximum(r_, .01) < .42); w_, h_ = im.size; in_ = np.zeros((h_, w_), bool); uv = body.data.uv_layers.active.data
+    for p in body.data.polygons:   # only where the trousers and the hem are painted: never the face or the hands
+        c = p.center
+        if c.z > .57 or (c.z > .38 and abs(c.x) > .095): continue
+        t_ = np.array([uv[i].uv[:] for i in p.loop_indices][:3]) * (w_, h_); lo = np.floor(t_.min(0)).astype(int) - 1; hi = np.ceil(t_.max(0)).astype(int) + 2; lo = np.maximum(lo, 0); hi = np.minimum(hi, (w_, h_))
+        if (hi <= lo).any(): continue
+        gx, gy = np.meshgrid(np.arange(lo[0], hi[0]) + .5, np.arange(lo[1], hi[1]) + .5); A_, B_, C_ = t_; d_ = (B_[0] - A_[0]) * (C_[1] - A_[1]) - (B_[1] - A_[1]) * (C_[0] - A_[0])
+        if abs(d_) < 1e-9: continue
+        u = ((gx - A_[0]) * (C_[1] - A_[1]) - (gy - A_[1]) * (C_[0] - A_[0])) / d_; v = ((B_[0] - A_[0]) * (gy - A_[1]) - (B_[1] - A_[1]) * (gx - A_[0])) / d_; m_ = .8 / max(1, abs(d_) ** .5)
+        in_[lo[1]:hi[1], lo[0]:hi[0]] |= (u > -m_) & (v > -m_) & (u + v < 1 + m_)
+    k_ &= in_.ravel(); q[k_, :3] *= .28; im.pixels.foreach_set(q.ravel()); im.update(); im.pack()
     setm(body, [mat('coat', rough=.6, base=im, two=True)]); eyes(.022, .923, EMBER(), .0045, .0022, .25, xc=.009)
 elif which == 'horn':
     setm(body, [mat('hide', rough=.55, base=img('demon_Albedo.png'), normal=img('demon_Normal.png', data=True))]); eyes(.018, .835, EMBER((1, .35, .05)), .009, .0035)
