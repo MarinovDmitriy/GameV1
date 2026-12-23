@@ -91,6 +91,18 @@ await G(() => { window.__padOn = true; });
 await fresh(); await G(() => window.__SAYO.summonBoss(2)); await wait(300); await G(() => window.__SAYO.summonBoss(3)); await wait(1500);
 check((await G(() => [window.__SAYO.bell.boss?.def.id, window.__SAYO.rewards.length, window.__SAYO.run.stage].join())) === 'bellwarden,0,0', 'trials re-summon: no reward, no stage');
 
+// 8. v0.18 systems in the running game: the summoner's own eyes, the Press of Flesh, a union, a stolen crown, every omen
+const take = (id, rarity, n = 1) => G(([id, rarity, n]) => { const S = window.__SAYO, c = S.CARDS.find((k) => k.id === id); for (let i = 0; i < n; i++) S.takeCard({ id, name: c.name, rarity, value: c.v[rarity], card: c }); }, [id, rarity, n]);
+await fresh(); await take('mask', 'blue'); check(await until(() => window.__SAYO.ghosts.length > 0, 9000), 'a summoner opens an eye by himself');
+await take('sin', 'blue', 2);
+const press = await G(() => { const S = window.__SAYO; let s; for (let i = 0; i < 40 && s?.type !== 'press'; i++) s = S.spawnShrine('press'); if (s.type !== 'press') return null; const sum = () => Object.values(S.run.cardRar).reduce((a, r) => a + (r[s.press.rarity] ?? 0), 0), a = sum(), g = s.gifts; S.useShrine(s); return { a, b: sum(), g: s.gifts - g }; });
+check(press && press.a === press.b && press.g === 1, 'the Press trades one card for one', JSON.stringify(press));
+await take('pact', 'white', 3); await take('hymn', 'white', 3); check(await G(() => window.__SAYO.run.unions.includes('communion')), 'a union is forged');
+const crown = await G(() => { const S = window.__SAYO, P = S.player; for (let i = 0; i < 160 && !S.run.bless; i++) { const m = S.mobs.spawn('ghoul', P.x + 6, P.z, S.run, S.rng, { elite: 1 }); S.assignAffix(m, 1, S.rng); S.mobs.kill(m); S.sharedKill(m); m.active = false; } return S.run.bless?.name; });
+check(/Crown of/.test(crown ?? ''), 'a crown is torn from an elite', String(crown));
+for (const id of await G(() => Object.keys(window.__SAYO.OMENS))) { await G((id) => { window.__SAYO.director.credits = 60; window.__SAYO.startOmen(id); }, id); await wait(250); }
+check((await st()) === 'playing' || (await st()) === 'levelup', 'every omen starts and ticks', await st());
+
 await b.close();
 console.log(ok.map((x) => '  ✓ ' + x).join('\n'));
 if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));

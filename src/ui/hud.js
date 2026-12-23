@@ -154,7 +154,7 @@ const CSS = `
 #hud .lbx{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s ease;pointer-events:none;z-index:5}#hud .lbx.t{top:0;box-shadow:0 1px 0 #3a0a10}#hud .lbx.b{bottom:0;box-shadow:0 -1px 0 #3a0a10}#hud.cine .lbx{height:11vh}#hud.cine>*:not(.lbx):not(.banner){opacity:0!important;transition:opacity .3s}
 #hud .banner{position:absolute;left:50%;top:29%;transform:translateX(-50%);text-align:center;white-space:nowrap;z-index:6;opacity:0;transition:opacity .6s;pointer-events:none}
 #hud .banner .b1{font:700 clamp(20px,min(5vh,3.4vw),46px)/1.1 ${SERIF};letter-spacing:.2em;margin-left:.2em;color:#f3d99c;text-shadow:0 0 18px rgba(190,10,30,.85),0 3px 0 #000,0 0 2px #000}
-#hud .banner .b2{font:italic 600 clamp(13px,2.4vh,19px)/1 ${BOOK};letter-spacing:.16em;color:#c79a4e;margin-top:10px}
+#hud .banner .b2{font:italic 600 clamp(13px,2.4vh,19px)/1.25 ${BOOK};letter-spacing:.14em;color:#c79a4e;margin:10px auto 0;max-width:min(50vw,860px);white-space:normal;text-wrap:balance}
 #hud .banner .b3{width:min(40vw,520px);height:18px;margin:8px auto 0;display:flex;justify-content:center}
 #hud .banner .b3 .fl{width:50%;height:18px}#hud .banner .b3 .fr{transform:scaleX(-1)}
 #hud .banner.go .b1{animation:hban 1.1s cubic-bezier(.2,.8,.2,1)}
