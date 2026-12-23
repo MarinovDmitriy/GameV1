@@ -636,11 +636,22 @@ export function makeSkinnedMobs(scene, fx = null) {
     return LODS.get(cfg.lod);
   };
   const ALL = [...Object.entries(SKINNED), ...Object.entries(SKINNED_BOSS).map(([id, c]) => ['boss_' + id, c])];
-  for (const [type, cfg] of ALL) {
-    if (typeof document === 'undefined') break;
-    Promise.all([bakeOf(cfg), lodOf(cfg)]).then(([baked, lod]) => { try { if (lod) { if (!lod.normed) { lod.geo.attributes.restPos.applyMatrix4(baked.norm); lod.normed = true; } lods[type] = lod; } buildType(type, cfg, baked); } catch (e) { console.warn('skinned mob', type, e); } })
-      .catch((e) => console.warn('skinned mob', type, e));
+  // Phones cannot hold every boss at once: there only the ones the Bell is about to call are loaded, and let go when they are dead (want()).
+  const lazy = (GFX.texMax ?? 4096) < 2048, asked = new Map(), shared = new Set(Object.values(SKINNED).map((c) => c.glb));
+  function load(type, cfg) {
+    const job = {}; asked.set(type, job);
+    Promise.all([bakeOf(cfg), lodOf(cfg)]).then(([baked, lod]) => {
+      if (asked.get(type) !== job) return;   // no longer wanted
+      try { if (lod) { if (!lod.normed) { lod.geo.attributes.restPos.applyMatrix4(baked.norm); lod.normed = true; } lods[type] = lod; } buildType(type, cfg, baked); } catch (e) { console.warn('skinned mob', type, e); }
+    }).catch((e) => { console.warn('skinned mob', type, e); BAKES.delete(cfg.glb); if (lazy && cfg.boss) asked.delete(type); });   // a bad connection: asked for again
   }
+  function drop(type) {
+    const T = types[type], cfg = SKINNED_BOSS[type.slice(5)]; asked.delete(type); delete types[type]; delete lods[type]; if (!T) return;
+    for (const set of T.sets.flatMap((x) => (x.lod ? [x, x.lod] : [x]))) { for (const o of [set.im, set.line]) if (o) { scene.remove(o); o.dispose(); for (const m of [].concat(o.material)) m?.dispose(); } set.im.geometry.dispose(); }
+    if (shared.has(cfg.glb) || Object.keys(types).some((k) => types[k].cfg.glb === cfg.glb)) return;   // the rig is worn by someone else too
+    T.baked.tex.dispose(); for (const m of T.baked.mats) for (const k in m) if (m[k]?.isTexture) { m[k].dispose(); m[k].image?.close?.(); } BAKES.delete(cfg.glb); if (cfg.lod) LODS.delete(cfg.lod);
+  }
+  for (const [type, cfg] of ALL) if (typeof document !== 'undefined' && !(lazy && cfg.boss)) load(type, cfg);
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), rimC = new THREE.Color();
   const COOL = new THREE.Color(0x30283a);
@@ -680,6 +691,12 @@ export function makeSkinnedMobs(scene, fx = null) {
   return {
     bosses: [],   // bossAI states of the live bosses (main sets it each frame)
     hasBoss: (id) => !!types['boss_' + id],
+    /** Phones: ids that must be ready (alive or called next). The rest is let go once its corpse is gone. */
+    want(ids) {
+      if (!lazy) return;
+      for (const id of ids) if (SKINNED_BOSS[id] && !asked.has('boss_' + id)) load('boss_' + id, SKINNED_BOSS[id]);
+      for (const type of [...asked.keys()]) if (type.startsWith('boss_') && !ids.includes(type.slice(5)) && !corpses.some((c) => c.type === type)) drop(type);
+    },
     has: (type) => !!types[type], _corpses: corpses, _types: types, _st: st,
     // world positions of a live mob's feet this frame (debug: measure foot slip), or null while cross-fading
     debugFeet(m) {
@@ -793,7 +810,7 @@ export function makeSkinnedMobs(scene, fx = null) {
       }
       // corpses: death clip (cross-faded from what it was doing) → hold → sink + ember dissolve
       for (let k = corpses.length - 1; k >= 0; k--) {
-        const o = corpses[k], T = types[o.type]; o.t += dt;
+        const o = corpses[k], T = types[o.type]; o.t += dt; if (!T) { corpses.splice(k, 1); continue; }
         if (o.burst) {   // frozen in its last pose, keeps flying, shreds away in ~0.4 s
           if (o.t >= BURST_T) { corpses.splice(k, 1); continue; }
           o.vy -= G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;

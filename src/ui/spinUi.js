@@ -3,73 +3,71 @@
 // Hold-guard like cardsUi: confirm is ignored until confirm + fire have been released once after opening.
 import { RARITY } from '../data/balance.js';
 
-import { SERIF } from './fonts.js';
-// The ossuary frame and the signs: tools/pipeline/py/reliquary.py. Frame 4.6 x 3.2, windows 1 x 2 at -1.22, 0, 1.22.
+import { BOOK, GORE } from './fonts.js';
+// The ossuary frame and the signs: tools/pipeline/py/reliquary.py. The picture is 5.8 x 4.7 round a frame of 4.6 x 3.2 (its hands reach out of it), windows 1 x 2 at -1.22, 0, 1.22.
 import frame from '../assets/faces/rq_frame.webp';
+import seven from '../assets/faces/rq_title.webp';
 import s1 from '../assets/faces/rq_s1.webp';
 import s2 from '../assets/faces/rq_s2.webp';
 import s3 from '../assets/faces/rq_s3.webp';
 import s4 from '../assets/faces/rq_s4.webp';
 const CSS = `
-#spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
-  isolation:isolate;font-family:${SERIF};color:#efe6d6;overflow:hidden;
-  --mw:min(78vh,88vw);--ch:calc(var(--mw) * .2024)}
+#spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:auto;cursor:pointer;
+  isolation:isolate;font-family:${GORE};color:#efe6d6;overflow:hidden;
+  --mw:min(64vh,74vw);--ch:calc(var(--mw) * .2024)}
 #spin.on{display:flex}
 /* the dark closes in slowly: the coffin bursts open behind the reels first */
 #spin::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,rgba(20,0,4,.86),rgba(0,0,0,.98));animation:spinDark 1.1s ease-in both}
 @keyframes spinDark{0%{opacity:.1}45%{opacity:.3}100%{opacity:1}}
 #spin .wrap{display:flex;flex-direction:column;align-items:center;will-change:transform}
-#spin h2{font-weight:200;letter-spacing:.4em;font-size:clamp(16px,4.5vh,30px);margin:0 0 .4vh;padding-left:.4em;color:#efe6d6}
-#spin h2 b{font-weight:400;color:#d3202a;text-shadow:0 0 14px rgba(190,14,24,.8)}
-#spin .sub{opacity:.55;letter-spacing:.25em;font-size:clamp(9px,1.8vh,12px);margin-bottom:clamp(8px,3vh,30px);min-height:1.2em;text-transform:uppercase}
-#spin .sub.tier{opacity:1;color:var(--c);text-shadow:0 0 12px var(--c)}
+#spin .sub{letter-spacing:.06em;font-size:clamp(14px,2.9vh,26px);color:#b9a58c}
+#spin .sub.tier{color:var(--c)}
 #spin .machine{position:relative;width:var(--mw);height:calc(var(--mw) * .6957)}
-#spin .fr{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;filter:drop-shadow(0 0 26px rgba(150,4,20,.45))}
+#spin .fr{position:absolute;left:-13.04%;top:-12.5%;width:126.09%;height:146.9%;z-index:3;pointer-events:none;filter:drop-shadow(0 0 22px rgba(120,0,14,.5))}
 #spin .machine.hit{animation:spinHit .16s linear}@keyframes spinHit{30%{transform:translateY(.9vh) scale(1.012)}70%{transform:translateY(-.4vh)}}
 #spin .machine::before{content:'';position:absolute;left:11%;right:11%;top:16%;bottom:16%;background:#050102}
-#spin h2{position:absolute;left:-30vw;right:-30vw;top:2.2vh;text-align:center;white-space:nowrap;z-index:4}#spin .wrap{padding-top:8vh}#spin .wrap .sub{margin:2.4vh 0 0;opacity:.8}#spin .res{margin-top:1vh!important}
-#spin h2,#spin .sub{text-shadow:0 0 12px #000,0 0 4px #000,0 2px 0 #000}
-#spin .sym img{height:calc(var(--ch) * 1.16);width:auto}
+#spin .seven{position:absolute;left:50%;bottom:89%;width:46%;transform:translateX(-50%);z-index:4;pointer-events:none;filter:drop-shadow(0 4px 10px #000)}
+#spin .wrap{padding-top:max(14.5vh,calc(50vh - var(--mw) * .62))}#spin .sub,#spin .res{position:relative;z-index:5}
+#spin .sub{margin:calc(var(--mw) * .1) 0 0;line-height:1.1;padding:.2em 1.6em;background:radial-gradient(ellipse at center,rgba(4,0,1,.92) 30%,rgba(4,0,1,0) 72%)}#spin .res{margin-top:0!important;background:radial-gradient(ellipse at center,rgba(4,0,1,.94) 35%,rgba(4,0,1,0) 74%)}
+#spin .sub,#spin .l1,#spin .jack{text-shadow:0 2px 0 #000,0 0 6px #000}
+#spin .sym img{height:calc(var(--ch) * 1.32);width:auto}
 #spin .reels{position:absolute;inset:0;z-index:2}
 #spin .reel{position:absolute;top:18%;width:22.6%;height:64%;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#2a0207,#0a0103 70%,#030001)}
 #spin .reel:nth-child(1){left:12.2%}#spin .reel:nth-child(2){left:38.7%}#spin .reel:nth-child(3){left:65.2%}
 #spin .reel::after{content:'';position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(rgba(0,0,0,.92),rgba(0,0,0,0) 32%,rgba(0,0,0,0) 68%,rgba(0,0,0,.92))}
-#spin .reel.stop{background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--c) 42%,#1a0104),#0a0103 78%)}
+#spin .reel.stop{background:radial-gradient(ellipse at 50% 50%,#4a0410,#120104 70%,#030001)}#spin.hot .reel.stop{background:radial-gradient(ellipse at 50% 55%,#8a0a10,#2a0206 62%,#050001)}
 #spin .reel.stop .strip{animation:none}
 #spin .strip{position:absolute;left:0;right:0;top:0;will-change:transform}
 #spin .sym{color:#6a0f18!important;height:var(--ch);display:flex;align-items:center;justify-content:center;font-size:calc(var(--ch) * .62);line-height:1;color:#7d7266;
   font-family:Georgia,'DejaVu Serif','Times New Roman',serif}
-#spin .sym.t1{color:${RARITY.color.white};text-shadow:0 0 10px rgba(216,212,204,.5)}
-#spin .sym.t2{color:${RARITY.color.blue};text-shadow:0 0 12px ${RARITY.color.blue}}
-#spin .sym.t3{color:${RARITY.color.purple};text-shadow:0 0 12px ${RARITY.color.purple}}
-#spin .sym.t4{font-weight:700;color:#ff3a2a;text-shadow:0 0 6px #ffb52e,0 0 18px #ff5a1a;-webkit-text-stroke:1px #ffd36a}
+#spin .sym.t4 img{animation:spinKing 1.1s ease-in-out infinite}@keyframes spinKing{50%{filter:brightness(1.45);transform:scale(1.05)}}
 #spin .payline{display:none;position:absolute;left:-10px;right:-10px;top:50%;height:0;border-top:1px solid rgba(190,20,30,.45);pointer-events:none}
 #spin .payline::before,#spin .payline::after{content:'';position:absolute;top:-6px;border:6px solid transparent}
 #spin .payline::before{left:-4px;border-left-color:#b3141e}
 #spin .payline::after{right:-4px;border-right-color:#b3141e}
 #spin .res{margin-top:clamp(8px,3vh,30px);display:flex;flex-direction:column;align-items:center;min-height:clamp(54px,20vh,170px);opacity:0;transition:opacity .25s}
 #spin .res.on{opacity:1}
-#spin .jack{font-size:clamp(18px,6vh,46px);letter-spacing:.35em;padding-left:.35em;font-weight:700;color:#ffd36a;text-shadow:0 0 18px #ffb52e,0 0 40px #ff7a1a;margin-bottom:.6vh}
-#spin .l1{font-size:clamp(12px,3vh,22px);letter-spacing:.18em;text-transform:uppercase;color:#fff;text-align:center}
-#spin .l1 span{color:var(--c);text-shadow:0 0 14px var(--c)}
-#spin .l2{margin-top:.8vh;font-size:clamp(10px,2vh,14px);letter-spacing:.35em;color:var(--c)}
+#spin .jack{line-height:1;font-size:clamp(22px,5.6vh,50px);color:#e01220;margin-bottom:.2vh;animation:spinJack .13s steps(2) 7}@keyframes spinJack{50%{transform:translate(3px,-2px) rotate(-.6deg);color:#ffd9b0}}
+#spin .l1{font-size:clamp(15px,3.6vh,31px);letter-spacing:.04em;color:#e9dcc6;text-align:center;line-height:1.15}
+#spin .l1 span{color:var(--c)}
+#spin .l2{font-family:${BOOK};font-style:italic;margin-top:.8vh;font-size:clamp(10px,2vh,14px);letter-spacing:.35em;color:var(--c)}
 #spin .cons{margin-top:1.2vh;position:relative;min-width:clamp(200px,34vw,360px);max-width:80vw;padding:clamp(6px,1.6vh,14px) 18px;box-sizing:border-box;
   background:linear-gradient(170deg,#1b1620,#0b090e);border:1px solid var(--k);clip-path:polygon(0 0,94% 0,100% 18%,100% 100%,6% 100%,0 82%);text-align:center;
   box-shadow:inset 0 0 24px rgba(0,0,0,.6)}
 #spin .cons .band{position:absolute;left:0;right:0;top:0;height:3px;background:var(--k);box-shadow:0 0 12px var(--k)}
 #spin .cons .rar{font-size:clamp(8px,1.5vh,10px);letter-spacing:.35em;color:var(--k)}
 #spin .cons .nm{font-size:clamp(12px,2.4vh,17px);letter-spacing:.12em;text-transform:uppercase;color:#fff;margin:.3vh 0}
-#spin .cons .ds{font-size:clamp(10px,1.9vh,13px);line-height:1.4;color:#c9bfb2}
-#spin .hint{position:absolute;bottom:3vh;opacity:.45;font-size:clamp(9px,1.8vh,12px);letter-spacing:.2em;transition:opacity .2s}
+#spin .cons .ds{font-family:${BOOK};font-size:clamp(10px,1.9vh,13px);line-height:1.4;color:#c9bfb2}
+#spin .hint{font-family:${BOOK};position:absolute;bottom:3vh;opacity:.45;font-size:clamp(9px,1.8vh,12px);letter-spacing:.2em;transition:opacity .2s}
 #spin .hint.off{opacity:0}
 #spin .flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(214,24,30,.8),rgba(110,4,12,.4) 45%,rgba(0,0,0,0) 75%);mix-blend-mode:screen}
 `;
 
 const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7'];
-const TIER_FACE = ['', s1, s2, s3, s4];   // crossed bones, a skull, a nailed skull, the seven
-const TIER_RAR = ['', 'white', 'blue', 'purple', 'gold'];
-const TIER_NAME = ['', 'TIER I', 'TIER II', 'TIER III', 'TIER IV — JACKPOT'];
+const TIER_FACE = ['', s1, s2, s3, s4];   // crossed bones, a skull, a horned skull with live eyes, a crowned one in gold
+const TIER_NAME = ['', 'Tier I · old bones', 'Tier II · a head', 'Tier III · a horned head', 'Tier IV · the crowned one'];
+const TIER_COLOR = ['', '#b9ab94', '#e8d8bc', '#e8202c', '#ffb040'];   // the signs say how good it is: bone, bone, blood, gold
 const FILLER = ['✠', '☩', '♰', '☠'];
 const SLOT_ROMAN = ['', 'I', 'II', 'III'];
 const STOP_T = [1.0, 1.5, 2.2];
@@ -88,15 +86,14 @@ export function makeSpinUi(root) {
 
   function symHtml(g) {
     const tier = TIER_GLYPH.indexOf(g);
-    if (tier > 0) return `<div class="sym t${tier}" style="--s:${RARITY.color[TIER_RAR[tier]]}66"><img src="${TIER_FACE[tier]}" alt=""></div>`;
+    if (tier > 0) return `<div class="sym t${tier}"><img src="${TIER_FACE[tier]}" alt=""></div>`;
     return `<div class="sym">${g}</div>`;
   }
   function build() {
-    const tier = result.tier, glyph = TIER_GLYPH[tier], c = RARITY.color[TIER_RAR[tier]];
+    const tier = result.tier, glyph = TIER_GLYPH[tier], c = TIER_COLOR[tier]; el.classList.toggle('hot', false);
     el.style.setProperty('--c', c);
-    el.innerHTML = `<div class="wrap"><h2>RELIQUARY <b>777</b></h2>
-      <div class="machine"><img class="fr" src="${frame}" alt=""><div class="reels">${[0, 1, 2].map(() => '<div class="reel"><div class="strip"></div></div>').join('')}<div class="payline"></div></div></div>
-      <div class="sub">the dead draw lots for you</div><div class="res"></div></div><div class="hint">✕ / Enter / click — skip</div><div class="flash"></div>`;
+    el.innerHTML = `<div class="wrap"><div class="machine"><img class="seven" src="${seven}" alt="777"><img class="fr" src="${frame}" alt=""><div class="reels">${[0, 1, 2].map(() => '<div class="reel"><div class="strip"></div></div>').join('')}<div class="payline"></div></div></div>
+      <div class="sub">The Mask lets the dead deal</div><div class="res"></div></div><div class="hint">✕ / Enter / click — skip</div><div class="flash"></div>`;
     wrap = el.querySelector('.wrap'); sub = el.querySelector('.sub'); res = el.querySelector('.res');
     hint = el.querySelector('.hint'); flashEl = el.querySelector('.flash');
     const pool = [...FILLER, ...TIER_GLYPH.slice(1)];
@@ -136,15 +133,15 @@ export function makeSpinUi(root) {
   function showResult() {
     resultAt = t;
     const r = result, tier = r.tier;
-    sub.textContent = TIER_NAME[tier]; sub.classList.add('tier');
+    sub.textContent = TIER_NAME[tier]; sub.classList.add('tier'); el.classList.toggle('hot', tier >= 3);
     let h = tier === 4 ? '<div class="jack">JACKPOT</div>' : '';
     if (r.relic) {
-      h += `<div class="l1">RELIC — <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
+      h += `<div class="l1">Relic: <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
     } else if (r.equip) {
-      h += `<div class="l1">NEW WEAPON — <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}</div>`;
+      h += `<div class="l1">New weapon: <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}</div>`;
     } else {
       const cs = r.consolation, k = cs ? RARITY.color[cs.rarity] ?? RARITY.color.white : RARITY.color.white;
-      h += `<div class="l1">${r.stored ? 'STORED IN INVENTORY' : 'ALREADY OWNED'} — <span>CONSOLATION</span></div><div class="l2">${esc(r.weaponName)}</div>`;
+      h += `<div class="l1">${r.stored ? 'Stored in inventory' : 'Already yours'}: <span>consolation</span></div><div class="l2">${esc(r.weaponName)}</div>`;
       if (cs) h += `<div class="cons" style="--k:${k}"><div class="band"></div><div class="rar">${esc(cs.rarity).toUpperCase()}</div><div class="nm">${esc(cs.name)}</div><div class="ds">${esc(cs.desc)}</div></div>`;
     }
     res.innerHTML = h; res.classList.add('on');

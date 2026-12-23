@@ -7,7 +7,7 @@ export async function warm(renderer, list, { gentle = false, limit = 8000, visib
   let mark = performance.now();
   for (const t of seen) {
     if (late()) return;
-    if (t.image.complete === false) await t.image.decode?.().catch(() => {});
+    if (t.image.complete === false) await Promise.race([t.image.decode?.().catch(() => {}), new Promise((r) => { setTimeout(r, 400); })]);
     renderer.initTexture(t);
     if (performance.now() - mark > (gentle ? 4 : 60)) { await frame(); mark = performance.now(); }
   }

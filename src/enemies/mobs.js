@@ -158,6 +158,7 @@ export function makeMobs() {
       for (const m of list) {
         if (!m.active) continue;
         m.hitFlash = Math.max(0, m.hitFlash - dt * 6);
+        if (m.part && m.linkTo && m.state !== 'dead' && (m.linkTo.state === 'dead' || !m.linkTo.active || !m.linkTo.boss)) api.kill(m);   // a singer or a vertebra never outlives its master
         if (m.state === 'dead') {
           m.dieT -= dt;
           if (m.type === 'bloater' && !m.burst && m.dieT <= 0.05) burst(m, ctx, 0.7);   // killed: bursts after a short fuse

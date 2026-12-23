@@ -3,7 +3,7 @@ import { SERIF, BOOK } from './fonts.js';
 import { BOSS_LINES, PACK_LINES } from '../data/bossLines.js';
 import { BOSSES } from '../data/bosses.js';
 import { FACES } from './faces.js';
-export const FACE_T = 3.1;
+export const FACE_T = 5.2;
 const CSS = `#bf{position:fixed;inset:0;z-index:12;pointer-events:none;display:none;overflow:hidden;background:#000}
 #bf.on{display:block;animation:bfBg ${FACE_T}s linear both}
 @keyframes bfBg{0%{background:rgba(0,0,0,1)}12%{background:rgba(3,0,2,.97)}78%{background:rgba(5,0,3,.86)}100%{background:rgba(5,0,3,0)}}
@@ -33,7 +33,7 @@ export function makeBossFace(root) {
       const pool = ids.length > 1 ? PACK_LINES : BOSS_LINES[ids[0]] ?? [BOSSES.find((b) => b.id === ids[0])?.line ?? PACK_LINES[0]], line = pool[Math.floor(Math.random() * pool.length)]; let n = 0;
       side ^= 1; el.className = side ? '' : 'r'; el.innerHTML = '';
       list.forEach((id, k) => { const im = img(id).cloneNode(); im.className = `f${k}`; el.prepend(im); });
-      const tx = document.createElement('div'); tx.className = 'tx'; tx.innerHTML = `<div class="nm"></div><div class="ln">${line.split(' ').map((w) => `<i style="animation-delay:${(0.62 + n++ * 0.085).toFixed(2)}s">${w}</i>`).join(' ')}</div>`; tx.firstChild.textContent = name; el.append(tx);
+      const tx = document.createElement('div'); tx.className = 'tx'; tx.innerHTML = `<div class="nm"></div><div class="ln">${line.split(' ').map((w) => `<i style="animation-delay:${(1 + n++ * 0.13).toFixed(2)}s">${w}</i>`).join(' ')}</div>`; tx.firstChild.textContent = name; el.append(tx);
       if (skip) { const s = document.createElement('div'); s.className = 'sk'; s.textContent = skip; el.append(s); }
       void el.offsetWidth; el.classList.add('on'); left = FACE_T; t0 = performance.now(); return true;
     },

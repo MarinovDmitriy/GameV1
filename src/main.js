@@ -103,7 +103,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.26.0 — the full table';
+const VERSION = '0.27.0 — the hostess';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -485,7 +485,7 @@ events.on('state', ({ prev, next }) => {
       + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
       + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)} · BEST COMBO ×${r.combo ?? 0}${best('combo')}<br>`
       + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span>${(run.newDeeds ?? []).map((d) => `<br><b style="color:#ffd77a">◆ DEED DONE · ${d.name.toUpperCase()} — ${giveName(d).toUpperCase()} UNLOCKED</b>`).join('')}</div>`;
-    if (scenesOn()) deathMaw.play(skipHint(), () => menus.open('gameover')); else menus.open('gameover');
+    if (scenesOn()) deathMaw.play(skipHint(), !!run.met, () => menus.open('gameover')); else menus.open('gameover');
   } else deathMaw.stop();
   if (next === S.TITLE) {
     // back from Settings: stay ready. From a run: wait for a fresh press (a stale one must not re-pick the input mode)
@@ -626,7 +626,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); deathMaw.preload(); cards.hide(); invUi.hide(); vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -1161,13 +1161,14 @@ function placeSigns() {
 
 // ---------- the Grinning Mask: a borrowed gun, a mad horde, a count to fill (progression/wager.js)
 function beginWager(id) {
-  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; combat.rampIdx = 0; vm.equip(W.id); wagerUi.grin(`${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.off.length ? `${W.off.length} of your cards fall silent. ` : ''}${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`); rig.shake = Math.max(rig.shake, 0.6);
+  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; combat.rampIdx = 0; vm.equip(W.id); run.met = (run.met ?? 0) + 1; wagerUi.come(scenesOn(), `${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.off.length ? `${W.off.length} of your cards fall silent. ` : ''}${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`, coop.active ? '' : skipHint()); rig.shake = Math.max(rig.shake, 0.6);
   if (coop.isHost) coop.send('wager', 1);
 }
 function settleWager(won) {
   const { W, kept } = endWager(run, won), name = WEAPONS[W.id].name.toUpperCase(); combat.railT = 0; combat.rampIdx = 0; vm.equip(run.loadout[run.slot]);
   if (run.hp <= 0 || coop.localDead) return;
-  hud.banner(won ? 'THE MASK LAUGHS' : 'THE MASK IS BORED', won ? (kept ? `${name} IS YOURS` : 'A RELIQUARY RISES') : `${W.n} OF ${W.need} · IT TAKES ${name} BACK`, 3.2);
+  if (scenesOn()) wagerUi.leave(won, won ? (kept ? `${name} is yours` : 'A reliquary rises') : `${W.n} of ${W.need}. It takes ${name} back`, coop.active ? '' : skipHint());
+  else hud.banner(won ? 'THE MASK LAUGHS' : 'THE MASK IS BORED', won ? (kept ? `${name} IS YOURS` : 'A RELIQUARY RISES') : `${W.n} OF ${W.need} · IT TAKES ${name} BACK`, 3.2);
   if (won) { fx.im.wall(player.x, player.y, player.z, 0.6, 7, 2.2, 0xd0142a, 0.8, 0.4); player.dash.iframes = Math.max(player.dash.iframes, 1); if (!kept && !coop.isClient) spawnChest(player.x + 2.5, player.z); }
 }
 function tickMask(dt, dead) {
@@ -1304,7 +1305,7 @@ function bossFallen(boss) {
   hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN · STAGE ${run.stage + 1}`, 3.5);
   for (let k = 0, extra = (boss.mountain ?? 0) + ({ 2: 1, 4: 1, 6: 2, 8: 3 }[boss.n] ?? 0); k <= extra; k++) rewards.push(() => doSpin(true, nextReward), () => bossCard());
   rewardAt = simTime + 2.4;   // let the death + banner play first
-  if (boss.grand && lastPlace()) later.push({ t: 5.8, fn: () => hud.banner('THE LAST BELL IS SILENT', 'YOU WALKED THE WHOLE ROAD · THE CIRCLE OPENS AGAIN, IF YOU DARE', 5) });
+  if (boss.grand && lastPlace()) later.push({ t: 5.8, fn: () => hud.banner('THE LAST BELL IS SILENT', 'THE MASK APPLAUDS · AND SETS THE TABLE AGAIN', 5) });
   if (boss.grand) later.push({ t: 1.6, fn: () => openPortal(m.x, m.z) });
   if (coop.localDead) revive();
 }
@@ -1315,6 +1316,7 @@ const nextLoc = () => (locIndex + 1) % locCount();
 function openPortal(x, z) {
   const H = arena.world.half - 6; x = Math.max(-H, Math.min(H, x)); z = Math.max(-H, Math.min(H, z));
   portal = { x, z, y: groundAt(arena.world, x, z, 1.5, 30), t: 0 };
+  if (Math.abs(portal.y - groundAt(arena.world, x, z, 1.5, player.y + 2)) > 1.5) { const o = openSpot(player.x, player.z, 5, 16); if (o) Object.assign(portal, { x: x = o.x, z: z = o.z, y: o.y }); }   // it fell over a roof: the way opens next to you
   portalRender.setColor(LOCATIONS[nextLoc()].portal);
   fx.ring(x, portal.y + 0.2, z, 1, 0xb46cff, 0.9, 18); fx.blast(x, portal.y + 2, z, 4, 0xb46cff);
   hud.banner('THE WAY OPENS', `A PORTAL TO ${locName(nextLoc()).toUpperCase()} · ENTER WHEN READY`, 4);
@@ -1345,7 +1347,7 @@ let holding = 0;
 async function holdWorld() {
   const fade = document.createElement('div'); holding++;
   fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease'; document.body.appendChild(fade); repaint();
-  try { await warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.texMax < 2048, limit: 5000 }); } catch (e) { console.warn('warm-up', e); }
+  try { await Promise.race([warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.texMax < 2048, limit: 5000 }), new Promise((res) => { setTimeout(res, 9000); })]); } catch (e) { console.warn('warm-up', e); }   // whatever the driver does, the dark lifts
   holding--; fade.style.opacity = '0'; setTimeout(() => fade.remove(), 1300);
 }
 function switchLocation(i, seed) {
@@ -1615,7 +1617,17 @@ const coop = makeCoop({
 // ---------- main loop
 const interp = makeInterp(), interpP = makeInterp(['x', 'y', 'z', 'bobT', 'landKick', 'fovKick', 'speedNow', 'pitch'], ['yaw'], 3);
 let simTime = 0, frozeAt = -1;   // frozeAt: sim time of the last freeze frame (-1 = none)
+// Something threw: the game goes on, the first line of the error stays on screen (and in storage) so that it can be reported
+let errN = 0, errEl = null;
+function onError(e) {
+  if (++errN > 3 && errN % 300) return; console.error(e);
+  const text = `${VERSION} · ${LOCATIONS[locIndex].id} · ${fsm.state} · ${String(e?.stack ?? e).split('\n').slice(0, 3).join(' | ')}`.slice(0, 420); try { localStorage.setItem('sayo-last-error', text); } catch { /* storage is blocked */ }
+  if (!errEl) { errEl = document.createElement('div'); errEl.style.cssText = 'position:fixed;left:8px;bottom:8px;max-width:60vw;z-index:55;font:11px/1.35 monospace;color:#ff9a8a;background:#1a0306d0;padding:6px 8px;pointer-events:none'; document.body.appendChild(errEl); setTimeout(() => { errEl.remove(); errEl = null; }, 15000); }
+  errEl.textContent = `SOMETHING BROKE, SEND A SCREENSHOT · ${text}`;
+  if (navigator.webdriver) setTimeout(() => { throw e; }, 0);   // tests still see it
+}
 const loop = makeLoop({
+  onError,
   update(dt, wdt) {
     interpP.mark(player); for (const m of mobs.list) if (m.active) interp.mark(m); for (const o of hazards.projs) interp.mark(o);
     input.poll(dt);
@@ -1667,7 +1679,7 @@ const loop = makeLoop({
       // back from any freeze (level-up card, 777 spin, chest, inventory, pause, partner choosing): 0.5 s of grace
       if (frozeAt >= 0 && simTime > 0.5) player.dash.iframes = Math.max(player.dash.iframes, 0.5);
       const skip = inp.jump || inp.interact || inp.confirm || inp.back;
-      if (arrival.tick(dt, skip) || bossFace.tick(dt, skip && !coop.active)) {
+      if (arrival.tick(dt, skip) || bossFace.tick(dt, skip && !coop.active) || wagerUi.tick(skip && !coop.active)) {
         if (!coop.active) { frozeAt = simTime; inp.anyPressed = false; return; }
         if (arrival.on) { player.dash.iframes = Math.max(player.dash.iframes, 0.3); inp.move[0] = inp.move[1] = 0; inp.look[0] = inp.look[1] = 0; inp.fire = false; }
       }
@@ -1686,7 +1698,13 @@ const loop = makeLoop({
     try { draw(dt); } finally { interpP.end(); interp.end(); player.yaw = yaw; player.pitch = pitch; perf.end(); }
   },
 });
-let facesFor = -1;
+let facesFor = -1, wantT = 0;
+// who has to be in memory: the living, and everyone the next ring calls (one more place ahead of time when the pack is small)
+function wantBosses(dt) {
+  if ((wantT -= dt) > 0) return; wantT = 0.5; const ids = new Set(bossesOf(bell).map((b) => b.def.id)), n = bell.phase === 'tolling' && bell.boss ? (bell.called ?? 1) : 0, at = bell.here + (n ? 1 : 0);
+  for (let k = 0; k < Math.max(1, bellCtx.packAt(at)); k++) ids.add(bossForIndex(bell.bossIndex + n + k).id); for (const m of mobs.list) if (m.active && m.boss && m.bossId) ids.add(m.bossId);
+  skinned.want([...ids]);
+}
 const PACK_NAMES = { 2: 'The Twin Heresies', 3: 'Trio of the Fallen', 4: 'The Four Unforgiven', 5: 'The Last Tribunal', 6: 'The Six Silent Tongues', 8: 'The Violet Conclave' }; let packTop = 0;
 const projectHud = (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; };
 function draw(dt) {
@@ -1695,6 +1713,7 @@ function draw(dt) {
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
+    if (fsm.state !== S.TITLE) wantBosses(dt);
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
     const live = fsm.state !== S.TITLE; waveRender.update(fsm.simulating ? dt : 0, live && combat ? combat.waves.list : []);
     avatar.update(dt, coop.active ? (coop.remote.alive || !coop.corpse ? coop.remote : { ...coop.remote, ...coop.corpse }) : null);   // the body stays where it fell; the spirit wanders
