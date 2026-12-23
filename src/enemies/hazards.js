@@ -37,6 +37,8 @@ export const addNova = (h, x, y, z, R, safe, delay, dmg, o = {}) => put(h, 'nova
 export const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const show = (h, o) => { if (h.vis.length < 160) h.vis.push({ ...o, max: o.t }); };
 
+const burstProj = (p, fx, n) => { if (p.kind === 'globe') fx?.globe?.(p.x, p.y, p.z); else fx?.sparks(p.x, p.y, p.z, p.color ?? 0xffffff, n, 4); };
+
 function segDist(px, py, pz, ax, ay, az, bx, by, bz) {
   const abx = bx - ax, aby = by - ay, abz = bz - az, L2 = abx * abx + aby * aby + abz * abz || 1;
   const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / L2));
@@ -133,15 +135,15 @@ export function tickHazards(h, dt, ctx) {
       // projectiles break on walls and pillars (cover works)
       const mx = p.x - ox, my = p.y - oy, mz = p.z - oz, md = Math.hypot(mx, my, mz);
       if (ctx.world && md > 1e-4 && rayBlocked(ctx.world, ox, oy, oz, mx / md, my / md, mz / md, md + p.r * 0.5) < md + p.r * 0.5) {
-        h.projs.splice(i, 1); p.onImpact?.(p); fx?.sparks(p.x, p.y, p.z, p.color ?? 0xffffff, 8, 4); continue;
+        h.projs.splice(i, 1); p.onImpact?.(p); burstProj(p, fx, 8); continue;
       }
     }
     const hitP = Math.hypot(px - p.x, py + 1 - p.y, pz - p.z) < p.r + 0.5;
     const ground = p.gravity && p.y <= (p.groundY ?? 0) + 0.1;
     if (hitP || ground || p.life <= 0) {
-      if (hitP && !p.pierce) ctx.hurt(p.dmg, p.kind);
+      if (hitP && !p.pierce) ctx.hurt(p.dmg, p.kind, p.who);
       else if (hitP && p.pierce && !(p.hitT > p.age - 0.5)) { p.hitT = p.age; ctx.hurt(p.dmg, p.kind); }
-      if (!p.pierce || ground || p.life <= 0) { h.projs.splice(i, 1); p.onImpact?.(p); fx?.sparks(p.x, p.y, p.z, p.color ?? 0xffffff, 6, 4); }
+      if (!p.pierce || ground || p.life <= 0) { h.projs.splice(i, 1); p.onImpact?.(p); burstProj(p, fx, 6); }
     }
   }
   // pools
@@ -185,6 +187,6 @@ export function shootHazards(h, ox, oy, oz, dx, dy, dz, maxD, dmg, fx) {
     const d2 = lx * lx + ly * ly + lz * lz - t * t, rr = (p.r + 0.35) ** 2;
     if (d2 < rr && (best < 0 || t < best)) { best = t; bi = i; }
   }
-  if (bi >= 0) { const p = h.projs[bi]; p.hp -= dmg; if (p.hp <= 0) { h.projs.splice(bi, 1); h.onShot?.(p); fx?.puff(p.x, p.y - 0.3, p.z, 0.6, p.color ?? 0xc9a0ff); } }
+  if (bi >= 0) { const p = h.projs[bi]; p.hp -= dmg; if (p.hp <= 0) { h.projs.splice(bi, 1); h.onShot?.(p); if (p.kind === 'globe') burstProj(p, fx); else fx?.puff(p.x, p.y - 0.3, p.z, 0.6, p.color ?? 0xc9a0ff); } }
   return best;
 }

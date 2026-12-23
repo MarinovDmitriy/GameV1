@@ -6,6 +6,8 @@
 //   beam    (acolyte) — aim line tracks, locks, fires (cover cuts it)
 //   lob     (priest) — target ring on the ground, flask arcs in and leaves a plague pool (walls stop the flask)
 //   burst   (bloater) — swells and glows, then explodes; also bursts ~0.4 s after it is killed; hurts other mobs too
+//   ram     (gazer, flies) — circles, rears back shaking and glowing, then charges through you and past; a wall stuns it
+//   volley  (weeper, flies) — keeps its distance, swells, then spits three slow globes of blood
 //   dive    (wraith) — hovers, phases out (untargetable) and back, rears up, then dives along a locked line
 // Shieldbearers block ~90% of non-DoT damage from attackers inside their front arc and turn slowly: flank or dash round.
 import { omenK } from '../progression/omens.js';
@@ -29,11 +31,13 @@ export const AI = {
   acolyte:      { mode: 'beam', keepMin: 13, keepMax: 24, windup: 1.0, lock: 0.55, maxShooters: 3, recover: 2.2, beamWidth: 0.85, range: 30 },
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
+  gazer:        { mode: 'ram', fly: true, hover: 1.25, orbit: 8, range: 14, windup: 0.75, lock: 0.25, dashSpeed: 21, over: 6, recover: 2.2, stun: 1.5, hitR: 1.15, maxAt: 2 },
+  weeper:       { mode: 'volley', fly: true, hover: 1.7, keepMin: 12, keepMax: 20, range: 24, windup: 1.1, shots: 3, gap: 0.24, fan: 0.17, shotSpeed: 9.5, shotR: 0.42, recover: 3.4, maxAt: 2 },
 };
 const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
 // Boss fortitude (bossAI) must not survive in the pool: a ghoul reusing a dead boss's slot would take 2% damage forever
 const NO_FORT = { fort: undefined, fort2: undefined, fortCap: undefined, dr: 0 };
-export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35 };
+export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35, gazer: 1.16, weeper: 1.24 };
 const FLASK = 0x9dff3a;
 
 // Shieldbearer guard: share of damage that gets through from an attacker at (sx, sz). Exported for absorb() and tests.
@@ -84,6 +88,8 @@ export function makeMobs() {
       if (type === 'shieldbearer' && opts.elite) { m.bastion = true; m.variant = 3; }   // elite form: Bastion (bash + shockwave)
       if (type === 'champion') m.variant = rng.int(0, 1);
       if (type === 'wraith') m.y = 1;
+      m.gy = undefined; m.lift = 0; m.shots = 0; m.stunT = 0;
+      if (AI[type]?.fly) { m.y = 3.2; m.gy = 0; }   // they come out of the air
       // packs (imps): the card's cost is split across the pack, members fan out around the leader
       for (let k = 1; k < pack; k++) {
         const a = rng.range(0, 6.283), r = rng.range(0.8, 2.2);
@@ -98,7 +104,7 @@ export function makeMobs() {
       const m = list[i];
       Object.assign(m, { active: true, type: 'boss', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, scale: 1, variant: 0, accent: 0, tint: 1,
         elite: null, affix: null, state: 'move', t: 0, cd: 0, spawnT: 0, hitFlash: 0, dieT: 0, stuck: 0, side: 0, sideN: 0, sideS: 1, sideFree: 0, sideD: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_FORT, ...NO_STATUS,
-        warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0 }, props);
+        warded: 0, linkTo: null, hidden: false, custom: true, cost: 0, dmg: 0, gy: undefined }, props);
       m.hp = props.hp ?? m.maxHp; m.invuln = !!props.invuln; m.boss = !!props.boss; m.part = !!props.part; m.gen = ++api.gen; api.alive++;   // pooled objects keep stale fields
       return m;
     },
@@ -107,7 +113,7 @@ export function makeMobs() {
       const m = list[i]; if (!m) return null;
       if (!m.active) { const k = free.indexOf(i); if (k >= 0) free.splice(k, 1); api.alive++; }
       Object.assign(m, { active: true, vx: 0, vy: 0, vz: 0, t: 0, spawnT: 0.6, hitFlash: 0, dieT: 0, bleed: 0, bleedDps: 0, shield: 0, shieldMax: 0,
-        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn', ...NO_FORT, ...NO_STATUS }, props);
+        hidden: false, invuln: false, linkTo: null, custom: false, boss: false, part: false, affix: null, elite: null, state: 'spawn', gy: undefined, ...NO_FORT, ...NO_STATUS }, props);
       m.hp = props.hp ?? m.maxHp; m.tx = m.x; m.ty = m.y; m.tz = m.z; m.tyaw = m.yaw;
       return m;
     },
@@ -138,6 +144,7 @@ export function makeMobs() {
         else { m.x += (m.tx - m.x) * k; m.y += (m.ty - m.y) * k; m.z += (m.tz - m.z) * k; }
         m.vx = (m.x - ox) / Math.max(dt, 1e-4); m.vz = (m.z - oz) / Math.max(dt, 1e-4);
         let dy = m.tyaw - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.yaw += dy * k;
+        if (AI[m.type]?.fly && ctx.world) m.gy = groundAt(ctx.world, m.x, m.z, m.radius, m.y + 1.5);
         m.t += dt; if (m.state === 'spawn') m.spawnT -= dt;
       }
     },
@@ -145,8 +152,8 @@ export function makeMobs() {
     update(dt, ctx) {
       const { player, world, events } = ctx;
       grid.clear();
-      let shooters = 0;   // acolytes charging right now: volleys are capped so a crowd can't snipe you mid-air
-      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); if (m.type === 'acolyte' && m.state === 'windup') shooters++; }
+      let shooters = 0; const attackers = { gazer: 0, weeper: 0 };   // acolytes charging right now: volleys are capped so a crowd can't snipe you mid-air
+      for (const m of list) if (m.active && m.state !== 'dead' && !m.hidden) { const k = key(m.x, m.z); (grid.get(k) ?? grid.set(k, []).get(k)).push(m); if (m.type === 'acolyte' && m.state === 'windup') shooters++; if (m.type in attackers && (m.state === 'windup' || m.diving || m.shots > 0)) attackers[m.type]++; }
       const tmp = [];
       for (const m of list) {
         if (!m.active) continue;
@@ -167,7 +174,7 @@ export function makeMobs() {
         m.cd -= dt; m.t += dt; m.blockT = Math.max(0, (m.blockT ?? 0) - dt * 4);
         let wantX = 0, wantZ = 0, face = Math.atan2(dx, dz);
         const rooted = m.rootT > 0;
-        if (rooted) { m.rootT -= dt; m.cd = Math.max(m.cd, 0.25); if (m.state !== 'move') { m.state = 'move'; m.t = 0; m.diving = false; } }   // pinned / hauled: the attack is broken off
+        if (rooted) { m.rootT -= dt; m.cd = Math.max(m.cd, 0.25); if (m.state !== 'move') { m.state = 'move'; m.t = 0; m.diving = false; } m.shots = 0; }   // pinned / hauled: the attack is broken off
         if (m.flee) { m.cd = 1; if (m.state !== 'move') { m.state = 'move'; m.t = 0; } }   // the Tollkeeper never fights, it runs
 
         if (ai.mode === 'beam' || ai.mode === 'lob') {   // ranged: keep distance, strafe, fire with line of sight
@@ -198,6 +205,8 @@ export function makeMobs() {
               face = Math.atan2(m.aimX - m.x, m.aimZ - m.z);
             }
           } else if (m.state === 'recover' && m.t > 0.5) m.state = 'move';
+        } else if (ai.fly) {
+          [wantX, wantZ, face] = flyAI(m, dt, ctx, ai, P, dx, dz, dist, attackers);
         } else if (ai.mode === 'dive') {
           // hover, phase out/in, rear up, dive along a locked line
           if (m.state === 'move') {
@@ -277,7 +286,8 @@ export function makeMobs() {
         if (ai.frenzy && !m.frenzy && m.hp < m.maxHp * ai.frenzy) { m.frenzy = true; events.frenzy?.(m); }   // Nailbound: half dead → sprints
         const sp = m.state === 'move' ? m.speed * (m.hidden ? 1.4 : 1) * (m.frenzy ? 1.7 : 1) : m.state === 'windup' ? (ai.mode === 'burst' ? 0 : 0.15) * m.speed : 0.4 * m.speed;
         let tx = wantX * sp + sx * 4, tz = wantZ * sp + sz * 4, acc = Math.min(1, dt * 6);
-        if (m.diving) { tx = m.diveX * ai.diveSpeed; tz = m.diveZ * ai.diveSpeed; acc = Math.min(1, dt * 14); }
+        if (m.diving && ai.fly) { tx = m.diveX * ai.dashSpeed; tz = m.diveZ * ai.dashSpeed; acc = Math.min(1, dt * 14); }
+        else if (m.diving) { tx = m.diveX * ai.diveSpeed; tz = m.diveZ * ai.diveSpeed; acc = Math.min(1, dt * 14); }
         m.vx += (tx - m.vx) * acc; m.vz += (tz - m.vz) * acc;
         const ox = m.x, oz = m.z;
         m.x += m.vx * dt; m.z += m.vz * dt;
@@ -298,7 +308,8 @@ export function makeMobs() {
           }
         }
         // terrain
-        if (ai.mode === 'dive') {   // hovering: floats over low cover, sinks to chest height while diving
+        if (ai.fly) flyMove(m, dt, ctx, ai, P, ox, oz);
+        else if (ai.mode === 'dive') {   // hovering: floats over low cover, sinks to chest height while diving
           const g = groundAt(world, m.x, m.z, m.radius, m.y + 2);
           const want = m.diving ? Math.max(g + 0.2, m.diveY) : m.state === 'windup' ? g + ai.hover + 0.6 : g + ai.hover + Math.sin(m.t * 2 + m.i) * 0.25;
           m.y += (want - m.y) * Math.min(1, dt * (m.diving ? 6 : 3)); m.vy = 0;
@@ -317,6 +328,63 @@ export function makeMobs() {
       }
     },
   };
+
+  // ---- flying eyes. Heights are measured from the target, so they stay within reach of a blade wherever you stand.
+  function flyAI(m, dt, ctx, ai, P, dx, dz, dist, attackers) {
+    const nx = dx / dist, nz = dz / dist, cy = m.y + m.height * 0.5, turn = Math.atan2(dx, dz);
+    if (m.state === 'move') {
+      let wx, wz;
+      const far = ai.mode === 'ram' ? ai.range : ai.keepMax, sees = dist < ai.range && rayBlocked(ctx.world, m.x, cy, m.z, dx, P.y + 1 - cy, dz, 1) >= 1;
+      if (dist > far || !sees) { const s = sidestep(m, nx, nz, dist, m.y, 2, dt); [wx, wz] = s ?? [nx, nz]; }   // round the walls, like everyone else
+      else {
+        const r = ai.mode === 'ram' ? Math.max(-1, Math.min(1, (dist - ai.orbit) / 3)) : dist < ai.keepMin ? -1 : 0;
+        if (m.stuck > 0.35) { m.strafe *= -1; m.stuck = 0; m.lift = 1.5; }   // against something: turn round and rise
+        wx = nx * r - nz * m.strafe * 0.8; wz = nz * r + nx * m.strafe * 0.8;
+      }
+      if (m.cd <= 0 && sees && dist > (ai.mode === 'ram' ? 3.5 : 5) && attackers[m.type] < ai.maxAt && (ai.mode === 'ram' || ctx.hazards)) { m.state = 'windup'; m.t = 0; attackers[m.type]++; }
+      return [wx, wz, turn];
+    }
+    if (m.state === 'windup') {
+      if (ai.mode === 'volley' || m.t < ai.windup - ai.lock) { m.aimX = P.x; m.aimY = P.y + 1; m.aimZ = P.z; }
+      const f = Math.atan2(m.aimX - m.x, m.aimZ - m.z);
+      if (m.t >= ai.windup) {
+        m.state = 'recover'; m.t = 0; m.cd = ai.recover + Math.random() * 1.2;
+        if (ai.mode === 'volley') { m.shots = ai.shots; m.shotT = 0; }
+        else {
+          const ex = m.aimX - m.x, ey = m.aimY - cy, ez = m.aimZ - m.z, L = Math.hypot(ex, ey, ez) || 1;
+          m.diveX = ex / L; m.diveY = ey / L; m.diveZ = ez / L; m.dashT = Math.min(1.3, (L + ai.over) / ai.dashSpeed); m.diving = true; m.hitDone = false; m.stunT = 0;
+        }
+      }
+      return [-nx * 3, -nz * 3, f];   // rears back
+    }
+    // recover: the charge itself, the volley itself, or getting over it
+    if (m.diving) {
+      if (!m.hitDone && Math.hypot(P.x - m.x, P.y + 1 - cy, P.z - m.z) < ai.hitR) { m.hitDone = true; ctx.events.onHitPlayer(m, m.dmg, 'ram', P); }
+      if (m.t > m.dashT) { m.diving = false; m.stunT = 0.45; }
+      return [0, 0, Math.atan2(m.diveX, m.diveZ)];
+    }
+    if (m.shots > 0) { if ((m.shotT -= dt) <= 0) { globe(m, ctx, ai, P); m.shots--; m.shotT = ai.gap; } } else if ((m.stunT -= dt) <= 0 && m.t > 0.7) { m.state = 'move'; m.t = 0; }
+    return [0, 0, m.stunT > 0.5 ? m.yaw : turn];
+  }
+  function flyMove(m, dt, ctx, ai, P, ox, oz) {
+    const { world, events } = ctx, g = m.gy = groundAt(world, m.x, m.z, m.radius, m.y + 1.5);
+    m.lift = Math.max(0, m.lift - dt);
+    if (m.diving) m.y = Math.max(g + 0.12, m.y + m.diveY * ai.dashSpeed * dt);
+    else {
+      const down = m.state === 'recover' && m.stunT > 0.5, want = down ? g + 0.35 : Math.max(g + 0.7, P.y + ai.hover + (m.state === 'windup' ? 0.35 : Math.sin(m.t * 1.8 + m.i) * 0.3) + (m.lift > 0 ? 3 : 0));
+      m.y += Math.max(-7 * dt, Math.min(6 * dt, (want - m.y) * Math.min(1, dt * 3.5)));
+    }
+    m.vy = 0;
+    const px = m.x, pz = m.z, pos = { x: m.x, y: m.y, z: m.z }; resolve(world, pos, m.radius, m.height); m.x = pos.x; m.z = pos.z;
+    if (m.diving && (m.x - px) * m.diveX + (m.z - pz) * m.diveZ < -0.4 * Math.hypot(px - ox, pz - oz)) {   // met a wall head on
+      m.diving = false; m.stunT = ai.stun; m.t = 0; m.vx = -m.diveX * 4; m.vz = -m.diveZ * 4; events.bonk?.(m.x + m.diveX * m.radius, m.y + m.height * 0.5, m.z + m.diveZ * m.radius);
+    }
+  }
+  function globe(m, ctx, ai, P) {
+    const n = ai.shots - m.shots, yaw = Math.atan2(P.x - m.x, P.z - m.z) + (n === 0 ? 0 : n === 1 ? -ai.fan : ai.fan), f = m.radius * 1.1;
+    const x = m.x + Math.sin(yaw) * f, y = m.y + m.height * 0.45, z = m.z + Math.cos(yaw) * f, d = Math.max(2, Math.hypot(P.x - x, P.z - z)), up = Math.max(-0.7, Math.min(0.7, (P.y + 1 - y) / d)), v = ai.shotSpeed / Math.hypot(1, up);
+    addProj(ctx.hazards, { x, y, z, vx: Math.sin(yaw) * v, vy: up * v, vz: Math.cos(yaw) * v, r: ai.shotR, dmg: m.dmg, kind: 'globe', color: 0xff3a18, life: 3.6, hp: 1, who: `${MOBS[m.type].name}` });
+  }
 
   // Bloater blast: player (if not behind cover) and every mob in range. Fires an `events.slam` fx (mirrored in co-op).
   function burst(m, ctx, mul) {

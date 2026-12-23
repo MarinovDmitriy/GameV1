@@ -3,7 +3,8 @@ const LOOK = {
   ghoul: { arc: 0, r: 1.9, c: 0xff3a30, h: 0.62 }, imp: { arc: 0, r: 1.35, c: 0xff6a2a, h: 0.6 }, flayed: { arc: 0, r: 2.3, c: 0xff2038, h: 0.62, twice: true },
   shieldbearer: { bash: true, r: 2.6, c: 0xcfd6e6, h: 0.5 }, champion: { arc: 1, r: 4.0, c: 0xffb070, h: 0.45, tilt: 0.12 },
   juggernaut: { slam: 3.6, c: 0xff7a30 }, warden: { slam: 5, c: 0xffc070 },
-  acolyte: { cast: 0xff4ad8, h: 0.8 }, priest: { cast: 0x7ad85a, h: 0.75 }, wraith: { dive: true, c: 0xcfd8ff, h: 0.55 },
+  weeper: { cast: 0xff6a24, h: 0.5 },
+  acolyte: { cast: 0xc01030, h: 0.8 }, priest: { cast: 0x7ad85a, h: 0.75 }, wraith: { dive: true, c: 0xcfd8ff, h: 0.55 },
 };
 export function makeMobSwings(im, fx) {
   const last = [];

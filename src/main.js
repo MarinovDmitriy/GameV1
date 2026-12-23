@@ -42,8 +42,9 @@ import { VOWS, newVow, vowEvent } from './progression/vows.js';
 import { DEEDS, loadMeta, saveMeta, recordRun, unlocked, applyArmoury } from './progression/deeds.js';
 import { makeOmenUi } from './ui/omenUi.js';
 import { makeWeaponFx } from './combat/weaponFx.js';
-import { makeMobs } from './enemies/mobs.js';
+import { makeMobs, AI } from './enemies/mobs.js';
 import { makeMobRender } from './enemies/mobRender.js';
+import { makeEyeMobs } from './enemies/eyeMobs.js';
 import { makeSkinnedMobs } from './enemies/skinnedMobs.js';
 import { makeDirector, tickDirector, findSpawnPoint } from './enemies/director.js';
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
@@ -164,7 +165,7 @@ let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat 
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
-const hazards = makeHazards(), bossRender = makeBossRender(scene), attacks = makeAttackRender(scene), swings = makeMobSwings(fx.im, fx);
+const hazards = makeHazards(), bossRender = makeBossRender(scene), attacks = makeAttackRender(scene), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
 // The driver took the GPU away (phones do it when memory runs out): the vigil is saved, a reload brings it back
 renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -761,7 +762,12 @@ const combatCtx = {
     if (coop.isHost) coop.hostKilled(m);
   },
 };
-const killPuff = (m) => fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8);
+const killPuff = (m) => (AI[m.type]?.fly ? eyeMobs.burst(m, groundAt(arena.world, m.x, m.z, 0.4, m.y + 0.5)) : fx.puff(m.x, m.y, m.z, m.height ?? 1.6, m.type === 'acolyte' ? 0x6ac8d8 : m.type === 'juggernaut' ? 0xb06a3a : 0x8a7fa8));
+// An acolyte's bolt: a thick bar of dark blood-light, smoke along its path
+function mageBeam(ax, ay, az, bx, by, bz) {
+  attacks.beam(ax, ay, az, bx, by, bz, 0.62, 0xa8061e, 0.5, true); attacks.beam(ax, ay, az, bx, by, bz, 0.24, 0xff2a48, 0.34); fx.im.splash(bx, by, bz, 1.2, 0xa80a20, 0.35, 0); fx.sparks(bx, by, bz, 0xff5060, 8, 5);
+  const n = Math.min(14, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.6)); for (let i = 0; i < n; i++) { const k = (i + Math.random()) / n; fx.emit(ax + (bx - ax) * k, ay + (by - ay) * k, az + (bz - az) * k, (Math.random() - 0.5) * 1.6, 0.5, (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.4, 0x3a0618, 0.6, { grow: 1.4, drag: 2, a: 0.6 }); }
+}
 // World side of a kill (host / solo): elite death effects, reliquary roll, puff, XP orb (each player collects their own copy)
 // ---------- kill combo: chain kills within COMBO_WINDOW s; tiers flash a title
 const COMBO_WINDOW = 2.6, COMBO_TIERS = [[150, 'LAST RITES', '#ff3048'], [100, 'APOCALYPSE', '#ff5a3a'], [50, 'CARNAGE', '#ff8a3a'], [25, 'MASSACRE', '#ffc860'], [10, 'SLAUGHTER', '#e8d9b0']];
@@ -818,7 +824,8 @@ const mobEvents = {
     hurtPlayer(dmg, by); { const a = Math.atan2(m.x - player.x, m.z - player.z) - player.yaw - Math.PI; hud.struck?.(-Math.atan2(Math.sin(a), Math.cos(a))); }
     if (m.affix) onElitHitPlayer(affixes, m, affixCtx);
   },
-  beam(ax, ay, az, bx, by, bz) { attacks.beam(ax, ay, az, bx, by, bz, 0.16, 0xff4ad8, 0.22); fx.sparks(bx, by, bz, 0xff70e0, 6, 5); if (coop.isHost) coop.send('fx', ['beam', ax, ay, az, bx, by, bz].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  bonk(x, y, z) { fx.bonk(x, y, z); if (coop.isHost) coop.send('fx', ['bonk', x, y, z].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
+  beam(ax, ay, az, bx, by, bz) { mageBeam(ax, ay, az, bx, by, bz); if (coop.isHost) coop.send('fx', ['beam', ax, ay, az, bx, by, bz].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
   explode(x, y, z, r) { fx.explode(x, y + 1, z, r); const d = Math.hypot(player.x - x, player.z - z); if (d < r * 3) { rig.shake = Math.max(rig.shake, 0.55 * (1 - d / (r * 3))); player.fovKick = Math.max(player.fovKick, 4 * (1 - d / (r * 3))); }
     if (coop.isHost) coop.send('fx', ['boom', x, y, z, r].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))); },
   frenzy(m) { const h = (m.height ?? 2) * 0.6; fx.sparks(m.x, m.y + h, m.z, 0xd01822, 18, 5); fx.puff(m.x, m.y + h, m.z, 1.2, 0x8a0710); },
@@ -849,7 +856,7 @@ const dirCtx = {
     if (!opts?.elite && omenK(run, 'elites') > 1) opts = { ...opts, elite: run.stage >= 5 && rng.next() < 0.25 ? 2 : 1, hpMul: ELITES.t1.hp * 0.1 * (opts?.hpMul ?? 1), dmgMul: ELITES.t1.dmg, costMul: (opts?.costMul ?? 1) * 1.3 };   // Court of Crowns
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
-    fx.puff(x, 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
+    fx.puff(x, AI[type]?.fly ? m.y : 0, z, 1.2, m.affix ? 0xffffff : 0x5a2a6a);
   },
   countType: (t) => { let n = 0; for (const m of mobs.list) if (m.active && m.type === t && m.state !== 'dead') n++; return n; },
   hordeOk: () => bell.phase !== 'tolling' && fsm.state === S.PLAYING,
@@ -1453,7 +1460,7 @@ const coop = makeCoop({
   netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0) hurtPlayer(dmg, by); },
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
-  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') { attacks.beam(...a, 0.16, 0xff4ad8, 0.22); fx.sparks(a[3], a[4], a[5], 0xff70e0, 6, 5); } else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
+  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') mageBeam(...a); else if (k === 'bonk') fx.bonk(...a); else if (k === 'slam') fx.blast(a[0], a[1], a[2], a[3], 0xff7a30); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
   clientClear: () => { const b = bell.boss; bell.boss = null; bell.pack = []; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
   claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); run.chests++; rewards.push(() => doSpin(false, nextReward)); rewardAt = Math.min(rewardAt, simTime); } },
@@ -1584,7 +1591,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {

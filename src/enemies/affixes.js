@@ -42,7 +42,7 @@ export function tickAffixes(af, dt, ctx) {
   for (const m of mobs.list) {
     if (!m.active || !m.affix || m.state === 'dead' || m.state === 'spawn') continue;
     if (m.affix === 'ashen' && (m.fireT += dt) > 0.45 && Math.hypot(m.vx, m.vz) > 0.8) {
-      m.fireT = 0; af.fires.push({ x: m.x, y: m.y, z: m.z, t: 3.2, dps: m.dmg * 0.35, tick: 0 });
+      m.fireT = 0; af.fires.push({ x: m.x, y: m.gy ?? m.y, z: m.z, t: 3.2, dps: m.dmg * 0.35, tick: 0 });
       if (af.fires.length > 160) af.fires.shift();
     }
     if (m.affix === 'stormbound' && m.shield < m.shieldMax && (m.shieldT += dt) > 3) m.shield = Math.min(m.shieldMax, m.shield + m.shieldMax * dt / 2);
@@ -78,6 +78,6 @@ export function onElitHitPlayer(af, m, ctx) {
   if (m.affix === 'blighted') ctx.run.blightT = 4;
 }
 export function onEliteDeath(af, m) {
-  if (m.affix === 'rimebound') af.bursts.push({ x: m.x, y: m.y, z: m.z, t: 0.9, dmg: m.dmg * 0.8 });
+  if (m.affix === 'rimebound') af.bursts.push({ x: m.x, y: m.gy ?? m.y, z: m.z, t: 0.9, dmg: m.dmg * 0.8 });
 }
 export function resetAffixes(af) { af.fires.length = af.bolts.length = af.bursts.length = 0; }
