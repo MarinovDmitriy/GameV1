@@ -57,7 +57,7 @@ export function makeCoop(G) {
       if (acc < 0.05) return;
       acc = 0;
       const P = G.player, run = G.run;
-      net.sendU(encodePose({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hpK: run.hp / G.maxHp(), alive: !co.localDead, firing: !!G.firing }));
+      net.sendU(encodePose({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, hpK: run.hp / G.maxHp(), alive: !co.localDead, firing: !!G.firing, onGround: P.onGround, dashing: P.dash.t > 0, ...G.poseExtra?.() }));
       if (co.isHost) {
         flushSpawns();
         const b = G.bell.boss;
@@ -117,7 +117,7 @@ export function makeCoop(G) {
     on('disconnected', (why) => { const was = co.active; co.active = false; remote.present = false; co.partnerBusy = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
     on('u', (buf) => {
       const kind = new DataView(buf).getUint8(0);
-      if (kind === PK_POSE) { Object.assign(remote, decodePose(buf)); remote.present = co.active; }
+      if (kind === PK_POSE) { Object.assign(remote, decodePose(buf)); remote.n = ((remote.n ?? 0) + 1) & 0xffff; remote.present = co.active; }
       else if (kind === PK_SNAP && n.role === 'client' && co.active) applySnap(decodeSnap(buf));
     });
     on('start', ({ seed, difficulty, pacts }) => { if (n.role === 'client') co.startLocal(difficulty, seed, Array.isArray(pacts) ? pacts : []); });

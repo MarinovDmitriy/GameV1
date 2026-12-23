@@ -710,7 +710,9 @@ const combatFx = {
 };
 const skillFx = {
   // Vampiric Wave: a wall of blood runs out, the struck burst, and threads of it come home to you
+  casts: 0,   // co-op: the partner sees the gesture
   wave(x, y, z, R, power) {
+    this.casts++;
     const c = power < 1 ? 0x8a1028 : 0xd01024;
     fx.im.wall(x, y - 0.1, z, 0.8, R, 2.6 * (0.6 + 0.4 * power), c, 0.62, 0.92); fx.im.wall(x, y - 0.1, z, 0.4, R * 0.72, 1.5, 0xff4a50, 0.5, 0.2);
     fx.im.crack(x, y, z, R * 0.8, 0x7a0612, 1.4, 1); player.fovKick = Math.max(player.fovKick, 4);
@@ -1488,8 +1490,8 @@ let shareWas = false;
 
 // ---------- co-op glue (see net/coop.js)
 const partnerEl = document.createElement('div');
-partnerEl.style.cssText = 'position:fixed;left:max(2.2vw,14px);top:calc(max(2.2vw,14px) + 92px);width:min(170px,30vw);display:none;pointer-events:none;font:600 10px/1 system-ui;letter-spacing:.25em;color:#e8b75a;text-shadow:0 1px 2px #000';
-partnerEl.innerHTML = '<div class="pl" style="margin-bottom:4px">PARTNER</div><div style="height:6px;background:#0008;border:1px solid #e8b75a55;transform:skewX(-20deg)"><div class="pf" style="height:100%;width:100%;background:linear-gradient(90deg,#9a1020,#ff3048)"></div></div>';
+partnerEl.style.cssText = 'position:fixed;left:max(2.2vw,14px);top:128px;width:min(170px,22vw);display:none;pointer-events:none;font:600 10px/1 system-ui;letter-spacing:.25em;color:#e8b75a;text-shadow:0 1px 2px #000';
+partnerEl.innerHTML = '<div class="pl" style="margin-bottom:4px;white-space:nowrap">PARTNER</div><div style="height:6px;background:#0008;border:1px solid #e8b75a55;transform:skewX(-20deg)"><div class="pf" style="height:100%;width:100%;background:linear-gradient(90deg,#9a1020,#ff3048)"></div></div>';
 ui.appendChild(partnerEl);
 const partnerTag = document.createElement('div');
 partnerTag.style.cssText = 'position:fixed;left:0;top:0;display:none;pointer-events:none;transform:translate(-50%,-100%);font:600 10px/1.2 system-ui;letter-spacing:.25em;color:#ff5a6a;text-shadow:0 1px 3px #000;text-align:center;white-space:nowrap';
@@ -1497,7 +1499,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; },
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
@@ -1677,3 +1679,4 @@ if (!navigator.webdriver) { const go = () => warm(renderer, [[scene, camera], [v
 window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
+window.__SAYO.avatar = avatar;

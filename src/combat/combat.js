@@ -290,7 +290,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
   }
   let fin = null, heavy = null, arc, range;
   if (mode === 'strike') {
-    cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t;
+    cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t; cb.swingN = (cb.swingN ?? 0) + 1;
     fin = cb.combo === 2 ? (w.finisher ?? MELEE.finisher) : null;
     arc = fin?.arc ?? Math.min(360, w.arc * reach); range = (w.range + (fin?.range ?? 0)) * reach;
   } else if (mode === 'heavy') {

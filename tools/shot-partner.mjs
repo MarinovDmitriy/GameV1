@@ -24,6 +24,6 @@ for (let i = 0; i < 4; i++) {
   await p.evaluate((i) => { const r = window.__SAYO.coop.remote; r.x = -0.8 + i * 0.35; }, i); await p.waitForTimeout(160);
   await p.screenshot({ path: `tests/out/partner_run${i}.png` });
 }
-await pose({ alive: false }); await p.waitForTimeout(700); await p.screenshot({ path: 'tests/out/partner_dead.png' });
+await pose({ alive: false }); await p.waitForTimeout(2500); await p.screenshot({ path: 'tests/out/partner_dead.png' });
 console.log(errs.slice(0, 8).join('\n') || 'no errors');
 await b.close();
