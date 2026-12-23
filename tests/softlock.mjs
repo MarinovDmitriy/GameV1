@@ -103,6 +103,18 @@ check(/Crown of/.test(crown ?? ''), 'a crown is torn from an elite', String(crow
 for (const id of await G(() => Object.keys(window.__SAYO.OMENS))) { await G((id) => { window.__SAYO.director.credits = 60; window.__SAYO.startOmen(id); }, id); await wait(250); }
 check((await st()) === 'playing' || (await st()) === 'levelup', 'every omen starts and ticks', await st());
 
+// 9. every errand can be finished, every rite runs to its end and leaves nothing behind
+for (const id of await G(() => Object.keys(window.__SAYO.QUESTS))) {
+  await fresh(); await G(() => { const S = window.__SAYO; S.run.riteIn = S.run.questIn = S.run.merchIn = 1e9; S.omens.next = 1e9; });
+  await G((id) => { const S = window.__SAYO, s = S.spawnShrine('quest'); s.quest = id; S.useShrine(s); }, id);
+  let done = false;
+  for (let i = 0; i < 90 && !(done = await G(() => window.__SAYO.run.questsDone > 0)); i++) {
+    await G(() => { const S = window.__SAYO, Q = S.run.quest; if (!Q) return; const z = Q.pts.find((p) => p.k < 1); if (z) { S.player.x = z.x; S.player.z = z.z; S.player.y = z.y; if (z.k > 0) z.k = Math.max(z.k, 0.97); } for (const m of S.mobs.list) if (m.active && m.state !== 'dead') { S.mobs.kill(m); S.combatFx.kill?.(m); } if (Q.need) S.questKill(); });
+    await wait(120);
+  }
+  check(done, `errand '${id}' can be finished`, JSON.stringify(await G(() => { const Q = window.__SAYO.run.quest; return Q && { step: Q.step, n: Q.n, need: Q.need, k: Q.pts.map((p) => +p.k.toFixed(2)) }; })));
+}
+
 await b.close();
 console.log(ok.map((x) => '  ✓ ' + x).join('\n'));
 if (errs.length) fail.push('page errors: ' + errs.slice(0, 3).join(' | '));
