@@ -5,7 +5,10 @@ import { WEAPONS } from '../data/weapons.js';
 import { spinTable } from './reliquary.js';
 import { CARDS } from '../data/cards.js';
 
-export const WAGER = { first: 170, every: 45, chance: 0.22, rest: 260, t: 75, read: 3, need: 50, perStage: 5, max: 120, coop: 0.65, elites: 0.3, eliteHp: 0.6, hpMul: 0.8, dmgMul: 1.25, silence: 5, wave: [4, 7], beat: 0.45, fresh: 0.75 };
+export const WAGER = { first: 170, every: 45, chance: 0.22, rest: 260, t: 75, read: 3, need: 100, perStage: 8, max: 250, pace: 1.3, coop: 0.65, elites: 0.3, eliteHp: 0.6, hpMul: 0.8, dmgMul: 1.4, silence: 5, beat: 0.45, fresh: 0.75,
+  supply: 1.3,                                   // bodies it sends over the whole time, for each one it asks: you have to hunt down nearly all of them
+  heal: 0.35,                                    // what is left of your healing under its gaze
+  fury: { max: 10, up: 2.2, hp: 0.6, dmg: 0.1 } };   // ahead of its clock it gets angry: whoever comes next is tougher and hits harder, per point
 const owned = (run, id) => run.loadout[WEAPONS[id].slot] === id || (run.owned[WEAPONS[id].slot] ?? []).includes(id);
 
 /** Any firearm of the tiers this stage may hold; three times in four one you do not own yet. */
@@ -14,7 +17,15 @@ export function wagerGun(run, rng) {
   const fresh = all.filter((id) => !owned(run, id));
   return rng.pick(fresh.length && rng.next() < WAGER.fresh ? fresh : all);
 }
-export const wagerNeed = (run) => Math.round(Math.min(WAGER.max, WAGER.need + WAGER.perStage * run.stage) * (run.coop ? WAGER.coop : 1));
+/** Its price: a floor by stage, or a third more than you have been killing lately. Told up front, never raised later. */
+export const wagerNeed = (run) => Math.round(Math.min(WAGER.max, Math.max(WAGER.need + WAGER.perStage * run.stage, (run.pace ?? 0) * WAGER.t * WAGER.pace)) * (run.coop ? WAGER.coop : 1) / 5) * 5;
+/** Kills a second over roughly the last minute (run.pace). */
+export function tickPace(run, dt) { if (run.wager) { run.paceK = run.kills; return; } run.pace = (run.pace ?? 0) * Math.exp(-dt / 45) + (run.kills - (run.paceK ?? run.kills)) / 45; run.paceK = run.kills; }
+/** Who comes on this beat: [{ type, hpMul, dmgMul }]. debt carries the fraction over. */
+export function wagerWave(run, rng) {
+  const W = run.wager, k = W.need / (run.coop ? WAGER.coop : 1) * WAGER.supply / (WAGER.t - WAGER.read) * WAGER.beat * (run.coop ? 1.3 : 1) + (W.debt ?? 0), n = Math.floor(k), f = W.fury ?? 0; W.debt = k - n;
+  return Array.from({ length: n }, () => ({ type: rng.pick(['ghoul', 'ghoul', 'ghoul', 'bloater', run.stage > 0 ? 'gazer' : 'ghoul', run.stage > 1 ? 'flayed' : 'ghoul']), hpMul: WAGER.hpMul * (1 + f * WAGER.fury.hp), dmgMul: WAGER.dmgMul * (1 + f * WAGER.fury.dmg), costMul: 0.5 }));
+}
 export function startWager(run, rng, id = wagerGun(run, rng)) {
   const slot = WEAPONS[id].slot, off = silence(run, rng), W = run.wager = { id, slot, prev: run.loadout[slot] ?? null, from: run.slot, fresh: !owned(run, id), t: WAGER.t, n: 0, need: wagerNeed(run), beat: WAGER.read, off };
   holdWager(run); return W;
@@ -42,7 +53,9 @@ export function holdWager(run) {
 }
 export function wagerKill(run) { const W = run.wager; if (W && W.n < W.need) W.n++; }
 /** Is it over? true: won, false: lost, null: still on. */
-export function tickWager(run, dt) { const W = run.wager; if (!W) return null; holdWager(run); W.t -= dt; return W.n >= W.need ? true : W.t <= 0 ? false : null; }
+export function tickWager(run, dt) { const W = run.wager; if (!W) return null; holdWager(run); W.t -= dt;
+  { const F = WAGER.fury, ahead = W.n / W.need - (1 - W.t / WAGER.t); W.fury = Math.max(0, Math.min(F.max, (W.fury ?? 0) + (ahead + 0.04) * F.up * dt * 4)); }
+  return W.n >= W.need ? true : W.t <= 0 ? false : null; }
 /** Settle it. A new gun won stays in the hand and in the inventory; otherwise your own comes back. Returns { kept }. */
 export function endWager(run, won) {
   const W = run.wager; unsilence(run, W.off); run.wager = null; run.wagerIn = WAGER.rest;

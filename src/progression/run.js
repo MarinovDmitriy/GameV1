@@ -96,7 +96,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
 }
 export function heal(run, amount, direct = false) {
   if (amount <= 0 || (run.stats.cursed_shroud && !direct)) return;   // Penitent's Shroud: no healing at all
-  if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1) * omenK(run, 'heal');
+  if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1) * omenK(run, 'heal') * (run.wager ? 0.35 : 1);
   if (run.stats.cursed_rot && !direct) { run.rotPool += amount * 2; return; }   // Rotting Chalice: x2, but over time
   const mh = maxHp(run);
   const over = run.hp + amount - mh;

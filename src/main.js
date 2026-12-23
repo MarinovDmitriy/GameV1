@@ -59,8 +59,10 @@ import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
 import { makeWaveRender } from './combat/waveRender.js';
 import { makeBossFace } from './ui/bossFace.js';
+import { makeDeathMaw } from './ui/deathMaw.js';
+import { makeMenuFace } from './ui/menuFace.js';
 import { makeArrival } from './ui/arrival.js';
-import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill } from './progression/wager.js';
+import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill, wagerWave, tickPace } from './progression/wager.js';
 import { makeWagerUi } from './ui/wagerUi.js';
 import { makeEyeAllies } from './combat/eyeAllies.js';
 import { MINION, SUMMON_STATS, minionStats } from './combat/minions.js';
@@ -101,7 +103,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.24.0 — signatures';
+const VERSION = '0.25.0 — black mass';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -212,7 +214,7 @@ fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChi
 let fpsT = 0;
 hud = makeHud(ui); applySettings();
 const menus = makeMenus(ui);
-const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body);
+const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
 // Cutscenes stop the world when you play alone; with a partner they run over it. Automated runs skip them unless they ask.
 const scenesOn = () => settings.scenes !== false && (!navigator.webdriver || window.__scenes);
 const skipHint = () => (input.state.mode === 'gamepad' ? 'CROSS · SKIP' : input.state.mode === 'touch' ? '' : 'SPACE · SKIP');
@@ -483,8 +485,8 @@ events.on('state', ({ prev, next }) => {
       + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
       + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)} · BEST COMBO ×${r.combo ?? 0}${best('combo')}<br>`
       + `<span style="opacity:.6">${r.loadout.map(weaponName).join(' · ')}</span>${(run.newDeeds ?? []).map((d) => `<br><b style="color:#ffd77a">◆ DEED DONE · ${d.name.toUpperCase()} — ${giveName(d).toUpperCase()} UNLOCKED</b>`).join('')}</div>`;
-    menus.open('gameover');
-  }
+    if (scenesOn()) deathMaw.play(skipHint(), () => menus.open('gameover')); else menus.open('gameover');
+  } else deathMaw.stop();
   if (next === S.TITLE) {
     // back from Settings: stay ready. From a run: wait for a fresh press (a stale one must not re-pick the input mode)
     if (prev !== S.SETTINGS) { titleReady = false; input.state.anyPressed = false; titleMenu.sub = 'PRESS ANY BUTTON'; }
@@ -624,7 +626,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); cards.hide(); invUi.hide(); vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); deathMaw.preload(); cards.hide(); invUi.hide(); vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -674,7 +676,7 @@ const combatFx = {
   finisher(x, y, z, fx0, fz0, range, fin) {
     const col = fin.quake ? 0xff8a3a : fin.line ? 0xbfefff : fin.waves ? 0x7fd8ff : 0xffd77a;
     if (fin.line) { for (let k = 1; k <= 8; k++) fx.emit(x + fx0 * k * fin.line / 8, y + 1.2, z + fz0 * k * fin.line / 8, 0, 0.5, 0, 0.3, col, 0.5, { a: 0.9 }); fx.line(x, y + 1.2, z, x + fx0 * fin.line, y + 1.2, z + fz0 * fin.line, col, 0.25); }
-    else fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
+    else if (!fin.waves) fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
     player.fovKick = Math.max(player.fovKick, 5); hud.hitmarker(true);
   },
   shot(w, n) { vm.shot(w, n); },
@@ -882,7 +884,7 @@ const dirCtx = {
   spawn: (type, x, z, opts) => {
     if (run.omen?.id === 'kin' && kinType) type = kinType;   // Night of Kin
     if (bell.phase === 'tolling' && NO_MAGES.has(type)) type = 'ghoul';
-    if (run.wager && !opts?.elite && rng.next() < WAGER.elites) opts = { ...opts, elite: 1, hpMul: ELITES.t1.hp * WAGER.eliteHp, dmgMul: ELITES.t1.dmg * WAGER.dmgMul, costMul: ELITES.t1.cost * 0.5 };   // the Grinning Mask: three in ten wear a crown
+    if (run.wager && !opts?.elite && rng.next() < WAGER.elites) opts = { ...opts, elite: 1, hpMul: ELITES.t1.hp * WAGER.eliteHp * (opts?.hpMul ?? 1), dmgMul: ELITES.t1.dmg * (opts?.dmgMul ?? WAGER.dmgMul), costMul: ELITES.t1.cost * 0.5 };   // the Grinning Mask: three in ten wear a crown
     if (!opts?.elite && omenK(run, 'elites') > 1) opts = { ...opts, elite: run.stage >= 5 && rng.next() < 0.25 ? 2 : 1, hpMul: ELITES.t1.hp * 0.1 * (opts?.hpMul ?? 1), dmgMul: ELITES.t1.dmg, costMul: (opts?.costMul ?? 1) * 1.3 };   // Court of Crowns
     const m = mobs.spawn(type, x, z, run, rng, opts); if (!m) return;
     if (opts?.elite) assignAffix(m, opts.elite, rng);
@@ -1169,12 +1171,13 @@ function settleWager(won) {
   if (won) { fx.im.wall(player.x, player.y, player.z, 0.6, 7, 2.2, 0xd0142a, 0.8, 0.4); player.dash.iframes = Math.max(player.dash.iframes, 1); if (!kept && !coop.isClient) spawnChest(player.x + 2.5, player.z); }
 }
 function tickMask(dt, dead) {
+  tickPace(run, dt);
   const W = run.wager;
   if (!W) { if (!coop.isClient && !dead && wagerDue(run, dt, rng, omenCtx.ok() && !run.omen && !run.quest && bell.phase !== 'tolling')) beginWager(); return; }
   const r = dead ? false : tickWager(run, dt); if (r !== null) { settleWager(r); return; }
   if (coop.isClient || (W.beat -= dt) > 0) return;
-  W.beat = WAGER.beat; const n = rng.int(...WAGER.wave), room = Math.floor(dirCtx.maxAlive * 0.75);
-  for (let i = 0; i < n && mobs.alive < room; i++) { const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (p) dirCtx.spawn(rng.pick(['ghoul', 'ghoul', 'ghoul', 'bloater', run.stage > 0 ? 'gazer' : 'ghoul', run.stage > 1 ? 'flayed' : 'ghoul']), p.x, p.z, { hpMul: WAGER.hpMul, dmgMul: WAGER.dmgMul, costMul: 0.5 }); }
+  W.beat = WAGER.beat; const room = Math.floor(dirCtx.maxAlive * 0.9);
+  for (const w of wagerWave(run, rng)) { if (mobs.alive >= room) { W.debt = Math.min(12, (W.debt ?? 0) + 1); continue; } const p = findSpawnPoint(rng, arena.world, player, player.yaw, arena.world.half); if (p) dirCtx.spawn(w.type, p.x, p.z, w); }
 }
 
 // ---------- omens (host / solo rolls them, a co-op client mirrors the banner and the effect table)
@@ -1231,6 +1234,9 @@ const bossCtx = {
   spawnMob: (type, x, z, opts = {}) => dirCtx.spawn(type, x, z, opts), fx, setDark: (k) => { darkNow = k; lighting.setDark(k); },
   get hpMul() { return coop.isHost ? COOP_BOSS_HP : 1; },
   get eclipse() { return run.stats.cursed_eclipse ?? 0; },
+  others: (b) => bossesOf(bell).filter((o) => o !== b && !o.m.hidden && o.m.state !== 'dead'),
+  waits(b) { const L = bossesOf(bell); if (L.length < 3) return false; const P = this.player, d = (o) => Math.hypot(o.m.x - P.x, o.m.z - P.z) - (o.press ? 3 : 0); b.press = L.filter((o) => o !== b && o.cfg.keep[1] < 9 && d(o) < d(b)).length < 2; return !b.press; },
+  busy: (b) => { const L = bossesOf(bell); return L.length > 3 && L.filter((o) => o !== b && o.move).length >= 3; },
   crowded: (b) => bossesOf(bell).some((o) => o !== b && o.move && HEAVY.has(o.move)),
 };
 // Rule of the LAST location in the list, whatever it is: its Bells call BELL.pack bosses at once (2, 4, 6, 8); the last one opens the way on.
@@ -1620,6 +1626,7 @@ const loop = makeLoop({
     const inp = input.state, pad = input.getPad();
     const share = !!pad?.buttons[PAD.SHARE]?.pressed; if (share && !shareWas) hud.toggleDebug(); shareWas = share;
 
+    menuFace.set(!menus.active || menus.active === 'viewmodel' || fsm.state === S.PAUSE ? '' : menus.active === 'title' || menus.active === 'gameover' ? 'near' : 'far'); menuFace.tick(dt);
     // overlays first: they can be open while the title still waits for "press any button"
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (historyOpen) { if (inp.back || inp.confirm) showHistory(false); else if (inp.nav[0]) { histPage += inp.nav[0]; renderHistory(); } return; }
@@ -1635,6 +1642,7 @@ const loop = makeLoop({
     }
     if (fsm.state === S.LEVELUP) { cards.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (fsm.state === S.SPIN) { reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
+    if (deathMaw.tick(dt, inp.jump || inp.confirm || inp.back || inp.interact)) { inp.anyPressed = false; return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
     const padNow = !!input.state.padConnected;
@@ -1743,5 +1751,5 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
-Object.assign(window.__SAYO, { THREE, BOSSES, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
+Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;

@@ -27,7 +27,7 @@ const CSS = `#arr{position:fixed;inset:0;z-index:11;pointer-events:none;opacity:
 body.arriving #hud,body.arriving #partner{opacity:0!important}`;
 export function makeArrival(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const el = document.createElement('div'); el.id = 'arr'; root.appendChild(el); let t = -1, curve = null, look0 = null, yaw = 0;
+  const el = document.createElement('div'); el.id = 'arr'; root.appendChild(el); let t = -1, hold = null, curve = null, look0 = null, yaw = 0;
   const p = new THREE.Vector3(), l = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), end = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   return {
     get on() { return t >= 0; },
@@ -36,7 +36,8 @@ export function makeArrival(root) {
       el.innerHTML = `<div class="c"><div class="n"></div><div class="s" style="animation-delay:.5s"></div>${(L.story ?? []).map((s, i) => `<p style="animation-delay:${1 + i * 1.1}s"></p>`).join('')}</div><div class="k"></div>`;
       el.querySelector('.n').textContent = L.name; el.querySelector('.s').textContent = L.subtitle ?? ''; el.querySelectorAll('p').forEach((x, i) => { x.textContent = L.story[i]; }); el.querySelector('.k').textContent = skip; el.classList.add('on'); document.body.classList.add('arriving');
     },
-    tick(dt, skip) { if (t < 0) return false; t += dt; if (t > ARRIVE_T - 0.7 || skip) el.classList.remove('on'); if (t >= ARRIVE_T || (skip && t > 0.5)) this.stop(); return t >= 0; },
+    tick(dt, skip) { if (t < 0) return false; if (hold !== null) { t = hold; return true; } t += dt; if (t > ARRIVE_T - 0.7 || skip) el.classList.remove('on'); if (t >= ARRIVE_T || (skip && t > 0.5)) this.stop(); return t >= 0; },
+    at(x) { hold = x; },   // tests: hold it at this second
     stop() { t = -1; el.classList.remove('on'); document.body.classList.remove('arriving'); },
     /** After the rig has set the camera: carry it along the curve. At the end it is exactly where the rig put it. */
     apply(cam) {

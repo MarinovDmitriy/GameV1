@@ -22,8 +22,9 @@ const CSS = `
 #ui .menu .crest{width:clamp(54px,12vh,96px);height:clamp(54px,12vh,96px);margin-bottom:1.2vh;position:relative;z-index:1}
 #ui .menu .crest .ring{transform-origin:50px 50px;animation:mnSpin 80s linear infinite}
 #ui .menu h1{font:700 clamp(34px,12vh,92px)/1 ${SERIF};letter-spacing:.3em;margin:0 0 .6vh;padding-left:.3em;position:relative;z-index:1;
-  background:linear-gradient(180deg,#fbeec4 0%,#e3c27a 38%,#a8772f 62%,#f0d792 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 0 14px rgba(190,16,32,.4)) drop-shadow(0 2px 0 #000);animation:mnGlow 5s ease-in-out infinite}
+  background:linear-gradient(180deg,#f3e8d6 0%,#d9c6a8 34%,#8f1420 66%,#4a040b 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(190,16,32,.4)) drop-shadow(0 2px 0 #000);animation:mnGlow 5s ease-in-out infinite,mnFlick 11s step-end infinite}
+@keyframes mnFlick{0%,61%,63.2%,64.6%,100%{opacity:1}62%,64%{opacity:.35}}
 #ui .menu h2{font:600 clamp(18px,4.6vh,32px)/1.1 ${SERIF};letter-spacing:.26em;padding-left:.26em;margin:0 0 1.2vh;text-align:center;color:#f1e3c4;text-shadow:0 0 18px rgba(200,20,40,.35),0 2px 0 #000;position:relative;z-index:1}
 #ui .menu h2::after{content:'';display:block;margin:1.1vh auto 0;width:min(320px,60vw);height:12px;
   background:radial-gradient(circle at 50% 50%,#c79a4e 0 2.5px,transparent 3px),linear-gradient(90deg,transparent,#8e6a32 30%,#f3dc9c 50%,#8e6a32 70%,transparent) center/100% 1px no-repeat}
@@ -32,23 +33,24 @@ const CSS = `
 #ui .menu .sub::after{transform:scaleX(-1)}
 #ui .menu .list{position:relative;z-index:1;display:flex;flex-direction:column;align-items:stretch;max-height:60vh;overflow-y:auto;overflow-x:hidden;padding:clamp(8px,1.6vh,16px) 10px;
   scrollbar-width:thin;scrollbar-color:#8e0e1c transparent;
-  background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:1px solid #4a3620;
-  box-shadow:0 0 0 1px #000,0 0 0 4px rgba(12,7,8,.6),0 0 0 5px #6e4a1e66,0 18px 50px rgba(0,0,0,.7),inset 0 0 30px rgba(0,0,0,.8)}
+  background:linear-gradient(90deg,rgba(5,1,2,.9),rgba(5,1,2,.6) 70%,rgba(5,1,2,.15));border:0;border-left:2px solid #6d0a14;box-shadow:-14px 0 40px -18px rgba(200,10,30,.55)}
 #ui .menu .frame{position:relative;z-index:1}
-#ui .menu .frame i{position:absolute;width:18px;height:18px;border:solid #c79a4e;pointer-events:none;z-index:2}
-#ui .menu .frame i:nth-child(1){left:-6px;top:-6px;border-width:2px 0 0 2px}
-#ui .menu .frame i:nth-child(2){right:-6px;top:-6px;border-width:2px 2px 0 0}
-#ui .menu .frame i:nth-child(3){left:-6px;bottom:-6px;border-width:0 0 2px 2px}
-#ui .menu .frame i:nth-child(4){right:-6px;bottom:-6px;border-width:0 2px 2px 0}
+#ui .menu .frame i{position:absolute;pointer-events:none;z-index:2;width:3px;left:-1px;border-radius:0 0 3px 3px;background:linear-gradient(180deg,#6d0a14,#a30d1c 70%,#d5202e);top:100%;height:14px;animation:mnDrip 7s ease-in infinite}
+#ui .menu .frame i:nth-child(1){height:34px}
+#ui .menu .frame i:nth-child(2){left:5px;width:2px;height:16px;animation-delay:-3s}
+#ui .menu .frame i:nth-child(3){left:-6px;width:2px;height:22px;animation-delay:-5s}
+#ui .menu .frame i:nth-child(4){display:none}
+@keyframes mnDrip{0%{transform:scaleY(.2);transform-origin:50% 0}70%{transform:scaleY(1);transform-origin:50% 0}100%{transform:scaleY(1.25);transform-origin:50% 0;opacity:.25}}
 #ui .menu .item{flex:none;min-width:min(360px,80vw);padding:clamp(5px,1.5vh,10px) 26px;margin:clamp(1px,.4vh,3px) 0;display:flex;justify-content:space-between;align-items:center;gap:30px;
   color:#bfb19c;letter-spacing:.2em;font:600 clamp(11px,2.3vh,15px)/1.2 ${SERIF};border:1px solid transparent;cursor:pointer;text-transform:uppercase;transition:color .15s,padding .15s;position:relative;text-shadow:0 1px 0 #000}
+#ui .menu .item::after{display:none}
 #ui .menu .item::before,#ui .menu .item::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e23a44;transform:translateY(-50%) rotate(45deg) scale(.2);opacity:0;transition:.15s;box-shadow:0 0 8px #e23a44}
 #ui .menu .item::before{left:9px}
 #ui .menu .item::after{right:9px}
 #ui .menu .item.sel::before,#ui .menu .item.sel::after{opacity:1;transform:translateY(-50%) rotate(45deg) scale(1)}
-#ui .menu .item.sel{color:#f8e6b8;border-color:#c79a4e55;text-shadow:0 0 12px rgba(232,183,90,.45),0 1px 0 #000;
-  background:linear-gradient(100deg,transparent 30%,rgba(255,220,170,.1) 50%,transparent 70%) no-repeat,linear-gradient(90deg,rgba(120,8,18,.15),rgba(150,14,28,.55) 50%,rgba(120,8,18,.15));background-size:50% 100%,100% 100%;animation:mnSweep 2.8s ease-in-out infinite;
-  box-shadow:inset 0 1px 0 #c79a4e44,inset 0 -1px 0 #c79a4e44,0 0 22px rgba(150,14,28,.3)}
+#ui .menu .item.sel{color:#fff1e2;text-shadow:0 0 14px rgba(255,40,50,.9),0 1px 0 #000;padding-left:36px;padding-right:16px;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,220,170,.1) 50%,transparent 70%) no-repeat,linear-gradient(90deg,rgba(150,8,20,.85),rgba(110,4,14,.5) 45%,transparent 92%);background-size:50% 100%,100% 100%;animation:mnSweep 2.8s ease-in-out infinite;
+}
 #ui .menu .item.dis{opacity:.3}
 #ui .menu .item small{font:italic 500 clamp(11px,2vh,14px)/1 ${BOOK};letter-spacing:.06em;text-transform:none;color:#9b8a72}
 #ui .menu .val{color:#e8b75a;font-family:${SERIF}}
@@ -65,9 +67,13 @@ const CSS = `
 #ui .menu .hint{position:absolute;bottom:3vh;z-index:1;opacity:.6;font:italic 500 14px/1 ${BOOK};letter-spacing:.12em;color:#b8a688}
 #ui .menu .ver{position:absolute;bottom:8px;right:14px;z-index:1;opacity:.35;font:600 10px/1 ${SERIF};letter-spacing:.2em;color:#c79a4e}
 #ui .menu .crest + h1{margin-top:0}
+#ui :is(#menu-title,#menu-gameover){align-items:flex-start;padding-left:max(6vw,24px);box-sizing:border-box;background:linear-gradient(90deg,rgba(2,0,1,.8),transparent 46%)}
+#ui :is(#menu-title,#menu-gameover) .crest{display:none}#ui :is(#menu-title,#menu-gameover) h1{letter-spacing:.14em;padding:0;font-size:clamp(34px,12.5vh,104px)}#ui :is(#menu-title,#menu-gameover) .sub{justify-content:flex-start;text-align:left;margin-bottom:2.4vh;color:#a8202c;max-width:52vw}#ui :is(#menu-title,#menu-gameover) .sub::before,#ui :is(#menu-title,#menu-gameover) .sub::after{display:none}#ui :is(#menu-title,#menu-gameover) .duo{justify-content:flex-start}#ui :is(#menu-title,#menu-gameover) .hint{left:max(6vw,24px)}
+#ui #menu-gameover h2{font-size:clamp(28px,9vh,76px);letter-spacing:.08em;padding:0;text-align:left;background:linear-gradient(180deg,#f3e8d6,#d9c6a8 34%,#8f1420 70%,#4a040b);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}#ui #menu-gameover h2::after{display:none}#ui #menu-gameover .sub{color:#c9b49a}
+#ui .menu:not(#menu-title):not(#menu-gameover):not(.dock){background:radial-gradient(ellipse 80% 90% at 50% 45%,rgba(10,2,4,.62),rgba(0,0,0,.95))}
 #ui .menu .duo{position:relative;z-index:1;display:flex;gap:clamp(14px,2.4vw,34px);align-items:stretch;justify-content:center;max-width:96vw}
 #ui .menu .duo .frame{align-self:flex-start}
-#ui .menu .side{width:clamp(230px,30vw,340px);box-sizing:border-box;padding:clamp(8px,1.6vh,16px);background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:1px solid #4a3620;box-shadow:0 0 0 1px #000,0 18px 50px rgba(0,0,0,.7),inset 0 0 30px rgba(0,0,0,.8);display:flex;flex-direction:column}
+#ui .menu .side{width:clamp(230px,30vw,340px);box-sizing:border-box;padding:clamp(8px,1.6vh,16px);background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:0;border-left:2px solid #6d0a14;display:flex;flex-direction:column}
 #ui .menu .side .st{display:flex;justify-content:space-between;font:600 clamp(10px,1.9vh,13px)/1 ${SERIF};letter-spacing:.22em;color:#e3c27a;margin-bottom:clamp(6px,1.3vh,12px)}#ui .menu .side .st b{color:#ff6a5a;font-weight:600;letter-spacing:.1em}
 #ui .menu .side .g{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(4px,.9vh,8px)}
 #ui .menu .side .c{aspect-ratio:1;max-height:13vh;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#9b8a72;background:rgba(0,0,0,.45);border:1px solid #4a3620;cursor:pointer;transition:.15s}

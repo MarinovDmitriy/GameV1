@@ -87,7 +87,8 @@ export function tickBoss(b, dt, ctx) {
   if (!b.mv.noFace && !(cfg.loco === 'wyrm' && (!b.move || b.mv.free))) m.yaw = turn(m.yaw, angTo(m.x, m.z, P.x, P.z), dt * 3);
 
   // ---- move scheduler
-  if (!b.move && b.intro <= 0 && (b.cd -= dt) <= 0) {
+  if (!b.move && b.intro <= 0 && (b.cd -= dt) <= 0 && ctx.busy?.(b)) b.cd = 0.3 + ctx.rng.next() * 0.4;   // enough of them are striking already
+  if (!b.move && b.intro <= 0 && b.cd <= 0) {
     // shuffle bag: every move shows up once per cycle (no 4× the same attack), melee swipe only when close
     if (!b.bag?.length) { b.bag = b.phase === 2 ? [...cfg.moves, ...cfg.rage] : [...cfg.moves]; for (let i = b.bag.length - 1; i > 0; i--) { const j = Math.floor(ctx.rng.next() * (i + 1)); [b.bag[i], b.bag[j]] = [b.bag[j], b.bag[i]]; } if (b.bag[b.bag.length - 1] === b.last) b.bag.unshift(b.bag.pop()); }
     let k = b.bag.pop();
@@ -117,7 +118,7 @@ function turnRed(b, ctx, h) {
 function turn(a, target, k) { let d = target - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
 
 function locomote(b, ctx, dt, nx, nz, dist) {
-  const { m } = b, cfg = b.quick ? { ...b.cfg, speed: b.cfg.speed * b.quick } : b.cfg, [kmin, kmax] = cfg.keep;
+  const { m } = b, cfg = b.quick ? { ...b.cfg, speed: b.cfg.speed * b.quick } : b.cfg, [kmin, kmax] = cfg.loco !== 'wyrm' && ctx.waits?.(b) ? [Math.max(14, cfg.keep[0]), Math.max(21, cfg.keep[1])] : cfg.keep;   // a crowd of bosses: two press you, the rest hold a ring and wait
   const radial = dist < kmin ? -1 : dist > kmax ? 1 : 0, strafe = Math.sin(b.t * 0.6) * 0.6;
   let vx = (nx * radial - nz * strafe) * cfg.speed, vz = (nz * radial + nx * strafe) * cfg.speed;
   if (cfg.loco === 'wyrm') {   // it cannot step sideways: it steers, weaves on the way in and circles you when it is close
@@ -130,6 +131,7 @@ function locomote(b, ctx, dt, nx, nz, dist) {
   if (cfg.loco === 'walk' || cfg.loco === 'wyrm') resolve(ctx.world, p, Math.min(m.radius, 1.6), 2);
   clampArena(b, ctx, p);
   if (cfg.loco === 'wyrm' && Math.hypot(p.x - m.x, p.z - m.z) < cfg.speed * 0.3 * dt) { b.side = -(b.side ?? 1); b.hd += b.side * 3 * dt; }   // nose against a wall: turn away
+  if (b.n > 1 && cfg.loco !== 'heads') for (const o of ctx.others?.(b) ?? []) { const ox = p.x - o.m.x, oz = p.z - o.m.z, D = Math.hypot(ox, oz) || 0.01, R = (m.radius + o.m.radius) * 1.35 + 0.6; if (D < R) { const k = Math.min(R - D, 5 * dt) / D; p.x += ox * k; p.z += oz * k; } }   // shoulder to shoulder, not inside each other
   m.x = p.x; m.z = p.z;
   const g = groundAt(ctx.world, m.x, m.z, Math.min(m.radius, 1.2), m.y + 1);
   if (cfg.loco === 'float') m.y += (g + cfg.hover + Math.sin(b.t * 1.3) * 0.35 - m.y) * Math.min(1, dt * 3);

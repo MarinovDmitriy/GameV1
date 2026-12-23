@@ -13,11 +13,11 @@ const CSS = `
 @keyframes wgA{0%{opacity:1}29%{opacity:0}31%{opacity:1}36%{opacity:0}37%{opacity:1}39%,100%{opacity:0}}
 @keyframes wgB{0%{opacity:0}29%{opacity:1}31%{opacity:0}36%{opacity:1}37%{opacity:0}39%,100%{opacity:1}}
 @keyframes wgT{0%,42%{opacity:0}48%,84%{opacity:1}96%,100%{opacity:0}}
-#wg{position:absolute;left:50%;top:max(12%,84px);transform:translateX(-50%);display:none;align-items:center;gap:12px;pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #000,0 1px 2px #000}#wg.on{display:flex}
+#wg{position:absolute;left:50%;top:max(12.5%,92px);transform:translateX(-50%);display:none;align-items:center;gap:12px;pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #000,0 1px 2px #000}#wg.on{display:flex}
 #wg img{height:clamp(58px,12vh,92px);margin:-8px 0}#wg .wn{font:700 clamp(12px,2vh,16px)/1 ${SERIF};letter-spacing:.18em;color:#ffb0a8}#wg .wd{font:italic 500 clamp(12px,1.9vh,15px)/1.3 ${BOOK};color:#e8dcc6}
 #wg .wb{height:5px;width:clamp(170px,22vw,260px);background:#0009;box-shadow:0 0 0 1px #6a1a22;margin:5px 0 4px}#wg .wb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8e0e1c,#ff4a52)}
 #wg .wc{display:flex;justify-content:space-between;font:600 11px/1 ${SERIF};letter-spacing:.1em;color:#d8b89a}#wg.late .tm{color:#ff4a52}
-#wg .wo{font:600 9.5px/1.35 ${SERIF};letter-spacing:.06em;color:#9c5a5a;margin-top:5px;max-width:300px;white-space:normal}#wg .wo:empty{display:none}
+#wg .wo{font:600 9.5px/1.35 ${SERIF};letter-spacing:.06em;color:#d98a84;margin-top:5px;max-width:300px;white-space:normal}#wg .wo:empty{display:none}
 #hud.cine #wg{opacity:0}`;
 export function makeWagerUi(root) {
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
