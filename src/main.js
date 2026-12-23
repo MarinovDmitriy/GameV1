@@ -34,6 +34,7 @@ import { COVENANTS, COV_AT, updateCovenants } from './progression/covenants.js';
 import { UNIONS, updateUnions } from './progression/unions.js';
 import { PACTS, MERCHANT, offerPacts, strikePact } from './progression/pacts.js';
 import { QUESTS, QUEST, takeQuest, tickQuest, nextQuestId, openPts, questHurt, questKill } from './progression/quests.js';
+import { makeRiteProps } from './world/riteProps.js';
 import { RITES, RITE, startRite, tickRite, riteText } from './world/rites.js';
 import { makeMobSwings } from './enemies/mobSwings.js';
 import { makeAttackRender, DECAL } from './enemies/attackRender.js';
@@ -175,7 +176,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
 const activeBoss = () => bell.boss;
-const avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const riteProps = makeRiteProps(scene), avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
@@ -1116,9 +1117,9 @@ function placeZones() {
     if (R.id === 'ossuary') out.push({ type: DECAL.pool, x: 0, y: 0.05 + 0.35 * Math.min(1, age / 3, R.t / 2), z: 0, r: 116, k: Math.min(1, age / 3, R.t / 2), color: 0x1c8a68, alpha: 0.95 });
     for (const z of R.zones) {
       if (R.id === 'hangedwood') { out.push({ type: DECAL.goal, ...z, k: 1 - Math.min(1, (z.cd ?? 0) / 1.1), color: z.cd > 0 ? 0x604028 : c, pillar: 0.05 }); continue; }
-      if (R.id === 'monastery') { if (z.k < 1) out.push({ type: DECAL.goal, ...z, color: c, pillar: 0.5 }); else out.push({ type: DECAL.safe, ...z, color: c }); continue; }
-      out.push({ type: DECAL.safe, ...z, y: z.y + (R.id === 'ossuary' ? 0.45 : 0), color: c, pillar: 0.6 });
-      if (R.id === 'cloister' && Math.random() < 0.7) fx.emit(z.x + (Math.random() - 0.5) * 1.6, z.y + 0.3, z.z + (Math.random() - 0.5) * 1.6, 0, 3 + Math.random() * 2, 0, 0.5, Math.random() < 0.5 ? 0xff8a30 : 0xffc060, 0.7, { drag: 0.6, a: 0.8 });
+      if (R.id === 'monastery') { if (z.k < 1) out.push({ type: DECAL.goal, ...z, color: c, pillar: 0.4, alpha: 0.6 }); else out.push({ type: DECAL.safe, ...z, color: c, alpha: 0.35 }); continue; }
+      out.push({ type: DECAL.safe, ...z, y: z.y + (R.id === 'ossuary' ? 0.45 : 0), color: R.id === 'cloister' ? 0xff9a48 : c, pillar: 0.3, alpha: 0.4 });
+      if (R.id === 'cloister' && Math.random() < 0.35) fx.emit(z.x + (Math.random() - 0.5) * 1.6, z.y + 0.3, z.z + (Math.random() - 0.5) * 1.6, 0, 3 + Math.random() * 2, 0, 0.5, Math.random() < 0.5 ? 0xff8a30 : 0xffc060, 0.7, { drag: 0.6, a: 0.8 });
     }
   }
   if (Q && !bell.boss) for (const p of openPts(Q)) out.push({ type: DECAL.goal, x: p.x, y: p.y, z: p.z, r: p.r, k: p.k, color: 0x8fc8ff, pillar: QUESTS[Q.id].steps[Q.step].kind === 'slay' ? 0 : 0.35 });
@@ -1275,7 +1276,7 @@ function loadLocation(i, seed) {
   if (!GFX.surface) plainSurfaces(L.group);
   arena = L; locIndex = i; locSeed = seed;
   lighting = buildLighting(scene, L.torchSpots, L.candleSpots, L.lightingPalette);
-  locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness();
+  locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness(); riteProps.warm(LOCATIONS[i].id);
 }
 // The world waits behind a black screen until the new place is on the GPU
 let holding = 0;
@@ -1635,7 +1636,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
     comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
-    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); riteProps.update(dt, run.rite); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {

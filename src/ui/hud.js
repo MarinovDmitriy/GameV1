@@ -227,6 +227,7 @@ export function makeHud(root) {
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */
     struck(angle = 0) {
+      if (smears.some((q) => q.t > 0.36)) return;   // a crowd lands dozens of blows a second: one smear speaks for all of them
       const c = smears.reduce((a, b) => (b.t < a.t ? b : a)), x = Math.sin(angle), y = -Math.cos(angle), flat = Math.abs(x) > Math.abs(y) * 0.8, side = flat ? (x > 0 ? 'right' : 'left') : y < 0 ? 'top' : 'bottom', at = 50 + (flat ? y : x) * 34;
       c.el.style.cssText = `${flat ? `top:0;height:100%;width:18%;${side}:0` : `left:0;width:100%;height:18%;${side}:0`};opacity:1`;
       c.el.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${tear(side, at, 40, 58)}" fill="#160104" opacity=".7"/><path d="${tear(side, at, 34, 36)}" fill="#42030b" opacity=".85"/><path d="${tear(side, at, 24, 15)}" fill="#7c0814" opacity=".8"/></svg>`;

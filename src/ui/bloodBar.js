@@ -7,8 +7,9 @@ export function makeBloodBar(host) {
   let W = 0, D = 1, acc = 1, t = 0, hp = 1, shown = 1, lag = 1, slosh = 0, surge = 0, grad = null, dark = null;
   const drops = [], drips = [0.08, 0.23, 0.37, 0.56, 0.71, 0.9].map((x, i) => ({ x, s: (i * 0.37) % 1, v: 0.12 + (i % 3) * 0.05 }));
   const clots = Array.from({ length: 11 }, (_, i) => ({ x: (i * 0.618) % 1, y: 0.3 + ((i * 0.377) % 1) * 0.6, r: 5 + (i * 7) % 11, v: 0.006 + (i % 4) * 0.004 }));
+  let hostW = 0; new ResizeObserver(([e]) => { hostW = Math.round(e.contentRect.width); }).observe(host);   // asking for clientWidth on every redraw forced a layout of the whole HUD
   function size() {
-    const w = Math.round(host.clientWidth), d = Math.min(2, devicePixelRatio || 1); if (!w || (w === W && d === D)) return;
+    const w = hostW, d = Math.min(2, devicePixelRatio || 1); if (!w || (w === W && d === D)) return;
     W = w; D = d; c.width = W * D; c.height = H * D; c.style.width = `${W}px`; c.style.height = `${H}px`;
     grad = g.createLinearGradient(0, TOP, 0, TOP + BODY); for (const [k, v] of [[0, '#ff3a40'], [0.14, '#d3121f'], [0.45, '#9a0713'], [0.8, '#52030b'], [1, '#2a0206']]) grad.addColorStop(k, v);
     dark = g.createLinearGradient(0, TOP, 0, TOP + BODY); dark.addColorStop(0, 'rgba(12,1,3,.55)'); dark.addColorStop(1, 'rgba(34,2,6,.8)');
