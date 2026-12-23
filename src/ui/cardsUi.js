@@ -19,8 +19,8 @@ const CSS = `
 #cards .sub{color:#e8b75a;letter-spacing:.5em;font-size:clamp(10px,1.7vh,12px);margin:.8vh 0 4.2vh;display:flex;align-items:center;gap:14px;opacity:.8}
 #cards .sub::before,#cards .sub::after{content:'';width:9vw;height:1px;background:linear-gradient(90deg,transparent,#e8b75a)}
 #cards .sub::after{transform:scaleX(-1)}
-#cards .row{display:flex;gap:clamp(12px,2.4vw,34px)}
-#cards .card{--g:color-mix(in srgb,var(--c) 22%,#0d0a10);width:clamp(155px,19vw,235px);height:clamp(230px,48vh,340px);position:relative;cursor:pointer;
+#cards .row{align-items:stretch;display:flex;gap:clamp(12px,2.4vw,34px)}
+#cards .card{--g:color-mix(in srgb,var(--c) 22%,#0d0a10);width:clamp(155px,19vw,235px);min-height:clamp(230px,48vh,340px);height:auto;position:relative;cursor:pointer;
   background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--c) 30%,transparent),transparent 62%),linear-gradient(175deg,var(--g),#09070b 70%);
   clip-path:polygon(0 4%,4% 0,96% 0,100% 4%,100% 96%,96% 100%,4% 100%,0 96%);
   display:flex;flex-direction:column;align-items:center;padding:0 16px;box-sizing:border-box;filter:brightness(.72) saturate(.8);
@@ -46,13 +46,14 @@ const CSS = `
 #cards .card .name{font:700 clamp(12px,2.2vh,16px) ${SERIF};letter-spacing:.1em;text-align:center;color:#fff;text-transform:uppercase;text-shadow:0 2px 0 #000}
 #cards .card .desc{font-size:clamp(13px,2.4vh,17px);line-height:1.28;text-align:center;color:#d4c9ba;margin-top:1.4vh}
 #cards .card .desc b{color:var(--c);font-weight:700}
-#cards .card .own{position:absolute;bottom:14px;font-size:10px;letter-spacing:.25em;color:var(--c);opacity:.8}
+#cards .card .foot{margin-top:auto;padding:10px 0 15px;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+#cards .card .own{font-size:10px;letter-spacing:.25em;color:var(--c);opacity:.8}
 #cards .card.gold .shine,#cards .card.cursed .shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#fff6 48%,transparent 60%);
   background-size:250% 100%;animation:cdShine 2.4s ease-in-out infinite}
 #cards .card.cursed{animation:cdIn .5s cubic-bezier(.2,1.2,.35,1) backwards,cdCurse 2s ease-in-out infinite}
 #cards .card.cursed .shine{background:linear-gradient(105deg,transparent 35%,#3fd8c855 48%,transparent 60%);background-size:250% 100%}
 #cards .card.picked{animation:cdPick .3s ease-out forwards}
-#cards .card .cov{position:absolute;bottom:32px;font-size:9px;letter-spacing:.2em;color:var(--k);opacity:.9;text-align:center}
+#cards .card .cov{font-size:9px;line-height:1.35;letter-spacing:.14em;text-wrap:balance;color:var(--k);opacity:.9;text-align:center}
 #cards .card .cov b{font-weight:700}#cards .card .cov.next{opacity:1;text-shadow:0 0 10px var(--k)}
 #cards .rr{margin-top:3.4vh;padding:8px 24px;border:1px solid #c79a4e88;background:#0d0a10cc;color:#e8c78a;letter-spacing:.3em;font-size:12px;cursor:pointer}#cards .rr:hover{background:#3a0d16}#cards .rr.off{opacity:.3;cursor:default}
 #cards .row.many .card{width:clamp(130px,16vw,205px)}
@@ -60,7 +61,10 @@ const CSS = `
 @keyframes cdIn{from{opacity:0;transform:translateY(40px) rotateY(80deg) scale(.9)}}
 @keyframes cdFade{from{opacity:0}}
 #cards .card.pact{animation-name:none;filter:hue-rotate(196deg) saturate(1.5)}
-#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:2px 0 4px}#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
+@media (max-height:520px){#cards h2{font-size:19px}#cards .sub{margin:2px 0 20px}#cards .card{min-height:0;padding:0 11px}#cards .card .rar{margin-top:11px}#cards .card .pips{margin-top:4px}
+#cards .card .med{width:46px;height:46px;margin:7px 0 6px}#cards .card .ico{font-size:22px}#cards .card .desc{font-size:12.5px;line-height:1.2;margin-top:5px}#cards .card .foot{padding:6px 0 11px;gap:4px}#cards .card .cov{font-size:8px}
+#cards .rr{margin-top:10px;padding:6px 20px}#cards .hint{display:none}#cards .card.sel{transform:translateY(-6px) scale(1.04)}}
+#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:0}#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
 @keyframes cdDrop{from{opacity:0;transform:translateY(-16px);letter-spacing:.8em}}
 @keyframes cdSpin{to{transform:rotate(360deg)}}
 @keyframes cdPulse{50%{opacity:.6;filter:drop-shadow(0 0 6px var(--c))}}
@@ -105,7 +109,7 @@ export function makeCardsUi(root) {
       <div class="pips">${'<i></i>'.repeat(pips)}</div>
       <div class="med"><div class="ico">${o.icon ?? ICON[o.card.stat] ?? (o.rarity === 'cursed' ? '☾' : '✦')}</div></div><div class="name">${o.name}</div>
       <div class="desc">${desc}</div>
-      ${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${o.pact ? '' : unionLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div>`;
+      <div class="foot">${o.card.style ? `<div class="sty">${{ melee: 'WARRIOR', summon: 'SUMMONER' }[o.card.style]}</div>` : ''}${covLine(o.id, stacks)}${o.pact ? '' : unionLine(o.id, stacks)}${stacks[o.id] ? `<div class="own">OWNED ×${stacks[o.id]}</div>` : ''}</div></div>`;
     }).join('')}</div>${rr ? `<div class="rr ${rr.left() > 0 ? '' : 'off'}">□ / F · REROLL (${rr.left()})</div>` : ''}<div class="hint">◂ ▸ choose · ✕ / Enter / click — take</div>`;
     const rb = el.querySelector('.rr'); if (rb) rb.onclick = () => { if (performance.now() - openedAt > 300) reroll(); };
     const nodes = el.querySelectorAll('.card');

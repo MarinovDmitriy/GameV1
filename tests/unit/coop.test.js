@@ -67,7 +67,7 @@ test('acolyte beam: cover blocks it even when hugging the wall', async () => {
   const world = { half: 60, colliders: [{ type: 'box', minX: -3, maxX: 3, minZ: -0.5, maxZ: 0.5, top: 6 }], near: () => [] };
   for (const [pz, expect] of [[1.0, false], [-6, true]]) {
     const mobs = makeMobs(), run = makeRun('requiem', 3), rng = makeRng(3);
-    const m = mobs.spawn('acolyte', 0, -15, run, rng); m.state = 'windup'; m.t = 0.995; m.aimX = 0; m.aimY = 1.1; m.aimZ = pz; m.cd = 0;
+    const m = mobs.spawn('acolyte', 0, -15, run, rng); m.state = 'windup'; m.t = 1.145; m.aimX = 0; m.aimY = 1.1; m.aimZ = pz; m.cd = 0;
     const P = { x: 0, y: 0, z: pz, onGround: true }; let hit = false;
     mobs.update(0.016, { player: P, world, events: { onHitPlayer: () => { hit = true; }, beam: () => {} }, damageMob: () => {}, telegraph: () => {} });
     assert.equal(hit, expect, `player at z=${pz}`);

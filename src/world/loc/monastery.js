@@ -466,7 +466,7 @@ export function buildMonastery(kit, H) {
     for (const m of at.chAisleWall) { B('b', 13.9, 2.2, 1, up(m, 1.1)); for (const s of [-1, 1]) B('b', 3.4, LOW, 1, up(m, LOW / 2).multiply(M(s * 5.3, 0, 0))); }
     for (const m of at.chPew) B('a', 2.5, 0.9, 0.8, up(m, 0.45)); for (const m of at.angel) B('a', 1.2, 3.6, 0.9, up(m, 1.8));
     B('a', 5.4, 1.7, 3, M(0, 3.85, -62.2)); B('b', 50, TOP, 1, M(0, TOP / 2, -H - 0.6)); B('c', 50, 0.4, 24, M(0, TOP, -68));
-    for (const [k, mat] of [['a', mats.slab], ['b', mats.wall], ['c', mats.void]]) fb.push(kit.mesh(join(list[k]), mat, null, 'standin'));
+    for (const [k, mat] of [['a', mats.slab], ['b', mats.wall], ['c', mats.void]]) { const o = kit.mesh(join(list[k]), mat, null, 'standin'); o.userData.live = true; fb.push(o); }
     whenGlb([...CHURCH_KEYS, 'angel', 'angelLo', 'oakBare'], () => { for (const o of fb) { o.removeFromParent(); o.geometry.dispose(); } dressModels(); }, () => !!kit.group.parent);
   }
   kit.late(mats.floor, mats.hall, mats.marb, mats.wall, mats.frieze, mats.earth);

@@ -19,11 +19,13 @@ export function makeInput(canvas) {
   const chord = makeChord(INPUT.chordMs);
   let navCooldown = 0;
 
-  addEventListener('keydown', (e) => { keys.add(e.code); st.anyPressed = true; });
-  addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
-  canvas.addEventListener('mousedown', () => { mouseDown = true; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
-  addEventListener('mouseup', () => { mouseDown = false; });
+  // a tap shorter than one frame still counts: the release waits until a poll has seen the press
+  const unseen = new Set(), lift = new Set(); let click = 0;   // click: 1 = pressed since the last poll, 2 = and already released
+  addEventListener('keydown', (e) => { if (!keys.has(e.code)) unseen.add(e.code); lift.delete(e.code); keys.add(e.code); st.anyPressed = true; });
+  addEventListener('keyup', (e) => { if (unseen.has(e.code)) lift.add(e.code); else keys.delete(e.code); });
+  addEventListener('blur', () => { keys.clear(); unseen.clear(); lift.clear(); });
+  canvas.addEventListener('mousedown', () => { mouseDown = true; click = 1; if (st.mode === 'kbm' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+  addEventListener('mouseup', () => { if (click === 1) click = 2; else mouseDown = false; });
   addEventListener('wheel', (e) => { if (document.pointerLockElement === canvas) wheelDelta += e.deltaY; }, { passive: true });
   addEventListener('keydown', (e) => { if (e.code === 'Tab' || (e.code === 'Space' && document.pointerLockElement === canvas)) e.preventDefault(); });   // Tab must never move focus out (blur would eat the key)
   addEventListener('mousedown', () => { st.anyPressed = true; });
@@ -39,6 +41,10 @@ export function makeInput(canvas) {
   }
 
   function poll(dt) {
+    read(dt);
+    unseen.clear(); for (const c of lift) keys.delete(c); lift.clear(); if (click === 2) mouseDown = false; click = 0;
+  }
+  function read(dt) {
     const t = performance.now();
     for (const k of ['jump', 'dash', 'wave', 'sande', 'cycle', 'inventory', 'relic', 'interact', 'pause', 'confirm', 'back']) st[k] = false;
     st.nav = [0, 0];

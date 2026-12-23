@@ -10,6 +10,7 @@ import { buildArena } from './world/arena.js';
 import { LOCATIONS, buildLocation } from './world/locations.js';
 import { loadGlbProps, glbAllReady } from './world/glbProps.js';
 import { buildLighting } from './world/lighting.js';
+import { paint, makeFarCull } from './world/lean.js';
 import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
 import { makeMenus } from './ui/menus.js';
@@ -92,7 +93,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.18.0 — pactum';
+const VERSION = '0.19.0 — levis';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -125,14 +126,15 @@ initGfx(settings, GPU); saveSettings();
 renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, GFX.texMax);   // three.js shrinks anything larger while uploading
 const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
 // Dynamic resolution (phones): drops render scale in 10% steps while FPS < 40, recovers when it is comfortably above 57.
-let dynK = 1, dynLow = 0, dynHigh = 0;
+let dynK = 1, dynLow = 0, dynHigh = 0, dynWait = 6, dynUp = 0;   // dynWait doubles every time a step back up did not hold: each change of size is a hitch of its own
 const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.pixelCap) * GFX.renderScale * dynK);
 function tickDynRes(dt, fps) {
   if (settings.dynRes === false || navigator.webdriver) { if (dynK !== 1) { dynK = 1; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); } return; }
-  dynLow = fps < 40 ? dynLow + dt : 0; dynHigh = fps > 57 ? dynHigh + dt : 0;
+  const top = Math.min(60, GFX.fpsCap || 60); dynUp += dt;
+  dynLow = fps < top * 0.67 ? dynLow + dt : 0; dynHigh = fps > top * 0.95 ? dynHigh + dt : 0;
   const k0 = dynK;
-  if (dynLow > 1.5) { dynK = Math.max(settings.dynFloor ?? 0.7, +(dynK - 0.1).toFixed(2)); dynLow = 0; }
-  else if (dynHigh > 6 && dynK < 1) { dynK = Math.min(1, +(dynK + 0.1).toFixed(2)); dynHigh = 0; }
+  if (dynLow > 1.5) { if (dynUp < 12) dynWait = Math.min(120, dynWait * 2); dynK = Math.max(settings.dynFloor ?? 0.7, +(dynK - 0.1).toFixed(2)); dynLow = 0; }
+  else if (dynHigh > dynWait && dynK < 1) { dynK = Math.min(1, +(dynK + 0.1).toFixed(2)); dynHigh = dynUp = 0; }
   if (dynK !== k0) { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); }
 }
 renderer.debug.checkShaderErrors = !!navigator.webdriver;   // asking for the log makes the driver finish every shader on the spot
@@ -155,6 +157,8 @@ const events = makeEvents();
 const fsm = makeFsm(events);
 const input = makeInput(renderer.domElement);
 let arena = buildArena(scene); if (!GFX.surface) plainSurfaces(arena.group);
+let farCull = makeFarCull(arena.group); const repaint = () => { if (GFX.shade === 0) paint(scene); };
+if (GFX.shade === 0) { let n = -1; setInterval(() => { if (scene.children.length + arena.group.children.length !== n) { n = scene.children.length + arena.group.children.length; repaint(); } }, 700); }   // models that arrive late
 loadGlbProps();   // oaks / angel for the outdoor locations (ready long before the first portal)
 let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots, arena.lightingPalette);
 locExposure = arena.lightingPalette?.exposure ?? 1; applyBrightness();
@@ -363,11 +367,11 @@ const vmCross = document.createElement('div'); vmCross.style.cssText = 'position
 function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdit); vmSub(); vmCross.innerHTML = crosshairSvg(settings.xhStyle, settings.xhColor, settings.xhSize); vmCross.style.display = 'block'; menus.open('viewmodel'); }
 function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
 
-const gfxApply = () => { loop.cap = GFX.fpsCap; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
-const BOOT_GFX = { ...GFX }, NEEDS_RELOAD = ['antialias', 'texMax', 'texQ', 'surface'];   // these are baked into the page: context, uploaded textures, materials
+const gfxApply = () => { loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
+const BOOT_GFX = { ...GFX }, NEEDS_RELOAD = ['antialias', 'texMax', 'texQ', 'surface', 'shade', 'models'];   // these are baked into the page: context, uploaded textures, materials
 const gfxPending = () => NEEDS_RELOAD.some((k) => GFX[k] !== BOOT_GFX[k]);
 const PRESET_TEXT = {
-  phone: 'FOR PHONES: SHARP EDGES, LIGHT TEXTURES, 60 FPS', sharp: 'NATIVE SHARPNESS AND SMOOTH EDGES, PLAIN TEXTURES: FRAMES FIRST',
+  bare: 'EVERYTHING THAT CAN GO IS GONE, EXCEPT SMOOTH EDGES',  phone: 'FOR PHONES: SHARP EDGES, LIGHT TEXTURES, 60 FPS', sharp: 'NATIVE SHARPNESS AND SMOOTH EDGES, PLAIN TEXTURES: FRAMES FIRST',
   low: 'OLD MACHINES: SOFTER PICTURE', medium: 'LAPTOPS', high: 'AS INTENDED', ultra: 'EVERYTHING, AT EVERY PIXEL', custom: 'YOUR OWN MIX',
 };
 const gfxRow = ([key, label, values, fmt]) => ({ label, values, get: () => GFX[key], set: (v) => { setGfx(settings, key, v); gfxApply(); gfxMenuSync(); }, format: fmt });
@@ -811,7 +815,8 @@ let kinType = null;   // the one brood of a Night of Kin
 function sharedKill(m) {
   if (m.affix) onEliteDeath(affixes, m);
   const pity = run.t - (run.lastChestT ?? 0) > CHEST.pity;
-  if (pity || rng.next() < (chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite ? CHEST.elite : 0)) * omenK(run, 'chest')) spawnChest(m.x, m.z);
+  const more = omenK(run, 'chest'), rested = run.t - (run.lastChestT ?? 0) > CHEST.gap / Math.min(3, Math.max(0.5, more));   // however many die, reliquaries keep their distance in time
+  if (pity || (rested && rng.next() < (chestChance(m.cost, run.C, run.stats.luck ?? 0) + (m.elite && !omenSum(run, 'elites') ? CHEST.elite : 0)) * more)) spawnChest(m.x, m.z);
   // Stolen Crown: now and then an elite's affix can be torn off and worn for a while
   if (m.affix && !m.boss && !run.bless && rng.next() < 0.09) { const [t, K] = CROWNS[m.affix] ?? CROWNS.any, name = `Crown of ${AFFIXES[m.affix]?.name ?? 'Thorns'}`; run.bless = { name, t: 25, K }; fx.im.wall(player.x, player.y, player.z, 0.6, 4, 1.8, 0xd0142a, 0.7, 0.4); hud.banner('A STOLEN CROWN', `${name.toUpperCase()} · ${t} · 25 S`, 2.8); }
   if (omenSum(run, 'powder') && hazards.rings.length < 36) addRing(hazards, m.x, groundAt(arena.world, m.x, m.z, 0.5, m.y + 1), m.z, 2.7, 0.85, 11 * mobDmgMul(run.mobLevel), { foe: 0.35, color: 0xff3a20, who: 'powder blood' });
@@ -1283,6 +1288,7 @@ function loadLocation(i, seed) {
   const L = buildLocation(scene, i, seed);
   const world = arena.world; Object.assign(world, L.world); L.world = world;   // keep the shared object every ctx holds
   if (!GFX.surface) plainSurfaces(L.group);
+  farCull = makeFarCull(L.group);
   arena = L; locIndex = i; locSeed = seed;
   lighting = buildLighting(scene, L.torchSpots, L.candleSpots, L.lightingPalette);
   locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness(); riteProps.warm(LOCATIONS[i].id);
@@ -1291,7 +1297,7 @@ function loadLocation(i, seed) {
 let holding = 0;
 async function holdWorld() {
   const fade = document.createElement('div'); holding++;
-  fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease'; document.body.appendChild(fade);
+  fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease'; document.body.appendChild(fade); repaint();
   try { await warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.texMax < 2048, limit: 5000 }); } catch (e) { console.warn('warm-up', e); }
   holding--; fade.style.opacity = '0'; setTimeout(() => fade.remove(), 1300);
 }
@@ -1627,7 +1633,7 @@ const projectHud = (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x:
 function draw(dt) {
     if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
-    lighting.update(dt, camera.position.x, camera.position.z);
+    lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
     const live = fsm.state !== S.TITLE;
@@ -1644,7 +1650,7 @@ function draw(dt) {
     }
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : r.alive ? 'PARTNER' : 'PARTNER · FALLEN'; }
-    comboEl.style.visibility = fsm.simulating ? 'visible' : 'hidden';   // never over menus / the death screen
+    { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
     if (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
@@ -1678,9 +1684,9 @@ function draw(dt) {
       renderer.clearDepth(); renderer.render(vm.scene, vm.camera);
     }
 }
-loop.cap = GFX.fpsCap; loop.start();
+loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 // on the title: get everything loaded so far onto the GPU a little at a time, then once more when the last models are in
-if (!navigator.webdriver) { const go = () => warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
+if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, spinUi, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };

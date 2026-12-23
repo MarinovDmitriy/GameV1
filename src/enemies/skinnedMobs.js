@@ -87,7 +87,7 @@ export const SKINNED = {
     mats: { Body: { tint: [0.42, 0.32, 0.18] }, Helmet: { tint: [0.38, 0.28, 0.15] }, Gauntlet: { tint: [0.3, 0.24, 0.15] }, Longsword: { tint: [0.5, 0.42, 0.32] } },
     move: { idle: 'w_idle', run: ['w_run', 3.3], sprint: ['w_run', 3.3] }, atk: ['w_atkA', 'w_atkB', 'w_atkC'], impact: 0.5, die: ['dieA', 'dieB'], hit: 'w_hit' },
   // acolyte: the witch as a gaunt black-robed blood-caster gliding over the floor; channels the beam with both hands (Bento Witch)
-  acolyte: { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.25, girth: 1, veins: 0.9, rim: [0.5, 0.05, 0.06, 0.18], pat: 7, veinC: [0.85, 0.06, 0.04],
+  acolyte: { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.25, girth: 1, veins: 0.9, rim: [0.5, 0.05, 0.06, 0.18], outline: 0x9a0f1c, pat: 7, veinC: [0.85, 0.06, 0.04],
     variants: [[1, 1, 1], [0.8, 0.75, 0.8]],
     mats: { Body: { tint: [0.24, 0.2, 0.22] }, Helmet: { tint: [0.5, 0.42, 0.4] }, Gauntlet: { tint: [0.3, 0.25, 0.25] }, Staff: { tint: [0.35, 0.28, 0.26] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.5, 0.1, 0.1] } },
@@ -182,6 +182,17 @@ mat4 skinM() {
        + skinWeight.z * boneM(int(skinIndex.z)) + skinWeight.w * boneM(int(skinIndex.w));
 }
 `;
+// A thin line around the silhouette, the same width on screen at any distance (cfg.outline): back faces of the body pushed out in screen space.
+const outlineMat = (baked, color) => new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: { uBones: { value: baked.tex }, uNow: { value: 0 }, uC: { value: new THREE.Color(color) } },
+  vertexShader: VERT_HEAD + `
+void main() {
+  mat4 SK = skinM(); vec4 p = projectionMatrix * modelViewMatrix * instanceMatrix * vec4((SK * vec4(position, 1.0)).xyz, 1.0);
+  vec2 n = (projectionMatrix * modelViewMatrix * instanceMatrix * vec4(normalize(mat3(SK) * normal), 0.0)).xy, k = vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.0);
+  p.xy += normalize(n / k + 1e-5) * k * 0.0055 * p.w; gl_Position = iB.w > 0.0 || iC.y > 0.02 ? vec4(0.0, 0.0, 9.0, 1.0) : p;   // none while it rises or falls apart
+}`,
+  fragmentShader: 'uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0);\n#include <colorspace_fragment>\n}',
+});
 const FRAG_HEAD = `
 varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH; varying vec3 vAn;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -543,7 +554,9 @@ export function makeSkinnedMobs(scene, fx = null) {
       const im = new THREE.InstancedMesh(g, mat, CAP);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.visible = false;
       scene.add(im);
-      return { im, at, n: 0 };
+      let line = null;
+      if (cfg.outline) { const o = outlineMat(baked, cfg.outline); line = new THREE.InstancedMesh(g, Array.isArray(mat) ? mat.map((m) => m && o) : o, CAP); line.instanceMatrix = im.instanceMatrix; line.frustumCulled = false; line.count = 0; line.visible = false; scene.add(line); }
+      return { im, at, n: 0, line };
     };
     // far LOD shares the bone texture; its materials are the main ones, matched by glTF material name
     // per-type rigid props on single bones (mobDetails.js): extra draw groups + materials after the model's own
@@ -794,7 +807,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         emit(T, o.skin, o.x, o.y - 0.35 * sinkK * o.sc, o.z, o.yaw, o.sc, A4, B4, C4, R4);
       }
       for (const k in types) for (const set of types[k].sets.flatMap((t) => (t.lod ? [t, t.lod] : [t]))) {
-        const im = set.im; im.count = set.n; im.visible = set.n > 0;
+        const im = set.im; im.count = set.n; im.visible = set.n > 0; if (set.line) { set.line.count = set.n; set.line.visible = set.n > 0; }
         if (!set.n) continue;
         im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, set.n * 16); im.instanceMatrix.needsUpdate = true;
         for (const key in set.at) { const a = set.at[key]; a.clearUpdateRanges(); a.addUpdateRange(0, set.n * a.itemSize); a.needsUpdate = true; }

@@ -28,7 +28,7 @@ export const AI = {
   juggernaut:   { mode: 'slam', reach: 3.0, windup: 0.85, recover: 1.2, slamR: 3.6, leap: 7, done: 0.6 },
   warden:       { mode: 'slam', reach: 3.6, windup: 1.0, recover: 1.0, slamR: 5.0, leap: 8, done: 0.6 },
   bloater:      { mode: 'burst', reach: 2.6, windup: 0.95, blastR: 4.5, leap: 5, deathFuse: 0.42, mobDmg: 4 },
-  acolyte:      { mode: 'beam', keepMin: 13, keepMax: 24, windup: 1.0, lock: 0.55, maxShooters: 3, recover: 2.2, beamWidth: 0.85, range: 30 },
+  acolyte:      { mode: 'beam', keepMin: 13, keepMax: 24, windup: 1.15, lock: 0.55, maxShooters: 2, recover: 3.6, beamWidth: 0.85, range: 30 },
   priest:       { mode: 'lob', keepMin: 11, keepMax: 21, windup: 0.85, recover: 3.0, range: 26, flight: 1.15, splashR: 3.2, poolT: 3.5 },
   wraith:       { mode: 'dive', hover: 0.7, dive: 11, windup: 0.6, diveT: 0.55, diveSpeed: 19, recover: 1.2, phaseOn: 2.8, phaseOff: 1.3, hitR: 1.3 },
   gazer:        { mode: 'ram', fly: true, hover: 1.25, orbit: 8, range: 14, windup: 0.75, lock: 0.25, dashSpeed: 21, over: 6, recover: 2.2, stun: 1.5, hitR: 1.15, maxAt: 2 },

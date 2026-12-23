@@ -45,7 +45,7 @@ void main(){
 }`;
 
 export function makeEyeAllies(scene, N = 16) {
-  const geo = new THREE.SphereGeometry(0.28, 28, 20);
+  const geo = new THREE.SphereGeometry(0.13, 20, 14);
   const eyes = [];
   for (let i = 0; i < N; i++) {
     const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uK: { value: new THREE.Vector4(0.08, 0, 0, 0) } } });

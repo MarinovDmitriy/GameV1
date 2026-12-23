@@ -5,6 +5,7 @@ const edge = (x) => Math.sin(x * 0.071) * 1.5 + Math.sin(x * 0.19 + 2) * 0.8;   
 export function makeBloodBar(host) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.className = 'bld'; host.appendChild(c);
   let W = 0, D = 1, acc = 1, t = 0, hp = 1, shown = 1, lag = 1, slosh = 0, surge = 0, grad = null, dark = null;
+  const calm = () => api.calm; let api;
   const drops = [], drips = [0.08, 0.23, 0.37, 0.56, 0.71, 0.9].map((x, i) => ({ x, s: (i * 0.37) % 1, v: 0.12 + (i % 3) * 0.05 }));
   const clots = Array.from({ length: 11 }, (_, i) => ({ x: (i * 0.618) % 1, y: 0.3 + ((i * 0.377) % 1) * 0.6, r: 5 + (i * 7) % 11, v: 0.006 + (i % 4) * 0.004 }));
   let hostW = 0; new ResizeObserver(([e]) => { hostW = Math.round(e.contentRect.width); }).observe(host);   // asking for clientWidth on every redraw forced a layout of the whole HUD
@@ -35,7 +36,7 @@ export function makeBloodBar(host) {
       g.fillStyle = '#8c0815';
       for (const d of drips) {
         const x = d.x * full; if (x > x1 - 6) { d.s = 0; continue; }
-        d.s += dt * d.v * (1 + (1 - hp)); const y = low(x) - 2, k = Math.min(1, d.s), L = 1 + k * k * 11, r = 1.2 + k * 1.1;
+        d.s = calm() ? 0.45 : d.s + dt * d.v * (1 + (1 - hp)); const y = low(x) - 2, k = Math.min(1, d.s), L = 1 + k * k * 11, r = 1.2 + k * 1.1;
         g.beginPath(); g.moveTo(x - 3.4, y); g.quadraticCurveTo(x - 0.9, y + 2, x - r * 0.75, y + L); g.arc(x, y + L, r, Math.PI, 0, true); g.quadraticCurveTo(x + 0.9, y + 2, x + 3.4, y); g.fill();
         if (d.s >= 1) { drops.push({ x, y: y + L, vx: 0, vy: 8, r: r * 0.95, a: 1 }); d.s = -0.25 - Math.random() * 0.5; }
       }
@@ -62,7 +63,9 @@ export function makeBloodBar(host) {
       g.globalAlpha = Math.min(1, p.a * 1.6); g.fillStyle = '#b30d1a'; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * (1 + Math.min(1, Math.abs(p.vy) / 160)), 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
     }
   }
-  return {
+  let still = '';
+  return api = {
+    calm: false,   // Interface Effects: Still. Redrawn only while something about it changes
     reset() { hp = shown = lag = 1; slosh = surge = 0; drops.length = 0; },
     update(dt, k) {
       k = Math.max(0, Math.min(1, k)); const d = k - hp;
@@ -71,7 +74,8 @@ export function makeBloodBar(host) {
         for (let i = 0; i < n && drops.length < 40; i++) drops.push({ x: x + Math.random() * 6, y: TOP + 4 + Math.random() * BODY * 0.6, vx: 10 + Math.random() * 70, vy: -30 - Math.random() * 50, r: 0.9 + Math.random() * 1.6, a: 1 });
       } else if (d > 0.012) { surge = Math.min(1, surge + 0.35 + d * 2); slosh = Math.min(1, slosh + 0.15); }
       hp = k; shown += (k - shown) * Math.min(1, dt * 14); lag = Math.max(shown, lag - dt * (slosh > 0.5 ? 0.12 : 0.5)); acc += dt;
-      if (acc < 1 / 31) return; const st = Math.min(0.1, acc); acc = 0; t += st; slosh = Math.max(0, slosh - st * 1.3); surge = Math.max(0, surge - st * 2.2); draw(st);
+      if (acc < (this.calm ? 1 / 16 : 1 / 31)) return;
+      if (this.calm) { const key = `${shown.toFixed(3)}|${lag.toFixed(3)}|${hostW}`; if (key === still && !drops.length && slosh < 0.02 && surge < 0.02) { acc = 0; return; } still = key; } const st = Math.min(0.1, acc); acc = 0; t += st; slosh = Math.max(0, slosh - st * 1.3); surge = Math.max(0, surge - st * 2.2); draw(st);
     },
   };
 }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { glowTex } from './loc/art.js';
 
 import { GFX } from '../core/gfx.js';
+import { paintTorches, setTorchGlow } from './lean.js';
 const LIGHTS_DEFAULT = 4;   // real count comes from GFX.lights (Settings → Graphics) at build time
 export const DEFAULT_PALETTE = {
   background: 0x0d0b12, fog: { color: 0x15111c, density: 0.011 },
@@ -17,7 +18,7 @@ export const DEFAULT_PALETTE = {
 };
 
 export function buildLighting(scene, torchSpots, candleSpots = [], palette = {}) {
-  const LIGHTS = GFX.lights ?? LIGHTS_DEFAULT;
+  const painted = GFX.shade === 0, LIGHTS = painted ? 0 : GFX.lights ?? LIGHTS_DEFAULT;
   const P = { ...DEFAULT_PALETTE, ...palette, fog: { ...DEFAULT_PALETTE.fog, ...palette.fog }, hemi: { ...DEFAULT_PALETTE.hemi, ...palette.hemi }, key: { ...DEFAULT_PALETTE.key, ...palette.key }, fill: { ...DEFAULT_PALETTE.fill, ...palette.fill }, torch: { ...DEFAULT_PALETTE.torch, ...palette.torch } };
   const prevBg = scene.background, prevFog = scene.fog, added = [], disposables = [];
   const add = (o) => { scene.add(o); added.push(o); return o; };
@@ -83,6 +84,7 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
 
   // dynamic light budget
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(P.torch.color, 0, P.torch.range, 1.6); add(l); return { l, spot: -1, w: 0 }; });
+  if (painted) paintTorches(torchSpots, P.torch, 80);
   let flick = 0, dark = 0, darkWant = 0;   // The Unlit King douses the torches: dark → 1
   function update(dt, px, pz) {
     flick += dt;
@@ -92,6 +94,8 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
     halos.material.opacity = 0.55 * lit; candles.material.opacity = lit; flame.visible = dark < 0.6;
     scene.fog.density = P.fog.density + 0.03 * dark;
     if (parts) { parts.material.uniforms.uT.value = flick; parts.material.uniforms.uCam.value.set(px, 0, pz); parts.material.uniforms.uA.value = 1 - 0.6 * dark; }
+    halos.material.size = HALO * (1 + 0.04 * Math.sin(flick * 11));
+    if (painted) { setTorchGlow((1 + 0.05 * Math.sin(flick * 13) + 0.03 * Math.sin(flick * 29)) * lit, P.torch); return; }
     const order = torchSpots.map((t, i) => [i, (t.x - px) ** 2 + (t.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, LIGHTS).map((a) => a[0]);
     for (const L of lights) if (!order.includes(L.spot)) L.target = -1; else L.target = L.spot;
     for (const idx of order) if (!lights.some((L) => L.spot === idx)) { const free = lights.find((L) => L.target === -1 && L.w <= 0.02) ?? null; if (free) { free.spot = idx; free.target = idx; } }
@@ -102,7 +106,6 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
       const f = 1 + 0.08 * Math.sin(flick * 13 + L.spot) + 0.05 * Math.sin(flick * 29 + L.spot * 3);
       L.l.intensity = P.torch.intensity * L.w * f * lit;
     }
-    halos.material.size = HALO * (1 + 0.04 * Math.sin(flick * 11));
   }
   function dispose() {
     for (const o of added) {

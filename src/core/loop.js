@@ -1,6 +1,6 @@
 // Fixed-step simulation (60 Hz) + per-frame render. worldScale slows the world (Sandevistan), not the player.
 export function makeLoop({ update, render, step = 1 / 60, maxFrame = 0.1 }) {
-  let acc = 0, last = 0, running = false, frames = 0, fps = 0, fpsT = 0;
+  let acc = 0, last = 0, running = false, frames = 0, fps = 0, fpsT = 0, due = 0;
   const loop = {
     worldScale: 1, cap: 0,
     get fps() { return fps; },
@@ -10,7 +10,8 @@ export function makeLoop({ update, render, step = 1 / 60, maxFrame = 0.1 }) {
   };
   function tick(now) {
     if (!running) return;
-    if (loop.cap && now - last < 1000 / loop.cap - 2) { requestAnimationFrame(tick); return; }   // FPS limit: skip this refresh
+    // FPS limit: skip this refresh. `due` keeps the average on the limit even when the screen is not a multiple of it (60 on a 90 or 144 Hz panel)
+    if (loop.cap) { const p = 1000 / loop.cap; if (now < due - 1.5) { requestAnimationFrame(tick); return; } due = due > now - p ? due + p : now + p; }
     const dt = Math.min(maxFrame, (now - last) / 1000); last = now;
     acc += dt;
     while (acc >= step) { update(step, step * loop.worldScale); acc -= step; }

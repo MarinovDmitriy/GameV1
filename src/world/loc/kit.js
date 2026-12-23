@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeRng } from '../../core/rng.js';
+import { split } from '../lean.js';
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 // Matrix from position, yaw (and optional pitch/roll), scale.
@@ -60,6 +61,7 @@ export function makeKit(scene, seed) {
       }
       batches.clear(); temp.forEach((g) => g.dispose()); temp.clear();
       group.traverse((o) => { if (o.isMesh || o.isPoints) { o.updateMatrix(); if (o.isMesh && late.has(o.material) && !o.material.transparent) o.renderOrder = Math.max(o.renderOrder, 1); } });
+      split(group).forEach((g) => extra.add(g));
     },
     dispose() {
       group.removeFromParent();

@@ -1,13 +1,13 @@
 // Errands of the dead: taken at a Restless Grave, each a short chain of steps with places to go. run.quest is plain data (saved, mirrored in co-op).
 // Step kinds: hold (stand in the circle until it fills), touch (visit every point), slay (kill the marked), count (kill anything, `need` of them).
 export const QUESTS = {
-  vigil:  { name: 'A Vigil for the Dead', give: 'chest', t: 95, steps: [{ kind: 'hold', n: 1, r: 7, lo: 12, hi: 26, secs: 24, raid: 5, text: 'HOLD THE CIRCLE' }] },
-  saint:  { name: 'The Scattered Saint',  give: 'card',  t: 120, steps: [{ kind: 'touch', n: 5, r: 2.4, lo: 12, hi: 42, text: 'GATHER THE BONES' }, { kind: 'hold', n: 1, r: 3, home: true, secs: 2.5, raid: 0, text: 'RETURN THEM TO THE GRAVE' }] },
-  names:  { name: 'Three Names',          give: 'chest', t: 130, steps: [{ kind: 'slay', n: 3, r: 3, lo: 18, hi: 40, text: 'SLAY THE NAMED' }] },
-  flame:  { name: 'Carry the Flame',      give: 'card',  t: 70, frail: 4, steps: [{ kind: 'touch', n: 1, r: 2.6, lo: 12, hi: 22, text: 'TAKE THE FLAME' }, { kind: 'touch', n: 1, r: 2.6, lo: 26, hi: 40, text: 'CARRY IT TO THE BRAZIER · WOUNDS SNUFF IT' }, { kind: 'touch', n: 1, r: 2.6, lo: 26, hi: 40, text: 'ONE MORE BRAZIER' }] },
-  seals:  { name: 'Break the Seals',      give: 'chest', t: 120, steps: [{ kind: 'hold', n: 4, r: 3, lo: 12, hi: 38, secs: 2.2, burst: 5, text: 'BREAK THE SEALS' }] },
-  tithe:  { name: 'The Blood Tithe',      give: 'card',  t: 50, steps: [{ kind: 'count', need: 40, grow: 8, text: 'PAY IN BLOOD' }] },
-  road:   { name: 'The Pilgrim Road',     give: 'relic', t: 60, steps: [{ kind: 'touch', n: 6, r: 2.8, lo: 10, hi: 20, chain: true, text: 'WALK THE ROAD' }] },
+  vigil:  { name: 'A Vigil for the Dead', give: 'chest', t: 60, steps: [{ kind: 'hold', n: 1, r: 7, lo: 12, hi: 26, secs: 24, raid: 5, text: 'HOLD THE CIRCLE' }] },
+  saint:  { name: 'The Scattered Saint',  give: 'card',  t: 60, steps: [{ kind: 'touch', n: 5, r: 2.4, lo: 12, hi: 42, text: 'GATHER THE BONES' }, { kind: 'hold', n: 1, r: 3, home: true, secs: 2.5, raid: 0, text: 'RETURN THEM TO THE GRAVE' }] },
+  names:  { name: 'Three Names',          give: 'chest', t: 70, steps: [{ kind: 'slay', n: 3, r: 3, lo: 18, hi: 40, text: 'SLAY THE NAMED' }] },
+  flame:  { name: 'Carry the Flame',      give: 'card',  t: 48, frail: 4, steps: [{ kind: 'touch', n: 1, r: 2.6, lo: 12, hi: 22, text: 'TAKE THE FLAME' }, { kind: 'touch', n: 1, r: 2.6, lo: 26, hi: 40, text: 'CARRY IT TO THE BRAZIER · WOUNDS SNUFF IT' }, { kind: 'touch', n: 1, r: 2.6, lo: 26, hi: 40, text: 'ONE MORE BRAZIER' }] },
+  seals:  { name: 'Break the Seals',      give: 'chest', t: 65, steps: [{ kind: 'hold', n: 4, r: 3, lo: 12, hi: 38, secs: 2.2, burst: 5, text: 'BREAK THE SEALS' }] },
+  tithe:  { name: 'The Blood Tithe',      give: 'card',  t: 35, steps: [{ kind: 'count', need: 40, grow: 8, text: 'PAY IN BLOOD' }] },
+  road:   { name: 'The Pilgrim Road',     give: 'relic', t: 40, steps: [{ kind: 'touch', n: 6, r: 2.8, lo: 10, hi: 20, chain: true, text: 'WALK THE ROAD' }] },
 };
 export const QUEST = { first: 55, every: 85 };
 export const stepOf = (Q) => QUESTS[Q.id].steps[Q.step];

@@ -18,7 +18,7 @@ export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 1
 // No elite outlives a boss: HP stops at this share of an ordinary Bell boss, and an elite's tower shield lets more through.
 export const ELITE_CAP = 0.45, GUARD = { normal: 0.1, elite: 0.4 };
 export const XP = { base: 150, growth: 1.12 };
-export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 480 };   // ~1 random chest per 5-6 min; elites +1%; none for 8 min → next kill drops one
+export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 420, gap: 110 };   // elites +1%; never two random ones within `gap` s (a third of that under The Gilded Hour / Avarice); none for 7 min → next kill drops one
 export const SPIN_TABLES = {
   random: { 1: 45, 2: 32, 3: 17, 4: 6 },   // v0.11: richer reels
   boss:   { 1: 15, 2: 35, 3: 35, 4: 15 },

@@ -124,7 +124,7 @@ const CSS = `
 #hud .sk .pip.off{background:#1a1012;box-shadow:0 0 0 1px #5b4430}
 #hud #sk-relic .lbl{font-size:clamp(18px,2vw,26px)}
 /* ================= misc ================= */
-#hud .dn{position:absolute;font:700 17px ${SERIF};transform:translate(-50%,-50%);white-space:nowrap;opacity:0;color:#f2e6d4;text-shadow:0 0 4px #000,0 1px 0 #000}
+#hud .dn{position:absolute;left:0;top:0;display:none;will-change:transform,opacity;font:700 17px ${SERIF};white-space:nowrap;opacity:0;color:#f2e6d4;text-shadow:0 0 4px #000,0 1px 0 #000}
 #hud .dn.crit{color:#f0c060;font-size:22px;text-shadow:0 0 8px rgba(220,30,30,.9),0 1px 0 #000}
 #hud .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);white-space:nowrap;max-width:96vw;padding:8px 26px;font:600 clamp(9px,1.45vw,13px)/1 ${SERIF};letter-spacing:.18em;color:#ecd3a0;opacity:0;transition:opacity .15s;
   background:linear-gradient(90deg,transparent,rgba(10,4,6,.88) 18%,rgba(10,4,6,.88) 82%,transparent);border-top:1px solid rgba(199,154,78,.5);border-bottom:1px solid rgba(199,154,78,.5)}
@@ -148,7 +148,7 @@ const CSS = `
 #hud .boss .bb i:after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,190,.25) 45%,transparent 60%) 0 0/220% 100%;animation:hsheen 4s linear infinite}
 #hud .boss .bb u{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f3d6c8,#a88070);opacity:.5;transition:width .7s ease-out .25s}
 #hud .boss .bb b{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#e0c080;box-shadow:0 0 6px #ffd27a}
-#hud .bell{position:absolute;transform:translate(-50%,-50%);font:600 10px/1.3 ${SERIF};letter-spacing:.2em;color:#e8c78a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
+#hud .bell{position:absolute;left:0;top:0;will-change:transform;font:600 10px/1.3 ${SERIF};letter-spacing:.2em;color:#e8c78a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
 #hud .bell .bi{font-size:22px;line-height:1;filter:drop-shadow(0 0 6px #b0302a)}
 #hud .toll{position:absolute;left:50%;top:max(23%,158px);transform:translateX(-50%);font:600 clamp(11px,2vh,15px)/1 ${SERIF};letter-spacing:.38em;color:#e8c78a;text-shadow:0 0 10px rgba(200,40,40,.7),0 2px 0 #000;opacity:0;transition:opacity .3s}
 #hud .lbx{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s ease;pointer-events:none;z-index:5}#hud .lbx.t{top:0;box-shadow:0 1px 0 #3a0a10}#hud .lbx.b{bottom:0;box-shadow:0 -1px 0 #3a0a10}#hud.cine .lbx{height:11vh}#hud.cine>*:not(.lbx):not(.banner){opacity:0!important;transition:opacity .3s}
@@ -166,10 +166,21 @@ const CSS = `
 #hud .elite{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:12px;letter-spacing:.3em;opacity:0;transition:opacity .2s;text-align:center}
 #hud .elite .eb{width:26vw;height:5px;margin-top:5px;background:rgba(255,255,255,.12)}
 #hud .elite .eb i{display:block;height:100%}
+/* parts that move all the time live on layers of their own: a flicker repaints a candle, not the screen */
+#hud .sigw,#hud .diff .cands,#hud .kills .kc,#hud .tube,#hud .sk .ring{will-change:transform}
+/* Interface Effects: Still. No endless animation, no blur: on a phone this overlay cost more than the game under it */
+#hud.still .sig *,#hud.still .flame,#hud.still .eyeL,#hud.still .eyeR,#hud.still .ring,#hud.still .sk,#hud.still .row .v,#hud.still .rp i,#hud.still .bb i:after{animation:none!important}
+#hud.still .sigw,#hud.still .tube,#hud.still .ward,#hud.still .kc svg,#hud.still .flame,#hud.still .wsil,#hud.still .lbl svg,#hud.still .bi,#hud.still .xh svg,#hud.still .smear svg,#hud.still .wsign b{filter:none!important}
+#hud.still .sk.ready .ring{background:none}#hud.still .sande{mix-blend-mode:normal}
 #hud .dbg{position:absolute;left:10px;top:130px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
 const TIER_C = ['#8a8580', '#d8c8a8', '#c8d0e0', '#d0142a', '#f0c060'];
+// Writing the same value into the page still costs the browser a style pass; these write only what changed.
+const memo = (el) => (el._m ??= {});
+const sty = (el, k, v) => { const m = memo(el); if (m[k] !== v) { m[k] = v; if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; } };
+const txt = (el, v) => { const m = memo(el); if (m.$t !== v) { m.$t = v; el.textContent = v; } };
+const cls = (el, c, on) => { const m = memo(el), k = '.' + c; on = !!on; if (m[k] !== on) { m[k] = on; el.classList.toggle(c, on); } };
 const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toString());
 
 export function makeHud(root) {
@@ -217,6 +228,7 @@ export function makeHud(root) {
   return {
     showDamage: true,
     show(v) { el.classList.toggle('on', v); },
+    setFx(v) { el.classList.toggle('still', !v); blood.calm = !v; },   // Settings → Graphics → Interface Effects
     setCrosshair(style, color, size) { $('.xh').innerHTML = crosshairSvg(style, color, size); },
     toggleDebug() { dbg.classList.toggle('on'); },
     cinema(secs = 2.8) { cineT = secs; el.classList.add('cine'); },
@@ -243,28 +255,28 @@ export function makeHud(root) {
       }
       d.sum += dmg; d.t = 0; d.crit ||= crit; d.x = m.x; d.y = m.y + m.height + 0.3; d.z = m.z;
     },
-    reset() { for (const d of dns) { d.m = null; d.t = 9; d.el.style.opacity = 0; } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
+    reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
-      dcdv.style.setProperty('--cd', d.charges < d.max ? `${360 * Math.max(0, d.cd) / g.dashCd}deg` : '0deg');
-      dash.classList.toggle('ready', d.charges > 0);
+      sty(dcdv, '--cd', d.charges < d.max ? `${Math.round(360 * Math.max(0, d.cd) / g.dashCd)}deg` : '0deg');
+      cls(dash, 'ready', d.charges > 0);
       // wave / sandevistan
       if (g.skills) {
-        const rl = g.skills.relic; skEl.relic.style.display = rl ? '' : 'none';
+        const rl = g.skills.relic; sty(skEl.relic, 'display', rl ? '' : 'none');
         if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').textContent = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
         for (const k of ['wave', 'sande', 'relic']) {
           const sk = g.skills[k], e = skEl[k]; if (!sk) continue;
-          const cdv = e.querySelector('.cdv'), kk = Math.min(1, Math.max(0, sk.k)); cdv.style.setProperty('--cd', `${kk * 360}deg`); cdv.style.setProperty('--cdo', kk > 0.001 && kk < 0.999 ? '1' : '0');
-          e.querySelector('.cdn').textContent = sk.cd > 0.05 ? sk.cd.toFixed(sk.cd < 3 ? 1 : 0) : '';
-          e.classList.toggle('ready', sk.cd <= 0 && !sk.live); e.classList.toggle('live', !!sk.live);
+          const cdv = e._cdv ??= e.querySelector('.cdv'), kk = Math.min(1, Math.max(0, sk.k)); sty(cdv, '--cd', `${Math.round(kk * 360)}deg`); sty(cdv, '--cdo', kk > 0.001 && kk < 0.999 ? '1' : '0');
+          txt(e._cdn ??= e.querySelector('.cdn'), sk.cd > 0.05 ? sk.cd.toFixed(sk.cd < 3 ? 1 : 0) : '');
+          cls(e, 'ready', sk.cd <= 0 && !sk.live); cls(e, 'live', sk.live);
         }
         const keys = g.pad ? 'L1×2|R1|L1+R1|L2|D↑' : 'SHIFT|E|Q|G|TAB';
         if (keys !== lastKeys) { const ks = keys.split('|'); ['dash', 'wave', 'sande', 'relic', 'inv'].forEach((k, i) => { $('#sk-' + k + ' .key').textContent = ks[i]; }); lastKeys = keys; }
-        sandeEl.style.opacity = g.skills.sande.live ? 1 : 0; sandeEl.style.visibility = g.skills.sande.live ? 'visible' : 'hidden';   // hidden: a blended full-screen layer costs a pass even at opacity 0
-        if (g.skills.sande.live) sandeBar.style.width = `${g.skills.sande.left * 100}%`;
+        sty(sandeEl, 'opacity', g.skills.sande.live ? 1 : 0); sty(sandeEl, 'visibility', g.skills.sande.live ? 'visible' : 'hidden');   // hidden: a blended full-screen layer costs a pass even at opacity 0
+        if (g.skills.sande.live) sty(sandeBar, 'width', `${(g.skills.sande.left * 100).toFixed(1)}%`);
       }
       const pr = g.prompt ?? '';
       if (pr !== lastPrompt) { promptEl.textContent = pr; promptEl.classList.toggle('on', !!pr); lastPrompt = pr; }
@@ -274,16 +286,16 @@ export function makeHud(root) {
         if (g.boss.name !== lastBoss) { bossName.textContent = g.boss.name.toUpperCase(); lastBoss = g.boss.name; }
         const bt = `${g.boss.dr ? `<em>RESISTS ${Math.round(g.boss.dr * 100)}%</em> · ` : ''}${g.boss.sub}`; if (bt !== bossT) bossSub.innerHTML = bossT = bt;
         if (g.boss.call !== callT) { callT = g.boss.call; if (callT) callEl.textContent = callT; callEl.classList.toggle('on', !!callT); }
-        bossEl.classList.add('on'); el.classList.add('bossed'); if (storyT > 0.01) storyT = 0.01;
-        const w = `${Math.max(0, g.boss.k) * 100}%`; bossBar.style.width = w; bossLag.style.width = w;
-      } else { bossEl.classList.remove('on'); el.classList.remove('bossed'); lastBoss = ''; }
+        cls(bossEl, 'on', true); cls(el, 'bossed', true); if (storyT > 0.01) storyT = 0.01;
+        const w = `${(Math.max(0, g.boss.k) * 100).toFixed(1)}%`; sty(bossBar, 'width', w); sty(bossLag, 'width', w);
+      } else { cls(bossEl, 'on', false); cls(el, 'bossed', false); lastBoss = ''; }
       // Bell marker: on screen → over the Bell; off screen → clamped to the edge
       if (g.bell) {
         const p = g.project(g.bell.x, g.bell.y + 7.6, g.bell.z);
         let x = p.x, y = p.y;
         if (!p.vis) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = p.behind ? cx - x : x - cx, dy = p.behind ? cy - y : y - cy; const k = Math.min((cx - 40) / Math.abs(dx || 1), (cy - 50) / Math.abs(dy || 1)); x = cx + dx * k; y = cy + dy * k; }
-        bellEl.style.left = `${x}px`; bellEl.style.top = `${y}px`; bellEl.style.opacity = 1; bellD.textContent = `${Math.round(g.bell.dist)} M`;
-      } else bellEl.style.opacity = 0;
+        sty(bellEl, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`); sty(bellEl, 'opacity', 1); txt(bellD, `${Math.round(g.bell.dist)} M`);
+      } else sty(bellEl, 'opacity', 0);
       if (g.resist) {
         const R = g.resist, pc = Math.round(R.k * 100), key = `${pc}|${R.n}|${Math.ceil(R.next)}|${Math.ceil(R.auto)}`;
         if (key !== resK) {
@@ -292,27 +304,26 @@ export function makeHud(root) {
           resP.forEach((p, i) => { p.className = `${i < left ? 'on' : ''} ${i === left - 1 ? 'cur' : ''}`; });
           res2.textContent = R.next > 0.5 ? `WEAKENS IN ${R.clock(R.next)} · COMES BY ITSELF IN ${R.clock(R.auto)} · OR RING NOW` : `COMES BY ITSELF IN ${R.clock(R.auto)} · OR RING NOW`;
         }
-        resEl.style.opacity = 1;
-      } else resEl.style.opacity = 0;
-      coldEl.style.opacity = g.cold ?? 0;
-      tollEl.textContent = g.toll ?? ''; tollEl.style.opacity = g.toll ? 1 : 0;
+        sty(resEl, 'opacity', 1);
+      } else sty(resEl, 'opacity', 0);
+      sty(coldEl, 'opacity', (g.cold ?? 0).toFixed(2));
+      txt(tollEl, g.toll ?? ''); sty(tollEl, 'opacity', g.toll ? 1 : 0);
       if (cineT > 0) { cineT -= dt; if (cineT <= 0) el.classList.remove('cine'); }
       const modal = !!g.modal; if (modal !== lastModal) { lastModal = modal; banEl.style.visibility = storyEl.style.visibility = modal ? 'hidden' : ''; }   // cards / reel on screen: the banner waits its turn
       if (banT > 0 && !modal) { banT -= dt; if (banT <= 0) banEl.style.opacity = 0; }
       if (storyT > 0) { storyT -= dt; storyAge += dt; if (g.run.rite) storyT = Math.min(storyT, 0.01); if (storyT <= 0) { storyEl.classList.remove('on'); el.classList.remove('titled'); } }
-      if (g.boss) eliteEl.style.opacity = 0;
-      else eliteEl.style.opacity = 0; // HP bars: bosses only (user request v0.11)
+      sty(eliteEl, 'opacity', 0);   // HP bars: bosses only (user request v0.11)
       // hp / barrier
       const hpk = Math.max(0, run.hp / g.maxHp); blood.update(dt, hpk);
-      const wk = Math.min(1, run.barrier / g.maxHp), ward = run.barrier > 1; hpB.style.width = `${wk * 100}%`; vialEl.classList.toggle('warded', ward);
+      const wk = Math.min(1, run.barrier / g.maxHp), ward = run.barrier > 1; sty(hpB, 'width', `${(wk * 100).toFixed(1)}%`); cls(vialEl, 'warded', ward);
       const ht = `${Math.ceil(Math.max(0, run.hp))} <i>/ ${Math.round(g.maxHp)}</i>`; if (ht !== hpT) hpV.innerHTML = hpT = ht;
       if (ward) { const w = `◈ ${Math.round(run.barrier)}`; if (w !== wT) wardV.textContent = wT = w; }
-      const beat = hpk < 0.3 ? '0.55s' : hpk < 0.6 ? '0.8s' : '1.15s'; if (beat !== lastBeat) { el.style.setProperty('--beat', beat); lastBeat = beat; } vialEl.classList.toggle('low', hpk < 0.3);
+      const beat = hpk < 0.3 ? '0.55s' : hpk < 0.6 ? '0.8s' : '1.15s'; if (beat !== lastBeat) { el.style.setProperty('--beat', beat); lastBeat = beat; } cls(vialEl, 'low', hpk < 0.3);
       if (run.level !== lastLv) { lvEl.textContent = `${run.level}`; if (lastLv > 0 && run.level > lastLv) { sigW.classList.remove('up'); void sigW.offsetWidth; sigW.classList.add('up'); } lastLv = run.level; }
-      xpArc.style.strokeDashoffset = `${257.6 * (1 - Math.min(1, run.xp / g.xpNeed))}`;
-      { const lk = Math.max(0, Math.min(1, (0.35 - hpk) / 0.25)), ph = (performance.now() / (lk > 0.6 ? 620 : 860)) % 1, beat = Math.exp(-ph * 7) + 0.6 * Math.exp(-Math.max(0, ph - 0.22) * 8) * (ph > 0.22 ? 1 : 0); vig.style.opacity = lk > 0 && run.hp > 0 ? (0.22 + 0.5 * lk) * (0.62 + 0.38 * Math.min(1, beat)) : 0; }
+      sty(xpArc, 'strokeDashoffset', (257.6 * (1 - Math.min(1, run.xp / g.xpNeed))).toFixed(1));
+      { const lk = Math.max(0, Math.min(1, (0.35 - hpk) / 0.25)), ph = (performance.now() / (lk > 0.6 ? 620 : 860)) % 1, beat = Math.exp(-ph * 7) + 0.6 * Math.exp(-Math.max(0, ph - 0.22) * 8) * (ph > 0.22 ? 1 : 0); sty(vig, 'opacity', lk > 0 && run.hp > 0 ? ((0.22 + 0.5 * lk) * (0.62 + 0.38 * Math.min(1, beat))).toFixed(2) : 0); }
       for (const c of smears) if (c.t > 0) { c.t -= dt; c.el.style.opacity = Math.max(0, Math.min(1, c.t / 0.32)); }
-      hurtT = Math.max(0, hurtT - dt * 2.5); hurtEl.style.opacity = hurtT;
+      hurtT = Math.max(0, hurtT - dt * 2.5); sty(hurtEl, 'opacity', hurtT.toFixed(2));
       // slots
       const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}|${run.loadout[3]}`;
       if (sk !== lastSlots) {
@@ -321,26 +332,24 @@ export function makeHud(root) {
             const t = w?.tier ?? 0; s.style.setProperty('--tc', TIER_C[t]); s.querySelector('.tier').innerHTML = w ? Array.from({ length: 5 }, (_, k) => `<i class="${k <= t ? 'on' : ''}"></i>`).join('') : ''; } });
         lastSlots = sk;
       }
-      const act = slotEls[run.slot - 1].querySelector('.ramp i'); slotEls.forEach((s) => { if (s !== slotEls[run.slot - 1]) s.querySelector('.ramp i').style.width = '0'; });
-      act.style.width = `${Math.min(1, g.rampK) * 100}%`;
+      slotEls.forEach((s, i) => sty(s._ramp ??= s.querySelector('.ramp i'), 'width', i === run.slot - 1 ? `${Math.round(Math.min(1, g.rampK) * 100)}%` : '0'));
       // timer + difficulty
-      const t = Math.floor(run.t); timeEl.textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+      const t = Math.floor(run.t); txt(timeEl, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
       if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); track.forEach((x, i) => { x.classList.toggle('on', i <= g.labelIdx); x.classList.toggle('cur', i === g.labelIdx); }); lastLabel = g.labelIdx; }
-      subEl.textContent = `STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`;   // what the night has grown to, in plain numbers
+      txt(subEl, `STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`);   // what the night has grown to, in plain numbers
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker
-      hmT = Math.max(0, hmT - dt); hm.style.opacity = hmT > 0 ? 1 : 0;
+      hmT = Math.max(0, hmT - dt); sty(hm, 'opacity', hmT > 0 ? 1 : 0);
       // damage numbers
       for (const n of dns) {
         if (!n.m) continue;
         n.t += dt;
-        if (n.t > 0.9) { n.el.style.opacity = 0; byMob.delete(n.m); n.m = null; continue; }
+        if (n.t > 0.9) { sty(n.el, 'display', 'none'); byMob.delete(n.m); n.m = null; continue; }
         if (n.m.active && n.m.state !== 'dead') { n.x = n.m.x; n.z = n.m.z; }
         const p = g.project(n.x, n.y + n.t * 0.6, n.z);
-        if (!p.vis) { n.el.style.opacity = 0; continue; }
-        const txt = fmtNum(n.sum); if (txt !== n.txt) { n.el.textContent = txt; n.txt = txt; }
-        n.el.classList.toggle('crit', n.crit);
-        n.el.style.left = p.x + 'px'; n.el.style.top = p.y + 'px'; n.el.style.opacity = (n.t < 0.5 ? 0.85 : 0.85 * (1 - (n.t - 0.5) / 0.4)).toFixed(2);
+        if (!p.vis) { sty(n.el, 'display', 'none'); continue; }
+        txt(n.el, fmtNum(n.sum)); cls(n.el, 'crit', n.crit); sty(n.el, 'display', 'block');
+        sty(n.el, 'transform', `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`); n.el.style.opacity = (n.t < 0.5 ? 0.85 : 0.85 * (1 - (n.t - 0.5) / 0.4)).toFixed(2);
       }
       if (dbg.classList.contains('on')) dbg.textContent = g.debugText();
     },
