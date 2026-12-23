@@ -20,7 +20,7 @@ const CSS = `#dm{position:absolute;inset:0;z-index:40;display:none;overflow:hidd
 #dm s{position:absolute;right:4vw;top:4vh;font:600 10px/1 ${SERIF};letter-spacing:.24em;color:#5d3a36;text-decoration:none}`;
 export function makeDeathMaw(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const el = document.createElement('div'); el.id = 'dm'; root.appendChild(el); let t = 0, last = -1, press = false, done = null;
+  const el = document.createElement('div'); el.id = 'dm'; root.appendChild(el); let t = 0, t0 = 0, last = -1, press = false, done = null;
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); press = true; });
   const end = () => { t = 0; el.classList.remove('on'); const f = done; done = null; f?.(); };
   return {
@@ -28,10 +28,10 @@ export function makeDeathMaw(root) {
     preload() { for (const s of [calm, grin, gape]) { const i = new Image(); i.src = s; i.decode?.().catch(() => {}); } },
     play(skip, cb) {
       let k = Math.floor(Math.random() * LINES.length); if (k === last) k = (k + 1) % LINES.length; last = k;
-      el.innerHTML = `<div class="f"><img class="a" src="${calm}" alt=""><img class="b" src="${grin}" alt=""><img class="c" src="${gape}" alt=""></div><p>${LINES[k]}</p><s>${skip}</s>`; void el.offsetWidth; el.classList.add('on'); t = 1e-6; press = false; done = cb;
+      el.innerHTML = `<div class="f"><img class="a" src="${calm}" alt=""><img class="b" src="${grin}" alt=""><img class="c" src="${gape}" alt=""></div><p>${LINES[k]}</p><s>${skip}</s>`; void el.offsetWidth; el.classList.add('on'); t = 1e-6; t0 = performance.now(); press = false; done = cb;
     },
     /** True while it plays. */
-    tick(dt, skip) { if (t <= 0) return false; t += dt; if (t >= DEATH_T || ((skip || press) && t > 0.9)) { end(); return false; } press = false; return true; },
+    tick(dt, skip) { if (t <= 0) return false; t = Math.max(t + dt, (performance.now() - t0) / 1000); if (t >= DEATH_T || ((skip || press) && t > 0.9)) { end(); return false; } press = false; return true; },
     stop() { t = 0; done = null; el.classList.remove('on'); },
   };
 }

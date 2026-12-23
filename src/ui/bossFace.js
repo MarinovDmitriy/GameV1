@@ -21,7 +21,7 @@ const CSS = `#bf{position:fixed;inset:0;z-index:12;pointer-events:none;display:n
 @media (max-aspect-ratio:1/1){#bf .f0,#bf.r .f0{left:50%;top:36%;height:74vw}#bf .tx,#bf.r .tx{left:8%;right:8%;top:72%;text-align:center}}`;
 export function makeBossFace(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const el = document.createElement('div'); el.id = 'bf'; root.appendChild(el); let left = 0, side = 0; const kept = {};
+  const el = document.createElement('div'); el.id = 'bf'; root.appendChild(el); let left = 0, t0 = 0, side = 0; const kept = {};
   const img = (id) => FACES[id] && (kept[id] ??= Object.assign(new Image(), { src: FACES[id] }));
   return {
     get on() { return left > 0; },
@@ -35,10 +35,10 @@ export function makeBossFace(root) {
       list.forEach((id, k) => { const im = img(id).cloneNode(); im.className = `f${k}`; el.prepend(im); });
       const tx = document.createElement('div'); tx.className = 'tx'; tx.innerHTML = `<div class="nm"></div><div class="ln">${line.split(' ').map((w) => `<i style="animation-delay:${(0.62 + n++ * 0.085).toFixed(2)}s">${w}</i>`).join(' ')}</div>`; tx.firstChild.textContent = name; el.append(tx);
       if (skip) { const s = document.createElement('div'); s.className = 'sk'; s.textContent = skip; el.append(s); }
-      void el.offsetWidth; el.classList.add('on'); left = FACE_T; return true;
+      void el.offsetWidth; el.classList.add('on'); left = FACE_T; t0 = performance.now(); return true;
     },
     /** Returns true while it is up. */
-    tick(dt, skip) { if (left <= 0) return false; left -= dt; if (skip && left < FACE_T - 0.6) left = 0; if (left <= 0) this.hide(); return left > 0; },
+    tick(dt, skip) { if (left <= 0) return false; left = Math.min(left - dt, FACE_T - (performance.now() - t0) / 1000); if (skip && left < FACE_T - 0.6) left = 0; if (left <= 0) this.hide(); return left > 0; },
     hide() { left = 0; el.classList.remove('on'); },
   };
 }

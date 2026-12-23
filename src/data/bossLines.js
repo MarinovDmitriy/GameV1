@@ -11,5 +11,15 @@ export const BOSS_LINES = {
   verdigris: ['Smile for me. I will keep it in a jar.', 'You are already poisoned. I am only here to watch.'],
   unlit: ['I put out the sun. You are a candle.', 'Close your eyes. There is no difference any more.'],
   herald: ['This is the last bell. It has your name cast in it.', 'I was sent to count the dead. I started with you.'],
+  stag: ['Run. I have not eaten since the last bell.', 'I will wear your ribs where the moss has fallen off.'],
+  widow: ['I wore this veil for him. Now I wear it for you.', 'He stopped screaming at the altar. You will not get that far.'],
+  sixfold: ['Six hands to hold you still. None to pray for you.', 'Two for the arms. Two for the legs. Two for the rest.'],
+  count: ['You are the first warm thing in this house for years.', 'Do not spill it. I am old, and I hate licking stone.'],
+  horn: ['Kneel, or I will fold you.', 'There is still room on the left horn.'],
+  wing: ['Heaven bled when it dropped me. Your turn.', 'They tore off my skin so I would feel this properly.'],
+  duke: ['Hear it? That is your heart, keeping my time.', 'I need new skin for the drum. Stand straight.'],
+  clutch: ['So little meat. I will be gentle with the bones.', 'Do not pull. It comes apart slower if you do not pull.'],
+  hunter: ['I count to six. You never hear the seventh.', 'I gave you a head start. You wasted it reading this.'],
+  tyrant: ['I was the end of better worlds than yours.', 'Scream louder. I like to find you by ear.'],
 };
 export const PACK_LINES = ['Do not beg one of us. The others are listening.', 'We drew lots for your pieces.', 'You rang once. We all heard it.', 'Bring out the long table. The guest is here.'];
