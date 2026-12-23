@@ -2,6 +2,9 @@ import { assetUrl } from '../core/assets.js';
 import ic_sayo from '../assets/icons/sayo.png';
 import ic_katana from '../assets/icons/katana.png';
 import ic_shotgun from '../assets/icons/shotgun.png';
+import ic_vesper from '../assets/icons/vesper.png';
+import ic_absolver from '../assets/icons/absolver.png';
+import ic_reaper from '../assets/icons/reaper.png';
 import ic_smg from '../assets/icons/smg.png';
 import ic_rifle from '../assets/icons/rifle.png';
 import ic_waveblade from '../assets/icons/waveblade.png';
@@ -91,7 +94,7 @@ export const SKILL = {
 
 // ---- weapon icons: side-view outline of each weapon's own model (tools/icons.mjs + tools/icons_outline.py),
 // used as a CSS mask so the UI tints them (bone at rest, gold when equipped)
-const ICONS = { hexnail: ic_hexnail, carillon: ic_carillon, flail: ic_flail, chakram: ic_chakram, harpoon: ic_harpoon, cinder: ic_cinder, rail: ic_rail, beam: ic_beam, sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, flamer: ic_flamer, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
+const ICONS = { reaper: ic_reaper, absolver: ic_absolver, vesper: ic_vesper, hexnail: ic_hexnail, carillon: ic_carillon, flail: ic_flail, chakram: ic_chakram, harpoon: ic_harpoon, cinder: ic_cinder, rail: ic_rail, beam: ic_beam, sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, flamer: ic_flamer, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
 export const weaponIconUrl = (id) => assetUrl(ICONS[id] ?? ICONS.sayo);
 export function weaponSvg(id) {
   return `<i class="wsil wico" style="--ico:url('${weaponIconUrl(id)}')"></i>`;

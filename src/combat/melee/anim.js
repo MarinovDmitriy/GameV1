@@ -3,6 +3,7 @@
 // idle stance + breathing, sprint carry, sheath draw; hitstop freeze at contact; camera roll/kick; additive
 // ribbon trails with a white-hot core (sampled analytically, smooth at any frame rate); impact flash + sparks.
 // Pose = blade-hand position (camera space) + orientation built from the blade direction d and the arm behind it.
+import { noiseTexture } from '../impacts.js';
 import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
 import { MELEE_ARM } from '../vmArms.js';
@@ -184,51 +185,59 @@ const CAM = {
 const R = (p, d) => ({ p, d });
 const SPEC = {
   katana: { rest: R([0.25, -0.2, -0.56], [-0.26, 0.88, -0.4]),
-    set: ['slashDown', 'slashUp'], fin: 'iai', heavy: 'cleave', trail: [0xff2a48, 0xffffff], width: 1 },
+    set: ['slashDown', 'slashUp'], fin: 'iai', heavy: 'cleave', trail: [0xc01024, 0xffe0d8], width: 1 },
   daggers: { dual: true, rest: R([0.23, -0.18, -0.5], [-0.22, 0.86, -0.46]),
-    set: ['thrust', 'horizR2L'], fin: 'slashDown', heavy: 'spin', trail: [0xff1e3c, 0xffe0e6], width: 0.8 },
+    set: ['thrust', 'horizR2L'], fin: 'slashDown', heavy: 'spin', trail: [0xb00c1e, 0xffc8c0], width: 0.8 },
   twinkatana: { dual: true, rest: R([0.27, -0.21, -0.56], [0.05, 0.9, -0.42]),
-    set: ['slashDown', 'slashDown'], fin: 'slashDown', heavy: 'cleave', trail: [0xc8d4ff, 0xffffff], trailB: [0xffa030, 0xfff0c0], width: 1 },
+    set: ['slashDown', 'slashDown'], fin: 'slashDown', heavy: 'cleave', trail: [0xb40c1c, 0xffd0c0], trailB: [0x5a0610, 0xffb070], width: 1 },
   waveblade: { rest: R([0.27, -0.21, -0.56], [-0.24, 0.88, -0.4]),
-    set: ['horizR2L', 'slashUp'], fin: 'spin', heavy: 'spin', trail: [0x3ab0ff, 0xe8f8ff], width: 1.15 },
+    set: ['horizR2L', 'slashUp'], fin: 'spin', heavy: 'spin', trail: [0x8a1a2c, 0xffd8d0], width: 1.15 },
   maul: { big: true, rest: R([0.2, -0.13, -0.56], [0.42, 0.85, -0.3]),
-    set: ['overhead', 'horizR2L'], fin: 'cleave', heavy: 'cleave', trail: [0xff6a1a, 0xffe0b0], width: 1.3, off: [0, 0.03, 0], durK: 1.0 },
+    set: ['overhead', 'horizR2L'], fin: 'cleave', heavy: 'cleave', trail: [0x8a2410, 0xffb070], width: 1.3, off: [0, 0.03, 0], durK: 1.0 },
   reaper: { big: true, rest: R([0.25, -0.2, -0.56], [-0.12, 0.93, -0.33]),
-    set: ['horizR2L', 'horizL2R'], fin: 'spin', heavy: 'spin', trail: [0x9040ff, 0xf0e0ff], width: 1.4, off: [0, 0, 0] },
+    set: ['horizR2L', 'horizL2R'], fin: 'spin', heavy: 'spin', trail: [0x9c0a18, 0xffd8c8], width: 1.4, off: [0, 0, 0] },
   nocturne: { big: true, rest: R([0.2, -0.14, -0.58], [0.4, 0.84, -0.36]),
-    set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xff1e3c, 0xffd890], width: 1.6, off: [0, 0.03, -0.02] },
+    set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xa80a1a, 0xffc070], width: 1.6, off: [0, 0.03, -0.02] },
 };
 Object.assign(SHAPES, ARSENAL_SHAPES); Object.assign(CAM, ARSENAL_CAM); Object.assign(SPEC, ARSENAL_SPEC);
 const CHARGE = { spin: R([0.36, -0.1, -0.42], [0.85, 0.35, 0.4]), cleave: R([0.22, 0.12, -0.42], [0.24, 0.72, 0.65]) };
 
 // ---------------------------------------------------------------- textures
-function starTex() {
-  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), m = S / 2;
+// The bite of the blade: a torn bloom of light, uneven splinters, no two alike once it is turned (never a neat star or cross).
+function biteTex() {
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), m = S / 2; let n = 5; const r = () => ((n = (n * 16807) % 2147483647) / 2147483647);
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.15, len = (i % 2 ? 0.5 : 0.96) * m, w = i % 2 ? 4 : 7;
-    g.save(); g.translate(m, m); g.rotate(a);
-    const gr = g.createLinearGradient(0, 0, len, 0); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(0, -w); g.lineTo(len, 0); g.lineTo(0, w); g.fill(); g.restore();
-  }
-  const rg = g.createRadialGradient(m, m, 0, m, m, m * 0.45); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  const rg = g.createRadialGradient(m, m, 0, m, m, m * 0.8); rg.addColorStop(0, 'rgba(255,255,255,0.8)'); rg.addColorStop(0.18, 'rgba(255,255,255,0.28)'); rg.addColorStop(0.5, 'rgba(255,255,255,0.06)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = rg; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * 6.283, l0 = m * (0.06 + 0.2 * r()), l1 = l0 + m * (0.12 + 0.55 * r() * r()), w = 0.4 + 1.1 * r();
+    g.save(); g.translate(m, m); g.rotate(a); const gr = g.createLinearGradient(l0, 0, l1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, `rgba(255,255,255,${0.35 + 0.5 * r()})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(l0, 0); g.lineTo((l0 + l1) / 2, w); g.lineTo(l1, 0); g.lineTo((l0 + l1) / 2, -w); g.fill(); g.restore();
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // ---------------------------------------------------------------- trail ribbon
 const TN = 112;
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; varying vec2 vT; varying float vZ;
+// The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
+// behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform sampler2D uN; varying vec2 vT; varying float vZ;
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
-  float life = pow(1.0 - age, 2.2) * uK;
-  float body = pow(1.0 - v, 1.6) * (1.0 - smoothstep(0.85, 1.0, v));
-  float core = (1.0 - smoothstep(0.0, 0.14, v)) * pow(1.0 - age, 4.0);
-  float rim = (1.0 - smoothstep(0.0, 0.05, abs(v - 0.02))) * pow(1.0 - age, 1.5);
-  vec3 c = uCol * body * life * 0.9 + uCore * (core * 1.4 + rim * 0.5) * uK;
-  gl_FragColor = vec4(c * smoothstep(0.3, 0.55, vZ), 1.0);   // fades out next to the camera: a cut passing behind the eye must not paint the screen
+  float n1 = texture2D(uN, vec2(v * 2.6 + uSeed, age * 0.42 + uSeed * 3.1)).r, n2 = texture2D(uN, vec2(v * 7.5 + uSeed * 5.0, age * 0.8 - uSeed)).g;
+  float fib = n1 * 0.62 + n2 * 0.38;
+  float reach = 0.42 + 0.5 * n1;                    // ragged inner border
+  float sheet = (1.0 - smoothstep(reach - 0.3, reach, v)) * smoothstep(0.0, 0.03, v + 0.012);
+  float torn = smoothstep(age * 1.15 - 0.22, age * 1.15 + 0.06, fib);
+  float a = sheet * torn * pow(1.0 - age, 0.8) * uK;
+  float lip = (1.0 - smoothstep(0.0, 0.055 + 0.05 * n2, v));
+  float hot = lip * pow(1.0 - age, 5.0), wet = lip * pow(1.0 - age, 1.4) * torn;
+  vec3 c = uCol * (0.3 + 1.1 * fib * fib) * a + uCol * wet * 0.8 * uK + uCore * hot * 0.95 * uK;
+  float near = smoothstep(0.3, 0.55, vZ);           // fades out next to the camera: a cut passing behind the eye must not paint the screen
+  gl_FragColor = vec4(c, clamp(a * 0.72 + wet * 0.3, 0.0, 0.85)) * near;
 }`;
+let trailNoise = null;
 function makeTrail(scene) {
   const pos = new Float32Array(TN * 2 * 3), at = new Float32Array(TN * 2 * 2), idx = [];
   for (let i = 0; i < TN; i++) { at[i * 4] = i / (TN - 1); at[i * 4 + 1] = 0; at[i * 4 + 2] = i / (TN - 1); at[i * 4 + 3] = 1; }
@@ -236,8 +245,8 @@ function makeTrail(scene) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 } },
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh);
   return { mesh, pos, mat, g };
 }
@@ -246,7 +255,7 @@ function makeTrail(scene) {
 export function makeMeleeAnim(scene) {
   const hasDom = typeof document !== 'undefined';
   const trails = [makeTrail(scene), makeTrail(scene)];
-  const flashMat = new THREE.SpriteMaterial({ map: hasDom ? starTex() : null, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true });
+  const flashMat = new THREE.SpriteMaterial({ map: hasDom ? biteTex() : null, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true });
   const flash = new THREE.Sprite(flashMat); flash.visible = false; flash.renderOrder = 5; scene.add(flash);
   const gleam = new THREE.Sprite(flashMat.clone()); gleam.visible = false; gleam.renderOrder = 5; scene.add(gleam);
   // sparks (one Points draw)
@@ -380,18 +389,18 @@ export function makeMeleeAnim(scene) {
     evalSeq(h, seq, seq.contact, tmpP, tmpQ);
     vB.copy(h.baseL).lerp(h.tipL, 0.6).applyQuaternion(tmpQ).add(tmpP).applyMatrix4(g.matrix);
     vB.lerp(vC.set(0, -0.02, -0.6), 0.45);
-    flash.position.copy(vB); S.flashT = 1; flashMat.rotation = Math.random() * 6.28;
+    flash.position.copy(vB); S.flashT = 0.8; flashMat.color.setHex(0xff8a78); flashMat.rotation = Math.random() * 6.28;
     const big = seq.big;
     for (let i = 0; i < (big ? 22 : 12); i++) {
       const a = Math.random() * Math.PI * 2, s = 0.6 + Math.random() * (big ? 2.2 : 1.4);
       vA.set(Math.cos(a) * s, Math.sin(a) * s * 0.8 + 0.3, (Math.random() - 0.3) * s * 0.5);
-      spark(vB, vA, i % 3 === 0 ? 0xffffff : i % 3 === 1 ? 0xff2a40 : 0xff8090, 0.18 + Math.random() * 0.2);
+      spark(vB, vA, i % 4 === 0 ? 0xffd8b0 : i % 2 ? 0xc01020 : 0x700810, 0.18 + Math.random() * 0.2);
     }
   }
 
   function trailColors(h) {
     const sp = S.spec, c = h.i === 1 && sp.trailB ? sp.trailB : sp.trail;
-    trails[h.i].mat.uniforms.uCol.value.setHex(c[0]); trails[h.i].mat.uniforms.uCore.value.setHex(c[1]);
+    trails[h.i].mat.uniforms.uSeed.value = Math.random(); trails[h.i].mat.uniforms.uCol.value.setHex(c[0]); trails[h.i].mat.uniforms.uCore.value.setHex(c[1]);
   }
 
   return {

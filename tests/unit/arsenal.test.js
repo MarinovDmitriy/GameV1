@@ -73,6 +73,12 @@ test('Longinus: nothing until release, full charge ×3.2, through walls', () => 
   assert.ok(full.lost(1) > 0); assert.ok(full.lost() > tap.lost() * 2.5, `${full.lost()} vs ${tap.lost()}`);
 });
 test('Monstrance heats up on one body', () => { const s = scene('beam'); s.go(0.5); const a = s.lost(); s.go(2.5); const b = s.lost(); s.go(0.5); assert.ok(s.lost() - b > a * 1.7, `${a} ${s.lost() - b}`); });
+test('Vesper strikes the unhurt harder; the Reaper reaps the nearly dead, never a boss', () => {
+  const a = scene('vesper', [[0, -6]]), b = scene('vesper', [[0, -6]], { hp: 1e6 }); b.list[0].hp = 5e5; const h = b.list[0].hp;
+  a.go(0.03); b.go(0.03); const da = a.list[0].maxHp - a.list[0].hp, db = h - b.list[0].hp; assert.ok(da > 0 && Math.abs(da / db - 2.5) < 0.05, `${da} ${db}`);
+  const r = scene('reaper', [[0, -2]]), q = scene('reaper', [[0, -2]]); for (const x of [r, q]) x.list[0].hp = x.list[0].maxHp * 0.15; q.list[0].boss = true;
+  r.go(0.3); q.go(0.3); assert.ok(r.list[0].hp <= 0 || r.list[0].state === 'dead'); assert.ok(q.list[0].hp > 0);
+});
 test('Iron Psalm crescendo; SAYONARA farewell; Ossuary feast; Bolt Thrower pins', () => {
   const r = scene('rifle', [[0, -5], [0, -7], [0, -9]]); r.step(1 / 60); assert.ok(r.lost(2) > r.lost(1) && r.lost(1) > r.lost(0));
   const a = scene('sayonara'), b = scene('sayonara'); b.list[0].hp = 2e5; const h = b.list[0].hp; a.step(1 / 60); b.step(1 / 60); assert.ok(h - b.list[0].hp > a.lost() * 1.35);

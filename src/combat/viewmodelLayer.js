@@ -8,6 +8,7 @@
 // (flash sprites, smoke, casings, heat shell). No per-frame allocations.
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
+import { tickBlood } from './vmNoir.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
@@ -22,14 +23,16 @@ const FEEL = {
   sayonara: { kick: 0.08,  rise: 0.24,  up: 0.016, roll: 0.08, jit: 0.01,  k: 170, c: 15, flash: 0xff2030, burst: 0xffc050, size: 0.24, stretch: 1.8, light: 0.8, heat: 0.07, mass: 0.9 },
   shotgun:  { kick: 0.13,  rise: 0.36,  up: 0.022, roll: 0.07, jit: 0.02,  k: 95,  c: 11, flash: 0xff7a1e, burst: 0xffb050, size: 0.36, stretch: 1.35, light: 2.2, heat: 0, mass: 1.5, casing: 1.3 },
   smg:      { kick: 0.02,  rise: 0.035, up: 0.004, roll: 0.0,  jit: 0.035, k: 320, c: 24, flash: 0xffa040, burst: 0xffd080, size: 0.14, stretch: 1.6, light: 0.45, heat: 0.05, mass: 1.1, casing: 0.6 },
-  rifle:    { kick: 0.034, rise: 0.08,  up: 0.006, roll: 0.02, jit: 0.015, k: 240, c: 21, flash: 0xdfeeff, burst: 0x9fd8ff, size: 0.17, stretch: 2.2, light: 0.55, heat: 0, mass: 1.3, casing: 0.75 },
-  skullmg:  { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.04,  k: 290, c: 23, flash: 0xc070ff, burst: 0x8a3cff, size: 0.2,  stretch: 1.7, light: 0.55, heat: 0.045, mass: 1.6, casing: 0.8 },
+  rifle:    { kick: 0.034, rise: 0.08,  up: 0.006, roll: 0.02, jit: 0.015, k: 240, c: 21, flash: 0xffb070, burst: 0xffd8a8, size: 0.17, stretch: 2.2, light: 0.55, heat: 0, mass: 1.3, casing: 0.75 },
+  skullmg:  { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.04,  k: 290, c: 23, flash: 0xff5a28, burst: 0xc02018, size: 0.2,  stretch: 1.7, light: 0.55, heat: 0.045, mass: 1.6, casing: 0.8 },
   victoria: { kick: 0.03,  rise: 0.09,  up: 0.006, roll: 0.035, jit: 0.012, k: 190, c: 17, flash: 0xffb048, burst: 0xff3040, size: 0.22, stretch: 2.0, light: 0.8, heat: 0.035, mass: 1.4, casing: 0.75 },
   flamer:   { kick: 0.006, rise: 0.008, up: 0.002, roll: 0.0,  jit: 0.02,  k: 320, c: 22, flash: 0, size: 0, stretch: 1, light: 0, heat: 0.06, mass: 1.5 },
   crossbow: { kick: 0.05,  rise: 0.1,   up: 0.01,  roll: 0.03, jit: 0.01,  k: 170, c: 15, flash: 0, size: 0.12, stretch: 1, light: 0, heat: 0, mass: 1.2 },
-  censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0x9fe0ff, burst: 0xe8f8ff, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
-  runecannon:{ kick: 0.16, rise: 0.48,  up: 0.03,  roll: 0.09, jit: 0.02,  k: 80,  c: 10, flash: 0xb060ff, burst: 0xff80ff, size: 0.44, stretch: 1.4, light: 2.6, heat: 0, mass: 1.6 },
+  censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0xff5a40, burst: 0xffc0a0, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
+  runecannon:{ kick: 0.16, rise: 0.48,  up: 0.03,  roll: 0.09, jit: 0.02,  k: 80,  c: 10, flash: 0xff2a20, burst: 0xff9060, size: 0.44, stretch: 1.4, light: 2.6, heat: 0, mass: 1.6 },
   organ:    { kick: 0.016, rise: 0.028, up: 0.003, roll: 0.0,  jit: 0.035, k: 330, c: 24, flash: 0xff5030, burst: 0xffc050, size: 0.17, stretch: 1.6, light: 0.5, heat: 0.025, mass: 2.0, casing: 0.6 },
+  vesper:   { kick: 0.018, rise: 0.03,  up: 0.003, roll: 0.0,  jit: 0.022, k: 330, c: 25, flash: 0xff4a28, burst: 0xffa070, size: 0.1,  stretch: 1.3, light: 0.3, heat: 0.03, mass: 1.1, casing: 0.6 },
+  absolver: { kick: 0.036, rise: 0.085, up: 0.007, roll: 0.02, jit: 0.018, k: 225, c: 20, flash: 0xff6a30, burst: 0xffb080, size: 0.19, stretch: 2.0, light: 0.65, heat: 0.03, mass: 1.35, casing: 0.8 },
   // v0.16 arsenal
   rail:     { kick: 0.15,  rise: 0.3,   up: 0.02,  roll: 0.05, jit: 0.01,  k: 90,  c: 12, flash: 0xffd890, burst: 0xfff0c8, size: 0.34, stretch: 2.8, light: 2.2, heat: 0, mass: 1.6 },
   beam:     { kick: 0,     rise: 0,     up: 0,     roll: 0.0,  jit: 0,     k: 320, c: 24, flash: 0, size: 0, stretch: 1, light: 0, heat: 0, mass: 1.5 },
@@ -499,6 +502,7 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
+      tickBlood(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);

@@ -90,11 +90,12 @@ import { SAVE_KEY, packRun, writeSave, loadSave, clearSave, plain } from './prog
 import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
 import { VM_RANGE, VM_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
+import { bloodyKill } from './combat/vmNoir.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.20.0 — cruor';
+const VERSION = '0.21.0 — black iron';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -706,12 +707,9 @@ const combatFx = {
         0.25, Math.random() < 0.3 ? 0xffd060 : 0xff5a10, 0.38, { grow: 4, drag: 2.5, a: 0.75 });
     }
   },
-  crescent(fx0, fz0, range, width) {
-    const e = eyePos;
-    for (let i = -6; i <= 6; i++) {
-      const o = (i / 6) * width * 0.5, bx = e.x + fz0 * -o, bz = e.z + fx0 * o;
-      fx.emit(bx + fx0 * 1.2, e.y - 0.3, bz + fz0 * 1.2, fx0 * range * 3, 0, fz0 * range * 3, 0.18, 0x9fdcff, 0.33, { drag: 0.5, a: 0.9 });
-    }
+  crescent(fx0, fz0, range, width) {   // Wave Blade: three torn crescents running out, wider as they go
+    const e = eyePos, yaw = Math.atan2(fx0, fz0);
+    for (let i = 0; i < 3; i++) { const d = range * (0.12 + i * 0.3); later.push({ t: i * 0.05, fn: () => fx.im.arc(e.x + fx0 * d, e.y - 0.45, e.z + fz0 * d, yaw, width * (0.6 + 0.2 * i), 0xc01020, 0.36, 2, 0.12, i % 2 ? 1 : -1, 0.7) }); }
   },
 };
 const skillFx = {
@@ -764,7 +762,7 @@ const combatCtx = {
   firePool: (x, y, z, dps) => relicSt.zones.push({ x, y, z, r: 2.6, t: 3, dps, tick: 0 }),
   spawnGhost(x, y, z) { const M = minionStats(run); if (ghosts.length < M.max) ghosts.push({ x, y, z, t: M.life, life: M.life, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
-    hud.hitmarker(true);
+    hud.hitmarker(true); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
     vow('kill', { slot: run.slot, elite: !!m.elite, sande: skills.sandeT > 0, air: !player.onGround });
     questKill(run); { const l = omenSum(run, 'leech'); if (l) heal(run, maxHp(run) * l); }
     if (coop.isClient) return;   // client: puff + orb came with the host's kill event

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { glbTemplate } from '../vmGlb.js';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
-export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne', 'flail', 'chakram'];
+export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne', 'flail', 'chakram', 'reaper'];
 
 // ---- shared parts
 function ricassoBands(m, y, w, d, matName = 'gold') { add(m, box(w, d, y, y + 0.006, 0.0015), matName); }
@@ -224,7 +224,7 @@ const BUILD = { katana: buildKatana, daggers: buildDaggers, twinkatana: buildTwi
 /** Build a melee viewmodel: { group, kind: 'melee', id, blades: [{ obj, model, tip, base }] }. obj = the animated hand. */
 // v0.15: asset blades (ASSETS.md; tools convert_gun.py → GLB in this same space: grip at the origin, blade +Y, edge -Z,
 // empties 'tip'/'base'). Until a GLB is parsed the procedural model stands in; the layer rebuilds on load.
-const GLB_SCALE = { daggers: 0.9, nocturne: 1.3, flail: 1.1, chakram: 1.15 };
+const GLB_SCALE = { reaper: 1.0, daggers: 0.9, nocturne: 1.3, flail: 1.1, chakram: 1.15 };
 function glbHands(id, n) {
   const tpl = glbTemplate(id); if (!tpl) return null;
   const hands = [];

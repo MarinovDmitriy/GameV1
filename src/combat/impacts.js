@@ -54,7 +54,8 @@ const FS = {
   splash: `${FS_HEAD} void main(){ vec2 p = vU * 2.0 - 1.0; float k = vP.x, r = length(p), a = atan(p.y, p.x), g = 1.0 - pow(1.0 - k, 3.0); float al; vec3 c;
     if (vP.w < 0.5) { float en = ns(vec3(cos(a) * 1.6, sin(a) * 1.6, vP.y * 50.0)), sp = ns(vec3(cos(a) * 9.0, sin(a) * 9.0, vP.y * 80.0)); float R = (0.13 + en * 0.3 + sp * sp * sp * en * 2.1) * (0.4 + 0.65 * g); al = smoothstep(R, R - 0.07, r);
       float dn = ns(vec3(p * 9.0, vP.y * 50.0)); al = max(al, smoothstep(0.72, 0.8, dn) * smoothstep(R + 0.35, R, r) * step(0.12, g)); al *= smoothstep(k * 1.2 - 0.35, k * 1.2, ns(vec3(p * 5.0, 3.0)) + 0.1); c = vC * (0.18 + 0.75 * ns(vec3(p * 6.0, vP.y * 9.0))) + vC * 0.35 * smoothstep(0.1, 0.0, abs(r - R + 0.06)); }
-    else if (vP.w < 1.5) { float ray = pow(abs(cos(a * 2.0)), 26.0) + 0.6 * pow(abs(cos(a * 2.0 + 0.785)), 40.0); float R = (0.12 + ray * 0.85) * (1.0 - k * 0.7); al = smoothstep(R, R * 0.35, r) * (1.0 - k); c = mix(vC, vec3(1.0, 0.97, 0.9), smoothstep(0.35, 0.0, r)) * 1.5; }
+    else if (vP.w < 1.5) { float j1 = ns(vec3(cos(a) * 3.1, sin(a) * 3.1, vP.y * 60.0)), j2 = ns(vec3(cos(a) * 11.0, sin(a) * 11.0, vP.y * 90.0)); float R = (0.1 + pow(j1, 2.0) * 0.5 + pow(j2, 5.0) * 1.3) * (0.55 + 0.6 * g) * (1.0 - k * 0.55);   // torn burst: splinters of any length, never a cross
+      al = smoothstep(R, R * 0.3, r) * (1.0 - k); c = mix(vC, vec3(1.0, 0.93, 0.82), smoothstep(0.3, 0.0, r) * (1.0 - k)) * 1.4; }
     else { float R = 0.25 + 0.7 * g; al = smoothstep(0.16, 0.0, abs(r - R)) * (1.0 - k) * (0.5 + 0.7 * ns(vec3(p * 5.0, vP.y * 30.0))); c = vC; }
     put(c, al); }`,
   // broken floor with light in the seams; w: 1 = pool of blood instead

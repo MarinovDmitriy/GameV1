@@ -12,44 +12,47 @@ import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HINT = {
   sayo:      { R: { trig: [0, -0.036, -0.042] } },
-  sayonara:  { R: { trig: [0, -0.012, 0] } },
+  sayonara:  { R: { trig: [0, 0, 0] } },
   shotgun:   { R: { trig: [0, 0.013, -0.041] }, L: { fore: [0, 0.047, -0.15] } },
-  smg:       { R: { trig: [0, -0.017, -0.051] }, L: { fist: [0, -0.045, -0.293] } },
+  smg:       { R: { trig: [0, 0, 0] }, L: { fist: [0, -0.005, -0.19] } },
   rifle:     { R: { trig: [0, 0.02, -0.037] }, L: { fore: [0, -0.02, -0.15] } },
   skullmg:   { R: { trig: [0, -0.017, -0.008] }, L: { fore: [0, -0.002, -0.18] } },
-  flamer:    { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.066, -0.15] } },
-  victoria:  { R: { trig: [0, -0.005, 0] }, L: { fore: [0, 0.035, -0.19] } },
-  crossbow:  { R: { trig: [0, 0.012, -0.01] }, L: { fore: [0, 0.04, -0.16] } },
-  censer:    { R: { trig: [0, 0.005, 0] }, L: { fore: [0, 0.04, -0.17] } },
+  flamer:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.015, -0.27] } },
+  victoria:  { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.02, -0.24] } },
+  crossbow:  { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.027, -0.2] } },
+  censer:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.027, -0.2] } },
   runecannon:{ R: { trig: [0, -0.01, -0.045] }, L: { fore: [0, 0.008, -0.24] } },
-  organ:     { R: { trig: [0, 0, -0.003] }, L: { fore: [0, 0.012, -0.14] } },
+  organ:     { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.0185, -0.33] } },
   katana:    { R: { fist: [0, 0.035, 0] } },
   waveblade: { R: { fist: [0, 0.0, 0] } },
   daggers:   { R: { fist: [0, 0.0, 0] } },
   twinkatana:{ R: { fist: [0, 0.0, 0] } },
   maul:      { R: { fist: [0, 0.06, 0] }, L: { fist: [0, -0.16, 0] } },
   nocturne:  { R: { fist: [0, 0.075, 0] }, L: { fist: [0, -0.01, 0] } },
+  vesper:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.035, -0.19] } },
+  absolver:  { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.024, -0.17] } },
+  reaper:    { R: { fist: [0, 0, 0] }, L: { fist: [0, -0.2, 0] } },
   // v0.16 arsenal
-  rail:      { R: { trig: [0, 0.015, 0.002] }, L: { fore: [0, 0.011, -0.22] } },
-  beam:      { R: { trig: [0, 0.015, 0] }, L: { fore: [0, 0.037, -0.21] } },
+  rail:      { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.033, -0.25] } },
+  beam:      { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.07, -0.18] } },
   flail:     { R: { fist: [0, 0, 0] } },
   chakram:   { R: { fist: [0, 0, 0] } },
   carillon:  { R: { trig: [0, 0, 0.002] } },
   hexnail:   { R: { trig: [0, -0.002, 0] } },
-  cinder:    { R: { trig: [0, 0.014, 0.004] }, L: { fore: [0, -0.002, -0.205] } },
+  cinder:    { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.008, -0.25] } },
   harpoon:   { R: { trig: [0, 0.011, 0.004] }, L: { fore: [0, 0.012, -0.24] } },
 };
 const OUT = 'tests/out/arms'; mkdirSync(OUT, { recursive: true });
 const res = await build({ entryPoints: ['tools/preview-arms.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022',
   loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl' } });
-writeFileSync(`${OUT}/index.html`, `<!doctype html><html><body style="margin:0">\n<script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
+writeFileSync(`${OUT}/${process.env.JSON ?? "index"}.html`, `<!doctype html><html><body style="margin:0">\n<script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
 page.on('pageerror', (e) => console.log('ERR', String(e)));
-await page.goto('file://' + resolve(`${OUT}/index.html`)); await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+await page.goto('file://' + resolve(`${OUT}/${process.env.JSON ?? "index"}.html`)); await page.waitForFunction(() => window.__ready, null, { timeout: 60000 });
 await page.waitForTimeout(3000);
 await page.evaluate(() => { for (const g of Object.values(window.__GRIPS)) if (g.L) delete g.L.on; });   // solve in the weapon's own space (a hand on a moving part is re-parented at rest)
-const file = `${OUT}/fingers.json`, all = existsSync(file) ? JSON.parse(readFileSync(file)) : {};
+const file = `${OUT}/${process.env.JSON ?? "fingers"}.json`, all = existsSync(file) ? JSON.parse(readFileSync(file)) : {};
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(HINT);
 for (const id of ids) {
   const h = HINT[id] ?? {}, sides = await page.evaluate((id) => Object.keys(window.__GRIPS[id]).filter((k) => k === 'R' || k === 'L'), id); all[id] = {};

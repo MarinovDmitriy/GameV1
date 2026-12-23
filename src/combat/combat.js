@@ -158,7 +158,7 @@ function fireOnce(cb, w, ctx) {
 
 // ---------------------------------------------------------------- weapon traits (v0.16)
 // h = how many bodies the round has already gone through
-const traitMul = (w, m, h) => (w.crescendo ? 1 + w.crescendo * h : 1) * (w.farewell && m.hp < m.maxHp * w.farewell.below ? w.farewell.mul : 1) * (w.haul && (m.boss || m.custom) ? w.haul.boss : 1);
+const traitMul = (w, m, h) => (w.crescendo ? 1 + w.crescendo * h : 1) * (w.farewell && m.hp < m.maxHp * w.farewell.below ? w.farewell.mul : 1) * (w.ambush && m.hp >= m.maxHp * w.ambush.above ? w.ambush.mul : 1) * (w.haul && (m.boss || m.custom) ? w.haul.boss : 1);
 const light = (m) => !m.custom && !m.boss && !m.linkTo;
 
 /** Stack fire on a body: `per` = dps per stack. The strongest source sets the stack value. */
@@ -423,6 +423,11 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     if (ctx.later) ctx.later(Rf.delay, go); else go();
   }
   if (fin?.quake && w.quake) w._finQuake = true;
+  if (w.harvest && cut.length) {   // the Reaper: the nearly dead fall to the blade, each one mends the hand that holds it
+    let n = 0;
+    for (const m of cut) if (light(m) && alive(m) && m.hp < m.maxHp * w.harvest.below) { damageMob(ctx, m, m.hp * 3 + 10, { proc: 0, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z }); n++; }
+    if (n) { heal(run, Math.min(5, n) * maxHp(run) * w.harvest.heal); ctx.fx?.harvest?.(n); }
+  }
   if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim
     heal(run, Math.min(w.reap.healCap, reaped.length * w.reap.heal));
     const wd = hitDamage(run, w, ramp, rng).dmg * w.reap.wisp;

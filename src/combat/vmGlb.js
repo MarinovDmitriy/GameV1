@@ -7,14 +7,18 @@
 import * as THREE from 'three';
 import { assetUrl, assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
+import { noirFinish, restPositions } from './vmNoir.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import victoriaGlb from '../assets/weapons/victoria.glb';
-import victoriaAo from '../assets/weapons/victoria_ao.webp';
-import victoriaNrm from '../assets/weapons/victoria_nrm.webp';
 import sayonaraGlb from '../assets/weapons/sayonara.glb';
-import sayonaraAo from '../assets/weapons/sayonara_ao.webp';
-import sayonaraNrm from '../assets/weapons/sayonara_nrm.webp';
 
+import vesperGlb from '../assets/weapons/vesper.glb';
+import absolverGlb from '../assets/weapons/absolver.glb';
+import organGlb from '../assets/weapons/organ.glb';
+import censerGlb from '../assets/weapons/censer.glb';
+import crossbowGlb from '../assets/weapons/crossbow.glb';
+import flamerGlb from '../assets/weapons/flamer.glb';
+import reaperGlb from '../assets/weapons/reaper.glb';
 import sayoGlb from '../assets/weapons/sayo.glb';
 import smgGlb from '../assets/weapons/smg.glb';
 import runeGlb from '../assets/weapons/runecannon.glb';
@@ -29,11 +33,7 @@ import maulGlb from '../assets/weapons/maul.glb';
 import daggersGlb from '../assets/weapons/daggers.glb';
 // v0.16 arsenal (Blender-built)
 import railGlb from '../assets/weapons/rail.glb';
-import railAo from '../assets/weapons/rail_ao.webp';
-import railNrm from '../assets/weapons/rail_nrm.webp';
 import beamGlb from '../assets/weapons/beam.glb';
-import beamAo from '../assets/weapons/beam_ao.webp';
-import beamNrm from '../assets/weapons/beam_nrm.webp';
 import harpoonGlb from '../assets/weapons/harpoon.glb';
 import harpoonAo from '../assets/weapons/harpoon_ao.webp';
 import harpoonNrm from '../assets/weapons/harpoon_nrm.webp';
@@ -44,8 +44,6 @@ import hexnailGlb from '../assets/weapons/hexnail.glb';
 import hexnailAo from '../assets/weapons/hexnail_ao.webp';
 import hexnailNrm from '../assets/weapons/hexnail_nrm.webp';
 import cinderGlb from '../assets/weapons/cinder.glb';
-import cinderAo from '../assets/weapons/cinder_ao.webp';
-import cinderNrm from '../assets/weapons/cinder_nrm.webp';
 import chakramGlb from '../assets/weapons/chakram.glb';
 import chakramAo from '../assets/weapons/chakram_ao.webp';
 import chakramNrm from '../assets/weapons/chakram_nrm.webp';
@@ -57,33 +55,41 @@ import flailNrm from '../assets/weapons/flail_nrm.webp';
 // upgraded to physical materials. grade: per-material-name overrides { c: colour multiplier, r: roughness scale,
 // cc: clearcoat, ei: env intensity, e: emissive colour (uses the base map as emissive mask) }.
 const SRC = {
-  victoria: { glb: victoriaGlb, ao: victoriaAo, nrm: victoriaNrm },
-  sayonara: { glb: sayonaraGlb, ao: sayonaraAo, nrm: sayonaraNrm },
+  // v0.21: guns from the player's own collection, turned noir by tools/pipeline/py/noir_gun.py
+  victoria: { glb: victoriaGlb, asset: true, grade: { default: { cc: 0.12, ccr: 0.5, ei: 1.35, c: 1.0 } } },
+  sayonara: { glb: sayonaraGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  vesper:   { glb: vesperGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  absolver: { glb: absolverGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  organ:    { glb: organGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  censer:   { glb: censerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  crossbow: { glb: crossbowGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  flamer:   { glb: flamerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  cinder:   { glb: cinderGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  rail:     { glb: railGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  beam:     { glb: beamGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  reaper:   { glb: reaperGlb, asset: true, blade: true, grade: { default: { cc: 0.2, ccr: 0.3, ei: 2.6, c: 1.2 }, n_Material_003: { cc: 0.3, ccr: 0.5, ei: 0.9, c: 1.2 } } },
   sayo:     { glb: sayoGlb, asset: true, grade: { default: { cc: 0.35, ccr: 0.2, ei: 2.6, c: 1.3 }, 'Blade_002': { ei: 2.2, r: 0.8 }, 'Pegangan_002': { cc: 0.6, ccr: 0.12 } } },
   runecannon: { glb: runeGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.1, ei: 2.4, ws: 0.15, ms: 0.25, mt: 0xd8d0d8, c: 1.2 }, Material_001: { e: 0xff2a1e } } },
-  smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.4, c: 1.15 } } },
   // Iron Psalm: brass-and-chrome steam rifle with a bayonet (Smoking_Gun); Ossuary: drum-fed rotary (rust stripped to
   // blued steel + oiled walnut); Gravecaller: the homemade scattergun, blackened
   rifle:    { glb: rifleGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.12, ei: 2.4, c: 1.05 }, glow: { e: 0xff5a2a } } },
   skullmg:  { glb: skullGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.12, ei: 2.4, ws: 0.6, wv: 0.8, ms: 0.15, mt: 0x9a98a8, mr: 0.55, c: 1.1 } } },
   // blades (melee/models.js swaps them in): Sword Deceiver, dark-fantasy sword, Vampire Sword, Vampiric Sword pair,
   // the Bloody Mary holy axe, ornate vampire dagger pair
-  katana:     { glb: katanaGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6, ms: 0.6 } } },
-  waveblade:  { glb: waveGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6 } } },
-  nocturne:   { glb: noctGlb, asset: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
-  twinkatana: { glb: geminiGlb, asset: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
-  maul:       { glb: maulGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.1, ei: 2.0, c: 0.55, ms: 0.3, mt: 0x9a9298, mr: 0.7 } } },
-  daggers:    { glb: daggersGlb, asset: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.15, e: 0xffffff } } },
+  katana:     { glb: katanaGlb, asset: true, blade: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6, ms: 0.6 } } },
+  waveblade:  { glb: waveGlb, asset: true, blade: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6 } } },
+  nocturne:   { glb: noctGlb, asset: true, blade: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
+  twinkatana: { glb: geminiGlb, asset: true, blade: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
+  maul:       { glb: maulGlb, asset: true, blade: true, grade: { default: { cc: 0.5, ccr: 0.1, ei: 2.0, c: 0.55, ms: 0.3, mt: 0x9a9298, mr: 0.7 } } },
+  daggers:    { glb: daggersGlb, asset: true, blade: true, grade: { default: { cc: 0.3, ccr: 0.2, ei: 1.7, c: 0.72, e: 0x000000 } } },
   shotgun:  { glb: shotGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.2, ws: 0.6, wv: 0.85, ms: 0.12, mt: 0x8a8690, mr: 0.55, c: 1.1 } } },
   // v0.16 arsenal: built by tools/blender/<id>.py
-  rail: { glb: railGlb, ao: railAo, nrm: railNrm },
-  beam: { glb: beamGlb, ao: beamAo, nrm: beamNrm },
   harpoon: { glb: harpoonGlb, ao: harpoonAo, nrm: harpoonNrm },
-  flail: { glb: flailGlb, ao: flailAo, nrm: flailNrm },
-  chakram: { glb: chakramGlb, ao: chakramAo, nrm: chakramNrm },
+  flail: { glb: flailGlb, blade: true, ao: flailAo, nrm: flailNrm },
+  chakram: { glb: chakramGlb, blade: true, ao: chakramAo, nrm: chakramNrm },
   carillon: { glb: carillonGlb, ao: carillonAo, nrm: carillonNrm },
   hexnail: { glb: hexnailGlb, ao: hexnailAo, nrm: hexnailNrm },
-  cinder: { glb: cinderGlb, ao: cinderAo, nrm: cinderNrm },
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};
@@ -91,34 +97,50 @@ const READY = {};
 // physical definitions by material name. c colour (sRGB), m metalness, r roughness, cc clearcoat,
 // ccr clearcoat roughness, ei env intensity, irid base iridescence, sheen, an anisotropy
 const DEFS = {
-  lacquer: { c: 0x15121a, m: 0.25, r: 0.3, cc: 1, ccr: 0.03, ei: 2.6 },
-  gold:    { c: 0xffc860, m: 1, r: 0.22, ei: 3.2 },
-  goldText:{ c: 0xffd27a, m: 1, r: 0.42, ei: 4.5 },          // lettering: satin so it reads against the dark recess
-  crimson: { c: 0x5c0410, m: 0.25, r: 0.3, cc: 1, ccr: 0.04, ei: 1.5, sheen: 0.25, sheenC: 0x902030 },
-  steel:   { c: 0xc8ccd6, m: 1, r: 0.2, ei: 3.2, irid: 0.3 },
-  silver:  { c: 0xeef0f6, m: 1, r: 0.24, ei: 3.4 },
-  gunmetal:{ c: 0x4a4c56, m: 1, r: 0.26, ei: 2.4, cc: 0.6, ccr: 0.08 },
-  grip:    { c: 0x2a0710, m: 0.05, r: 0.42, cc: 0.5, ccr: 0.2, ei: 1.2, sheen: 0.25, sheenC: 0x902038 },
-  blood:   { c: 0x6a0410, m: 0.1, r: 0.22, cc: 1, ccr: 0.03, ei: 1.5, sheen: 0.25, sheenC: 0x902030 },
-  glass:   { c: 0x5a0a14, m: 0, r: 0.04, cc: 1, ccr: 0, ei: 2.4, op: 0.72 },
-  // v0.16 arsenal
-  iron:    { c: 0x44434c, m: 1, r: 0.36, ei: 2.6, cc: 0.5, ccr: 0.14 },                       // blackened, waxed iron
-  edge:    { c: 0xf2f4fa, m: 1, r: 0.1, ei: 3.4 },                                            // ground, mirror-bright bevels
-  brass:   { c: 0xcfa468, m: 1, r: 0.24, ei: 2.9, cc: 0.4, ccr: 0.08 },
-  ivory:   { c: 0xd8c8a4, m: 0, r: 0.32, ei: 1.0, cc: 0.8, ccr: 0.1, sheen: 0.3, sheenC: 0xfff0d0 },
-  walnut:  { c: 0x3a1a0e, m: 0, r: 0.38, ei: 1.3, cc: 1, ccr: 0.08 },
-  leather: { c: 0x1c1216, m: 0.05, r: 0.5, ei: 1.1, cc: 0.35, ccr: 0.3, sheen: 0.35, sheenC: 0x6a4a50 },
-  cloth:   { c: 0x4a0612, m: 0, r: 0.55, ei: 0.9, cc: 0.25, ccr: 0.35, sheen: 0.6, sheenC: 0xa02840 },
-  rope:    { c: 0x8a6a40, m: 0, r: 0.8, ei: 0.6, sheen: 0.4, sheenC: 0xd0b080 },
-  wax:     { c: 0x7a0612, m: 0, r: 0.22, ei: 1.5, cc: 1, ccr: 0.12, sheen: 0.4, sheenC: 0xff4050 },
-  plume:   { c: 0x101018, m: 0.6, r: 0.3, ei: 2.6, cc: 1, ccr: 0.06, irid: 0.25 },          // raven feather steel: blue-green sheen
+  // v0.21: everything has been carried through a war. Blackened, oiled, rubbed bare; gold is old and dull, never candy.
+  lacquer: { c: 0x0e0d10, m: 0.75, r: 0.42, cc: 0.25, ccr: 0.3, ei: 2.0 },
+  gold:    { c: 0x8a6430, m: 1, r: 0.42, ei: 2.0 },
+  goldText:{ c: 0xb8894a, m: 1, r: 0.4, ei: 3.2 },          // lettering: satin so it reads against the dark steel
+  crimson: { c: 0x2e040a, m: 0.2, r: 0.45, cc: 0.4, ccr: 0.25, ei: 1.3 },
+  steel:   { c: 0x7c7a7c, m: 1, r: 0.36, ei: 2.3, irid: 0.12 },
+  silver:  { c: 0x8e8c8c, m: 1, r: 0.38, ei: 2.3 },
+  gunmetal:{ c: 0x2c2b2f, m: 1, r: 0.4, ei: 2.3, cc: 0.15, ccr: 0.3 },
+  grip:    { c: 0x16080a, m: 0.0, r: 0.6, cc: 0.15, ccr: 0.4, ei: 1.0, sheen: 0.2, sheenC: 0x602028 },
+  blood:   { c: 0x3a0308, m: 0.05, r: 0.24, cc: 0.8, ccr: 0.08, ei: 1.4 },
+  glass:   { c: 0x4a0810, m: 0, r: 0.08, cc: 1, ccr: 0.04, ei: 2.0, op: 0.72 },
+  iron:    { c: 0x2a282b, m: 1, r: 0.48, ei: 2.2, cc: 0.1, ccr: 0.4 },                       // blackened, waxed iron
+  edge:    { c: 0xb4b2b0, m: 1, r: 0.22, ei: 2.8 },                                           // ground bevels
+  brass:   { c: 0x7a5c34, m: 1, r: 0.42, ei: 2.1 },
+  ivory:   { c: 0x9a8868, m: 0, r: 0.5, ei: 0.8, cc: 0.25, ccr: 0.35, sheen: 0.2, sheenC: 0xc0a880 },
+  walnut:  { c: 0x24120b, m: 0, r: 0.5, ei: 1.0, cc: 0.4, ccr: 0.3 },
+  leather: { c: 0x181011, m: 0.0, r: 0.62, ei: 0.9, cc: 0.12, ccr: 0.4, sheen: 0.25, sheenC: 0x5a4044 },
+  cloth:   { c: 0x36050c, m: 0, r: 0.8, ei: 0.6, sheen: 0.5, sheenC: 0x702030 },
+  rope:    { c: 0x5a4630, m: 0, r: 0.85, ei: 0.5, sheen: 0.3, sheenC: 0x908060 },
+  wax:     { c: 0x4a0409, m: 0, r: 0.3, ei: 1.3, cc: 0.7, ccr: 0.2, sheen: 0.3, sheenC: 0xc03040 },
+  plume:   { c: 0x0c0c12, m: 0.6, r: 0.38, ei: 2.2, cc: 0.5, ccr: 0.15, irid: 0.2 },          // raven feather steel
 };
-// self-lit parts of the v0.16 arsenal: `glow` is the emissive at level 1 (viewmodelLayer.js drives the level per part)
+const SHINE = new Set(['glass', 'goldText']);   // stay readable: no dirt on the engraving
+// self-lit parts: `glow` is the emissive at level 1 (viewmodelLayer.js / vmArsenal.js drive the level per part)
 const GLOWS = {
-  holy:  { c: 0xffd890, m: 0.6, r: 0.3, glow: 0xffb040, k: 0.35 },
-  coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff4a0c, k: 0.7 },
-  amber: { c: 0x3a1402, m: 0.2, r: 0.1, glow: 0xff7a10, k: 0.3, cc: 1, rim: 1 },
+  holy:  { c: 0x1c0302, m: 0.4, r: 0.4, glow: 0xff2410, k: 0.35 },
+  coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff3a0a, k: 0.7 },
+  amber: { c: 0x3a0402, m: 0.2, r: 0.1, glow: 0xff2a10, k: 0.3, cc: 1, rim: 1 },
+  storm: { c: 0x200404, m: 0, r: 0.4, glow: 0xff5a3a, k: 2.2, basic: 1 },
+  flame: { c: 0x200804, m: 0, r: 1, glow: 0xff7a28, k: 2, basic: 1 },
 };
+function defMaterial(name, env, ao, nrm) {
+  const d = DEFS[name]; if (!d) return null;
+  const m = new THREE.MeshPhysicalMaterial({
+    name, color: d.c, metalness: d.m, roughness: d.r, envMap: env, envMapIntensity: d.ei,
+    aoMap: ao ?? null, aoMapIntensity: 1, normalMap: nrm ?? null, normalScale: new THREE.Vector2(1, 1),
+    clearcoat: d.cc ?? 0, clearcoatRoughness: d.ccr ?? 0,
+  });
+  if (d.irid) { m.iridescence = d.irid; m.iridescenceIOR = 1.7; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 420; }
+  if (d.sheen) { m.sheen = d.sheen; m.sheenColor = new THREE.Color(d.sheenC); m.sheenRoughness = 0.35; }
+  if (d.op) { m.transparent = true; m.opacity = d.op; }
+  return m;
+}
+const finish = (blade) => (blade ? { axis: 'y', from: 0.05, to: 0.6, blood: 1.15 } : { axis: 'z' });
 
 function tex(url, srgb) {
   const t = new THREE.TextureLoader().load(assetUrl(url));
@@ -132,17 +154,7 @@ function makeMats(src, env) {
   const ao = tex(src.ao, false), nrm = tex(src.nrm, false);
   const U = { uTime: { value: 0 }, uHeat: { value: 0 } };
   const mats = {};
-  for (const [name, d] of Object.entries(DEFS)) {
-    const m = new THREE.MeshPhysicalMaterial({
-      name, color: d.c, metalness: d.m, roughness: d.r, envMap: env, envMapIntensity: d.ei,
-      aoMap: ao, aoMapIntensity: 1, normalMap: nrm, normalScale: new THREE.Vector2(1, 1),
-      clearcoat: d.cc ?? 0, clearcoatRoughness: d.ccr ?? 0,
-    });
-    if (d.irid) { m.iridescence = d.irid; m.iridescenceIOR = 1.7; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 420; }
-    if (d.sheen) { m.sheen = d.sheen; m.sheenColor = new THREE.Color(d.sheenC); m.sheenRoughness = 0.35; }
-    if (d.op) { m.transparent = true; m.opacity = d.op; }
-    mats[name] = m;
-  }
+  for (const name of Object.keys(DEFS)) { const m = mats[name] = defMaterial(name, env, ao, nrm); if (!SHINE.has(name)) noirFinish(m, finish(src.blade)); }
   for (const [name, d] of Object.entries(GLOWS)) {
     const m = new THREE.MeshPhysicalMaterial({ name, color: d.c, metalness: d.m, roughness: d.r, envMap: env, envMapIntensity: 2, aoMap: name === 'coal' ? ao : null,
       normalMap: nrm, clearcoat: d.cc ?? 0, emissive: d.glow, emissiveIntensity: d.k });
@@ -192,7 +204,7 @@ export function loadWeaponGlbs(env, onReady) {
     for (const id of GLB_IDS) {
       assetBuffer(SRC[id].glb).then((buf) => loader.parse(buf, '', (gltf) => {
         if (SRC[id].asset) { READY[id] = assetTemplate(gltf, SRC[id], env); onReady?.(id); return; }
-        const set = makeMats(SRC[id], env);
+        const set = makeMats(SRC[id], env); restPositions(gltf.scene);
         let tris = 0;
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
@@ -214,15 +226,23 @@ export function loadWeaponGlbs(env, onReady) {
 function assetTemplate(gltf, src, env) {
   const made = new Map();
   let tris = 0;
+  restPositions(gltf.scene);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const m0 = o.material;
+    if (!made.has(m0) && !m0.map && GLOWS[m0.name]) {
+      const d = GLOWS[m0.name]; made.set(m0, d.basic ? new THREE.MeshBasicMaterial({ name: m0.name, color: new THREE.Color(d.glow).multiplyScalar(d.k) })
+        : new THREE.MeshPhysicalMaterial({ name: m0.name, color: d.c, metalness: d.m, roughness: d.r, envMap: env, emissive: d.glow, emissiveIntensity: d.k }));
+    }
+    if (!made.has(m0) && !m0.map && m0.name === 'ember') made.set(m0, new THREE.MeshStandardMaterial({ name: 'ember', color: 0x050203, roughness: 0.7, emissive: 0xff2408, emissiveIntensity: 0.1 }));
+    if (!made.has(m0) && !m0.map && DEFS[m0.name]) { const m = defMaterial(m0.name, env); made.set(m0, SHINE.has(m0.name) ? m : noirFinish(m, finish(src.blade))); }
     if (!made.has(m0)) {
       const g = { ...src.grade?.default, ...src.grade?.[m0.name] };
       const m = new THREE.MeshPhysicalMaterial({ name: m0.name, map: m0.map, normalMap: m0.normalMap, normalScale: m0.normalScale,
         metalnessMap: m0.metalnessMap, roughnessMap: m0.roughnessMap, metalness: m0.metalness, roughness: Math.min(1, m0.roughness * (g.r ?? 1)),
-        aoMap: m0.aoMap, color: m0.color.clone().multiplyScalar(g.c ?? 1), envMap: env, envMapIntensity: g.ei ?? 1.5,
+        aoMap: m0.aoMap, color: m0.color.clone().multiplyScalar(g.c ?? 1), envMap: env, envMapIntensity: (g.ei ?? 1.5) * 1.35,
         clearcoat: g.cc ?? 0, clearcoatRoughness: g.ccr ?? 0.2, side: m0.side });
+      if (m0.emissiveMap && !g.e) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m0.emissiveMap; m.emissiveIntensity = 0.9; }
       if (g.e) { m.emissive = new THREE.Color(g.e); m.emissiveMap = m0.emissiveMap ?? m0.map; }
       // colour grade split by the metalness map: strip rust/dirt off the metal (desaturate, tint, polish),
       // deepen the wood/leather (saturation, value) — clean noir, never grime
@@ -239,13 +259,14 @@ function assetTemplate(gltf, src, env) {
         m.customProgramCacheKey = () => `asset-${m0.name}-${JSON.stringify(g)}`;
       }
       for (const t of [m.map, m.normalMap, m.metalnessMap]) if (t) t.anisotropy = 4;
-      made.set(m0, m);
+      made.set(m0, noirFinish(m, { ...finish(src.blade), ...src.finish }));
     }
     o.material = made.get(m0);
     o.frustumCulled = false;
     tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
   });
-  return { scene: gltf.scene, set: { mats: Object.fromEntries([...made.values()].map((m) => [m.name, m])), update() {} }, tris };
+  const hot = [...made.values()].find((m) => m.name === 'ember');
+  return { scene: gltf.scene, set: { mats: Object.fromEntries([...made.values()].map((m) => [m.name, m])), update(t, heat) { if (hot) hot.emissiveIntensity = 0.08 + 2.2 * heat * heat; } }, tris };
 }
 
 /** Parsed template for id ({ scene, set, tris }) or null while it is still loading. */

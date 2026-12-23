@@ -1,26 +1,28 @@
-// World-space blade feedback (Blade style II): noir ichor + white sparks on every cut, slash marks across the body,
+// World-space blade feedback (Blade style II): blood thrown along the cut, crescents through the body,
 // heavy / dash / plunge / X-cut / rift effects, lifesteal wisps, and the hitstop clock (world time freeze).
 // Spread into main's combatFx: ...makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }).
 import { makeHealFx } from './healFx.js';
 
-const RED = 0xff1e3c, WHITE = 0xffffff, DEEP = 0x8a0a1c;
+const RED = 0xff1e3c, DEEP = 0x8a0a1c;
 
 export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }) {
   const heal = makeHealFx();
   const hs = { delay: 0, t: 0 };
-  const slashMark = (m, dirX, k) => {   // a bright diagonal cut line across the body, plus blood spray
-    const y = m.y + m.height * 0.6, r = Math.max(0.5, m.radius * 1.4) * k, a = Math.random() * 0.8 - 0.4 + (dirX > 0 ? 0.6 : -0.6);
-    const ex = eye.x - m.x, ez = eye.z - m.z, L = Math.hypot(ex, ez) || 1, px = -ez / L, pz = ex / L;   // screen-right on the body
-    const x0 = m.x + ex / L * m.radius, z0 = m.z + ez / L * m.radius;
-    fx.line(x0 - px * r * Math.cos(a), y - r * Math.sin(a), z0 - pz * r * Math.cos(a), x0 + px * r * Math.cos(a), y + r * Math.sin(a), z0 + pz * r * Math.cos(a), WHITE, 0.12);
-    fx.line(x0 - px * r * Math.cos(a) * 0.8, y - r * Math.sin(a) * 0.8 - 0.03, z0 - pz * r * Math.cos(a) * 0.8, x0 + px * r * Math.cos(a) * 0.8, y + r * Math.sin(a) * 0.8 - 0.03, z0 + pz * r * Math.cos(a) * 0.8, RED, 0.22);
-    for (let i = 0; i < 7 * k; i++) {
-      const s = 2 + Math.random() * 4;
-      fx.emit(x0, y, z0, (px * dirX * -1 + (Math.random() - 0.5)) * s, 1 + Math.random() * 3, (pz * dirX * -1 + (Math.random() - 0.5)) * s, 0.09 + Math.random() * 0.08, i % 4 ? DEEP : RED, 0.45 + Math.random() * 0.3, { g: -16, drag: 1.5, a: 0.95 });
-    }
-    fx.sparks(x0, y, z0, i2c(k), 3 + Math.round(3 * k), 6);
+  // Everything a blade does is matter: arcs of blood with a body (fx.im), pools, cracked floors. No flat lines.
+  const wound = (x, y, z, dx, dz, r, tilt, flip, life = 0.34, c = 0xb80c1c) => {   // a crescent whose rim passes through (x, y, z), swung along (dx, dz)
+    fx.im.arc(x - dx * r * 0.92, y, z - dz * r * 0.92, Math.atan2(dx, dz), r, c, life, 1, tilt, flip, 0.72);
   };
-  const i2c = (k) => (k > 1 ? 0xffe0e0 : WHITE);
+  const slashMark = (m, dirX, k) => {
+    const y = m.y + m.height * 0.6, r = Math.max(0.9, m.radius * 2.1) * k, dx = m.x - eye.x, dz = m.z - eye.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+    const x0 = m.x - ux * m.radius * 0.8, z0 = m.z - uz * m.radius * 0.8, px = uz, pz = -ux;
+    wound(x0, y, z0, ux, uz, r, 0.35 + Math.random() * 0.65, dirX > 0 ? 1 : -1);
+    fx.im.splash(x0 + px * dirX * r * 0.35, y + 0.1, z0 + pz * dirX * r * 0.35, 0.42 * r, 0x8a0812, 0.42, 0);
+    if (k > 1.2) fx.im.crack(m.x + ux * 0.5, m.y, m.z + uz * 0.5, 0.7 * k, 0x6a0610, 5, 1);
+    for (let i = 0; i < 6 * k; i++) {
+      const s = 2 + Math.random() * 4.5;
+      fx.emit(x0, y, z0, (px * dirX + (Math.random() - 0.5)) * s, 1 + Math.random() * 3, (pz * dirX + (Math.random() - 0.5)) * s, 0.05 + Math.random() * 0.07, i % 4 ? DEEP : 0xb01020, 0.45 + Math.random() * 0.3, { g: -16, drag: 1.5, a: 1 });
+    }
+  };
   return {
     // combat -> viewmodel animation + world hit feedback
     melee(info) {
@@ -29,45 +31,41 @@ export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }) {
         const dirX = info.combo % 2 ? -1 : 1, k = info.fin || info.heavy || info.mode === 'plungeLand' ? 1.6 : info.mode === 'dash' ? 1.3 : 1;
         for (const m of info.hits.slice(0, 10)) slashMark(m, dirX, k);
       }
-      if (info.mode === 'dash' && info.seg) {   // a pale streak along the cut path
-        const s = info.seg, y = (getPlayer()?.y ?? 0) + 1.1;
-        fx.line(s.x0, y, s.z0, s.x1, y, s.z1, 0xffe8ec, 0.25); fx.line(s.x0, y - 0.05, s.z0, s.x1, y - 0.05, s.z1, RED, 0.35);
-        for (let i = 0; i <= 10; i++) { const t = i / 10; fx.emit(s.x0 + (s.x1 - s.x0) * t, y, s.z0 + (s.z1 - s.z0) * t, 0, 0.4, 0, 0.35, i % 2 ? RED : WHITE, 0.3, { a: 0.8 }); }
+      if (info.mode === 'dash' && info.seg) {   // the path of the cut hangs in the air as torn crescents
+        const s = info.seg, y = (getPlayer()?.y ?? 0) + 1.1, dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = Math.hypot(dx, dz) || 1, n = Math.max(2, Math.round(L / 1.8));
+        for (let i = 0; i < n; i++) { const t = (i + 0.7) / n; wound(s.x0 + dx * t, y, s.z0 + dz * t, dx / L, dz / L, 1.5, i % 2 ? 0.25 : -0.3, i % 2 ? 1 : -1, 0.4); }
       }
       if (info.mode === 'heavy' || info.mode === 'dash') { const p = getPlayer(); if (p) p.fovKick = Math.max(p.fovKick, info.mode === 'dash' ? 6 : 4); }
     },
     charge(k) { vm.melee?.setCharge(k); },
     heavy(x, y, z, fx0, fz0, range, h) {
-      if (h.kind === 'spin') { fx.ring(x, y + 0.9, z, range * 0.5, 0xffe0e6, 0.25, 2.2); fx.ring(x, y + 0.15, z, 1, RED, 0.4, range * 1.4); }
+      if (h.kind === 'spin') { for (let i = 0; i < 3; i++) { const a = i * 2.094 + Math.random(); fx.im.arc(x, y + 0.9, z, a, range, 0xb80c1c, 0.42, 1, (Math.random() - 0.5) * 0.3, 1, 0.7); } fx.im.wall(x, y, z, 0.8, range * 1.15, 0.9, 0x8a0812, 0.5, 0.9); }
       else {
-        const L = h.line ?? 6;
-        for (let k = 1; k <= 10; k++) { const t = k / 10; fx.emit(x + fx0 * L * t, y + 0.15, z + fz0 * L * t, 0, 2 + Math.random() * 2, 0, 0.35, k % 2 ? RED : WHITE, 0.4, { g: -8, a: 0.9 }); }
-        fx.line(x, y + 0.08, z, x + fx0 * L, y + 0.08, z + fz0 * L, RED, 0.5); fx.ring(x + fx0 * 2.5, y + 0.1, z + fz0 * 2.5, 1, 0xffd0d6, 0.35, 3);
+        const L = h.line ?? 6, n = Math.round(L / 1.6), yaw = Math.atan2(fx0, fz0);
+        fx.im.arc(x, y + 1.1, z, yaw, 3.4, 0xc01020, 0.4, 1, 1.35, 1, 0.7);
+        for (let k = 1; k <= n; k++) { const t = k / n; fx.im.crack(x + fx0 * L * t, y, z + fz0 * L * t, 1.5, 0xff2a18, 1.2); fx.im.wall(x + fx0 * L * t, y, z + fz0 * L * t, 0.2, 1.0, 1.7 - t * 0.6, 0x9a0a16, 0.4 + 0.15 * t, 0.9); }
       }
       hud.hitmarker(true);
     },
     plunge(x, y, z, r) {
-      fx.ring(x, y + 0.08, z, r * 0.2, WHITE, 0.25, 5); fx.ring(x, y + 0.06, z, r * 0.3, RED, 0.45, 3.5);
-      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; fx.emit(x, y + 0.2, z, Math.cos(a) * r * 2.4, 2 + Math.random() * 4, Math.sin(a) * r * 2.4, 0.2, i % 3 ? 0x2a2026 : RED, 0.5, { drag: 2.5, g: -14, a: 0.9 }); }
+      fx.im.crack(x, y, z, r * 1.05, 0xff3018, 2); fx.im.wall(x, y, z, 0.6, r, 2.1, 0x9a0a16, 0.6, 0.92); fx.im.wall(x, y, z, 0.3, r * 0.6, 1.2, 0x2a2024, 0.7, 1);
       const p = getPlayer(); if (p) { p.fovKick = Math.max(p.fovKick, 7); p.landKick = Math.max(p.landKick ?? 0, 0.12); }
     },
-    xcut(x, y, z, fx0, fz0, L) {   // Gemini Edge: two crossing white/gold slashes along the blink line
-      const px = -fz0, pz = fx0;
-      for (let k = 0; k < 4; k++) {
-        const t = (k + 0.5) / 4, cx = x + fx0 * L * t, cz = z + fz0 * L * t, s = 1.3;
-        fx.line(cx - px * s, y + s, cz - pz * s, cx + px * s, y - s, cz + pz * s, 0xe8eeff, 0.3);
-        fx.line(cx + px * s, y + s, cz + pz * s, cx - px * s, y - s, cz - pz * s, 0xffb040, 0.3);
-        fx.emit(cx, y, cz, 0, 0, 0, 0.9, WHITE, 0.18, { a: 0.9 });
+    xcut(x, y, z, fx0, fz0, L) {   // Gemini Edge: the line it blinked through opens in two sheets of blood that shear past each other
+      const n = 3, yaw = Math.atan2(fx0, fz0);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.6) / n, cx = x + fx0 * L * t, cz = z + fz0 * L * t, r = 2.7;
+        fx.im.arc(cx - fx0 * r * 0.8, y + 0.1, cz - fz0 * r * 0.8, yaw, r, 0xc80e20, 0.42 + k * 0.05, 1, 0.75, 1, 0.75);
+        fx.im.arc(cx - fx0 * r * 0.55, y + 0.1, cz - fz0 * r * 0.55, yaw, r * 0.92, 0x6a0612, 0.55 + k * 0.05, 1, 0.95, -1, 0.95);
+        fx.im.crack(cx, y - 1.2, cz, 1.6, 0x6a0610, 5, 1); fx.im.splash(cx, y, cz, 1.3, 0x8a0812, 0.5, 0);
       }
+      fx.im.wall(x + fx0 * L * 0.55, y - 1.2, z + fz0 * L * 0.55, 0.4, 3.2, 1.6, 0x9a0a16, 0.55, 0.92);
       hud.hitmarker(true);
     },
-    rift(x, y, z, fx0, fz0, L, cx, cz, r) {   // Nocturne LAST RITES: the ground splits and crimson blades erupt along it
-      for (let k = 0; k <= 16; k++) {
-        const t = k / 16, bx = x + fx0 * L * t, bz = z + fz0 * L * t;
-        fx.line(bx, y + 0.05, bz, bx + (Math.random() - 0.5) * 0.4, y + 1.2 + Math.random() * 1.6, bz + (Math.random() - 0.5) * 0.4, k % 3 ? RED : 0xffd890, 0.35 + t * 0.2);
-        fx.emit(bx, y + 0.3, bz, 0, 3 + Math.random() * 3, 0, 0.4, k % 2 ? RED : 0x1a0a10, 0.6, { g: -10, a: 0.9 });
-      }
-      fx.ring(cx, y + 0.1, cz, r * 0.2, 0xffd890, 0.3, 5); fx.ring(cx, y + 0.08, cz, r * 0.25, RED, 0.5, 4); fx.blast(cx, y + 0.6, cz, r * 0.5, RED);
+    rift(x, y, z, fx0, fz0, L, cx, cz, r) {   // Nocturne LAST RITES: the ground splits and blades of blood stand up out of it
+      const n = Math.round(L / 1.7);
+      for (let k = 0; k <= n; k++) { const t = k / n, bx = x + fx0 * L * t, bz = z + fz0 * L * t; fx.im.crack(bx, y, bz, 1.9, 0xff2a14, 2.4); fx.im.wall(bx, y, bz, 0.15, 0.9 + Math.random() * 0.4, 2.4 + Math.random() * 1.8, k % 3 ? 0xa80a18 : 0xd84018, 0.5 + t * 0.25, 0.8); }
+      fx.im.wall(cx, y, cz, 0.6, r, 3.4, 0xb00c1a, 0.75, 0.88); fx.im.crack(cx, y, cz, r, 0xff3a18, 2.8); fx.im.ball(cx, y + 0.8, cz, 0.6, r * 0.55, 0xc01020, 0.5, 0.6);
       const p = getPlayer(); if (p) p.fovKick = Math.max(p.fovKick, 8);
     },
     leech(amount, x, y, z) {
