@@ -13,7 +13,7 @@ const SPAWN_KEYS = ['i', 'gen', 'type', 'x', 'y', 'z', 'yaw', 'maxHp', 'radius',
   'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax', 'thief'];
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
 // Hazards travel as plain data: functions (onBoom, getOrigin, getHome) are dropped and rebuilt from tags on the client.
-const plain = (o) => { const out = {}; for (const k in o) { const v = o[k]; if (typeof v !== 'function') out[k] = typeof v === 'object' && v ? { ...v } : r2(v); } return out; };
+
 
 // G: the game, as seen by co-op (getters and hooks supplied by main.js)
 export function makeCoop(G) {

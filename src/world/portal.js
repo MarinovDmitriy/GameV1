@@ -30,7 +30,6 @@ export function makePortalRender(scene) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.13, 8, 64), ringM); ring.position.y = 3; g.add(ring);
   const inner = new THREE.Mesh(new THREE.CircleGeometry(2.5, 48), voidM); inner.position.y = 3; g.add(inner);
   const vortex = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2), vortexM); vortex.position.set(0, 3, 0.03); g.add(vortex);
-  const swirls = [];
   const spikes = []; for (let i = 0; i < 12; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.09, i % 3 ? 0.55 : 1.1, 4), ringM); const a = (i / 12) * Math.PI * 2, R = i % 3 ? 2.85 : 3.1; s.position.set(Math.cos(a) * R, 3 + Math.sin(a) * R, 0); s.rotation.z = a - Math.PI / 2; g.add(s); spikes.push(s); }
   const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x2a2228, roughness: 0.8, flatShading: true })); base.position.y = 0.15; g.add(base);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.4, 40, 16, 1, true), beamM); beam.position.y = 20; g.add(beam);

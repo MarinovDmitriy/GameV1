@@ -1,7 +1,7 @@
 // Run state + all player-side combat math (pure, unit-tested).
 import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
-import { WEAPONS, START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
+import { START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
 import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
 import { hyperbolic, cooldown } from './cards.js';

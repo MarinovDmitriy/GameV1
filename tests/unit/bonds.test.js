@@ -9,6 +9,7 @@ import { COVENANTS, COV_AT } from '../../src/progression/covenants.js';
 import { BONDS, bondOf, forge, temper, temperMul } from '../../src/progression/bonds.js';
 import { spin } from '../../src/progression/reliquary.js';
 import { packRun, unpackRun } from '../../src/progression/save.js';
+import { useRelic, shaveRelic, makeRelicState } from '../../src/progression/relics.js';
 import { makeWorld } from '../../src/world/collision.js';
 
 const WORLD = makeWorld([], 60);
@@ -79,4 +80,8 @@ test('Pallbearer: barrier has a ceiling; Gravedigger digs time; Auto-da-Fé feed
   const d = scene('digger', { bond: 2 }); d.run.relicCd = 10; kill(d); assert.ok(Math.abs(d.run.relicCd - 9.75) < 1e-9); assert.deepEqual(d.refunds, [0.2]);
   const a = scene('autodafe'); a.step(); const cold = a.lost(); const b = scene('autodafe'); ignite(b.list[0], 0.0001, { max: 1, t: 99 }); b.step(); assert.ok(b.lost() > cold * 1.4);
   const o = scene('doomsday', { at: [[0, -10], [4, -10]] }); o.step(); o.go(1.2, false); assert.ok(o.lost(1) > 0 && o.lost(0) > 300, `${o.lost(0)} ${o.lost(1)}`);
+});
+test('kills shave a relic only down to 30% of its base cooldown', () => {
+  const run = makeRun('requiem', 1); run.relic = 'blink'; useRelic(makeRelicState(), { run, player: { x: 0, y: 0, z: 0 }, yaw: 0, world: WORLD, mobs: { near: () => [] }, iframes() {}, later() {} });
+  const full = run.relicCd; for (let i = 0; i < 500; i++) shaveRelic(run, 0.5); assert.ok(Math.abs(run.relicCd - full * 0.3) < 1e-6, `${run.relicCd} of ${full}`);
 });

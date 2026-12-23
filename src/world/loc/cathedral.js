@@ -3,7 +3,7 @@
 // slopes that climb to a surviving gallery, shell craters, broken walls for cover, and a raised choir still on fire
 // in front of its shattered apse. Before the ruin kit has loaded the shell falls back to a procedural brick wall.
 import * as THREE from 'three';
-import { M, parts } from './kit.js';
+import { M } from './kit.js';
 import { pbrMaterial } from '../pbr.js';
 import { perimeter, pier } from './shell.js';
 import { env, std, skyDome } from './common.js';

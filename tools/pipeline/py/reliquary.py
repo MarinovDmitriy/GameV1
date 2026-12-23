@@ -1,5 +1,6 @@
 # The 777: an ossuary frame of skulls and thigh bones with three windows, and the signs that turn behind them. Same light as the faces.
 #   node tools/glb2obj.mjs for skull.glb and femur.glb into objdir first (they are meshopt-packed); python -I reliquary.py objdir arms.glb Eater.ttf outdir samples [frame|title|s1|s2|s3|s4 ...]    -> outdir/<name>.png (graded by reliquary_post.py)
+# card1..card5: the level-up cards, a flayed hide laced into a frame of bones; worse with rarity (white, blue, purple, gold, cursed). 3.1 x 4.6 units, the card itself is 2.35 x 3.4 in the middle; cardsUi.js keeps the same numbers.
 # The picture of the frame is 5.8 x 4.7 units centred at z -.35, the frame itself 4.6 x 3.2; windows are 1 x 2 at x = -1.22, 0, 1.22 (gap .22). spinUi.js keeps the same numbers.
 import bpy,sys,math,random
 from mathutils import Vector,Matrix
@@ -12,7 +13,7 @@ def mat(n,col,rough,metal=0,bump=0,scale=9,vary=0,em=0,stain=0):
         t=N.new('ShaderNodeTexCoord'); n1=N.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value=scale; n1.inputs['Detail'].default_value=11; n1.inputs['Roughness'].default_value=.68; L.new(t.outputs['Object'],n1.inputs['Vector']); bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=bump; bu.inputs['Distance'].default_value=.05; L.new(n1.outputs[0],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal'])
         if vary: ra=N.new('ShaderNodeValToRGB'); L.new(n1.outputs[0],ra.inputs[0]); ra.color_ramp.elements[0].position=.38; ra.color_ramp.elements[0].color=(*[c*vary for c in col],1); ra.color_ramp.elements[1].position=.62; ra.color_ramp.elements[1].color=(*col,1); L.new(ra.outputs[0],b.inputs['Base Color'])
         if stain:   # wet blood soaked into it in patches, by world place, so neighbours share a splash
-            g=N.new('ShaderNodeNewGeometry'); n2=N.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value=stain; n2.inputs['Detail'].default_value=7; n2.inputs['Distortion'].default_value=.6; L.new(g.outputs['Position'],n2.inputs['Vector']); k=N.new('ShaderNodeValToRGB'); L.new(n2.outputs[0],k.inputs[0]); k.color_ramp.elements[0].position=.53; k.color_ramp.elements[1].position=.6
+            g=N.new('ShaderNodeNewGeometry'); n2=N.new('ShaderNodeTexNoise'); n2.noise_dimensions='4D'; n2.inputs['W'].default_value=card*2.3; n2.inputs['Scale'].default_value=stain; n2.inputs['Detail'].default_value=7; n2.inputs['Distortion'].default_value=.6; L.new(g.outputs['Position'],n2.inputs['Vector']); k=N.new('ShaderNodeValToRGB'); L.new(n2.outputs[0],k.inputs[0]); k.color_ramp.elements[0].position=.53; k.color_ramp.elements[1].position=.6
             mx=N.new('ShaderNodeMixRGB'); L.new(k.outputs[0],mx.inputs[0]); L.new(ra.outputs[0],mx.inputs[1]); mx.inputs[2].default_value=(.17,.003,.007,1); L.new(mx.outputs[0],b.inputs['Base Color'])
             iv=N.new('ShaderNodeMath'); iv.operation='MULTIPLY_ADD'; L.new(k.outputs[0],iv.inputs[0]); iv.inputs[1].default_value=-rough+.12; iv.inputs[2].default_value=rough; L.new(iv.outputs[0],b.inputs['Roughness'])
     return m
@@ -57,8 +58,8 @@ def hand(side,W,D,F,N,curl,m,k=3,thumb=25,seed=0):   # a dead arm: wrist at W, f
     for q in new: bpy.data.objects.remove(q)
     return x
 for w in what:
-    random.seed(11); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; frame=w=='frame'; W,H=(5.8,4.7) if frame else (3.6,1.5) if w=='title' else (1.1,1.1); ZC=-.35 if frame else 0
-    bone=mat('bone',(.42,.34,.23),.5,bump=.5,vary=.35,stain=1.5 if frame else 3); old=mat('old',(.2,.15,.1),.6,bump=.7,vary=.3,stain=1.5 if frame else 3); iron=mat('iron',(.02,.016,.018),.55,.2,bump=.8,scale=5); blood=mat('blood',(.2,.002,.006),.07); skull=load('skull',1); femur=load('femur',1); d=femur.dimensions.copy(); skull.location=femur.location=(90,0,0); bpy.context.view_layer.update(); ax=max(range(3),key=lambda i:d[i])
+    random.seed(11); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; frame=w=='frame'; card=int(w[4]) if w.startswith('card') else 0; W,H=(5.8,4.7) if frame else (3.1,4.6) if card else (3.6,1.5) if w=='title' else (1.1,1.1); ZC=-.35 if frame else 0
+    bone=mat('bone',(.42,.34,.23),.5,bump=.5,vary=.35,stain=1.5 if frame or card else 3); old=mat('old',(.2,.15,.1),.6,bump=.7,vary=.3,stain=1.5 if frame or card else 3); iron=mat('iron',(.02,.016,.018),.55,.2,bump=.8,scale=5); blood=mat('blood',(.2,.002,.006),.07); skull=load('skull',1); femur=load('femur',1); d=femur.dimensions.copy(); skull.location=femur.location=(90,0,0); bpy.context.view_layer.update(); ax=max(range(3),key=lambda i:d[i])
     F=(0,0,0) if ax==2 else (0,R(90),0) if ax==0 else (R(90),0,0)   # stands the thigh bone up along z
     if frame:
         def box(x,z,a,b,dep=.3,y=.15): bpy.ops.mesh.primitive_cube_add(size=1,location=(x,y,z)); o=bpy.context.object; o.scale=(a,dep,b); bpy.ops.object.transform_apply(scale=True); bv=o.modifiers.new('b','BEVEL'); bv.width=.03; bv.segments=3; o.data.materials.append(iron)
@@ -100,6 +101,77 @@ for w in what:
         for sx,z,k in ((0,1.27,.86),(-1.82,1.16,.78),(1.82,1.16,.78)):   # the big ones weep
             for e in (-.12,.12): drip(sx+e*k,z+.0*k,.55,.013,.2)
         light((.6,-2.6,-3.0),190,(1,.7,.58),.5); light((-3.6,-.4,2.2),210,(1,.04,.05),.8); light((3.6,-.2,2.4),150,(1,.05,.06),.8); light((0,-4,.8),26,(.6,.7,1),1.5)
+    elif card:
+        from mathutils import Euler,noise
+        gold=card==4; bn=mat('gb',(.42,.24,.07),.3,.85,bump=.4,vary=.35,stain=1.6) if gold else mat('black',(.075,.06,.055),.42,bump=.6,vary=.3,stain=1.5) if card==5 else bone; o2=bn if card>3 else old
+        hide=mat('hide',(.085,.034,.028),.5,bump=.55,scale=5,vary=.35,stain=1.1); cord=mat('cord',(.05,.02,.016),.7,bump=.6,scale=20)
+        # the hide: torn edge, sags in the middle, pulled out into a point at every lace
+        nx,ny=90,130; vs=[]; fs=[]; HX,HZ=1.13,1.66
+        lace=[(sx,z) for sx in (-1,1) for z in (-1.3,-.78,-.26,.26,.78,1.3)]+[(x,2*sz) for sz in (-1,1) for x in (-.75,-.25,.25,.75)]
+        for j in range(ny+1):
+            for i in range(nx+1):
+                u=i/nx*2-1; v=j/ny*2-1; x=u*HX; z=v*HZ; ex=1-abs(u); ez=1-abs(v)
+                pull=max([math.exp(-((z-q)/.13)**2) if abs(k)==1 and k*u>0 else 0 for k,q in lace]); pv=max([math.exp(-((x-k)/.13)**2) if abs(q)==2 and q*v>0 else 0 for k,q in lace])
+                n=noise.fractal(Vector((x*2.1,z*2.1,card*3.7)),1,2,4); x*=1-.1*(1-pull)*abs(u)**6*(1+.5*n); z*=1-.06*(1-pv)*abs(v)**6*(1+.5*n)
+                vs.append((x,.03+.05*n*min(1,ex*4+.2)-.06*(pull*abs(u)**5+pv*abs(v)**5),z))
+        for j in range(ny):
+            for i in range(nx): q=j*(nx+1)+i; fs.append((q,q+1,q+nx+2,q+nx+1))
+        me=bpy.data.meshes.new('h'); me.from_pydata(vs,[],fs); o=bpy.data.objects.new('h',me); S.collection.objects.link(o); me.materials.append(hide); [setattr(f,'use_smooth',True) for f in me.polygons]; so=o.modifiers.new('s','SOLIDIFY'); so.thickness=.03
+        def bonev(x,z,L,m,y=-.05,a=0): o=put(femur,m,(x,y,z),(0,0,0),L); o.rotation_mode='QUATERNION'; o.rotation_quaternion=Euler((0,a,0)).to_quaternion()@Euler((0,0,random.uniform(-.5,.5))).to_quaternion()@Euler(F).to_quaternion()
+        for sx in (-1,1):
+            bonev(sx*1.2,0,3.5,bn,-.07,sx*R(1)); bonev(sx*1.3,.05,3.2,o2,.06,sx*R(-1.4))
+        for sz in (-1,1): bonev(0,sz*1.72,2.55,bn,-.1,R(90+sz*1.2)); bonev(.04,sz*1.83,2.3,o2,.05,R(90-sz*2))
+        for sx,z in lace:   # laces round the bones
+            if abs(sx)==1 and abs(z)!=2: c0=(sx*1.02,z); d0=(sx,random.uniform(-.35,.35))
+            else: c0=(sx,z/2*1.53); d0=(random.uniform(-.35,.35),z/2)
+            for k in (-.03,.03):
+                e=(-d0[1]*k,d0[0]*k); curve([(c0[0]+e[0],-.02,c0[1]+e[1],1),(c0[0]+d0[0]*.06+e[0],-.12,c0[1]+d0[1]*.06+e[1],1),(c0[0]+d0[0]*.18+e[0]*1.6,-.22,c0[1]+d0[1]*.18+e[1]*1.6,1),(c0[0]+d0[0]*.32+e[0]*1.6,-.12,c0[1]+d0[1]*.32+e[1]*1.6,1),(c0[0]+d0[0]*.36,.1,c0[1]+d0[1]*.36,1)],.014,cord)
+        def sk(x,z,k,ry=0,rz=0,y=-.2,m=bn): return put(skull,m,(x,y,z),(R(-6),R(ry),R(rz)),k)
+        def eyes(x,z,k,col,e,y=-5):
+            m=mat('eye',col,.4,em=e); bpy.context.view_layer.update(); D=bpy.context.evaluated_depsgraph_get()
+            for sg in (-1,1):
+                h,p,*_=S.ray_cast(D,Vector((x+sg*EYE[0]*k,-5,z+EYE[1]*k)),Vector((0,1,0)))
+                if h: bpy.ops.mesh.primitive_uv_sphere_add(radius=.034*k,location=(x+sg*EYE[0]*k,p.y-.012,z+EYE[1]*k)); bpy.context.object.data.materials.append(m)
+        horn=mat('horn',(.06,.035,.03),.35,bump=.8,scale=16,vary=.3,stain=3)
+        def horns(z,k,r1,sw):
+            for sg in (-1,1):
+                pts=[]; n=46
+                for a in range(n+1): t=a/n; an=t*sw; pts.append((sg*k*(.2+.42*math.sin(an)),-.16-.12*t,z+k*(.1+.42*(1-math.cos(an))),(1-t)**.75*(1+.13*math.sin(a*1.6))+.02))
+                curve(pts,r1,horn)
+        def spikes(n,L):
+            for i in range(n):
+                for sx in (-1,1):
+                    z=-1.45+2.9*i/(n-1); q=L*random.uniform(.6,1.15); bpy.ops.mesh.primitive_cone_add(vertices=8,radius1=.035,radius2=.002,depth=q,location=(sx*(1.28+q/2),0,z),rotation=(0,sx*R(90+random.uniform(-16,16)),0)); bpy.context.object.data.materials.append(iron)
+        if card==2: sk(0,1.76,.56); eyes(0,1.76,.56,(.01,.12,1),1.3)
+        if card==3:
+            spikes(8,.2); sk(0,1.78,.7); eyes(0,1.78,.7,(.2,.01,1),1.4)
+            for sx in (-1,1): sk(sx*1.2,-1.72,.42,sx*-8,sx*14,m=old)
+        if card==4:
+            spikes(9,.22); horns(1.74,.86,.075,2.0); sk(0,1.76,.8); eyes(0,1.76,.8,(1,.25,.01),1.5)
+            for sx in (-1,1): sk(sx*1.18,-1.7,.5,sx*-8,sx*14); sk(sx*1.2,1.68,.36,sx*8,sx*16)
+        if card==5:
+            horns(1.72,.9,.085,1.5); sk(0,1.74,.84); eyes(0,1.74,.84,(.01,.7,.55),1.2)
+            dead=mat('dead',(.27,.25,.2),.5,bump=.65,scale=26,vary=.42,stain=2.2); rag=mat('rag',(.03,.022,.022),.9,bump=.9,scale=14)
+            for i,(sx,z,sd) in enumerate(((-1,.55,'R'),(1,.1,'L'),(-1,-.75,'R'),(1,-1.05,'L'))): hand(sd,(sx*1.46,.12,z),(-sx*.3,-1,.3),(-sx*.75,-.62,.08),(-sx*.4,.9,0),(34,52,34),dead,3.0,30,40+i)
+        dg=bpy.context.evaluated_depsgraph_get; bpy.context.view_layer.update(); D=dg()
+        def srf(x,z): h,p,*_=S.ray_cast(D,Vector((x,-5,z)),Vector((0,1,0))); return p.y if h else None
+        def drip(x,z,L,w,hang=.12):
+            pts=[]; y=srf(x,z); n=int(L/.04)+4; o0=0
+            if y is None: return
+            for a in range(n):
+                q=srf(x,z)
+                if q is None or q>y+.12:
+                    o0+=.04
+                    if o0>hang: break
+                    pts.append((x,y,z,.5))
+                else: y=q if q<y else min(q,y+.05); pts.append((x,y-.003,z,(1.2-.7*a/n)*(1+.18*math.sin(a*1.7+x*9))))
+                z-=.04; x+=random.uniform(-.006,.006)
+            if len(pts)>4: x,y,z,_=pts[-1]; curve(pts+[(x,y,z-.02,1),(x,y,z-.045,1.5),(x,y,z-.065,.9),(x,y,z-.075,.1)],w,blood)
+        for _ in range((16,24,34,40,60)[card-1]): drip(random.uniform(-1.3,1.3),random.uniform(1.55,1.85),random.uniform(.1,.62)**1.2,random.uniform(.007,.015),.1)
+        for _ in range((10,14,20,24,34)[card-1]): drip(random.uniform(-1.3,1.3),-1.68,random.uniform(.1,.3),random.uniform(.007,.014),random.uniform(.06,.32))
+        if card>1:
+            for e in (-.12,.12): drip(e*.7,1.7,.5,.012,.1)
+        light((.7,-2.6,2.6),62,(1,.76,.64),.5); light((-2.6,-.4,.8),26,(1,.04,.05),.7); light((2.6,-.3,-.9),20,(1,.05,.06),.7); light((0,-4,-1),24,(.6,.7,1),1.5)
     else:
         if w=='s1':
             for a in (-1,1): o=put(femur,bone,(0,-.05*a,0),(0,0,0),1.12); o.rotation_mode='QUATERNION'; from mathutils import Euler; o.rotation_quaternion=Euler((0,R(42)*a,0)).to_quaternion()@Euler(F).to_quaternion()
@@ -139,4 +211,4 @@ for w in what:
     skull.hide_render=femur.hide_render=True
     wd=bpy.data.worlds.new('w'); S.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.006,.004,.006,1)
     c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.sensor_fit='HORIZONTAL'; c.ortho_scale=W; co=bpy.data.objects.new('c',c); S.collection.objects.link(co); co.location=(0,-8,ZC); co.rotation_euler=(R(90),0,0); S.camera=co
-    px=1450 if frame else 900 if w=='title' else 300; S.render.engine='CYCLES'; S.cycles.samples=sm; S.cycles.use_denoising=False; S.render.film_transparent=True; S.view_settings.view_transform='Standard'; S.render.resolution_x=px; S.render.resolution_y=round(px*H/W); S.render.resolution_percentage=100 if sm>30 else 60; S.render.filepath=f'{out}/{w}.png'; bpy.ops.render.render(write_still=True); print('N',w)
+    px=1450 if frame else 620 if card else 900 if w=='title' else 300; S.render.engine='CYCLES'; S.cycles.samples=sm; S.cycles.use_denoising=False; S.render.film_transparent=True; S.view_settings.view_transform='Standard'; S.render.resolution_x=px; S.render.resolution_y=round(px*H/W); S.render.resolution_percentage=100 if sm>30 else 60; S.render.filepath=f'{out}/{w}.png'; bpy.ops.render.render(write_still=True); print('N',w)

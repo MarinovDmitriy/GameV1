@@ -1,7 +1,7 @@
 // Bonds (v0.28): every weapon belongs to one card family. Holding 3 / 5 different cards of that family (the covenant thresholds) awakens the weapon's
 // own trait; and the weapon that hurt a boss the most climbs a tier when the boss falls (temper). `forge` returns the weapon as it is right now.
 import { WEAPONS } from '../data/weapons.js';
-import { COVENANTS, COV_AT, covCount } from './covenants.js';
+import { COV_AT, covCount } from './covenants.js';
 
 export const BONDS = {
   sayo:      { f: 'eye',    t: [{ give: { knell: 4 }, text: 'the death knell hits for ×4' }, { give: { knellPierce: true }, text: 'the knell is always a crit and goes through everyone' }] },

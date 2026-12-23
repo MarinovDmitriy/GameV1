@@ -2,7 +2,8 @@
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
-import { MAG_RAMP, MELEE } from '../data/weapons.js';
+import { MELEE } from '../data/weapons.js';
+import { shaveRelic } from '../progression/relics.js';
 import { rayBlocked, groundAt } from '../world/collision.js';
 import { rayMob } from '../enemies/mobs.js';
 import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
@@ -539,7 +540,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   dmg = absorb(m, dmg, opts.dot ? null : ctx.eye);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (opts.weapon) run.dmgBySlot[opts.weapon.slot] = (run.dmgBySlot[opts.weapon.slot] ?? 0) + dmg;
-  if (m.boss && run.bossDmg) { const id = opts.weapon?.id ?? run.loadout[run.slot]; run.bossDmg[id] = (run.bossDmg[id] ?? 0) + dmg; }   // temper: whose kill is it
+  if (m.boss && run.bossDmg) { const id = opts.weapon?.id ?? run.loadout[run.slot]; run.bossDmg[id] = (run.bossDmg[id] ?? 0) + Math.max(0, dmg + Math.min(0, m.hp)); }   // temper: whose kill is it
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
   ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
   const s = run.stats, proc = opts.proc ?? 0;
@@ -583,7 +584,7 @@ export function killProcs(ctx, m, opts = {}) {
   const kw = opts.weapon ?? weaponOf(run), wd = kw?.dmg ?? 20;
   if (kw) {   // what the weapon itself gets out of a kill
     if (kw.dashCdr) ctx.dashRefund?.(kw.dashCdr);
-    if (kw.skillCdr) run.relicCd = Math.max(0, run.relicCd - kw.skillCdr);
+    if (kw.skillCdr) shaveRelic(run, kw.skillCdr);
     if (kw.wallKill) plate(run, kw.wallKill);
     if (kw.tithe && run.titheUp) { run.titheUp = false; heal(run, maxHp(run) * kw.tithe.back); }   // Martyr: one reward per shot
     if (kw.hatch && (run.hatchN = (run.hatchN ?? 0) + 1) >= kw.hatch.every) { run.hatchN = 0; ctx.spawnGhost?.(m.x, m.y + 1.2, m.z); }   // the Midwife
@@ -602,7 +603,7 @@ export function killProcs(ctx, m, opts = {}) {
     m.burnN = 0;
   }
   const FE = opts.weapon?.feast; if (FE) { run.feast = Math.min(FE.max, (run.buff.feast > 0 ? run.feast ?? 0 : 0) + 1); run.feastPer = FE.per; run.buff.feast = FE.t; }   // Ossuary
-  if (s.killCdr) run.relicCd = Math.max(0, run.relicCd - s.killCdr);                                         // Soul Catalyst
+  if (s.killCdr) shaveRelic(run, s.killCdr);                                         // Soul Catalyst
   if (s.killPool && rng.next() < s.killPool) ctx.firePool?.(m.x, m.y, m.z, base * 3);                         // Pyre Oil
   if (m.elite) {   // Unholy Frenzy: elite kill resets every cooldown, at most once per 8 s (each extra stack: 8 / (1 + 0.5·n))
     run.elites++;

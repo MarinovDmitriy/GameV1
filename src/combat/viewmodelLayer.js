@@ -127,7 +127,6 @@ export const VM_PRESETS = {
 };
 export const vmPlace = (o) => Object.fromEntries(Object.entries(VM_RANGE).map(([k, [lo, hi]]) => [k, Number.isFinite(o?.[k]) ? Math.max(lo, Math.min(hi, o[k])) : 0]));
 
-const ease3 = (x) => 1 - (1 - x) ** 3;
 const smooth = (x) => x * x * (3 - 2 * x);
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const backOut = (x) => { const s = 1.6; x -= 1; return x * x * ((s + 1) * x + s) + 1; };

@@ -86,7 +86,6 @@ import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, r
 import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt, resolve } from './world/collision.js';
 import { playerDmgMul } from './progression/xp.js';
-import { ARENA } from './world/arena.js';
 import { PORTAL, makePortalRender } from './world/portal.js';
 import { makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
 import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 } from './enemies/bossAI.js';
@@ -95,7 +94,7 @@ import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRin
 import { BOSSES } from './data/bosses.js'; import { NEW_BODY } from './enemies/newBosses.js';
 import { bossForIndex } from './enemies/bossAI.js';
 import { DIFFICULTIES } from './data/balance.js';
-import { SAVE_KEY, packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
+import { packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
 import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
 import { VM_RANGE, VM_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
@@ -104,12 +103,14 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.28.0 — the armoury';
+const VERSION = '0.29.0 — flayed';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
-const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, aimAssist: 1, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
-const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+function readJson(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }   // broken text must never keep the game from starting
+const settings = Object.assign({ inputMode: null, sensitivity: 1, fov: 80, damageNumbers: true, invertY: false, aimAssist: 1, xhStyle: 'crossdot', xhColor: 'blood', xhSize: 1 }, readJson(SETTINGS_KEY));
+if (!DIFFICULTIES[settings.difficulty]) delete settings.difficulty;
+const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage full or closed: the settings live until the tab does */ } };
 
 // ---------- fullscreen. Browsers only allow it from a tap/click/key (a gamepad press does not count),
 // so with the setting on, any tap re-enters fullscreen if the browser dropped it.
@@ -191,7 +192,6 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
-const activeBoss = () => bell.boss;
 const riteProps = makeRiteProps(scene), avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
@@ -258,7 +258,7 @@ const typeName = (id) => MOBS[id]?.name ?? BOSSES.find((b) => b.id === id)?.name
 const profMenu = menus.define('profile', { title: 'PROFILE', sub: '', items: [], onBack: () => menus.open('title') });
 let eraseArmed = false, profMsg = '';
 function refreshProfile() {
-  const p = profileStats(localStorage), m = p.m, rec = records(loadHistory(localStorage));
+  const p = profileStats(localStorage), m = p.m;
   const cell = (k, v) => `<div style="padding:.5vh 0"><div style="opacity:.55;font-size:.8em">${k}</div><div style="color:#ffd77a;font-size:1.25em">${v}</div></div>`;
   profMenu.title = p.name.toUpperCase();
   profMenu.sub = `<div style="display:grid;grid-template-columns:repeat(4,auto);gap:0 clamp(16px,3.4vw,46px);letter-spacing:.12em">${[
@@ -424,7 +424,7 @@ const fmtT = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Mat
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${Math.round(n)}`);
 
 // ---------- Play Together (online co-op lobby)
-const joinParam = new URLSearchParams(location.search).get('join');
+let joinParam = new URLSearchParams(location.search).get('join');   // an invite link: the first press goes straight to the partner's lobby
 let lobbyMsg = '', lobbyDiff = settings.difficulty ?? 'requiem';
 menus.define('coop', {
   title: 'PLAY TOGETHER', sub: 'TWO HUNTERS · TWO DEVICES · ONE BELL', onBack: () => menus.open('title'),
@@ -438,7 +438,7 @@ menus.define('coop', {
 const lobbyMenu = menus.define('lobby', { title: 'VIGIL FOR TWO', sub: '', onBack: () => { coop.leave(); menus.open('coop'); }, items: [] });
 function startJoin(code) { lobbyMsg = 'SEEKING YOUR PARTNER…'; coop.join(code); refreshLobby(); menus.open('lobby'); }
 function editTurn() {
-  const cur = JSON.parse(localStorage.getItem(TURN_KEY) || 'null');
+  const cur = readJson(TURN_KEY);
   const urls = prompt('TURN relay URL (e.g. turn:relay.example.com:443?transport=tcp). Leave empty to turn the relay off.', cur?.urls ?? '');
   if (urls === null) return;
   if (!urls.trim()) { localStorage.removeItem(TURN_KEY); menus.rerender(); return; }
@@ -1655,7 +1655,7 @@ const loop = makeLoop({
         // First device used picks the default control mode (only if the player never chose one in Settings)
         if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : 'kbm'; }
         titleReady = true; titleMenu.sub = SOFTWARE_GPU ? SOFT_MSG : input.state.padBlocked ? PAD_BLOCKED : '';
-        menus.open('title');
+        menus.open('title'); if (joinParam) { const c = joinParam; joinParam = null; startJoin(c); }
       }
       inp.anyPressed = false; return;
     }

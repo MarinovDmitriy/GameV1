@@ -12,27 +12,27 @@ const server = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const fail = [], errors = [];
 const check = (c, msg) => { if (!c) fail.push(msg); console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); };
-async function open(name) {
+async function open(name, query = '') {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|net::|favicon/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
-  await page.goto('file://' + resolve('docs/index.html') + `?peer=127.0.0.1:${PORT}`);
+  await page.goto('file://' + resolve('docs/index.html') + `?peer=127.0.0.1:${PORT}${query}`);
   await page.waitForFunction(() => window.__SAYO, null, { timeout: 60000 });
   await page.waitForFunction(() => window.__SAYO.loop.fps > 0, null, { timeout: 60000 });   // first frames (shader compile) block for seconds in software
   await page.evaluate(() => { window.__SAYO.renderer.render = () => {}; });   // this test is about the network: two software-rendered arenas starve it
   return page;
 }
-const dump = async (why) => { for (const p of [H, C]) console.log('state', why, await p.evaluate(() => { const S = window.__SAYO, c = S.coop, P = S.player; return JSON.stringify({ st: S.fsm.state, t: +S.run.t.toFixed(1), busy: c.partnerBusy, dead: c.localDead, alive: c.remote.alive, active: c.active, net: c.net?.status, conn: c.connected, rtt: Math.round(c.net?.rtt ?? -1), fps: Math.round(S.loop.fps), hold: S.holding, hp: Math.round(S.run.hp), lvl: S.run.level, pend: S.run.pendingLevels, rw: S.rewards.length, n: S.coop.remote.n, chests: S.reliq.list.length, boss: S.bell.boss?.def.id, omen: S.run.omen?.id, rite: S.run.rite?.id, hidden: document.hidden, focus: document.hasFocus(), at: [P.x, P.z].map(Math.round) }); }).catch((e) => String(e).slice(0, 80))); };
+const dump = async (why) => { for (const p of [H, C].filter(Boolean)) console.log('state', why, await p.evaluate(() => { const S = window.__SAYO, c = S.coop, P = S.player; return JSON.stringify({ st: S.fsm.state, t: +S.run.t.toFixed(1), busy: c.partnerBusy, dead: c.localDead, alive: c.remote.alive, active: c.active, net: c.net?.status, conn: c.connected, rtt: Math.round(c.net?.rtt ?? -1), fps: Math.round(S.loop.fps), hold: S.holding, hp: Math.round(S.run.hp), lvl: S.run.level, pend: S.run.pendingLevels, rw: S.rewards.length, n: S.coop.remote.n, chests: S.reliq.list.length, boss: S.bell.boss?.def.id, omen: S.run.omen?.id, rite: S.run.rite?.id, hidden: document.hidden, focus: document.hasFocus(), at: [P.x, P.z].map(Math.round) }); }).catch((e) => String(e).slice(0, 80))); };
 const until = (page, fn, arg, ms = 20000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, async () => { await dump(String(fn).slice(0, 90)); return false; });
-const H = await open('host'), C = await open('client');
+let C = null; const H = await open('host');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // lobby
 await H.evaluate(() => { window.__SAYO.coop.host(); });
 check(await until(H, () => window.__SAYO.coop.net?.status === 'hosting'), 'host opened a vigil');
 const code = await H.evaluate(() => window.__SAYO.coop.net.code);
-await C.evaluate((c) => { window.__SAYO.coop.join(c); }, code);
+C = await open('client', `&join=${code}`); await C.keyboard.press('KeyE');   // through the invite link, the way a friend does it
 check(await until(H, () => window.__SAYO.coop.connected) && await until(C, () => window.__SAYO.coop.connected), `connected via code ${code}`);
 await H.evaluate(() => window.__SAYO.coop.begin('requiem'));
 check(await until(C, () => window.__SAYO.fsm.state === 'playing' && window.__SAYO.coop.isClient), 'client started with the host');

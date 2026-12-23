@@ -9,7 +9,7 @@ import { env, std, skyDome, moon } from './common.js';
 import { flames, smoke } from './flames.js';
 import { grass, lightPools, shroud } from './dressing.js';
 import { hill, cliffs, earthMaterial } from './terrain.js';
-import { stamp, glbReady } from '../glbProps.js';
+import { stamp } from '../glbProps.js';
 import * as P from './props.js';
 
 export function buildHangedWood(kit, H) {

@@ -18,6 +18,9 @@ export const RELIC_IDS = Object.keys(RELICS);
 
 export const relicCooldown = (run, id) => RELICS[id].cd * Math.max(0.3, 1 - (run.stats.relicCdr ?? 0)) * (run.stats.cursed_gesture ? 0.6 : 1);
 
+/** Kills take seconds off the relic, but never more than leaves 30% of its base cooldown to sit out. */
+export function shaveRelic(run, sec) { const k = Math.min(sec, run.relicCd, run.relicShave ?? 1e9); if (k <= 0) return; run.relicCd -= k; if (run.relicShave !== undefined) run.relicShave -= k; }
+
 export function makeRelicState() { return { zones: [], stars: [], chaliceT: 0 }; }
 
 const baseDmg = (run) => 30 * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0)) * (run.stats.cursed_halo ? 2 ** run.stats.cursed_halo : 1);
@@ -27,7 +30,7 @@ const alive = (m) => m.active && m.state !== 'dead' && m.state !== 'spawn' && !m
 export function useRelic(st, ctx) {
   const { run, player: P, fx } = ctx, id = run.relic;
   if (!id || run.relicCd > 0) return false;
-  run.relicCd = relicCooldown(run, id);
+  run.relicCd = relicCooldown(run, id); run.relicShave = Math.max(0, run.relicCd - RELICS[id].cd * 0.3);
   const B = baseDmg(run), fx0 = -Math.sin(ctx.yaw), fz0 = -Math.cos(ctx.yaw);
   switch (id) {
     case 'judgement':

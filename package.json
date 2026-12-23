@@ -9,6 +9,7 @@
     "smoke": "NODE_PATH=$(npm root -g) node tests/smoke.mjs",
     "softlock": "NODE_PATH=$(npm root -g) node tests/softlock.mjs",
     "check": "npm run build && npm test && npm run smoke && npm run softlock && npm run coop",
+    "soak": "NODE_PATH=$(npm root -g) node tests/soak.mjs",
     "coop": "NODE_PATH=$(npm root -g) node tests/coop.mjs"
   },
   "dependencies": {
