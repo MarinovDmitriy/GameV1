@@ -377,7 +377,6 @@ const GUN_POSE = {
   smg:     { p: [0.215, -0.19, -0.64], r: [0.035, 0.075, -0.045], s: 1.45 },
   rifle:   { p: [0.22, -0.2, -0.62], r: [0.035, 0.075, -0.045], s: 1.7 },
   skullmg: { p: [0.225, -0.215, -0.62], r: [0.03, 0.07, -0.04], s: 1.8 },
-  flamer:  { p: [0.23, -0.2, -0.64], r: [0.03, 0.07, -0.04], s: 1.45 },
   victoria:{ p: [0.225, -0.215, -0.62], r: [0.03, 0.08, -0.045], s: 1.45 },
   crossbow:{ p: [0.225, -0.21, -0.64], r: [0.03, 0.07, -0.04], s: 1.45 },
   censer:  { p: [0.225, -0.205, -0.62], r: [0.03, 0.07, -0.04], s: 1.45 },
@@ -407,17 +406,17 @@ export function buildGlbViewmodel(id, tpl) {
   group.name = `vm-${id}`;
   const node = (root, n) => root.getObjectByName(n);
   if (id === 'sayonara') {
-    const hands = [], muzzles = [], hammers = [], drums = [], triggers = [];
+    const hands = [], muzzles = [], hammers = [], drums = [], triggers = [], swingers = [];
     for (const side of [1, -1]) {   // same placement as the procedural pair (left gun shows its +X face)
       const root = tpl.scene.clone(true);
-      hammers.push(node(root, 'hammer')); drums.push(node(root, 'cylinder')); triggers.push(node(root, 'trigger')); muzzles.push(node(root, 'muzzle'));
+      hammers.push(node(root, 'hammer')); drums.push(node(root, 'cylinder')); triggers.push(node(root, 'trigger')); muzzles.push(node(root, 'muzzle')); swingers.push(node(root, 'swing'));
       const h = new THREE.Group(); h.add(root);
       root.scale.setScalar(1.6 * HOLD.scaleK);
       h.position.set(-side * 0.225, -0.165, -0.7);
-      h.rotation.set(0.05, -side * 0.09, side * 0.06);
+      h.rotation.set(0.05, side * -0.2, side * 0.06);   // turned in: the lilies and the lettering face the player
       group.add(h); hands.push(h);
     }
-    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, glb: { set: tpl.set, triggers } };
+    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, swingers: swingers.filter(Boolean), glb: { set: tpl.set, triggers } };
   }
   const root = tpl.scene.clone(true), pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
@@ -434,7 +433,7 @@ export function buildGlbViewmodel(id, tpl) {
   // parts by name: a rotor spins up, a pilot flame flickers, a thurible swings on its chain, a crossbow draws its string
   const pilot = node(root, 'pilot'), swing = node(root, 'swing'); if (swing && pilot) { root.updateMatrixWorld(true); swing.attach(pilot); }
   return { group, muzzles: [muzzle], kind: 'gun', pivot, bolts: bolt ? [bolt] : undefined, boltTravel: 0.03, eject: node(root, 'eject'),
-    rotor: node(root, 'rotor'), pilot, swingers: swing ? [swing] : undefined, string: node(root, 'string'), quarrel: node(root, 'quarrel'),
+    rotor: node(root, 'rotor'), pilot, swingers: swing ? [swing] : undefined, gems: Array.from({ length: 8 }, (_, i) => node(root, `gem${i}`)).filter(Boolean), string: node(root, 'string'), quarrel: node(root, 'quarrel'),
     glb: { set: tpl.set, triggers: [node(root, 'trigger')].filter(Boolean), mag, magY: mag?.position.y ?? 0 } };
 }
 

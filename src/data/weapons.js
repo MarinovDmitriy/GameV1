@@ -10,7 +10,6 @@ export const WEAPONS = {
   rifle:     { name: 'Iron Psalm', slot: 3, tier: 2, kind: 'ray',    dmg: 28, rate: 9,   mag: 30, spread: 1.0, pierce: 2, crescendo: 0.4 },
   waveblade: { name: 'Wave Blade', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.6, range: 22, width: 2.5 }, finisher: { mul: 1.8, arc: 360, range: 1, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'spin', mul: 2.4 } },
   skullmg:   { name: 'Ossuary',    slot: 3, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
-  flamer:    { name: 'Dragonmaw',  slot: 3, tier: 3, kind: 'cone',   dmg: 25, rate: 12,  mag: 60, coneDeg: 28, range: 9, burn: { mul: 0.2, max: 10, t: 2.5, spread: 4 } },
   victoria:  { name: 'Victoria',   slot: 3, tier: 4, kind: 'ray',    dmg: 70, rate: 10,  mag: 45, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 } },
   sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1, farewell: { below: 0.3, mul: 1.4 } },
   // ---- v0.8 arsenal
@@ -57,7 +56,7 @@ export const WEAPONS = {
   beam:      { name: 'Monstrance', slot: 3, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xff3420 },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana', 3: null };
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper'], 3: ['skullmg', 'flamer', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper'], 3: ['skullmg', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper'], 4: ['victoria', 'sayonara', 'organ', 'nocturne'] };
 // Magazine = ramp: each consecutive shot in one magazine +rampPerShot dmg; instant cosmetic cycle at the end.
 export const MAG_RAMP = { perShot: 0.02 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
@@ -94,7 +93,6 @@ export const TRAIT = {
   harpoon: 'Runs four bodies through and hauls them to your feet, stunned. Bosses take +60% instead.',
   cinder: 'Every pellet stacks fire. When a burning body dies, the fire jumps.',
   skullmg: 'Feast: each kill speeds it up by 4%, up to +40%.',
-  flamer: 'A cone of fire that keeps burning after you let go.',
   runecannon: 'Every shell detonates where it lands.',
   vesper: 'Ambush: ×2.5 on anything still above 90% HP.',
   absolver: 'Every hit adds to the sentence. The 6th on one body carries it out: 300% around it.',

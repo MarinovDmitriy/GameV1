@@ -17,7 +17,6 @@ import absolverGlb from '../assets/weapons/absolver.glb';
 import organGlb from '../assets/weapons/organ.glb';
 import censerGlb from '../assets/weapons/censer.glb';
 import crossbowGlb from '../assets/weapons/crossbow.glb';
-import flamerGlb from '../assets/weapons/flamer.glb';
 import reaperGlb from '../assets/weapons/reaper.glb';
 import sayoGlb from '../assets/weapons/sayo.glb';
 import smgGlb from '../assets/weapons/smg.glb';
@@ -57,14 +56,13 @@ import flailNrm from '../assets/weapons/flail_nrm.webp';
 const SRC = {
   // v0.21: guns from the player's own collection, turned noir by tools/pipeline/py/noir_gun.py
   victoria: { glb: victoriaGlb, asset: true, grade: { default: { cc: 0.12, ccr: 0.5, ei: 1.35, c: 1.0 } } },
-  sayonara: { glb: sayonaraGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
+  sayonara: { glb: sayonaraGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.22, ei: 1.25, c: 0.6 } } },
   smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   vesper:   { glb: vesperGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   absolver: { glb: absolverGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   organ:    { glb: organGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   censer:   { glb: censerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   crossbow: { glb: crossbowGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
-  flamer:   { glb: flamerGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   cinder:   { glb: cinderGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   rail:     { glb: railGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   beam:     { glb: beamGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
@@ -110,6 +108,10 @@ const DEFS = {
   glass:   { c: 0x4a0810, m: 0, r: 0.08, cc: 1, ccr: 0.04, ei: 2.0, op: 0.72 },
   iron:    { c: 0x2a282b, m: 1, r: 0.48, ei: 2.2, cc: 0.1, ccr: 0.4 },                       // blackened, waxed iron
   edge:    { c: 0xb4b2b0, m: 1, r: 0.22, ei: 2.8 },                                           // ground bevels
+  oldgold: { c: 0xa87c3a, m: 1, r: 0.3, ei: 2.6, cc: 0.15, ccr: 0.25 },                      // signature guns: gilding that is cared for
+  petal:   { c: 0x5c0510, m: 0, r: 0.46, ei: 0.8, sheen: 0.9, sheenC: 0xd02838, cc: 0.12, ccr: 0.5 },
+  lily:    { c: 0x9a0814, m: 0, r: 0.4, ei: 0.8, sheen: 0.7, sheenC: 0xff4a4a, cc: 0.2, ccr: 0.4 },
+  silk:    { c: 0x7a0612, m: 0, r: 0.55, ei: 0.8, sheen: 0.8, sheenC: 0xe04050 },
   brass:   { c: 0x7a5c34, m: 1, r: 0.42, ei: 2.1 },
   ivory:   { c: 0x9a8868, m: 0, r: 0.5, ei: 0.8, cc: 0.25, ccr: 0.35, sheen: 0.2, sheenC: 0xc0a880 },
   walnut:  { c: 0x24120b, m: 0, r: 0.5, ei: 1.0, cc: 0.4, ccr: 0.3 },
@@ -119,12 +121,13 @@ const DEFS = {
   wax:     { c: 0x4a0409, m: 0, r: 0.3, ei: 1.3, cc: 0.7, ccr: 0.2, sheen: 0.3, sheenC: 0xc03040 },
   plume:   { c: 0x0c0c12, m: 0.6, r: 0.38, ei: 2.2, cc: 0.5, ccr: 0.15, irid: 0.2 },          // raven feather steel
 };
-const SHINE = new Set(['glass', 'goldText']);   // stay readable: no dirt on the engraving
+const SHINE = new Set(['glass', 'goldText', 'petal', 'lily', 'silk']);   // stay readable: no dirt on the engraving
 // self-lit parts: `glow` is the emissive at level 1 (viewmodelLayer.js / vmArsenal.js drive the level per part)
 const GLOWS = {
   holy:  { c: 0x1c0302, m: 0.4, r: 0.4, glow: 0xff2410, k: 0.35 },
   coal:  { c: 0x180604, m: 0, r: 0.9, glow: 0xff3a0a, k: 0.7 },
   amber: { c: 0x3a0402, m: 0.2, r: 0.1, glow: 0xff2a10, k: 0.3, cc: 1, rim: 1 },
+  ruby:  { c: 0x4a0208, m: 0.1, r: 0.08, glow: 0xff1420, k: 0.25, cc: 1 },
   storm: { c: 0x200404, m: 0, r: 0.4, glow: 0xff5a3a, k: 2.2, basic: 1 },
   flame: { c: 0x200804, m: 0, r: 1, glow: 0xff7a28, k: 2, basic: 1 },
 };
@@ -140,7 +143,7 @@ function defMaterial(name, env, ao, nrm) {
   if (d.op) { m.transparent = true; m.opacity = d.op; }
   return m;
 }
-const finish = (blade) => (blade ? { axis: 'y', from: 0.05, to: 0.6, blood: 1.15 } : { axis: 'z' });
+const finish = (blade) => (blade ? { axis: 'y', from: 0.05, to: 0.6, blood: 1.15 } : { axis: 'z', blood: 0, grime: 0.22, wear: 0.55, scratch: 0.45 });   // guns stay clean: rubbed edges and hair scratches only
 
 function tex(url, srgb) {
   const t = new THREE.TextureLoader().load(assetUrl(url));

@@ -2,7 +2,7 @@
 //   worn edges    bare metal where the surface turns (curvature from screen-space derivatives, no baking)
 //   scratches     hair lines and nicks that catch the light
 //   grime         uneven sheen: broad smudges change the roughness, dirt sits on the wood and in the recesses
-//   blood         dried splatter, thickest toward the business end; more of it the more you kill (NOIR.blood)
+//   blood         blades only: dried splatter, thickest toward the business end; more of it the more you kill (NOIR.blood)
 // Everything is laid by the rest position of the vertex (attribute aP, weapon space), so parts that move carry their dirt along.
 import * as THREE from 'three';
 import { assetUrl } from '../core/assets.js';

@@ -58,6 +58,7 @@ const CSS = `
 #hud .resist .r1{font:700 clamp(12px,2vh,16px)/1 ${SERIF};letter-spacing:.2em;color:#f0d8a0}#hud .resist .r1 b{color:#ff5a5a;font-size:1.35em}#hud .resist.free .r1 b{color:#9fe08a}
 #hud .resist .rp{display:flex;gap:4px;justify-content:center;margin:7px 0 6px}#hud .resist .rp i{width:38px;height:5px;background:rgba(0,0,0,.6);box-shadow:0 0 0 1px rgba(199,154,78,.45);transform:skewX(-20deg)}#hud .resist .rp i.on{background:linear-gradient(90deg,#8e0e1c,#ff4a52)}#hud .resist .rp i.cur{animation:hbeat 1s infinite}
 #hud .resist .r2{font:600 clamp(9px,1.5vh,11px)/1 ${SERIF};letter-spacing:.16em;color:#c9b48c}
+@media (max-width:1150px){#hud .resist{top:max(12.5%,108px)}#hud .resist .r2{letter-spacing:.08em}}
 #hud.cine .resist,#hud.titled .resist{opacity:0!important}
 #hud .boss .call{font:700 clamp(11px,1.9vh,15px)/1 ${SERIF};letter-spacing:.3em;color:#ffd77a;text-shadow:0 0 10px #d0142a,0 1px 2px #000;margin-top:9px;height:15px;opacity:0;transition:opacity .15s}#hud .boss .call.on{opacity:1}
 
@@ -312,10 +313,11 @@ export function makeHud(root) {
       if (g.bell) {
         const p = g.project(g.bell.x, g.bell.y + 7.6, g.bell.z);
         let x = p.x, y = p.y;
-        if (!p.vis) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = p.behind ? cx - x : x - cx, dy = p.behind ? cy - y : y - cy; const k = Math.min((cx - 40) / Math.abs(dx || 1), (cy - 50) / Math.abs(dy || 1)); x = cx + dx * k; y = cy + dy * k; }
+        if (!p.vis) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = p.behind ? cx - x : x - cx, dy = p.behind ? cy - y : y - cy; const k = Math.min((cx - 40) / Math.abs(dx || 1), (cy - 50) / Math.abs(dy || 1)); x = cx + dx * k; y = cy + dy * k; const L = 70 + Math.min(250, innerWidth * 0.22), Rr = innerWidth - 60 - Math.min(230, innerWidth * 0.27), r = g.run;   // the edges belong to the trackers: the marker stands beside them
+          if (y > 110 && y < innerHeight * 0.8) { if (x < L && (r.vow || r.quest || r.pacts?.length)) x = L; else if (x > Rr && y < innerHeight * 0.55 && (r.omen || r.rite || r.bless)) x = Rr; } }
         sty(bellEl, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`); sty(bellEl, 'opacity', 1); txt(bellD, `${Math.round(g.bell.dist)} M`);
       } else sty(bellEl, 'opacity', 0);
-      if (g.resist) {
+      if (g.resist && !(banT > 0 && innerHeight < 520)) {   // a small screen has room for one message in the middle
         const R = g.resist, pc = Math.round(R.k * 100), key = `${pc}|${R.n}|${Math.ceil(R.next)}|${Math.ceil(R.auto)}`;
         if (key !== resK) {
           resK = key; resEl.classList.toggle('free', pc === 0);

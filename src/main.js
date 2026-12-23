@@ -95,7 +95,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.23.0 — ossuary';
+const VERSION = '0.24.0 — signatures';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -283,7 +283,7 @@ function refreshArmoury() {
     { label: 'Back', action: () => menus.open('title') },
   ];
 }
-const DIFF_DESC = { vigil: 'GENTLE · TIME SCALES ×1', requiem: 'AS INTENDED · TIME SCALES ×2', damnation: 'MERCILESS · TIME SCALES ×3' };
+const DIFF_DESC = { vigil: 'GENTLE · FOES GROW SLOWLY WITH TIME', requiem: 'AS INTENDED · FOES GROW TWICE AS FAST', damnation: 'MERCILESS · THREE TIMES AS FAST' };
 // Modifiers (the Bloodmoon Mask's bargains) taken before the run even starts. Shown beside the difficulty and in the co-op lobby (host decides).
 const startPacts = () => (settings.pacts ?? []).filter((id) => PACTS[id] && !PACTS[id].secret);
 const pactSide = {
@@ -662,7 +662,7 @@ const combatFx = {
     else fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
     player.fovKick = Math.max(player.fovKick, 5); hud.hitmarker(true);
   },
-  shot(w) { vm.shot(w); },
+  shot(w, n) { vm.shot(w, n); },
   swap() { vm.swap(); },
   cycle() { vm.cycle(); },
   tracer(dir, len, hit, col) {
@@ -699,14 +699,6 @@ const combatFx = {
   },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
-  flame(d, range) {
-    camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV);
-    for (let i = 0; i < 5; i++) {
-      const sp = range * (2.2 + Math.random()), j = 0.22;
-      fx.emit(tmpV.x, tmpV.y, tmpV.z, (d[0] + (Math.random() - 0.5) * j) * sp, (d[1] + (Math.random() - 0.5) * j) * sp + 0.6, (d[2] + (Math.random() - 0.5) * j) * sp,
-        0.25, Math.random() < 0.3 ? 0xffd060 : 0xff5a10, 0.38, { grow: 4, drag: 2.5, a: 0.75 });
-    }
-  },
   crescent(fx0, fz0, range, width) {   // Wave Blade: three torn crescents running out, wider as they go
     const e = eyePos, yaw = Math.atan2(fx0, fz0);
     for (let i = 0; i < 3; i++) { const d = range * (0.12 + i * 0.3); later.push({ t: i * 0.05, fn: () => fx.im.arc(e.x + fx0 * d, e.y - 0.45, e.z + fz0 * d, yaw, width * (0.6 + 0.2 * i), 0xc01020, 0.36, 2, 0.12, i % 2 ? 1 : -1, 0.7) }); }
@@ -781,9 +773,9 @@ function mageBeam(ax, ay, az, bx, by, bz) {
 const COMBO_WINDOW = 2.6, COMBO_TIERS = [[150, 'LAST RITES', '#ff3048'], [100, 'APOCALYPSE', '#ff5a3a'], [50, 'CARNAGE', '#ff8a3a'], [25, 'MASSACRE', '#ffc860'], [10, 'SLAUGHTER', '#e8d9b0']];
 let comboN = 0, comboT = 0, comboTier = 0;
 const comboEl = document.createElement('div');
-comboEl.style.cssText = 'position:fixed;right:7vw;top:34vh;pointer-events:none;text-align:right;font:900 52px/1 Cinzel,Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 24px rgba(170,0,20,.95);opacity:0;transition:opacity .25s;transform-origin:right center';
+comboEl.style.cssText = 'pointer-events:none;align-self:flex-end;text-align:right;font:900 clamp(34px,9vh,52px)/1 Cinzel,Georgia,serif;color:#e8d9b0;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 24px rgba(170,0,20,.95);opacity:0;transition:opacity .25s;transform-origin:right center';
 comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:600 12px/1.9 Cinzel,Georgia,serif;letter-spacing:.42em;color:#c9a24a;border-top:1px solid;border-image:linear-gradient(90deg,transparent,#c79a4e 30%,#8e0e1c) 1;padding-top:4px"></div>';
-ui.appendChild(comboEl);
+(document.getElementById('trkR') ?? ui).appendChild(comboEl);   // last in the right column: it steps down when an omen or a crown is above it
 const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
 function comboKill() {
   comboN = comboT > 0 ? comboN + 1 : 1; comboT = COMBO_WINDOW; run.comboNow = comboN; if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN;

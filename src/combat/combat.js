@@ -128,17 +128,6 @@ function fireOnce(cb, w, ctx) {
         hit.add(next); cur = next; k *= C.falloff;
       }
     }
-  } else if (w.kind === 'cone') {
-    const cos = Math.cos((w.coneDeg / 2) * DEG);
-    ctx.fx?.flame?.(d, w.range, w.coneDeg);
-    for (const m of mobs.list) if (m.active && m.state !== 'dead' && m.state !== 'spawn' && !m.hidden) {
-      const mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, L = Math.hypot(mx, my, mz);
-      if (L > w.range + m.radius || (mx * d[0] + my * d[1] + mz * d[2]) / L < cos) continue;
-      if (rayBlocked(world, eye.x, eye.y, eye.z, mx / L, my / L, mz / L, L) < L - m.radius) continue;
-      const { dmg, crit } = hitDamage(run, w, ramp, rng);
-      damageMob(ctx, m, dmg * targetMul(run, m, L), { crit, proc: 0.3, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
-      if (w.burn) ignite(m, dmg * w.burn.mul, w.burn, w);
-    }
   } else if (w.kind === 'beam') {   // Monstrance: focus builds while the beam stays on one body
     const range = w.range, wallD = rayBlocked(world, eye.x, eye.y, eye.z, d[0], d[1], d[2], range);
     const pd = ctx.shootProj?.(eye, d, wallD) ?? -1;

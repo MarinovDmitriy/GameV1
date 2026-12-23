@@ -16,7 +16,7 @@ const p = await b.newPage({ viewport: { width: 640, height: 360 } });
 const errs = []; p.on('pageerror', (e) => errs.push(String(e.stack ?? e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await p.goto(pathToFileURL(resolve(out, 'index.html')).href);
 await p.waitForFunction(() => window.ready === true, null, { timeout: 60000 }).catch(() => {});
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['sayo', 'sayonara', 'katana', 'waveblade', 'shotgun', 'smg', 'rifle', 'skullmg', 'flamer', 'victoria'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['sayo', 'sayonara', 'katana', 'waveblade', 'shotgun', 'smg', 'rifle', 'skullmg', 'victoria'];
 const stats = await p.evaluate((ids) => window.runAll(ids), ids);
 console.log(JSON.stringify(stats));
 writeFileSync(resolve(root, 'tests/out/vm-feel.png'), Buffer.from((await p.evaluate(() => window.sheet(5))).split(',')[1], 'base64'));

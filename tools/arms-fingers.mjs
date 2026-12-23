@@ -17,7 +17,6 @@ const HINT = {
   smg:       { R: { trig: [0, 0, 0] }, L: { fist: [0, -0.005, -0.19] } },
   rifle:     { R: { trig: [0, 0.02, -0.037] }, L: { fore: [0, -0.02, -0.15] } },
   skullmg:   { R: { trig: [0, -0.017, -0.008] }, L: { fore: [0, -0.002, -0.18] } },
-  flamer:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.015, -0.27] } },
   victoria:  { R: { trig: [0, 0, 0] }, L: { fore: [0, -0.02, -0.24] } },
   crossbow:  { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.027, -0.2] } },
   censer:    { R: { trig: [0, 0, 0] }, L: { fore: [0, 0.027, -0.2] } },

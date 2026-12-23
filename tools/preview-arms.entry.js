@@ -133,3 +133,13 @@ window.__film = (act, n, w) => {
   }
   L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); renderer.render(L.scene, L.camera);
 };
+
+/** The gun by itself under the game's own light: tools/gun-beauty.mjs */
+window.__beauty = (id, dx, dy, dz, dist = 0.75, cy = 0.03, cz = -0.2) => {
+  L.equip(id); settle(); window.__VM.st.insT = -1; settle(10);
+  const cur = window.__VM.cur, m = cur.hands ? cur.hands[0].children[0] : cur.pivot.children[0], hid = [];
+  L.scene.traverse((o) => { if (o.isSkinnedMesh && o.visible) { o.visible = false; hid.push(o); } }); if (cur.hands) { cur.hands[1].visible = false; }
+  const c = m.localToWorld(new THREE.Vector3(0, cy, cz)), d = new THREE.Vector3(dx, dy, dz).normalize().transformDirection(m.matrixWorld);
+  cam.fov = 40; cam.aspect = W / H; cam.updateProjectionMatrix(); cam.position.copy(c).addScaledVector(d, dist * 1.45); cam.lookAt(c); renderer.render(L.scene, cam);
+  for (const o of hid) o.visible = true; if (cur.hands) cur.hands[1].visible = true;
+};

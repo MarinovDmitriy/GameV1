@@ -17,16 +17,11 @@ GUNS = {
  # SAYONARA (T4, a pair): Leonel hand cannon
  'sayonara': dict(src='x/leonel/scene.usdc', C=(.32, 2, 2.2), T=(.32, -3.337, 2.2), O=(.32, 1.66, 1.2), scale=.068, 
    parts={'cylinder': (r'defaultMaterial\.005', (.32, .6, 1.95)), 'hammer': (r'defaultMaterial\.001', (.32, 2.05, 2.0)), 'trigger': (r'defaultMaterial\.002', (.32, 1.7, 1.35))},
-   size=2048, grade=dict(candy=(.62, .95), smin=.25, gain=1.3, white=.42, glow='candy')),
+   size=2048, grade=dict(candy=(.62, .95), smin=.3, gain=.75, white=.2, desat=.9, tint=(.93, .9, 1), glow='candy', glowk=.4)),
  # Cinderhail (T2): lever-action scattergun, embers behind its gills
  'cinder': dict(src='x/viper/source/Viper_Gun_LowPoly.fbx', texdir='x/viper/textures', C=(.3, 0, .069), T=(-.476, 0, .069), O=(.158, 0, .006), scale=.95,
    tex={'.': dict(base='BaseColor', rough='Roughness', metal='Metallic', nrm='Normal', emis='Emissive')},
    parts={'trigger': ('Trigger', (.155, 0, .025)), 'hammer': ('Flint', (.158, 0, .05))}, empties={'eject': (.06, -.02, .06)}, size=2048, grade=dict(gain=.8, white=.4, desat=.45, glow='emis')),
- # Dragonmaw (T3): pump gun with a fuel bottle, hopper and a chainsaw's handle
- 'flamer': dict(src='x/shotgun/source/Shotgun.fbx', texdir='x/shotgun/textures', C=(-.01, 0, .0203), T=(.055, 0, .0203), O=(-.0175, 0, .0128), scale=8.6,
-   tex={k: dict(base=f'_{v}_Base', metal=f'_{v}_Metal') for k, v in dict(PearlBrass='BrushedMetal', StockAndPump='ShotgunStockAndPump', GasBracket='Brackets', Hopper='Hopper', Gearbox='Gearbox', BrushedMetal='BrushedMetal', lambert1='ShotgunMetal',
-     ChainsawBody='ChainsawPlastic', ChainsawGrip='ChainsawGrip', BottleNeck='Regulator', BottleBody='Bottle', BottleGauge='Gauge', MetalBrackets='DropForward').items()},
-   size=512, gradeBy={'StockAndPump': dict(size=1024, rough=.6, metal=.1, gain=.8), 'ChainsawBody': dict(desat=.35, gain=.35, white=.12, rough=.5, metal=.5), 'Bottle|Gauge': dict(desat=.6, gain=.6, white=.25, rough=.4)}, grade=dict(gain=.75, white=.3, rough=.42, desat=.5)),
  # Longinus (T3): twin-rail rifle
  'rail': dict(src='x/peacemaker/source/scifi-gun_sketchfab.fbx', texdir='x/peacemaker/textures', keep=r'^(susturucu\.001|sayac\.001|nisangah\.001|Cube\.074|Cube\.063)$', C=(-.89, -3, .248), T=(-.89, 5.97, .248), O=(-.89, -1.38, -.14), scale=.092, dx=True,
    tex={'.': dict(base='Base_Base_color', rough='Base_Rough', metal='Base_Metal', nrm='Base_Normal', ao='Base_Mixed')}, dec={'Cube.074': .6}, size=2048, parts={'spear': (r'susturucu\.001', (-.89, 4.1, .248))}, grade=dict(gain=1.0, white=.4, candy=(.0, .999), smin=.5, glow='candy')),
@@ -49,11 +44,17 @@ GUNS = {
  'censer': dict(src='x/flintlock/scene.usdc', C=(0, 3, .1), T=(0, -7.3, .1), O=(0, 5.85, -.62), scale=.085, cut=[((0, .9, 0), (0, 1, 0))], dec={'Details': .5}, muzzle=(0, .5, .062), grade=dict(gain=1.0, white=.42, desat=.35)),
 }
 
+def named(bpy, name):
+    """material the game replaces by name; a colour of its own, or the packer takes them all for one"""
+    m = bpy.data.materials.get(name)
+    if not m: m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (len(bpy.data.materials) / 64, .5, .5, 1)
+    return m
+
 class Kit:
     """little modelling kit in gun space (metres, +Y forward)"""
     def __init__(s, bpy, body, G, cfg): s.bpy, s.body, s.G, s.cfg, s.mats = bpy, body, G, cfg, {}
     def mat(s, name):
-        if name not in s.mats: s.mats[name] = s.bpy.data.materials.new(name)
+        if name not in s.mats: s.mats[name] = named(s.bpy, name)
         return s.mats[name]
     def _fin(s, mat, bevel=0, smooth=True):
         o = s.bpy.context.object; o.data.materials.clear(); o.data.materials.append(s.mat(mat))
@@ -124,18 +125,6 @@ class Kit:
         s.bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); s.bpy.context.view_layer.objects.active = o; s.bpy.ops.object.convert(target='MESH'); print('TEXT', body, side, 'x', round(x, 4), [round(q, 4) for q in xs])
         o = s.bpy.context.object; o.data.materials.clear(); o.data.materials.append(s.mat(mat)); s.bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); return o
 
-def extra_victoria(k):
-    b = []
-    for sd in (-1, 1):
-        _, y, z = k.flat(.03, .16, .045, .078, .112, .017, sd); b.append(k.text('goldText', 'VICTORIA', y, z, .112, .017, sd))
-    return {'body': b}
-
-def extra_sayonara(k):
-    b = []
-    for sd in (-1, 1):
-        _, y, z = k.flat(.17, .24, .035, .06, .14, .016, sd); b.append(k.text('goldText', 'SAYONARA', y, z, .14, .016, sd))
-    return {'body': b}
-
 def extra_rail(k):
     """four thorned iron crowns round the muzzle: they light up one after another as it charges"""
     out = {}
@@ -147,16 +136,6 @@ def extra_rail(k):
             obs.append(k.claw('iron', c + n * R, c + n * (R + .008) + t * .003, c + n * (R + .013) + t * .009 + V((0, -.004, 0)), r=.0026))
         out[f'ring{i}'] = (obs, c)
     return out
-
-def extra_flamer(k):
-    """an iron maw with fangs round the nozzle, a pilot flame in its throat"""
-    c = V((0, .60, .065)); b = [k.tube('iron', (0, .555, .065), (0, .60, .065), .021, .029, seg=24, bevel=.0015), k.torus('iron', c, .029, .0042), k.tube('coal', (0, .585, .065), (0, .598, .065), .02, .023, seg=20)]
-    for j in range(9):
-        a = j / 9 * math.tau + .35; n = V((math.cos(a), 0, math.sin(a))); L = .05 if j % 2 else .036
-        b.append(k.claw('ivory', c + n * .028, c + n * .031 + V((0, L * .55, 0)), c + n * .016 + V((0, L, 0)), r=.0052))
-    for sd in (-1, 1):   # horns swept back along the barrel
-        b.append(k.claw('iron', c + V((sd * .02, -.012, .02)), c + V((sd * .043, -.03, .035)), c + V((sd * .046, -.075, .052)), c + V((sd * .03, -.12, .07)), r=.0075))
-    return {'body': b, 'pilot': ([k.claw('flame', (0, .595, .065), (0, .62, .066), (0, .65, .07), r=.007)], (0, .595, .065))}
 
 def extra_reaper(k):
     """cloth over the stumps, leather where the hands lie, iron ferrules; tip/base/edge markers for the blade trail"""
@@ -228,3 +207,126 @@ def extra_organ(k):
     bd.append(k.box('iron', (-.014, .30, .02), (.014, .43, .036), .003))   # fore-end the left palm holds
     for y in (.33, .365, .40): bd.append(k.box('leather', (-.0155, y - .012, .0185), (.0155, y + .012, .037), .003))
     return {'rotor': (rot, ax), 'body': bd}
+
+# ---------------------------------------------------------------- the two signature guns (v0.24): flowers, wings, a blade, a bell
+def frame(n, up=(0, 0, 1)):
+    n = V(n).normalized(); a = V(up); a = (a - n * a.dot(n)).normalized(); return n, a.cross(n), a     # normal, right, up
+def patch(k, mat, fn, nu=6, nv=7, thick=0):
+    """surface fn(u in -1..1, v in 0..1) -> point, double-sided by a hair of thickness"""
+    vs = [fn(i / nu * 2 - 1, j / nv) for j in range(nv + 1) for i in range(nu + 1)]; w = nu + 1
+    fs = [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(nu)]
+    o = k.mesh(mat, vs, fs); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = thick or .0005; m.offset = 0; k.bpy.context.view_layer.objects.active = o; k.bpy.ops.object.modifier_apply(modifier='s'); return o
+
+def rose(k, c, n, R, mat='petal', up=(0, 0, 1)):
+    """a full-blown rose: petals stand in the heart and lie open at the rim"""
+    n, a, b = frame(n, up); c = V(c); out = []
+    for l, (cnt, tilt, L) in enumerate(((3, .10, .50), (4, .34, .62), (5, .68, .78), (6, 1.05, .98))):
+        for i in range(cnt):
+            t0 = (i + l * .43) / cnt * math.tau; d = a * math.cos(t0) + b * math.sin(t0); s = a * -math.sin(t0) + b * math.cos(t0); r0 = R * (.05 + .07 * l)
+            def fn(u, v, d=d, s=s, r0=r0, tilt=tilt, L=L):
+                # the petal leaves the heart upright, bends out to its tilt and rolls its lip over
+                p = c + d * r0; N = 6; q = v * N; k_ = 0
+                while k_ < q: st = min(1, q - k_) / N; g = tilt * (.35 + 1.0 * k_ / N) + (.9 * max(0, k_ / N - .7) / .3 if l > 1 else 0); p = p + (d * math.sin(g) + n * math.cos(g)) * (R * L * st); k_ += 1
+                w = R * L * .62 * math.sin(math.pi * (.16 + .62 * v)) ; return p + s * (u * w) + n * (u * u * w * (.10 if l > 1 else .0)) - d * (u * u * w * (.55 if l < 2 else .28))
+            out.append(patch(k, mat, fn, 4, 6))
+    return out
+def leaf(k, p, d, n, L, mat='iron'):
+    n, a, _ = frame(n, d); d = V(d).normalized(); p = V(p)
+    return patch(k, mat, lambda u, v: p + d * (L * v) + a * (u * L * .27 * math.sin(math.pi * min(1, .06 + .94 * v)) ** .8) + n * (L * (.10 * u * u + .14 * math.sin(math.pi * v))), 4, 6)
+def thorny(k, mat, pts, r, seed=0, every=5):
+    """a rose stem: thins toward its end, thorns turn round it"""
+    q = k.curve(*pts, n=9); n = len(q); o = [k.sweep(mat, q, [r * (1 - .45 * i / n) for i in range(n)], seg=7)]
+    for i in range(3, n - 2, every):
+        d = (q[i + 1] - q[i - 1]).normalized(); e = d.cross(V((0, 0, 1)) if abs(d.z) < .9 else V((1, 0, 0))).normalized(); a = (i * 2.4 + seed); m = e * math.cos(a) + d.cross(e) * math.sin(a)
+        o.append(k.claw(mat, q[i] + m * r * .5, q[i] + m * r * 2.0 - d * r * .4, q[i] + m * r * 3.0 - d * r * 1.7, r=r * .8))
+    return o
+
+def extra_victoria(k):
+    """Victoria, the winged goddess: gold wings guard the sight, eight rubies in the crown count the rounds to VERDICT,
+    a thorned rose climbs the barrel"""
+    b, out = [], {}
+    for sd in (-1, 1):
+        _, y, z = k.flat(.068, .16, .045, .078, .112, .017, sd); b.append(k.text('goldText', 'VICTORIA', y, z, .112, .017, sd))
+        # wings: three rows of feathers, swept back
+        root = V((sd * .0125, .088, .110))
+        for row, (cnt, L0, L1, mt, h) in enumerate(((9, .112, .052, 'oldgold', 0), (8, .072, .034, 'gold', .0016), (6, .040, .020, 'oldgold', .0032))):
+            for i in range(cnt):
+                t = i / (cnt - 1); ang = math.radians(44 - 42 * t); L = L0 + (L1 - L0) * t ** 1.4; d = V((sd * .24, -math.cos(ang), math.sin(ang))).normalized(); p = root + V((sd * h, -.022 * t - .002, .004 - .006 * t))
+                nrm, a, _ = frame((sd, .25, .1), d)
+                b.append(patch(k, mt, lambda u, v, p=p, d=d, a=a, L=L, nrm=nrm: p + d * (L * v) + a * (u * L * .072 * (1 - max(0, v - .72) ** 1.6 * 5.2) * (.55 + .45 * min(1, v * 3))) - V((0, 1, 0)) * (L * .16 * v * v) + nrm * (.0010 - .0010 * u * u), 2, 6, .0009))
+        b.append(k.claw('oldgold', root + V((0, .03, -.010)), root + V((sd * .001, .014, -.001)), root + V((sd * .004, -.004, .006)), r=.0052))
+        # rose on the cheek of the receiver, its stem runs down the barrel
+        xs = k.side_x(-.028, .068, sd); C = V((xs + sd * .0005, -.028, .068)); b += rose(k, C, (sd, 0, 0), .0225)
+        for a in (.5, 2.5, 4.2): b.append(leaf(k, C + V((0, math.cos(a) * .012, math.sin(a) * .012)), (0, math.cos(a), math.sin(a)), (sd, 0, 0), .023, 'gold'))
+    # the vine lies on the barrel, from the hand guard to the crown: every knot is dropped onto the metal
+    M = k.G(k.cfg['T']); az = M.z
+    def skin(y, a, lift):
+        n = V((math.cos(a), 0, math.sin(a))); o = V((0, y, az)); ok, loc, _, _ = k.body.ray_cast(o + n * .2, -n); return o + n * (((loc - o).dot(n) if ok else .012) + lift), n
+    pts = [skin(.245 + i * .0165, math.pi / 2 + 1.05 * math.sin(i * .62 + .9), .0016)[0] for i in range(20)]; b += thorny(k, 'gold', pts, .0021)
+    for y, a, R in ((.292, 2.45, .0165), (.375, .70, .0145), (.452, 2.35, .0135)):
+        c, n = skin(y, a, .0012); b += rose(k, c, n, R, 'petal', (0, 1, 0))
+        for s in (-1, 1): b.append(leaf(k, c, (0, s, .3 * s), n, R * 1.4, 'gold'))
+    # the crown
+    y = M.y - .012; R = .0185
+    b += [k.tube('oldgold', (0, y - .012, M.z), (0, y + .004, M.z), R + .0008, R + .0014, seg=32, bevel=.0008), k.torus('gold', (0, y - .012, M.z), R + .0012, .0017, 32), k.torus('gold', (0, y + .004, M.z), R + .002, .0015, 32), k.tube('gunmetal', (0, y + .0041, M.z), (0, y + .0043, M.z), R, seg=24)]
+    for i in range(8):
+        a = math.pi / 2 - i / 8 * math.tau; n = V((math.cos(a), 0, math.sin(a))); t = V((-n.z, 0, n.x)); c = V((0, y, M.z)); base = c + n * (R + .0018)
+        big = i % 2 == 0; Ln = .024 if big else .015
+        w = .0052 if big else .0038; tip = base + V((0, Ln, 0)) + n * .0045
+        b.append(k.mesh('oldgold', [base - t * w, base + t * w, tip, base - t * w - n * .0022, base + t * w - n * .0022, base + t * w * .55 + V((0, Ln * .45, 0)) + n * .0012, base - t * w * .55 + V((0, Ln * .45, 0)) + n * .0012], [(0, 1, 5, 6), (6, 5, 2), (1, 4, 5), (4, 2, 5), (3, 0, 6), (3, 6, 2), (4, 3, 2)]))
+        k.bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.0019, location=tip); b.append(k._fin('gold'))
+        g = c + n * (R + .0022) + V((0, -.004, 0)); q = [g + (t * math.cos(j / 8 * math.tau) * .0042 + V((0, 1, 0)) * math.sin(j / 8 * math.tau) * .0050) for j in range(8)]; top = [g + n * .0030 + (t * math.cos(j / 8 * math.tau) * .0024 + V((0, 1, 0)) * math.sin(j / 8 * math.tau) * .0030) for j in range(8)]
+        gem = k.mesh('ruby', q + top, [(j, (j + 1) % 8, 8 + (j + 1) % 8, 8 + j) for j in range(8)] + [tuple(range(8, 16))]); out[f'gem{i}'] = ([gem], g)
+        b.append(k.sweep('gold', [g + (t * math.cos(j / 12 * math.tau) * .0046 + V((0, 1, 0)) * math.sin(j / 12 * math.tau) * .0056) for j in range(13)], [.0008] * 13, seg=5))
+    return {'body': b, **out}
+
+def lily(k, c, n, R, up=(0, 0, 1), spin=0.0, stam=.75):
+    """red spider lily, the flower of last goodbyes: six ribbons rolled back on themselves and a fountain of long stamens"""
+    n, a, b = frame(n, up); c = V(c); o = []
+    for i in range(6):
+        t = i / 6 * math.tau + spin; d = a * math.cos(t) + b * math.sin(t); s = a * -math.sin(t) + b * math.cos(t); q = [c]; g = .75
+        for j in range(12): q.append(q[-1] + (d * math.sin(g) + n * math.cos(g)) * (R * 1.35 / 12)); g += .055 + .034 * j
+        def fn(u, v, q=q, s=s): x = v * 12; j = min(11, int(x)); p = q[j].lerp(q[j + 1], x - j); return p + s * (u * R * .105 * math.sin(math.pi * (.12 + .82 * v)) * 1.25) + n * (R * .02 * math.sin(v * 26 + u * 3) * abs(u))
+        o.append(patch(k, 'lily', fn, 2, 14))
+    for i in range(7):
+        t = (i + .5) / 7 * math.tau + spin; d = a * math.cos(t) + b * math.sin(t); p = k.curve(c, c + d * R * .55 * stam + n * R * .42, c + d * R * 1.15 * stam + n * R * .50, c + d * R * 1.55 * stam + n * R * .85 * stam, n=5)
+        o.append(k.sweep('lily', p, [R * .016] * len(p), seg=5)); k.bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=4, radius=R * .045, location=p[-1]); o.append(k._fin('gold'))
+    return o
+
+def extra_sayonara(k):
+    """SAYONARA, goodbye: a katana's point under the barrel, spider lilies on both cheeks, a small bell on a red cord"""
+    b = []; M = k.G(k.cfg['T'])
+    for sd in (-1, 1):
+        _, y, z = k.flat(.17, .24, .035, .06, .14, .016, sd); b.append(k.text('goldText', 'SAYONARA', y, z, .14, .016, sd))
+        x = k.side_x(.288, .052, sd); b += lily(k, (x, .288, .052), (sd, 0, 0), .036, spin=.26)
+        for z, r in ((.0835, .0013), (.0145, .0011)):   # gilded lines along the slab
+            q = [V((k.side_x(y / 1000, z, sd) or x, y / 1000, z)) for y in range(96, 331, 9)]; b.append(k.sweep('oldgold', q, [r] * len(q), seg=6))
+        # a stem runs back under the letters
+        q = k.curve((x, .284, .046), (x + sd * .001, .262, .026), (x + sd * .001, .20, .023), (x + sd * .001, .12, .026)); b.append(k.sweep('oldgold', q, [.0016 * (1 - .5 * i / len(q)) for i in range(len(q))], seg=6))
+    # the blade: thick back, ridge line, ground edge, a slight curve up
+    z0 = .004; N = 18; y0, y1 = .150, .455; rows = []
+    for i in range(N + 1):
+        t = i / N; y = y0 + (y1 - y0) * t; lift = .020 * t * t; w = .021 if t < .86 else .021 * max(.0, 1 - (t - .86) / .14) ** .62; zt = z0 + lift; th = .0032 * (1 if t < .86 else .35 + .65 * (1 - (t - .86) / .14))
+        rows.append([V((0, y, zt + .0012)), V((th * .72, y, zt)), V((th, y, zt - w * .36)), V((0, y, zt - w)), V((-th, y, zt - w * .36)), V((-th * .72, y, zt))])
+    vs = [p for r in rows for p in r]; body = [(i * 6 + a, i * 6 + (a + 1) % 6, i * 6 + 6 + (a + 1) % 6, i * 6 + 6 + a) for i in range(N) for a in (0, 1, 4, 5)]; edge = [(i * 6 + a, i * 6 + a + 1, i * 6 + 6 + a + 1, i * 6 + 6 + a) for i in range(N) for a in (2, 3)]
+    b.append(k.mesh('steel', vs, body + [(0, 1, 2, 3, 4, 5)])); b.append(k.mesh('edge', vs, edge))
+    for sd in (-1, 1): b.append(k.sweep('crimson', [rows[i][2 if sd > 0 else 4] * .55 + rows[i][1 if sd > 0 else 5] * .45 + V((sd * .0002, 0, 0)) for i in range(2, 15)], [.0009] * 13, seg=5))   # blood groove
+    b.append(k.box('oldgold', (-.0052, .146, z0 - .0225), (.0052, .164, z0 + .004), .0012))                                                                     # habaki
+    for y in (.20, .29): b.append(k.box('iron', (-.0065, y - .008, z0 - .002), (.0065, y + .008, .016), .0015))                                                  # lugs to the barrel
+    # tsuba: an open iron flower
+    T = V((0, .143, z0 - .009)); 
+    for i in range(6):
+        a = i / 6 * math.tau + math.pi / 6; c = T + V((math.cos(a) * .0125, 0, math.sin(a) * .0125)); b.append(k.torus('iron', c, .0072, .0019, 16))
+    b.append(k.tube('oldgold', T - V((0, .003, 0)), T + V((0, .003, 0)), .0085, seg=20, bevel=.0008))
+    # red silk bound round the barrel behind the lilies
+    # the last bell: hangs from the guard
+    P = T + V((0, 0, -.019)); w = [k.torus('oldgold', P, .0032, .0009, 14)]; z = P.z
+    q = [P + V((0, 0, -.003)), P + V((.0012, 0, -.012)), P + V((0, 0, -.022))]; w.append(k.sweep('silk', q, [.0013] * 3, seg=6))
+    for i in range(3): w.append(k.torus('silk', (0, P.y, z - .011 - i * .0024), .0021, .0013, 10, 'Z'))
+    c = V((0, P.y, z - .033)); prof = [(.0018, .0112), (.0052, .0095), (.0078, .0045), (.0086, -.0018), (.0106, -.0082), (.0106, -.0094), (.0088, -.0092), (.0072, -.004), (.005, .004)]; S = 18
+    vs = [c + V((r * math.cos(i / S * math.tau), r * math.sin(i / S * math.tau), h)) for i in range(S) for r, h in prof]; m = len(prof)
+    w.append(k.mesh('oldgold', vs, [(i * m + j, ((i + 1) % S) * m + j, ((i + 1) % S) * m + j + 1, i * m + j + 1) for i in range(S) for j in range(m - 1)])); w.append(k.torus('gold', c + V((0, 0, -.002)), .0088, .0008, 20, 'Z'))
+    k.bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=7, radius=.0027, location=c + V((0, 0, -.0105))); w.append(k._fin('iron'))
+    for i in range(9):                                                                                                                                         # tassel
+        a = i * 2.4; r = .0008 + .0011 * (i / 9) ** .5; w.append(k.sweep('silk', [c + V((math.cos(a) * r, math.sin(a) * r, -.012)), c + V((math.cos(a) * r * 1.8, math.sin(a) * r * 1.8, -.026)), c + V((math.cos(a) * r * 2.4, math.sin(a) * r * 2.4, -.044 - .003 * (i % 3)))], [.0011, .0013, .0007], seg=5))
+    return {'body': b, 'swing': (w, P)}

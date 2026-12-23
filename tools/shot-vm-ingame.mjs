@@ -13,6 +13,7 @@ await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; 
 for (const id of ids) {
   await p.evaluate((id) => { const G = window.__SAYO, slot = G.WEAPONS?.[id]?.slot ?? 3; G.run.loadout[slot] = id; G.run.slot = slot; }, id);
   await p.waitForTimeout(+(process.env.WAIT ?? 1500));
+  if (!process.env.INSPECT) { await p.evaluate(() => { const st = window.__VM.st; st.insT = -1; st.insW = 0; }); await p.waitForTimeout(700); }   // the resting hold, not the first-draw flourish
   await p.screenshot({ path: `tests/out/vm-ingame-${id}${process.env.SUF ?? ''}.png` });
 }
 console.log('errors', errs); await b.close();

@@ -15,6 +15,8 @@ export function makeDirector() {
   return { credits: 0, next: null, spawned: 0, wait: 0 };
 }
 
+/** Every new place is a little more crowded than the last. */
+export const crowd = (run) => 1 + DIRECTOR.perPlace * (run.locsVisited ?? 0);
 export function creditRate(C) { return DIRECTOR.creditK * (1 + DIRECTOR.creditPerC * C); }
 
 export function pickCard(rng, stage) {
@@ -43,7 +45,7 @@ export function findSpawnPoint(rng, world, player, yaw, half) {
 
 // Advance the director; calls spawn(type, x, z, opts) for each spawn. Returns number spawned this tick.
 export function tickDirector(dir, dt, run, rng, ctx) {
-  dir.credits += creditRate(run.C) * dt * (ctx.creditMul?.() ?? 1);
+  dir.credits += creditRate(run.C) * crowd(run) * dt * (ctx.creditMul?.() ?? 1);
   dir.hordeT = (dir.hordeT ?? HORDE.first) - dt;
   if (dir.hordeT <= 0) {
     if (ctx.hordeOk?.() ?? true) { dir.hordeT = rng.range(HORDE.every[0], HORDE.every[1]); spawnHorde(run, rng, ctx); }
@@ -72,7 +74,7 @@ export function tickDirector(dir, dt, run, rng, ctx) {
 }
 
 export function spawnHorde(run, rng, ctx) {
-  const n = Math.min(HORDE.max, Math.round(HORDE.base + HORDE.perC * run.C), (ctx.maxAlive ?? MAX_ALIVE) - ctx.alive());
+  const n = Math.min(HORDE.max, Math.round((HORDE.base + HORDE.perC * run.C) * crowd(run)), (ctx.maxAlive ?? MAX_ALIVE) - ctx.alive());
   if (n <= 0) return 0;
   const P = ctx.player, H = ctx.half - 3, a0 = rng.next() * Math.PI * 2;
   let made = 0;

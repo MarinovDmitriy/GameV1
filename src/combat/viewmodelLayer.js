@@ -1,7 +1,7 @@
 // First-person weapon layer: own scene + camera (never clips into walls), procedural animation.
 // Per-weapon feel: spring recoil (kick/rise/roll), layered muzzle flash (barrel tongue + front burst +
 // lingering smoke, tier-coloured), revolver hammer + cylinder index, shotgun pump, bolt cycling with
-// ejected casings, barrel heat (smg/ossuary), flamer pilot flicker + nozzle glow, blade slashes that
+// ejected casings, barrel heat (smg/ossuary), pilot flicker + nozzle glow, blade slashes that
 // holster/draw with overshoot, idle breathing,
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
@@ -26,7 +26,6 @@ const FEEL = {
   rifle:    { kick: 0.034, rise: 0.08,  up: 0.006, roll: 0.02, jit: 0.015, k: 240, c: 21, flash: 0xffb070, burst: 0xffd8a8, size: 0.17, stretch: 2.2, light: 0.55, heat: 0, mass: 1.3, casing: 0.75 },
   skullmg:  { kick: 0.026, rise: 0.045, up: 0.005, roll: 0.0,  jit: 0.04,  k: 290, c: 23, flash: 0xff5a28, burst: 0xc02018, size: 0.2,  stretch: 1.7, light: 0.55, heat: 0.045, mass: 1.6, casing: 0.8 },
   victoria: { kick: 0.03,  rise: 0.09,  up: 0.006, roll: 0.035, jit: 0.012, k: 190, c: 17, flash: 0xffb048, burst: 0xff3040, size: 0.22, stretch: 2.0, light: 0.8, heat: 0.035, mass: 1.4, casing: 0.75 },
-  flamer:   { kick: 0.006, rise: 0.008, up: 0.002, roll: 0.0,  jit: 0.02,  k: 320, c: 22, flash: 0, size: 0, stretch: 1, light: 0, heat: 0.06, mass: 1.5 },
   crossbow: { kick: 0.05,  rise: 0.1,   up: 0.01,  roll: 0.03, jit: 0.01,  k: 170, c: 15, flash: 0, size: 0.12, stretch: 1, light: 0, heat: 0, mass: 1.2 },
   censer:   { kick: 0.014, rise: 0.025, up: 0.003, roll: 0.0,  jit: 0.03,  k: 300, c: 22, flash: 0xff5a40, burst: 0xffc0a0, size: 0.15, stretch: 1.3, light: 0.7, heat: 0, mass: 1.3 },
   runecannon:{ kick: 0.16, rise: 0.48,  up: 0.03,  roll: 0.09, jit: 0.02,  k: 80,  c: 10, flash: 0xff2a20, burst: 0xff9060, size: 0.44, stretch: 1.4, light: 2.6, heat: 0, mass: 1.6 },
@@ -45,7 +44,7 @@ const FEEL = {
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 0.9 },
   waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.3 },
 };
-const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], flamer: [1.0, 0.45, 0.08], organ: [1.0, 0.18, 0.12] };
+const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], organ: [1.0, 0.18, 0.12] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;
@@ -217,6 +216,7 @@ export function makeViewmodelLayer() {
         cur.charge.traverse((o) => { if (o.isMesh) { if (!cm.has(o.material)) cm.set(o.material, o.material.clone()); o.material = cm.get(o.material); } });
         cur.chargeMats = [...cm.values()];
       }
+      if (cur.gems?.length) for (const o of cur.gems) o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); o.userData.mat = m.material; o.userData.k = 0; } });
       if (cur.pilot) {   // own material clone so the flicker doesn't touch the shared glow material
         cur.pilotMat = null;
         cur.pilot.traverse((o) => { if (o.isMesh) { cur.pilotMat = cur.pilotMat ?? o.material.clone(); o.material = cur.pilotMat; } });
@@ -311,8 +311,9 @@ export function makeViewmodelLayer() {
       inspected.clear();
       if (cur?.glb && pendingId == null) startInspect(curId);
     },
-    shot(weapon) {
+    shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
+      if (weapon?.verdict) st.gem = count % weapon.verdict.every || weapon.verdict.every;
       if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t;
@@ -482,7 +483,7 @@ export function makeViewmodelLayer() {
             st.pendV[i] += (-28 * st.pend[i] - 2.2 * st.pendV[i] + drive) * dt;
             st.pend[i] += st.pendV[i] * dt;
           }
-          for (const sw of cur.swingers) { sw.rotation.x = st.pend[0] * 0.6; sw.rotation.z = st.pend[1] * 0.5; sw.rotation.y += dt * 0.6; }
+          for (const sw of cur.swingers) { sw.rotation.x = st.pend[0] * 0.6; sw.rotation.z = st.pend[1] * 0.5; if (!cur.hands) sw.rotation.y += dt * 0.6; }
         }
         // barrel heat / nozzle glow
         if (cur.heat) {
@@ -494,7 +495,13 @@ export function makeViewmodelLayer() {
             heatMat.color.copy(heatCol); cur.heat.visible = true;
           } else cur.heat.visible = false;
         }
-        // flamer pilot light: constant flicker, brighter and longer while the stream runs
+        // Victoria's crown: a ruby lights with every round; at the eighth, VERDICT, all of them blaze and go out
+        if (cur.gems?.length) for (let i = 0; i < cur.gems.length; i++) {
+          const u = cur.gems[i].userData, all = st.gem >= cur.gems.length, on = i < (st.gem ?? 0) ? 1 : 0; if (!u.mat) continue;
+          u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
+        }
+        if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) st.gem = 0;
+        // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {
           const fl = 0.78 + 0.14 * Math.sin(st.t * 31) + 0.1 * Math.sin(st.t * 57 + 1.3) + Math.random() * 0.12, on = st.firing > 0 ? 1 : 0;
           cur.pilotMat.color.setScalar(fl * (1 + on * 0.6));

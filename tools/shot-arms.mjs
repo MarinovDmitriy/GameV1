@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = resolve('tests/out/arms'); mkdirSync(out, { recursive: true });
-const ALL = ['sayo', 'sayonara', 'shotgun', 'smg', 'rifle', 'skullmg', 'flamer', 'victoria', 'crossbow', 'censer', 'runecannon', 'organ'];
+const ALL = ['sayo', 'sayonara', 'shotgun', 'smg', 'rifle', 'skullmg', 'victoria', 'crossbow', 'censer', 'runecannon', 'organ'];
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });

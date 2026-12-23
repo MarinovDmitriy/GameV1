@@ -18,18 +18,19 @@ export function noiseTexture(N = 128) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; d[k] = (a(x, y) * 0.6 + b(x, y) * 0.28 + c(x, y) * 0.12) * 255; d[k + 1] = e(x, y) * 255; d[k + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
-const HEAD = `attribute vec3 aC; attribute vec4 aP; varying vec3 vC; varying vec4 vP; varying vec2 vU; varying vec3 vO; varying vec3 vN2; varying vec3 vW;`;
+const HEAD = `attribute vec3 aC; attribute vec4 aP; varying vec3 vC; varying vec4 vP; varying vec2 vU; varying vec3 vO; varying vec3 vN2; varying vec3 vW; varying float vF;`;
 const VS = `${HEAD}
-void main(){ vC = aC; vP = aP; vU = uv; vO = position; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN2 = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main(){ vF = 1.0; vC = aC; vP = aP; vU = uv; vO = position; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN2 = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const BALL_VS = `${HEAD}${NOISE}
 void main(){ vC = aC; vP = aP; vU = uv; vO = position; float n = fb(position * 2.2 + aP.y * 31.0 + aP.x * 1.5);
+  float R = length(instanceMatrix[0].xyz), D = distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz); vF = mix(aP.w > 0.5 ? 0.3 : 0.1, 1.0, smoothstep(R * 1.05, R * 1.9 + 0.5, D));   // the eye is inside the shell: only a tint
   vec4 w = modelMatrix * instanceMatrix * vec4(position * (0.78 + n * 0.5), 1.0); vW = w.xyz; vN2 = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 // billboard: instance matrix holds position and size, aP.w the roll
 const SPLASH_VS = `${HEAD}
-void main(){ vC = aC; vP = aP; vU = uv; vO = position; vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(instanceMatrix[0].xyz), a = aP.y * 6.283;
+void main(){ vC = aC; vP = aP; vU = uv; vO = position; vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(instanceMatrix[0].xyz), a = aP.y * 6.283; vF = smoothstep(s * 0.35, s * 1.5, distance(cameraPosition, c.xyz)) * 0.9 + 0.1;
   vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * position.xy * s; vec4 v = viewMatrix * c; v.xy += q; v.z += min(0.6, s * 0.4); vW = c.xyz; vN2 = vec3(0.0); gl_Position = projectionMatrix * v; }`;
-const FS_HEAD = `varying vec3 vC; varying vec4 vP; varying vec2 vU; varying vec3 vO; varying vec3 vN2; varying vec3 vW;${NOISE}
-void put(vec3 c, float a){ a *= smoothstep(0.5, 2.4, distance(cameraPosition, vW)) * 0.92 + 0.08; if (a < 0.004) discard; gl_FragColor = vec4(c * a, a * vP.z); }`;
+const FS_HEAD = `varying vec3 vC; varying vec4 vP; varying vec2 vU; varying vec3 vO; varying vec3 vN2; varying vec3 vW; varying float vF;${NOISE}
+void put(vec3 c, float a){ a *= vF * (smoothstep(0.7, 3.6, distance(cameraPosition, vW)) * 0.94 + 0.06); if (a < 0.004) discard; gl_FragColor = vec4(c * a, a * vP.z); }`;
 const FS = {
   // tongues leaning outwards, hot foot, ragged crest that falls as it spreads
   wall: `${FS_HEAD} void main(){ float k = vP.x, a = vU.x * 6.283; vec3 q = vec3(cos(a), sin(a), 0.0) * vP.w;

@@ -88,7 +88,7 @@ for o in meshes:
     for i, m in enumerate(o.data.materials):
         if m is None: continue
         sw = next((v for k, v in cfg.get('swap', {}).items() if k in m.name), None)   # untextured parts take one of the game's own materials
-        if sw: o.data.materials[i] = bpy.data.materials.get(sw) or bpy.data.materials.new(sw); continue
+        if sw: o.data.materials[i] = C_.named(bpy, sw); continue
         if m.name not in done:
             t = source_maps(m); g = {**cfg.get('grade', {}), **next((v for k, v in cfg.get('gradeBy', {}).items() if re.search(k, m.name)), {})}
             n = bpy.data.materials.new('n_' + re.sub(r'\W', '', m.name)); n.use_nodes = True; nt = n.node_tree; b = nt.nodes['Principled BSDF']; k = None
@@ -114,7 +114,7 @@ for o in meshes:
                 nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(node(put(a, n.name + '_nrm', 'Non-Color')).outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
             if g.get('glow') and ('emis' in t or k is not None):   # what used to glow in candy colours smoulders red
                 e = t['emis'][..., :3].max(-1) if 'emis' in t and g['glow'] != 'candy' else k * t['base'][..., :3].max(-1)
-                e = resize(np.repeat(e[..., None], 4, -1), 512); e[..., 0] *= 1; e[..., 1] *= .06; e[..., 2] *= .04
+                e = resize(np.repeat(e[..., None], 4, -1), 512) * g.get('glowk', 1.0); e[..., 0] *= 1; e[..., 1] *= .06; e[..., 2] *= .04
                 nt.links.new(node(put(e, n.name + '_glow', 'sRGB')).outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
             done[m.name] = n
         o.data.materials[i] = done[m.name]
