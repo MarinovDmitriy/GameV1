@@ -44,6 +44,10 @@ const FS = {
   ball: `${FS_HEAD} void main(){ float k = vP.x; vec3 V = normalize(cameraPosition - vW); float f = 1.0 - abs(dot(normalize(vN2), V));
     float n = fb(vO * 3.0 + vP.y * 31.0 - vec3(0.0, k * 2.0, 0.0)); float cut = smoothstep(k * 1.25 - 0.25, k * 1.25, n + 0.12);
     float hot = smoothstep(0.25, 0.0, abs(n + 0.12 - k * 1.25)); float al = cut * (vP.w > 0.5 ? pow(f, 1.8) : 0.55 + 0.45 * f) * (1.0 - smoothstep(0.7, 1.0, k));
+    if (vP.w < 0.5) {   // a blast: soot first, embers in the seams, no lit shell and no hard outline
+      float g = fb(vO * 5.5 + vP.y * 17.0 + vec3(0.0, -k * 1.6, 0.0)), seam = smoothstep(0.13, 0.0, abs(g - 0.5)) * (0.35 + 0.65 * n), soft = smoothstep(0.05, 0.6, 1.0 - f + (n - 0.5) * 0.5);
+      float A = cut * soft * (1.0 - smoothstep(0.55, 1.0, k)) * vF * (smoothstep(0.7, 3.6, distance(cameraPosition, vW)) * 0.94 + 0.06); if (A < 0.004) discard; float cool = 1.0 - smoothstep(0.1, 0.8, k);
+      vec3 q = vC * 0.045 + vC * seam * (0.15 + 0.75 * cool) + vC * hot * 0.3 * cool; gl_FragColor = vec4(q * A, A * max(vP.z, 0.7)); return; }
     vec3 c = vC * (0.35 + n) + vC * (hot * 1.5 + pow(1.0 - k, 6.0) * 0.4); put(c, al); }`,
   // u: along the swing, v: across it. w: 0 claws, 1 blade, 2 thrown crescent
   arc: `${FS_HEAD} void main(){ float k = vP.x, u = vU.x, v = vU.y, head = min(1.0, k * 2.6), tail = clamp((k - 0.25) * 1.5, 0.0, 1.0);

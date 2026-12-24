@@ -1,7 +1,7 @@
 // Prints the two books from live game data: books/last-bell-codex.pdf and books/last-bell-lore-1.pdf (+ LORE-1.md).
 // Run after tools/make-codex.mjs: NODE_PATH=$(npm root -g) node books/src/mk.mjs [codex|lore], then python books/src/bed.py (needs pypdf)
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WEAPONS as W, TIER_POOL, START_LOADOUT } from '../../src/data/weapons.js';
 import { BOSSES } from '../../src/data/bosses.js';
@@ -11,7 +11,9 @@ import { mobHpMul, mobDmgMul, coeff, mobLevel } from '../../src/progression/diff
 import { xpToNext } from '../../src/progression/xp.js';
 import { spin } from '../../src/progression/reliquary.js';
 import { makeRng } from '../../src/core/rng.js';
-import { TITLE, CH, WHO } from './lore1.mjs';
+import { CH } from './lore1.mjs';
+import { SKINS, RARITY, PLACES, GUNS_OF } from '../../src/progression/skins.js';
+import { WARDROBE, GRADE, wardOf } from '../../src/progression/wardrobe.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const S = resolve('books/src') + '/', only = process.argv[2];
 const im = (n) => `data:image/jpeg;base64,${readFileSync(S + 'img/' + n + '.jpg').toString('base64')}`, has = (n) => existsSync(S + 'img/' + n + '.jpg');
@@ -62,6 +64,14 @@ const special = (sec, h, rows) => {
   if (sec === 11 && h[0] === 'Босс') return pairs(rows.map((r) => pic('b_' + bossId[plain(r[0])], plain(r[0]), inl(r[1]))));
   return null;
 };
+// every coat worth hanging on a wall: carved, gilded, condemned, then the clothes
+const sheet = (n) => `data:image/webp;base64,${readFileSync(`src/assets/skins/t_${n}.webp`).toString('base64')}`, KEY = ['', 'a', 'b', 'c', 'g', 'x'];
+function gallery() {
+  const tile = (cls, x, y, n, sub, c) => `<div class="sk k"><i class="${cls}" style="background-position:${x}% ${y}%"></i><div class="n" style="color:${c}">${n}</div><div class="sm">${sub}</div></div>`; let o = `<style>.sk{width:49.5mm;display:inline-block;vertical-align:top;margin:0 1mm 3mm 0;background:#0a0506cc;border:.3mm solid #54161a;padding-bottom:1.5mm}.sk i{display:block;height:23.2mm;background-repeat:no-repeat}.sk .n{font-size:11pt;padding:0 2mm}.sk .sm{font-size:9pt;padding:0 2mm}${Object.keys(PLACES).map((p) => `.s_${p}{background-image:url(${sheet(p)});background-size:600% 500%}`).join('')}.s_v{background-image:url(${sheet('vestry')});background-size:600% 200%}</style><h1>Чужая кожа</h1><p>Скины не дают силы. Они просто смотрят, как ты стреляешь. Здесь резные, золочёные и Смертники.</p>`;
+  for (const [p, q] of Object.entries(PLACES)) { o += `<h2>${q.chest}</h2>`; for (const s of Object.values(SKINS)) { if (s.place !== p || s.r === 'stained') continue; const k = KEY.indexOf(s.id.split('.')[1]); if (k < 0) continue; o += tile('s_' + p, k * 20, GUNS_OF[p].indexOf(s.gun) * 25, s.name, `${W[s.gun].name}, ${RARITY[s.r].n}`, RARITY[s.r].c); } }
+  o += '<h2>Ризница: пальто</h2>'; wardOf('coat').forEach((s, i) => { o += tile('s_v', (i % 6) * 20, Math.floor(i / 6) * 100, s.name, GRADE[s.r].n, GRADE[s.r].c); }); return o;
+}
+void WARDROBE;
 function calc() {
   const T = [0, 5, 10, 20, 30], D = Object.values(B.DIFFICULTIES), ar = (n) => 100 / (100 + n), dmg = 26;
   const xp = [2, 5, 10, 20, 30].map((l) => { let s = 0; for (let i = 1; i < l; i++) s += xpToNext(i); return [l, f0(xpToNext(l - 1)), f0(s)]; });
@@ -81,7 +91,7 @@ function codex() {
   const L = md.split('\n'); let out = '', sec = 0, ul = false, i = 0; const end = () => { if (ul) { out += '</ul>'; ul = false; } };
   for (; i < L.length; i++) {
     const l = L[i].trim(); let m;
-    if ((m = l.match(/^## (\d+)\. (.*)/))) { end(); sec = +m[1]; if (sec === 13) out += calc(); if (sec !== 20) out += `<h1>${sec}. ${m[2].split(':')[0]}</h1>`; continue; }
+    if ((m = l.match(/^## (\d+)\. (.*)/))) { end(); sec = +m[1]; if (sec === 13) out += calc(); if (sec === 4) out += gallery(); if (sec !== 20) out += `<h1>${sec}. ${m[2].split(':')[0]}</h1>`; continue; }
     if (!sec || sec === 20 || !l) { end(); continue; }
     if ((m = l.match(/^###+ (.*)/))) { end(); out += `<h2>${m[1]}</h2>`; continue; }
     if (l[0] === '|') { end(); const h = cells(l), rows = []; i += 2; while (L[i]?.trim()[0] === '|') rows.push(cells(L[i++].trim())); i--; out += special(sec, h, rows) ?? tbl(h, rows); continue; }
@@ -92,23 +102,22 @@ function codex() {
   return `<div class="full"><img src="${im('mask_grin')}"><div class="shade"></div><div style="position:absolute;left:9mm;right:9mm;bottom:16mm"><div style="font:40pt/.95 Eat;color:#d5161f">Last Bell</div><div style="font:19pt/1.1 Wet;color:#e7d6c6;margin:3mm 0">Книга мёртвых</div><p style="margin:0;color:#c9ad9c">Стволы, твари, боссы, карты, шансы и расчёты. Всё, что тебя убьёт, с точностью до единицы.</p></div></div><main>${out}</main>`;
 }
 
-// ---------------------------------------------------------------- the lore
+// ---------------------------------------------------------------- the lore: volume one, straight from the chapters in books/src/lore
+const LORE = readdirSync(S + 'lore').filter((f) => /^\d\d-/.test(f)).sort(), ART = ['map0', 'bell0', 'm_ghoul', 'b_choir', 'map1', 'map5', 'map2', 'mask_grin', 'b_moths', 'map4', 'map6', 'b_unlit', 'map3', 'map7', 'mask_calm'];
 function lore() {
-  const para = (t, first) => t.startsWith('> ') ? `<p class="q">${inl(t.slice(2))}</p>` : `<p${first ? ' class="f"' : ''}>${inl(t)}</p>`;
-  let o = `<style>main p{margin:0 0 3.1mm;hyphens:auto}body{font-size:12.6pt;line-height:1.46}.f::first-letter{font:37pt/.8 Wet;color:#c8141c;float:left;padding:1.2mm 1.6mm 0 0}.q{font:italic 15.5pt/1.3 Gar;color:#e2333a;text-align:center;margin:5mm 3mm 6mm!important;break-inside:avoid}h1{font-size:28pt}
+  let o = `<style>main p{margin:0;text-indent:5mm;hyphens:auto}main p.f,main p.m{text-indent:0}main p.m{margin-top:3mm}body{font-size:12.4pt;line-height:1.45}.f::first-letter{font:37pt/.8 Wet;color:#c8141c;float:left;padding:1.2mm 1.6mm 0 0}h2{font-size:18pt;margin:9mm 0 3mm}h1{font-size:28pt}
 .op{page:full;height:213mm;width:120mm;position:relative;overflow:hidden;break-before:page;break-after:page;break-inside:avoid}.op img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.op .w{position:absolute;left:9mm;right:9mm;bottom:15mm}
-.bell{display:flex;gap:4mm;align-items:center;break-inside:avoid;margin:5mm 0;border-top:.3mm solid #7a171c;border-bottom:.3mm solid #7a171c;padding:3mm 0}.bell img{width:40mm;flex:none}.bell p{margin:0;font-style:italic;font-size:11.6pt;line-height:1.32}.fc{display:flex;flex-wrap:wrap;justify-content:center;gap:3mm;margin-top:6mm;break-inside:avoid}.fc div{width:47mm;text-align:center}.fc img{width:100%;display:block;margin-bottom:1.5mm}.fc .n{font-size:11pt}.who{display:flex;gap:3mm;align-items:center;margin-bottom:2.6mm;break-inside:avoid}.who img{width:21mm}.who .n{font-size:11.5pt;margin-bottom:.8mm}.who div{font-size:10.8pt;line-height:1.26}</style>
-<div class="full"><img src="${im('mask_calm')}"><div class="shade"></div><div style="position:absolute;left:9mm;right:9mm;bottom:15mm"><div style="font:22pt Eat;color:#a9131b">Last Bell</div><div style="font:italic 13pt Gar;color:#c9ad9c;margin:3mm 0 1mm">Глава первая</div><div style="font:36pt/1 Wet;color:#d5161f">${TITLE}</div></div></div>`;
-  for (const c of CH) {
-    const bg = c.gun ? null : c.img != null ? 'map' + c.img : null;
-    if (bg) o += `<div class="op"><img src="${im(bg)}"><div class="shade"></div><div class="w"><div style="font:14pt Eat;color:#c99867;margin-bottom:3mm">${c.sub}</div><div style="font:31pt/1.02 Wet;color:#d5161f">${c.h}</div></div></div><main>`;
-    else o += `<main><h1>${c.h}</h1>${c.gun ? `<div class="wide"><img src="${im('g_' + c.gun)}"></div>` : ''}`;
-    if (c.bell) o += `<div class="bell"><img src="${im('bell' + c.img)}"><p>${c.bell}</p></div>`;
-    o += c.p.map((t, i) => para(t, i === 0)).join('') + (c.img != null ? `<div class="fc">${WHO.find((w) => w[1] === c.img)[2].map(([id]) => `<div><img src="${im('b_' + id)}"><span class="n">${BOSSES.find((b) => b.id === id).name}</span></div>`).join('')}</div>` : '') + '</main>';
-  }
-  o += `<main><h1>Кто откуда</h1>${WHO.map(([n, , l]) => `<h2 style="font:14pt Eat">${n}</h2>${l.map(([id, t]) => `<div class="who"><img src="${im('b_' + id)}"><div><div class="n">${BOSSES.find((b) => b.id === id).name}</div>${t}</div></div>`).join('')}`).join('')}</main><div class="full"><img src="${im('mask_gape')}"></div>`;
-  writeFileSync('books/LORE-1.md', `# LAST BELL. Глава первая: ${TITLE}\n\n` + CH.map((c) => `## ${c.h}\n\n${c.sub ? `*${c.sub}*\n\n` : ''}${c.bell ? `> **Колокол.** ${c.bell}\n\n` : ''}${c.p.join('\n\n')}`).join('\n\n') + '\n\n## Кто откуда\n\n' + WHO.map(([n, , l]) => `**${n}**\n` + l.map(([id, t]) => `- ${BOSSES.find((b) => b.id === id).name}: ${t}`).join('\n')).join('\n\n') + '\n');
-  return o;
+.br{text-align:center;color:#a3141c;font:15pt Eat;margin:5mm 0 4.5mm;letter-spacing:3mm;break-after:avoid}.q{font:italic 15pt/1.3 Gar;color:#e2333a;text-align:center;text-indent:0!important;margin:5mm 3mm 6mm!important;break-inside:avoid}.toc{font-size:13pt;line-height:1.3}.toc div{border-bottom:.25mm solid #4a1518;padding:2mm 0}.toc b{color:#d2202a;font:14pt Wet;margin-right:3mm}</style>
+<div class="full"><img src="${im('mask_calm')}"><div class="shade"></div><div style="position:absolute;left:9mm;right:9mm;bottom:15mm"><div style="font:22pt Eat;color:#a9131b">Last Bell</div><div style="font:italic 13pt Gar;color:#c9ad9c;margin:3mm 0 1mm">Том первый</div><div style="font:44pt/1 Wet;color:#d5161f">Ещё разок</div></div></div>`;
+  const C = LORE.map((f) => readFileSync(S + 'lore/' + f, 'utf8').trim().split(/\n\s*\n/)), name = (c) => c[0].replace(/^#\s*/, '').trim(); o += `<main><h1>Главы</h1><div class="toc">${C.map((c, i) => `<div><b>${i + 1}</b>${name(c)}</div>`).join('')}</div></main>`;
+  C.forEach((c, i) => {
+    const a = has(ART[i]) ? ART[i] : 'map' + (i % 8); o += `<div class="op"><img src="${im(a)}"><div class="shade"></div><div class="w"><div style="font:14pt Eat;color:#c99867;margin-bottom:3mm">${i + 1}</div><div style="font:33pt/1.02 Wet;color:#d5161f">${name(c)}</div></div></div><main>`; let first = true;
+    for (const t of c.slice(1)) { const l = t.trim(); if (!l) continue; if (l.startsWith('## ')) { o += `<h2>${inl(l.slice(3))}</h2>`; first = true; continue; } if (/^\*\s?\*\s?\*$/.test(l)) { o += '<div class="br">†††</div>'; first = 'm'; continue; }
+      if (l.startsWith('> ')) { o += `<p class="q">${inl(l.replace(/^> ?/gm, '')).replace(/\n/g, '<br>')}</p>`; continue; } const cap = first === true && /^[«А-ЯЁA-Z]/.test(l); o += `<p class="${cap ? 'f' : first || l.startsWith('**') ? 'm' : ''}">${inl(l).replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\n/g, '<br>')}</p>`; first = false; }
+    o += '</main>';
+  });
+  writeFileSync('books/LORE-1.md', '# LAST BELL. Том первый: Ещё разок\n\n' + C.map((c, i) => [`## ${i + 1}. ${name(c)}`, ...c.slice(1).map((t) => t.replace(/^## /, '### '))].join('\n\n')).join('\n\n') + '\n');
+  return o + `<div class="full"><img src="${im('mask_gape')}"></div>`;
 }
 const b = await chromium.launch(), p = await b.newPage();
 for (const [n, f] of [['codex', codex], ['lore', lore]]) {

@@ -3,33 +3,33 @@
 //   crescendo: +n damage per body already pierced · feast: kills speed up the gun · burn: stacking fire that jumps on death
 //   farewell: more damage to the nearly dead · pin: roots what it hits
 export const WEAPONS = {
-  sayo:      { name: 'SaYo',       slot: 1, tier: 0, kind: 'ray',    dmg: 30, rate: 4,   mag: 9,  spread: 0.6, knell: 3 },
-  katana:    { name: 'Katana',     slot: 2, tier: 0, kind: 'melee',  dmg: 45, rate: 2.5, mag: 4,  arc: 100, range: 3.2, finisher: { mul: 2.4, arc: 70, line: 9, dash: 6, name: 'IAIDO' }, heavy: { kind: 'cleave', mul: 2.6, line: 8 } },
-  shotgun:   { name: 'Gravecaller',slot: 1, tier: 1, kind: 'pellets',dmg: 14, rate: 1.4, mag: 6,  pellets: 8, spread: 5, push: { d: 2.2, range: 9 } },
+  sayo:      { name: 'First Toll',       slot: 1, tier: 0, kind: 'ray',    dmg: 30, rate: 4,   mag: 9,  spread: 0.6, knell: 3 },
+  katana:    { name: 'Old Oath',     slot: 2, tier: 0, kind: 'melee',  dmg: 45, rate: 2.5, mag: 4,  arc: 100, range: 3.2, finisher: { mul: 2.4, arc: 70, line: 9, dash: 6, name: 'IAIDO' }, heavy: { kind: 'cleave', mul: 2.6, line: 8 } },
+  shotgun:   { name: 'The Doorman',slot: 1, tier: 1, kind: 'pellets',dmg: 14, rate: 1.4, mag: 6,  pellets: 8, spread: 5, push: { d: 2.2, range: 9 } },
   smg:       { name: 'Rattler',    slot: 1, tier: 1, kind: 'ray',    dmg: 12, rate: 14,  mag: 40, spread: 2.2, splinter: { p: 0.25, n: 2, r: 4.5, mul: 0.6 } },
   rifle:     { name: 'Iron Psalm', slot: 1, tier: 2, kind: 'ray',    dmg: 28, rate: 9,   mag: 30, spread: 1.0, pierce: 2, crescendo: 0.4 },
-  waveblade: { name: 'Wave Blade', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.8, range: 30, width: 2.8, speed: 34, big: 1.5, fan: 0.24 }, finisher: { mul: 1.6, arc: 140, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'cleave', mul: 2.4 } },
-  skullmg:   { name: 'Ossuary',    slot: 1, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
+  waveblade: { name: 'Riptide', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.8, range: 30, width: 2.8, speed: 34, big: 1.5, fan: 0.24 }, finisher: { mul: 1.6, arc: 140, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'cleave', mul: 2.4 } },
+  skullmg:   { name: 'Glutton',    slot: 1, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
   victoria:  { name: 'Victoria',   slot: 1, tier: 4, kind: 'ray',    dmg: 70, rate: 10,  mag: 50, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 }, judge: true },
   sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1, farewell: { below: 0.3, mul: 1.4 }, duel: true },
   // ---- v0.8 arsenal
   // Gravemaul: slow overhead slam; the head hits the arc, then a ground shockwave rolls out in front of you
-  maul:      { name: 'Gravemaul',  slot: 2, tier: 1, kind: 'melee',  dmg: 95, rate: 1.15, mag: 4, arc: 130, range: 3.8, quake: { dmg: 0.55, r: 5.5, ahead: 2.6, delay: 0.16 }, finisher: { mul: 2.2, arc: 200, range: 0.5, quake: true, name: 'SUNDER' }, heavy: { kind: 'cleave', mul: 2.8, line: 7 } },
+  maul:      { name: 'The Woodcutter',  slot: 2, tier: 1, kind: 'melee',  dmg: 95, rate: 1.15, mag: 4, arc: 130, range: 3.8, quake: { dmg: 0.55, r: 5.5, ahead: 2.6, delay: 0.16 }, finisher: { mul: 2.2, arc: 200, range: 0.5, quake: true, name: 'SUNDER' }, heavy: { kind: 'cleave', mul: 2.8, line: 7 } },
   // Bolt Thrower: heavy crossbow quarrels that punch through a line of enemies
-  crossbow:  { name: 'Bolt Thrower', slot: 1, tier: 1, kind: 'ray',  dmg: 44, rate: 3.2, mag: 8,  spread: 0.25, pierce: 2, pin: 0.9, tracer: 0xd8c8a0 },
+  crossbow:  { name: 'Crucifier', slot: 1, tier: 1, kind: 'ray',  dmg: 44, rate: 3.2, mag: 8,  spread: 0.25, pierce: 2, pin: 0.9, tracer: 0xd8c8a0 },
   // Censer Arc: a lightning beam that leaps from enemy to enemy (falloff per jump)
-  censer:    { name: 'Censer Arc', slot: 1, tier: 2, kind: 'chain',  dmg: 24, rate: 8,   mag: 32, range: 34, chain: { jumps: 4, range: 7.5, falloff: 0.72 }, tracer: 0xff6a4a },
+  censer:    { name: 'Lightning Rod', slot: 1, tier: 2, kind: 'chain',  dmg: 24, rate: 8,   mag: 32, range: 34, chain: { jumps: 4, range: 7.5, falloff: 0.72 }, tracer: 0xff6a4a },
   // Runebreaker: rune-shell hand cannon; every shot detonates where it lands (enemy or wall)
-  runecannon:{ name: 'Runebreaker', slot: 1, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xff4030 },
+  runecannon:{ name: 'Bell Breaker', slot: 1, tier: 3, kind: 'ray',  dmg: 250, rate: 1.35, mag: 6, spread: 0.2, blast: { r: 4.8, mul: 0.6 }, tracer: 0xff4030 },
   // ---- Blade arsenal II
   // Twin Daggers: dual-wield, hands alternate; quick stabs, finisher = a flurry of extra cuts on everything in front
   daggers:   { name: 'Twin Fangs',  slot: 2, tier: 1, kind: 'melee', dmg: 24, rate: 6.0, mag: 4, arc: 90, range: 2.9, dual: true, finisher: { mul: 1.3, arc: 110, flurry: 5, flurryMul: 0.55, name: 'THOUSAND CUTS' }, heavy: { kind: 'spin', mul: 2.2 } },
   // Twin Katanas: dual-wield cross slashes; finisher = blink through the line, an X-cut detonates behind you
-  twinkatana:{ name: 'Gemini Edge', slot: 2, tier: 2, kind: 'melee', dmg: 52, rate: 4.0, mag: 4, arc: 125, range: 3.4, dual: true, finisher: { mul: 2.0, arc: 90, line: 10, dash: 8, xcut: 1.4, name: 'CROSS REQUIEM' }, heavy: { kind: 'cleave', mul: 2.4, line: 9 } },
+  twinkatana:{ name: 'Blood Twins', slot: 2, tier: 2, kind: 'melee', dmg: 52, rate: 4.0, mag: 4, arc: 125, range: 3.4, dual: true, finisher: { mul: 2.0, arc: 90, line: 10, dash: 8, xcut: 1.4, name: 'CROSS REQUIEM' }, heavy: { kind: 'cleave', mul: 2.4, line: 9 } },
   // Nocturne: T4 black-and-gold greatsword; finisher splits the ground in a 16 m rift, then the rift erupts
   nocturne:  { name: 'Nocturne',    slot: 2, tier: 4, kind: 'melee', dmg: 250, rate: 2.0, mag: 4, arc: 165, range: 5.0, finisher: { mul: 3.0, arc: 120, line: 16, lineW: 2.2, rift: { delay: 0.28, r: 6.5, mul: 1.6 }, name: 'LAST RITES' }, heavy: { kind: 'cleave', mul: 3.0, line: 12 } },
   // Requiem: organ-pipe gatling; the rotor spins up while you hold the trigger (rate ×0.3 -> ×1 over spinT s)
-  organ:     { name: 'Requiem',    slot: 1, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
+  organ:     { name: 'Dies Irae',    slot: 1, tier: 4, kind: 'ray',    dmg: 30, rate: 24,  mag: 120, spread: 1.3, pierce: 1, spin: { min: 0.3, t: 1.1 }, tracer: 0xff8a70 },
   // ---- v0.16 arsenal: every weapon asks for a different way to play
   // Hexnail: each hit drives a cursed nail; the 5th nail on one body detonates the hex (blast around it)
   hexnail:   { name: 'Hexnail',    slot: 1, tier: 2, kind: 'ray',    dmg: 32, rate: 5,   mag: 10, spread: 0.4, nails: { max: 5, mul: 3.5, r: 3.5 }, tracer: 0xff5a78 },
@@ -53,7 +53,7 @@ export const WEAPONS = {
   // Longinus: hold to charge, release to loose a lance through every body AND every wall on the line
   rail:      { name: 'Longinus',   slot: 1, tier: 3, kind: 'rail',   dmg: 130, rate: 2.6, mag: 5, charge: { t: 0.85, mul: 3.2 }, width: 0.35, range: 120, tracer: 0xff5a3a },
   // Monstrance: a held beam that burns hotter the longer it stays on the same body
-  beam:      { name: 'Monstrance', slot: 1, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xff3420 },
+  beam:      { name: 'Evil Eye', slot: 1, tier: 3, kind: 'beam',   dmg: 22, rate: 15,  mag: 90, range: 42, focus: { min: 0.6, max: 1.6, t: 2.2, keep: 0.35 }, tracer: 0xff3420 },
   // ---- v0.28 arsenal: the guns that had been lying idle
   // Midwife: MP40; what it bites is open to you, and what it kills feeds the brood
   midwife:   { name: 'The Midwife', slot: 1, tier: 1, kind: 'ray',   dmg: 13, rate: 12,  mag: 32, spread: 1.7, bite: { v: 0.06, t: 3 }, hatch: { every: 20 }, tracer: 0xff6a70 },

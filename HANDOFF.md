@@ -424,3 +424,9 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Картинки пальто: `node tools/skins/coats.mjs <dir>` → `coats.py <dir> src/assets/skins/t_vestry.webp`.
 - hudSkins не импортирует fonts.js: тот тянет woff2, а unit-тесты идут без сборщика.
 
+## v0.38.0 «call it by its name»: имена, взрывы, книги
+- Двенадцать стволов переименованы (только `name` в `data/weapons.js`, id прежние): First Toll, Old Oath, The Woodcutter, Riptide, Blood Twins, The Doorman, Crucifier, Lightning Rod, Glutton, Bell Breaker, Evil Eye, Dies Irae.
+- `impacts.js`, `ball` с w = 0: взрыв теперь копоть с тлеющими жилами. Раньше был светящийся шар с гранями на пол-экрана.
+- Телефон: живой скин сигны стоит +47 тыс. треугольников и +10 вызовов к голому стволу (VICTORIA 100 → 147 тыс., мир около 161 тыс.). Резать не стали.
+- Софтверный рендер в контейнере временами замирает на 5–10 с за кадр. Прежде чем винить код, мерить старую сборку в том же окне.
+- Том 1 лора («Ещё разок», 15 глав) вычитан. `node books/src/mk.mjs [codex|lore]` печатает его прямо из `books/src/lore/*.md`, в «Книге мёртвых» добавлена галерея скинов и пальто. Из старого `lore1.mjs` берутся только описания колоколов.

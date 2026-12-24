@@ -55,7 +55,7 @@ await esc(); await esc(); await esc(); ok(await G(() => window.__SAYO.fsm.state 
 const flow = await G(async () => { const t0 = performance.now(); let n = 0, last = t0; while (n < 5 && performance.now() - t0 < 30000) { await new Promise((r) => requestAnimationFrame(r)); const t = performance.now(); n = t - last < 150 ? n + 1 : 0; last = t; } return [n, Math.round(performance.now() - t0)]; }); console.log('  flowing again after', flow.join(' frames, ms '));   // the screenshots above really drew: let the software GPU empty its queue first
 const f = await G(async () => { const S = window.__SAYO, R = S.renderer, r0 = R.render, seen = []; S.player.vy = 0;
   R.render = (sc, c) => { if (sc === S.scene) seen.push([c.position.x, S.player.x, c.rotation.y]); };
-  const t0 = performance.now(); while (performance.now() - t0 < 1200 ) { S.player.x += 0; await new Promise((r) => setTimeout(r, 30)); }
+  const t0 = performance.now(); while (performance.now() - t0 < 1200 || (seen.length < 6 && performance.now() - t0 < 25000)) { S.player.x += 0; await new Promise((r) => setTimeout(r, 30)); }
   R.render = r0; return { n: seen.length, ms: Math.round(performance.now() - t0), nan: seen.some((v) => v.some(Number.isNaN)), clean: Math.abs(S.player.yaw) < 1e4 }; });
 console.log('  frames', JSON.stringify(f)); ok(f.n > 5 && !f.nan && f.clean, 'interpolated frames are sane', JSON.stringify(f));
 
