@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
+import { dress, tickSkins } from './vmSkin.js';
+import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
 import { judged, JUDGE } from './judge.js';
@@ -251,9 +253,11 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp();
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
+  let skinOf = () => null;
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur || cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId)); }
   function startInspect(id) {
     inspected.add(id);
     st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
@@ -336,6 +340,8 @@ export function makeViewmodelLayer() {
   }
   const api = {
     scene, camera, equip, warmUp, melee: mel,
+    /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
+    skins(fn) { skinOf = fn; dressUp(); }, redress: () => dressUp(),
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return kindOf(); },
@@ -546,7 +552,7 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
-      tickBlood(dt);
+      tickBlood(dt); tickSkins(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);

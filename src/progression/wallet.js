@@ -2,6 +2,7 @@
 // for themselves. Nothing here can be bought with real money. Everything that pays asks counts(run): a vigil given up to the Trials earns nothing.
 import { WEAPONS, START_LOADOUT } from '../data/weapons.js';
 import { counts } from './deeds.js';
+import { SKINS, PLACES } from './skins.js';
 
 export const WALLET_KEY = 'lastbell.wallet.v1';
 export const COINS = [1, 3, 10, 15, 20, 25, 30, 40];            // a Bell answered, by place
@@ -11,13 +12,18 @@ export const GUN_CASE = { cost: 800, per: 60, odds: { 1: 62, 2: 28, 3: 8.5, 4: 1
 const WORTH = { crossbow: 0.8, shotgun: 0.82, midwife: 1.09, smg: 1.16, sunday: 1.16, maul: 1, daggers: 1, butcher: 0.8, censer: 0.82, cinder: 1.07, rifle: 1.08, harpoon: 1.09, locust: 1.09, widow: 1.18, twinkatana: 0.92, waveblade: 1.08,
   rail: 1, carillon: 0.81, runecannon: 0.87, stormcrow: 1.08, skullmg: 1.12, absolver: 1.15, beam: 1.19, autodafe: 1.2, reaper: 0.8, flail: 0.92, chakram: 1.2, sayonara: 1.2, victoria: 1.2 };
 
-const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0 };
+const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0, skins: [], wear: {}, luck: {}, log: [] };
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+function coats(w) {   // skins that still exist, worn ones that are owned, counters that are numbers
+  const skins = [...new Set(Array.isArray(w.skins) ? w.skins : [])].filter((id) => SKINS[id]), luck = {}; for (const p in PLACES) { const q = obj(w.luck)[p]; if (q) luck[p] = { n: int(q.n), g: int(q.g), c: int(q.c) }; }
+  return { skins, wear: Object.fromEntries(Object.entries(obj(w.wear)).filter(([g, id]) => skins.includes(id) && SKINS[id].gun === g)), luck, log: (Array.isArray(w.log) ? w.log : []).filter((x) => SKINS[x?.id]).slice(0, 40).map((x) => ({ id: x.id, d: int(x.d) })) };
+}
 const int = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 /** meta (deeds.js): hunters from before there was a wallet are paid an old debt once, for what they have already killed. */
 export function loadWallet(storage, meta = null) {
   let w = null; try { w = JSON.parse(storage.getItem(WALLET_KEY) || 'null'); } catch { /* broken: start clean */ }
-  if (!w || typeof w !== 'object') return { ...ZERO, guns: [], souls: meta ? Math.min(GUN_CASE.debtMax, Math.floor((meta.kills ?? 0) * GUN_CASE.debtPerKill)) : 0 };
-  return { ...ZERO, ...w, souls: Number.isFinite(w.souls) && w.souls > 0 ? w.souls : 0, coins: int(w.coins), opened: int(w.opened), guns: [...new Set(Array.isArray(w.guns) ? w.guns : [])].filter((id) => WEAPONS[id]) };
+  if (!w || typeof w !== 'object') return { ...ZERO, guns: [], skins: [], wear: {}, luck: {}, log: [], souls: meta ? Math.min(GUN_CASE.debtMax, Math.floor((meta.kills ?? 0) * GUN_CASE.debtPerKill)) : 0 };
+  return { ...ZERO, ...w, souls: Number.isFinite(w.souls) && w.souls > 0 ? w.souls : 0, coins: int(w.coins), opened: int(w.opened), guns: [...new Set(Array.isArray(w.guns) ? w.guns : [])].filter((id) => WEAPONS[id]), ...coats(w) };
 }
 export function saveWallet(storage, w) { try { storage.setItem(WALLET_KEY, JSON.stringify(w)); return true; } catch { return false; } }
 

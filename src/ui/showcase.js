@@ -1,69 +1,95 @@
-// The Mask's table: a small scene of its own behind the shop. She sits above, whatever you are looking at hangs before her, a chained coffin is the case.
-// Drawn instead of the world while the table is open, so it costs less than the title screen. No reads of the screen, no shadows, no real lights moved.
+// The hall: a small scene of its own. A long dark wall somebody has been drawing on for years, nine boxes in front of it, and whatever you are looking at
+// hanging before the wall. Drawn instead of the world, so it costs less than the title screen. No shadows; nothing is read back from the screen.
 import * as THREE from 'three';
-import { makeReliquaries } from '../world/reliquary3d.js';
-import { glbParts } from '../world/glbProps.js';
 import { glbTemplate } from '../combat/vmGlb.js';
 import { WEAPONS } from '../data/weapons.js';
+import { dress, tickSkins, reliefTexture } from '../combat/vmSkin.js';
+import { SKINS } from '../progression/skins.js';
+import { CASKETS, makeCasket } from './caskets.js';
+import { assetUrl } from '../core/assets.js';
+import wallUrl from '../assets/skins/wall.webp';
 
-const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
-function floorTexture() {   // worn stone, a ring of cut signs, old blood in the middle
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#1a1416'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? '70,54,52' : '4,2,3'},${0.03 + (i % 7) * 0.012})`; const a = i * 2.399, r = Math.sqrt(i / 900) * 270; g.beginPath(); g.ellipse(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 6 + (i * 7) % 19, 3 + (i * 5) % 11, a, 0, 7); g.fill(); }
-  const b = g.createRadialGradient(256, 256, 0, 256, 256, 150); b.addColorStop(0, 'rgba(70,2,8,.95)'); b.addColorStop(0.55, 'rgba(48,2,6,.7)'); b.addColorStop(1, 'rgba(20,0,2,0)'); g.fillStyle = b; g.fillRect(0, 0, S, S);
-  g.strokeStyle = 'rgba(150,18,26,.75)'; for (const [r, w] of [[176, 3], [214, 2]]) { g.lineWidth = w; g.beginPath(); g.arc(256, 256, r, 0, 7); g.stroke(); }
-  g.lineWidth = 2.5; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; g.save(); g.translate(256 + Math.cos(a) * 195, 256 + Math.sin(a) * 195); g.rotate(a + 1.57); g.beginPath(); g.moveTo(0, -10); g.lineTo(0, 10); g.moveTo(-6, i % 3 ? 3 : -4); g.lineTo(6, i % 2 ? 3 : -4); if (i % 4 === 0) { g.moveTo(-6, 10); g.lineTo(6, 10); } g.stroke(); g.restore(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3, STEP = 3.4;
+// The chalk of every place: one pale colour, never bright
+export const CHALK = { iron: 0x8c867a, monastery: 0xa08c66, ossuary: 0x7f9a88, cathedral: 0xa8705a, cloister: 0x86a0b0, hangedwood: 0x9a9462, foundry: 0xb07c4c, throne: 0x9e625c, coven: 0x8f7aa4 };
 export function makeShowcase() {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030102); scene.fog = new THREE.Fog(0x030102, 4.5, 11);
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 30); let built = false, chests = null, coffin = null, mask = null, embers = null, halo = null, t = 0;
-  const rack = new THREE.Group(); scene.add(rack); const made = {}; let cur = null, curId = null, showT = 0, spin = 0.5, spinV = 0, want = null, rise = 0, tone = new THREE.Color(0x8a0a16), side = 0, lift = 0;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0b0c); scene.fog = new THREE.Fog(0x0b0b0c, 6, 13);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 40), rack = new THREE.Group(); scene.add(rack);
+  let built = false, dust = null, halo = null, t = 0, wall = null, key = null, shadeM = null, shadeG = null; const made = {}, boxes = {};
+  let cur = null, curId = null, coat = null, showT = 0, spin = 0.5, spinV = 0, tilt = 0, tiltV = 0, want = null, rise = 0, side = 0, lift = 0, held = false, zoom = 1, zoomTo = 1, near = false;
+  let row = false, at = 0, atTo = 0, openT = -1, openSpeed = 1, tense = 0, tenseTo = 0; const tone = new THREE.Color(0x8c867a), chalk = new THREE.Color(CHALK.iron), chalkTo = new THREE.Color(CHALK.iron);
+  const W = { uMap: { value: null }, uT: { value: 0 }, uInk: { value: chalk }, uK: { value: 0 }, uHot: { value: tone }, uC: { value: new THREE.Vector2() } };
   function build() {
     built = true;
-    scene.add(new THREE.HemisphereLight(0x6a5a70, 0x1a0406, 0.9));
-    const key = new THREE.DirectionalLight(0xffd2a0, 1.9); key.position.set(-2.2, 3, 3); scene.add(key);
-    const rim = new THREE.DirectionalLight(0xc01020, 2.4); rim.position.set(2.5, 1.4, -2.5); scene.add(rim);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.62, metalness: 0.1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-    const n = 90, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.7) * 3], i * 3);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); embers = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd04a22, size: 0.018, transparent: true, opacity: 0.8, depthWrite: false })); embers.frustumCulled = false; scene.add(embers);
+    scene.add(new THREE.HemisphereLight(0x8a8a92, 0x141214, 1.0)); key = new THREE.DirectionalLight(0xffe2c0, 2.6); key.position.set(-2.6, 3.2, 3.2); scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0x9aa6b4, 2.2); rim.position.set(2.5, 1.4, -2.5); scene.add(rim);
+    const T = new THREE.TextureLoader().load(assetUrl(wallUrl)); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.anisotropy = 4; W.uMap.value = T;
+    // the drawings never quite hold still: a line is redrawn eight times a second, and harder the more there is at stake
+    wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 9), new THREE.ShaderMaterial({ uniforms: W, vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `varying vec3 p; uniform sampler2D uMap; uniform float uT, uK; uniform vec3 uInk, uHot; uniform vec2 uC;
+      float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+      float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      void main(){ vec2 uv = p.xy / vec2(9.0, 4.5) + vec2(0., .02); float f = floor(uT * (7. + 6. * uK)); vec2 j = vec2(n(uv * 26. + f * 3.7), n(uv * 26. + f * 5.1 + 40.)) - .5; uv += j * (.0022 + .009 * uK);
+        float d = length((p.xy - uC) * vec2(.8, 1.)), l = texture2D(uMap, uv).r, st = n(p.xy * 2.2) * .5 + n(p.xy * 9.) * .3 + n(p.xy * 41.) * .2;
+        vec3 c = vec3(.0105, .0105, .0115) * (.4 + .9 * st) + vec3(.006) * smoothstep(3.2, 0., d);
+        float lit = .045 + .2 * smoothstep(3.4, .3, d); lit *= .82 + .18 * n(vec2(uT * .7, 3.)); vec3 ink = mix(uInk, uHot, uK * .85); c += ink * l * (lit * (1. - .55 * uK) + uK * (.5 + .5 * sin(uT * 7.5 - d * 2.6)) * smoothstep(4.5, .3, d) * .9);
+        c *= smoothstep(-.5, 1.1, p.y); gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` })); wall.position.set(0, 2.4, -1.9); scene.add(wall);
+    const fg = document.createElement('canvas'); fg.width = fg.height = 256; const g = fg.getContext('2d'); g.fillStyle = '#121213'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { const a = i * 2.399, r = (i * 71) % 256, q = (i * 137) % 256; g.fillStyle = `rgba(${i % 3 ? '40,40,42' : '4,4,5'},${0.05 + (i % 7) * 0.02})`; g.beginPath(); g.ellipse(r, q, 2 + i % 9, 1 + i % 4, a, 0, 7); g.fill(); }
+    const ft = new THREE.CanvasTexture(fg); ft.colorSpace = THREE.SRGBColorSpace; ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(24, 4); const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 10), new THREE.MeshStandardMaterial({ map: ft, color: 0x9a9a9e, roughness: 0.7, metalness: 0 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2.5; scene.add(floor);
+    const N = 90, P = new Float32Array(N * 3); for (let i = 0; i < N; i++) P.set([(Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 3], i * 3);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(P, 3)); dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0x9a948a, size: 0.012, transparent: true, opacity: 0.5, depthWrite: false })); dust.frustumCulled = false; scene.add(dust);
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(0.4, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
-    halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: tone, transparent: true, opacity: 0, depthWrite: false, fog: false })); halo.scale.set(3.4, 2.2, 1); halo.position.set(0, 0.95, -0.7); scene.add(halo);
-    chests = makeReliquaries(scene);
+    halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: tone, transparent: true, opacity: 0, depthWrite: false, fog: false })); halo.scale.set(3.6, 2.3, 1); halo.position.set(0, 1.0, -0.7); scene.add(halo);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 64; const sx = sc.getContext('2d'), sr = sx.createRadialGradient(32, 32, 6, 32, 32, 32); sr.addColorStop(0, 'rgba(0,0,0,1)'); sr.addColorStop(0.55, 'rgba(0,0,0,.8)'); sr.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = sr; sx.fillRect(0, 0, 64, 64); shadeM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }); shadeG = new THREE.PlaneGeometry(2.5, 1.7); shadeG.rotateX(-Math.PI / 2);
+    for (const id of CASKETS) if (id !== 'iron') reliefTexture(id);
   }
   function hang(id) {   // a gun lies along -z, a blade stands on +y: both are laid level, about a metre and a half long
     if (made[id]) return made[id]; const tpl = glbTemplate(id); if (!tpl) return null;
-    const blade = WEAPONS[id].slot === 2, o = new THREE.Group(), one = tpl.scene.clone(true); if (blade) one.rotation.z = -Math.PI / 2 + 0.0; else one.rotation.y = Math.PI / 2;
-    const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
-    one.position.sub(m); w.scale.setScalar(k); o.add(w);
+    const blade = WEAPONS[id].slot === 2, o = new THREE.Group(), one = tpl.scene.clone(true); if (blade) one.rotation.z = -Math.PI / 2; else one.rotation.y = Math.PI / 2;
+    const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); if (blade) { const z = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()); if (z.z > z.y * 1.05) { const q = new THREE.Group(); q.rotation.x = Math.PI / 2; q.add(one); w.add(q); w.updateMatrixWorld(true); } }   // flat side to the eye
+    const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
+    for (const c of w.children) c.position.sub(m); w.scale.setScalar(k); o.add(w);
     if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); }
     return (made[id] = o);
   }
+  const drop = () => { if (cur) rack.remove(cur); cur = null; curId = null; };
   const api = {
     scene, camera,
-    /** What hangs before her: a weapon id, or null for the coffin alone. from: it rises out of the coffin. */
-    show(id, from = false) { want = id; if (id === curId && !from) return; if (cur) { rack.remove(cur); cur = null; } curId = null; showT = 0; rise = from ? 1 : 0; spin = 0.5; spinV = 0; },
-    coffin(on = true) { if (!built) build(); if (on) { if (!coffin || coffin.state !== 'idle') coffin = chests.spawn(0, 0, 0.1, 0); } else { chests.reset(); coffin = null; } },
-    burst() { if (coffin) chests.open(coffin); coffin = null; },
-    tone(hex) { tone.set(hex).lerp(new THREE.Color(0x5a0a10), 0.45); if (halo) halo.material.color.copy(tone); },
-    /** Where the free space between the panels is: -1 (left) .. 1 (right). */
-    set side(v) { side = v; }, set lift(v) { lift = v; },   // lift: how far up a tall screen the centre moves, share of the height
-    drag(dx) { spinV = Math.max(-14, Math.min(14, dx * 0.6)); },
+    /** What hangs before the wall: a weapon id (and the coat on it) or null. from: it rises out of the open box, spinning. */
+    show(id, from = false, skin = null) { want = id; coat = SKINS[skin] ?? null; if (id === curId && !from) { if (cur) dress(cur, coat, WEAPONS[id].slot === 2); return; } drop(); showT = 0; rise = from ? 1 : 0; spin = from ? -2.6 : 0.5; spinV = from ? 5.2 : 0; tilt = tiltV = 0; zoomTo = 1; },
+    /** The row of boxes, standing at number i. */
+    row(on, i = atTo, jump = false) { if (!built) build(); if (on && !row) jump = true; row = on; atTo = i; if (jump) at = i; chalkTo.setHex(CHALK[on ? CASKETS[i] : 'iron']); if (!on) { openT = -1; } },
+    /** Opens the box you stand at (sec long). shut() closes it. */
+    burst(sec = 1.1) { openT = 0; openSpeed = 1 / sec; }, shut() { openT = -1; const b = boxes[CASKETS[Math.round(atTo)]]; b?.open(0); },
+    /** How much is at stake, 0..1: the drawings come alive in the colour of tone(). */
+    tension(k) { tenseTo = k; },
+    tone(hex) { tone.set(hex); if (halo) halo.material.color.copy(tone).lerp(new THREE.Color(0x3a3634), 0.45); },
+    /** Where the free space is: side -1 (left) .. 1 (right), lift: up a tall screen, share of the height. */
+    set side(v) { side = v; }, set lift(v) { lift = v; }, set near(v) { near = v; },
+    /** The hand on it: turn (px since the last call), let go, come closer. */
+    drag(dx, dy = 0) { held = true; spin += dx * 0.011; tilt = Math.max(-1.3, Math.min(1.3, tilt + dy * 0.009)); spinV = spinV * 0.5 + dx * 0.35; }, release() { held = false; }, zoom(d) { zoomTo = Math.max(0.7, Math.min(2.6, zoomTo * Math.exp(-d * 0.0012))); },
+    /** For the tools. */
+    pose(a) { spin = a; spinV = 0; if (cur) cur.rotation.set(0, a, 0); }, box: (id) => boxes[id],
+    photo(R, w, h, a) {   // the hanging weapon alone, over black and over white (the difference is its outline)
+      const out = [], bg = scene.background, keep = scene.children.filter((o) => o.visible && !o.isLight && o !== rack); for (const o of keep) o.visible = false; const c2 = new THREE.PerspectiveCamera(24, w / h, 0.05, 20); c2.position.set(0, 1.02, 4.2); c2.lookAt(0, 0.98, 0.45);
+      cur.rotation.set(0, a, 0); cur.position.set(0, 0.98, 0.45); cur.scale.setScalar(1); for (const v of [0, 1]) { scene.background = new THREE.Color(v, v, v); R.clear(); R.render(scene, c2); out.push(R.domElement.toDataURL('image/png')); } scene.background = bg; for (const o of keep) o.visible = true; return out;
+    },
     update(dt, aspect) {
-      if (!built) build(); t += dt; showT += dt;
-      if (!mask) { const P = glbParts('merchant'); if (P) { mask = new THREE.Group(); for (const { g, m } of P) { const q = m.clone(); q.emissive = new THREE.Color(0xffffff); q.emissiveMap = q.map; q.emissiveIntensity = 0.16; q.side = THREE.DoubleSide; mask.add(new THREE.Mesh(g, q)); }
-        const b = new THREE.Box3().setFromObject(mask), s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3()); for (const o of mask.children) o.position.sub(m); const w = new THREE.Group(); w.add(mask); mask.scale.setScalar(1.7 / s.y); scene.add(w); mask = w; } }
-      if (mask) { mask.position.set(Math.sin(t * 0.37) * 0.05, 2.3 + Math.sin(t * 0.8) * 0.035, -2.2); mask.rotation.set(0.2 + Math.sin(t * 0.5) * 0.02, Math.sin(t * 0.31) * 0.1, Math.sin(t * 0.43) * 0.03); }
-      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; rack.add(o); showT = 0; } }
-      if (cur) { spin += (0.35 + spinV) * dt; spinV *= Math.exp(-3 * dt); const k = ease(showT / (rise ? 1.1 : 0.45)); cur.rotation.set(0, spin, 0.05 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.3 + 0.75 * k : 0.98 + 0.02 * Math.sin(t * 1.1), 0.45); cur.scale.setScalar(0.4 + 0.6 * k); }
-      halo.material.opacity = cur ? 0.2 * ease(showT / 0.6) + (rise ? 0.3 * Math.max(0, 1 - showT / 1.4) : 0) : 0;
-      const p = embers.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.1 + (i % 7) * 0.03); if (y > 3) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.7 + i) * 0.0009); } p.needsUpdate = true;
-      chests.update(dt);
-      const tall = aspect < 1, D = tall ? 5.6 : 4.6; camera.aspect = aspect; camera.position.set(Math.sin(t * 0.21) * 0.05, 1.5, D); camera.lookAt(0, tall ? 1.0 : 1.16, 0);
+      if (!built) build(); t += dt; showT += dt; tickSkins(dt); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
+      at += (atTo - at) * (1 - Math.exp(-7 * dt)); if (Math.abs(atTo - at) < 0.001) at = atTo; tense += (tenseTo - tense) * (1 - Math.exp(-5 * dt)); W.uK.value = tense; chalk.lerp(chalkTo, 1 - Math.exp(-4 * dt));
+      const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
+      CASKETS.forEach((id, i) => { const seen = row && Math.abs(i - at) < 1.7; let b = boxes[id]; if (seen && !b) { b = boxes[id] = makeCasket(id); if (b) { b.group.position.set(i * STEP, 0, 0); scene.add(b.group); const q = new THREE.Mesh(shadeG, shadeM); q.position.y = 0.006; b.group.add(q); } } if (!b) return; b.group.visible = seen; if (!seen) return; b.update(dt); const mine = i === Math.round(atTo); if (mine && openT >= 0 && b.k !== openT) b.open(openT); else if ((!mine || openT < 0) && b.k > 0) b.open(0); b.group.rotation.y = -0.32 + 0.05 * Math.sin(t * 0.4 + i) + (i - at) * 0.25; });
+      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; dress(o, coat, WEAPONS[want].slot === 2); rack.add(o); showT = 0; } }
+      rack.position.x = cx;
+      if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
+      halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; W.uC.value.set(cx, 1.15); wall.position.x = Math.round(cx / 9) * 9; key.position.x = cx - 2.6; key.target.position.x = cx; dust.position.x = cx;
+      const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.03 + (i % 7) * 0.012); if (y > 3) y = 0; p.setY(i, y); } p.needsUpdate = true;
+      zoom += (zoomTo - zoom) * (1 - Math.exp(-8 * dt)); const tall = aspect < 1, D = (tall ? 5.4 : row && !cur ? 3.7 : near ? 3.5 : 4.3), sh = tense * tense * 0.012; camera.aspect = aspect; camera.zoom = zoom; camera.position.set(cx + Math.sin(t * 0.21) * 0.06 + Math.sin(t * 41) * sh, (row && !cur ? 1.3 : 1.35) + Math.sin(t * 53) * sh, D); camera.lookAt(cx, tall ? 0.95 : row && !cur ? 0.55 : 1.0, 0);
       camera.setViewOffset(1000, 1000, -side * 500, lift * 1000, 1000, 1000); camera.updateProjectionMatrix();
     },
-    /** Leaves nothing but the shared pieces behind. */
-    clear() { if (!built) return; chests.reset(); coffin = null; if (cur) rack.remove(cur); cur = null; curId = want = null; },
+    clear() { if (!built) return; drop(); want = null; row = false; openT = -1; tense = tenseTo = 0; side = lift = 0; near = false; for (const id in boxes) { boxes[id]?.open(0); if (boxes[id]) boxes[id].group.visible = false; } },
   };
   return api;
 }

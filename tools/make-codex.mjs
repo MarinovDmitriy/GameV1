@@ -10,6 +10,7 @@ import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
 import { BONDS, temperMul, TEMPER, WAKE, wakeMul } from '../src/progression/bonds.js';
 import { GUN_CASE, COINS, SOULS_PER_COST, gunPrice } from '../src/progression/wallet.js';
+import { SKINS, RARITY, TIERS, PLACES, COFFIN, skinsIn, skinOdds } from '../src/progression/skins.js';
 import { REEL } from '../src/progression/reliquary.js';
 import { UNIONS, UNION_AT } from '../src/progression/unions.js';
 import { OMENS, OMEN } from '../src/progression/omens.js';
@@ -58,7 +59,7 @@ w(`- Ниже ${pct(P.cdFloor)} от базы откаты не падают, с
   `- Базово: ${P.baseHp} HP, скорость ${P.moveSpeed} м/с, крит 5% с множителем ×2.`);
 
 w('## 3. Оружие');
-w(`Две руки: I огнестрел, II клинок. Оба выбираются до забега за столом Маски (меню → The Mask's Table). У новичка: ${Object.values(START_LOADOUT).filter(Boolean).map((k) => WEAPONS[k].name).join(' и ')}. DPS в таблицах «на бумаге»: одна цель, 1 уровень, без карт, критов и особенностей.`,
+w(`Две руки: I огнестрел, II клинок. Оба выбираются до забега в арсенале (меню → Arsenal). У новичка: ${Object.values(START_LOADOUT).filter(Boolean).map((k) => WEAPONS[k].name).join(' и ')}. DPS в таблицах «на бумаге»: одна цель, 1 уровень, без карт, критов и особенностей.`,
   `Разгон: каждый выстрел подряд в магазине бьёт на ${pct(MAG_RAMP.perShot)} сильнее, в конце магазина счётчик сбрасывается.`,
   `Клинки: +${pct(MELEE.baseMove)} к скорости, −${pct(MELEE.baseGuard)} входящего урона ${MELEE.guardT} с после взмаха, лечение ${pct(MELEE.leech)} урона (не больше ${pct(MELEE.leechCap)} макс. HP за взмах). Каждый третий удар подряд добивающий.`);
 const KIND = { ray: 'пули', pellets: 'дробь', melee: 'клинок', cone: 'конус огня', chain: 'молния', rail: 'заряжаемое копьё', beam: 'луч' }, SLOT = { 1: 'Слот I: огнестрел', 2: 'Слот II: клинки' };
@@ -78,6 +79,10 @@ w(`T3 открывается с ${R.unlockT3Stage + 1}-й стадии, T4 с ${
 
 const RAR = B.RARITY, RN = { white: 'белая', blue: 'синяя', purple: 'фиолетовая', gold: 'золотая' };
 const live = CARDS.filter((c) => IMPLEMENTED_CARDS.has(c.id));
+{ const RU = { stained: 'Крашеный', carved: 'Резной', gilded: 'Золочёный', condemned: 'Смертник' }, live = TIERS.filter((r) => Object.values(SKINS).some((q) => q.r === r));
+  w('### Скины и зал One More', `Меню → One More. Железный ящик открывается за души и даёт ствол, которого у тебя ещё нет. У каждой карты свой ящик со скинами: ${COFFIN.cost} монет за раз, ${COFFIN.ten} за десять. Скин ничего не усиливает, только вид. Дубли возвращают монеты, результат сохраняется до анимации, шансы на экране те же, что в коде. Сейчас в ящиках: ${live.map((r) => RU[r]).join(', ')}.`);
+  head('Ящик', 'Скинов', ...live.map((r) => RU[r])); for (const [id, q] of Object.entries(PLACES)) row(`**${q.chest}**`, skinsIn(id).length, ...live.map((r) => `${(skinOdds(id)[r] ?? 0).toFixed(1)}%`)); w('');
+  void RARITY; }
 w('## 4. Карты навыков');
 w(`Всего ${live.length} обычных и ${CURSED.length} проклятых. Шансы редкости: ${RAR.order.map((r) => `${RN[r]} ${RAR.weights[r]}%`).join(', ')}. После босса и за обет: фиолетовая ${RAR.bossWeights.purple}%, золотая ${RAR.bossWeights.gold}%. Проклятая подменяет одну из карт с шансом ${pct(RAR.cursedChance)}.`,
   'Карта, упёршаяся в свой потолок, больше не выпадает.',

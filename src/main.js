@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { makeDummy, HIDES, HIDE_NAME } from './world/dummy.js';
 import { makeTrialsUi } from './ui/trialsUi.js';
 import { makeTableUi } from './ui/tableUi.js';
+import { makeHallUi } from './ui/hallUi.js';
+import { feedSkin } from './combat/vmSkin.js';
+import { wornOn } from './progression/skins.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
@@ -110,7 +113,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.32.0 — the table is set';
+const VERSION = '0.33.0 — one more';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -244,7 +247,8 @@ const titleMenu = menus.define('title', {
     { label: 'Continue', action: () => continueRun() },
     { label: 'Begin the Vigil', action: () => { diffMenu.sub = solo() ? 'YOUR SAVED VIGIL WILL END' : ''; diffMenu.sel = 1 + Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); refreshDiff(); menus.open('difficulty'); } },
     { label: 'Play Together', action: () => menus.open('coop') },
-    { label: 'The Mask\'s Table', action: () => openTable() },
+    { label: 'Arsenal', action: () => openTable() },
+    { label: 'One More', action: () => openHall() },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
     { label: 'Controls', action: () => showControls(true) },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On' : 'Off') }] : []),
@@ -259,7 +263,7 @@ const TITLE_ITEMS = titleMenu.items, solo = () => loadSave(localStorage, LOCATIO
 function refreshTitle() {
   const s = solo(), was = titleMenu.items[titleMenu.sel];
   if (s) TITLE_ITEMS[0].label = `Continue  <small>${DIFFICULTIES[s.run.difficulty].name} · ${LOCATIONS[s.loc].name} · Lv ${s.run.level} · ${fmtT(s.run.t)}</small>`;
-  { const i = TITLE_ITEMS.find((o) => o.label.startsWith('The Mask')); i.label = `The Mask's Table  <small>✦ ${fmtN(Math.floor(wallet.souls))} · ◉ ${wallet.coins}</small>`; }
+  { const i = TITLE_ITEMS.find((o) => o.label.startsWith('One More')); i.label = `One More  <small>✦ ${fmtN(Math.floor(wallet.souls))} · ◉ ${wallet.coins}</small>`; }
   titleMenu.items = s ? TITLE_ITEMS : TITLE_ITEMS.slice(1); titleMenu.sel = Math.max(0, titleMenu.items.indexOf(was));
   titleMenu.ver = `${loadProfile(localStorage).name.toUpperCase()} · ${VERSION.toUpperCase()}`;
 }
@@ -303,12 +307,18 @@ const handsText = () => `${WEAPONS[handOf(1)].name} · ${WEAPONS[handOf(2)].name
 function flushWallet() { if (!walletDirty) return; walletDirty = false; saveWallet(localStorage, wallet); }
 const showcase = makeShowcase();
 const table = makeTableUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, pick: handOf, save: () => { walletDirty = true; flushWallet(); },
-  choose: (slot, id) => { meta.pick[slot === 1 ? 'gun' : 'blade'] = id; saveMeta(localStorage, meta); }, fast: () => !!settings.fastReel, setFast: (v) => { settings.fastReel = v; saveSettings(); } });
+  choose: (slot, id) => { meta.pick[slot === 1 ? 'gun' : 'blade'] = id; saveMeta(localStorage, meta); },
+  worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); } });
+const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, setFast: (v) => { settings.fastReel = v; saveSettings(); },
+  pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => vm.redress() });
+function openHall() { meta = loadMeta(localStorage); menus.close(); hall.show(); }
+function closeHall() { hall.hide(); refreshTitle(); menus.open('title'); }
 let tableBack = 'title';
-function openTable(back = 'title', tab = 0) { meta = loadMeta(localStorage); tableBack = back; menus.close(); table.show(tab); }
+function openTable(back = 'title') { meta = loadMeta(localStorage); tableBack = back; menus.close(); table.show(); }
 function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) tableBack = 'coop'; else refreshLobby(); } menus.open(tableBack); }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
+vm.skins((gun) => wornOn(wallet, gun));
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -843,7 +853,7 @@ const combatCtx = {
   firePool: (x, y, z, dps) => relicSt.zones.push({ x, y, z, r: 2.6, t: 3, dps, tick: 0 }),
   spawnGhost(x, y, z) { const M = minionStats(run); if (ghosts.length < M.max) ghosts.push({ x, y, z, t: M.life, life: M.life, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
-    hud.hitmarker(true); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
+    hud.hitmarker(true); feedSkin(m.boss ? 1 : 0.3); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
     vow('kill', { slot: run.slot, near: Math.hypot(m.x - player.x, m.z - player.z) < 5, elite: !!m.elite, sande: skills.sandeT > 0, air: !player.onGround });
     questKill(run); wagerKill(run); { const l = omenSum(run, 'leech'); if (l) heal(run, maxHp(run) * l); }
     if (coop.isClient) return;   // client: puff + orb came with the host's kill event
@@ -1752,6 +1762,7 @@ const loop = makeLoop({
     // overlays first: they can be open while the title still waits for "press any button"
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (historyOpen) { if (inp.back || inp.confirm) showHistory(false); else if (inp.nav[0]) { histPage += inp.nav[0]; renderHistory(); } return; }
+    if (hall.open) { if (fsm.state !== S.TITLE) hall.hide(); else if (hall.update(dt, inp)) closeHall(); inp.anyPressed = false; return; }
     if (table.open) { if (fsm.state !== S.TITLE) table.hide(); else if (table.update(dt, inp)) closeTable(); inp.anyPressed = false; return; }
     if (fsm.state === S.TITLE && !titleReady) {
       if (input.state.padBlocked && titleMenu.sub !== PAD_BLOCKED) { titleMenu.sub = PAD_BLOCKED; menus.open('title'); }
@@ -1815,7 +1826,7 @@ function wantBosses(dt) {
 const PACK_NAMES = { 2: 'The Twin Heresies', 3: 'Trio of the Fallen', 4: 'The Four Unforgiven', 5: 'The Last Tribunal', 6: 'The Six Silent Tongues', 8: 'The Violet Conclave' }; let packTop = 0;
 const projectHud = (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; };
 function draw(dt) {
-    if (table.open) { showcase.update(Math.min(dt, 0.05), innerWidth / innerHeight); renderer.info.reset(); renderer.clear(); renderer.render(showcase.scene, showcase.camera); return; }
+    if (table.open || hall.open) { showcase.update(Math.min(dt, 0.05), innerWidth / innerHeight); renderer.info.reset(); renderer.clear(); renderer.render(showcase.scene, showcase.camera); return; }
     const live0 = fsm.state !== S.TITLE; if (!live0 && (arrival.on || bossFace.on)) { arrival.stop(); bossFace.hide(); }
     if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } if (live0) arrival.apply(camera); }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
@@ -1876,7 +1887,7 @@ loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { table, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;
