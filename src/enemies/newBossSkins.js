@@ -43,8 +43,8 @@ export const NEW_SKINS = {
   // A flayed angel, wings and tail alive (Aurora)
   wing: { ...base, glb: wingGlb, idle: 'a_idle', height: 5.6, rim: [0.4, 0.08, 0.03, 0.25], mats: { flesh: { tint: [0.75, 0.6, 0.58], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'a_idle', run: ['a_walk', 5], sprint: ['a_walk', 5] },
-    moves: { bloodSpiral: { c: 'a_cast', h: [0.35, 0.75], out: 'a_r' }, dive: 'a_e', crossCut: ['a_a', 'a_b', 'a_c', 'a_d'], crescents: ['a_a', 'a_c', 'a_b'], orbs: 'a_cast', lanceMarch: ['a_q', 'a_d'], gravebloom: { c: 'a_cast', h: [0.35, 0.75], out: 'a_q' }, turn: { c: 'a_cast', h: [0.35, 0.75], out: 'a_r' } },
-    impacts: { a_r: 1.15 }, die: ['a_die'], hit: 'a_hit' },
+    moves: { bloodSpiral: { c: 'n_sp', h: [1.05, 2.0], i: 2.9 }, dive: 'a_e', crossCut: ['a_a', 'a_b', 'a_c', 'a_d'], crescents: ['a_a', 'a_c', 'a_b'], orbs: 'n_or', lanceMarch: ['a_q', 'a_d'], gravebloom: { c: 'a_cast', h: [0.35, 0.75], out: 'a_q' }, turn: { c: 'a_cast', h: [0.35, 0.75], out: 'a_r' } },
+    impacts: { a_r: 1.15, n_or: 0.3 }, die: ['a_die'], hit: 'a_hit' },
   // A horned lord in plate and rags who fights in measure (Greystone)
   duke: { ...base, glb: dukeGlb, idle: 'g_idle', height: 5.4, rim: [0.22, 0.03, 0.05, 0.22], mats: { plate: { tint: [0.42, 0.4, 0.42], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'g_idle', run: ['g_walk', 5], sprint: ['g_walk', 5] },
