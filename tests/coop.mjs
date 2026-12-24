@@ -148,7 +148,7 @@ for (const P of [C, H]) await P.evaluate(() => { window.__SAYO.spinUi.hide(); wi
 await H.evaluate(() => window.__SAYO.startWager('rifle'));
 check(await until(C, () => !!window.__SAYO.run.wager), 'the Mask comes to the partner too');
 await H.evaluate(() => { const W = window.__SAYO.run.wager; W.n = W.need; });
-check(await until(H, () => !window.__SAYO.run.wager && window.__SAYO.run.owned[3].includes('rifle')) && await C.evaluate(() => !!window.__SAYO.run.wager), 'each wins or loses alone');
+check(await until(H, () => !window.__SAYO.run.wager && window.__SAYO.run.owned[1].includes('rifle')) && await C.evaluate(() => !!window.__SAYO.run.wager), 'each wins or loses alone');
 await C.evaluate(() => { window.__SAYO.run.wager.t = 0.01; }); check(await until(C, () => !window.__SAYO.run.wager), 'and it lets the partner go');
 
 // boss: summoned on the host, mirrored on the client with hazards

@@ -13,7 +13,7 @@ await page.addInitScript(() => {
 const press = async (i) => { await page.evaluate((i) => window.__btn(i, true), i); await page.waitForTimeout(120); await page.evaluate((i) => window.__btn(i, false), i); await page.waitForTimeout(160); };
 await page.goto('file://' + resolve('docs/index.html')); await page.waitForFunction(() => window.__SAYO);
 await page.evaluate(() => { const S = window.__SAYO; S.startRun('requiem'); S.setGod(true); const r = S.run;
-  r.owned[3] = ['shotgun', 'rifle', 'victoria']; r.owned[1].push('sayonara'); r.owned[2].push('waveblade'); r.loadout[3] = 'victoria';
+  r.owned[1].push('shotgun', 'rifle', 'victoria', 'sayonara'); r.owned[2].push('waveblade'); r.loadout[1] = 'victoria';
   const add = (id, rar, n) => { for (let i = 0; i < n; i++) { r.stacks[id] = (r.stacks[id] ?? 0) + 1; r.picks.push(id); (r.cardRar[id] ??= {})[rar] = (r.cardRar[id][rar] ?? 0) + 1; } };
   add('sin', 'white', 4); add('sin', 'blue', 1); add('litany', 'purple', 2); add('slot1', 'gold', 1); add('vitality', 'white', 3); add('unholy', 'gold', 1); add('halo', 'cursed', 1); add('eye', 'blue', 3);
   r.stats.dmgPct = 0.18; r.stats.fireRate = 0.24; r.stats.slotDmg1 = 0.3; r.stats.flatHp = 30; r.stats.eliteNoCd = 8; r.stats.critChance = 0.18; });

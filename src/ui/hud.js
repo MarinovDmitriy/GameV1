@@ -212,7 +212,7 @@ export function makeHud(root) {
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
     <div class="vial"><div class="row"><span class="v">100</span><span class="w"></span></div>
     <div class="tube"></div><div class="ward"><div class="b"></div></div></div></div>
-  <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
+  <div class="dock"><div class="slots">${[1, 2].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
   <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk" id="sk-${k}"><div class="lbl">${SKILL[k] ?? '✦'}</div><div class="cdv"></div><div class="ring"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
   <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><svg class="th" viewBox="0 0 660 44" preserveAspectRatio="none"><path/></svg><div class="spire l"></div><div class="hd"><i></i></div><div class="bb"><u></u><i></i><b></b></div><div class="dr">${'<s></s>'.repeat(9)}</div><div class="spire r"></div></div><div class="call"></div></div><div class="resist"><div class="r1"></div><div class="rp"><i></i><i></i><i></i><i></i></div><div class="r2"></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
@@ -348,7 +348,7 @@ export function makeHud(root) {
       for (const c of smears) if (c.t > 0) { c.t -= dt; c.el.style.opacity = Math.max(0, Math.min(1, c.t / 0.32)); }
       hurtT = Math.max(0, hurtT - dt * 2.5); sty(hurtEl, 'opacity', hurtT.toFixed(2));
       // slots
-      const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}|${run.loadout[3]}`;
+      const sk = `${run.slot}|${run.loadout[1]}|${run.loadout[2]}`;
       if (sk !== lastSlots) {
         slotEls.forEach((s, i) => { const id = run.loadout[i + 1], w = id ? g.weapons[id] : null; s.classList.toggle('on', run.slot === i + 1); s.classList.toggle('empty', !id);
           if (s.dataset.id !== (id ?? '')) { s.dataset.id = id ?? ''; s.querySelector('.nm').textContent = w ? w.name.toUpperCase() : '—'; s.querySelector('.art').innerHTML = w ? weaponSvg(id, w) : '';

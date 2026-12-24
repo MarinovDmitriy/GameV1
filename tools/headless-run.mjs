@@ -51,7 +51,7 @@ for (let step = 0; step < MIN * 60 * 60; step++) {
   // bot: best weapon = slot 3 if owned, melee if a target is very close, aim perfectly
   let [t, d] = best();
   if (bell.boss && bell.boss.m.state !== 'dead' && !bell.boss.m.hidden && !bell.boss.m.invuln) { t = bell.boss.m; }
-  const want = d < 3 ? 2 : run.loadout[3] ? 3 : 1; if (run.loadout[want]) run.slot = want;
+  const want = d < 3 ? 2 : 1; if (run.loadout[want]) run.slot = want;
   if (t) { const dx = t.x - player.x, dz = t.z - player.z, dy = t.y + t.height * 0.55 - 1.65; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }
   ctx.eye.x = player.x; ctx.eye.z = player.z; ctx.yaw = player.yaw; ctx.pitch = player.pitch;
   tickCombat(cb, dt, { fire: !!t, cycle: false }, ctx);

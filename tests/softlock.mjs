@@ -30,7 +30,7 @@ await G(() => window.__btn(0, true)); await wait(150); await G(() => window.__bt
 
 // 1. difficulty menu starts the chosen difficulty
 await G(() => window.__SAYO.menus.open('difficulty')); await wait(200);
-await G(() => document.querySelectorAll('#menu-difficulty .item')[2].click()); await wait(400);
+await G(() => document.querySelectorAll('#menu-difficulty .item')[3].click()); await wait(400);
 check((await G(() => window.__SAYO.run.difficulty)) === 'damnation' && (await st()) === 'playing', 'difficulty select starts Damnation');
 
 // 2. boss dies during Sandevistan → spin → tribute → playing, world speed restored afterwards
@@ -96,6 +96,14 @@ await fresh(); await G(() => { const S = window.__SAYO; S.gotoLoc(7, 5); S.summo
 check((await G(() => { const B = window.__SAYO.bell; return [B.here, !!B.trial].join(); })) === `${here0},false`, 'a practice boss neither counts nor sticks'); 
 await G(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.summonBoss(null); }); await wait(400); check((await G(() => window.__SAYO.bell.pack.length)) === 1, 'the first Bell of the last place calls two'); await G(() => { window.__SAYO.bell.here = 2; window.__SAYO.summonBoss(null); }); await wait(400); check((await G(() => window.__SAYO.bell.pack.length)) === 5, 'the third calls six');
 
+// 7c. the table: opens from the menus, a case pays out once, the choice reaches the run, a boss pays coins, a trial does not
+await G(() => { const S = window.__SAYO; if (S.fsm.state === 'playing') S.fsm.go('pause'); S.fsm.go('title'); S.wallet.souls = 800; S.wallet.coins = 0; S.openTable('difficulty', 1); }); await wait(500); check((await G(() => window.__SAYO.table.open && !window.__SAYO.menus.active)), 'the table opens over the title');
+await G(() => { document.querySelector('[data-go=fast]').click(); document.querySelector('[data-go=case]').click(); }); await wait(500); const won = await G(() => window.__SAYO.wallet.guns.at(-1)); check(won && (await G(() => window.__SAYO.wallet.souls)) < 1, 'a case takes its price and gives a gun', won); await wait(5000);
+check(await G(() => JSON.parse(localStorage.getItem('lastbell.wallet.v1')).guns.length === 1), 'what was won is on the disk before the strip stops'); for (let i = 0; i < 20 && !(await G(() => !!document.querySelector('[data-go=gun]'))); i++) { await G(() => document.getElementById('tbl').click()); await wait(500); } await G(() => document.querySelector('[data-go=gun]').click()); await wait(200);
+await G(() => [...document.querySelectorAll('#tbl .tab')].find((t) => t.textContent === 'Leave').click()); await wait(400); check((await G(() => window.__SAYO.menus.active)) === 'difficulty', 'leaving goes back where you came from');
+await fresh(); check(await G((id) => Object.values(window.__SAYO.run.loadout).includes(id), won), 'the gun you chose is in your hands', won); await G(() => window.__SAYO.summonBoss(0)); await wait(300); await killBoss(); check(await until(() => window.__SAYO.wallet.coins === 1, 6000), 'the first place pays one coin');
+await fresh(); await G(() => { const S = window.__SAYO; S.run.tested = true; S.summonBoss(0); }); await wait(300); await killBoss(); await wait(800); check((await G(() => window.__SAYO.wallet.coins)) === 1, 'a trial pays nothing');
+
 // 8. v0.18 systems in the running game: the summoner's own eyes, the Press of Flesh, a union, a stolen crown, every omen
 const take = (id, rarity, n = 1) => G(([id, rarity, n]) => { const S = window.__SAYO, c = S.CARDS.find((k) => k.id === id); for (let i = 0; i < n; i++) S.takeCard({ id, name: c.name, rarity, value: c.v[rarity], card: c }); }, [id, rarity, n]);
 await fresh(); await take('mask', 'blue'); check(await until(() => window.__SAYO.ghosts.length > 0, 9000), 'a summoner opens an eye by himself');
@@ -121,11 +129,11 @@ for (const id of await G(() => Object.keys(window.__SAYO.QUESTS))) {
 }
 
 // 10. the Grinning Mask: won, lost, cut short by death; the borrowed gun never sticks where it should not
-const hold = () => G(() => { const S = window.__SAYO; return [S.run.wager?.id ?? '-', S.run.loadout[3] ?? '-', S.run.owned[3].join('+') || '-', S.run.slot].join(); });
-await fresh(); await G(() => window.__SAYO.startWager('rifle')); await wait(300); check((await hold()) === 'rifle,rifle,-,3', 'the Mask puts its gun in your hands', await hold());
-await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,rifle,rifle,3', 'won: the gun is yours', await hold());
-await fresh(); await G(() => { window.__SAYO.startWager('rifle'); window.__SAYO.run.wager.t = 0.05; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,-,-,1', 'lost: the gun is taken back', await hold());
-await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S.setGod(false); S.run.hp = 0; S.run.stats.revives = 0; }); await wait(1500); await fresh(); check((await hold()) === '-,-,-,1', 'a death mid-wager leaves nothing for the next run', await hold());
+const hold = () => G(() => { const S = window.__SAYO; return [S.run.wager?.id ?? '-', S.run.loadout[1] ?? '-', S.run.owned[1].join('+') || '-', S.run.slot].join(); });
+await fresh(); await G(() => window.__SAYO.startWager('rifle')); await wait(300); check((await hold()) === 'rifle,rifle,sayo,1', 'the Mask puts its gun in your hands', await hold());
+await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,rifle,sayo+rifle,1', 'won: the gun is yours', await hold());
+await fresh(); await G(() => { window.__SAYO.startWager('rifle'); window.__SAYO.run.wager.t = 0.05; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === '-,sayo,sayo,1', 'lost: the gun is taken back', await hold());
+await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S.setGod(false); S.run.hp = 0; S.run.stats.revives = 0; }); await wait(1500); await fresh(); check((await hold()) === '-,sayo,sayo,1', 'a death mid-wager leaves nothing for the next run', await hold());
 
 await b.close();
 console.log(ok.map((x) => '  ✓ ' + x).join('\n'));

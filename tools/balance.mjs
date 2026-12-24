@@ -10,7 +10,7 @@ import { makeOffer, applyCard } from '../src/progression/cards.js';
 import { updateCovenants } from '../src/progression/covenants.js';
 import { updateUnions } from '../src/progression/unions.js';
 import { temper } from '../src/progression/bonds.js';
-import { spin } from '../src/progression/reliquary.js';
+import { spin, reel } from '../src/progression/reliquary.js';
 import { killXp, xpToNext, playerDmgMul } from '../src/progression/xp.js';
 import { mobHpMul, mobDmgMul, coeff, mobLevel } from '../src/progression/difficulty.js';
 import * as B from '../src/data/balance.js';
@@ -41,11 +41,11 @@ function armourK(run) {
 
 // what each player is like
 const DRAFT = {
-  strongest: { slot: null, card: (run, o) => { const s = clone(run); take(s, o); return Math.max(dps(s, 1), dps(s, 2) * 0.8, dps(s, 3)); } },
-  sensible:  { slot: null, card: (run, o, r) => { const s = clone(run); take(s, o); const d = Math.max(dps(s, 1), dps(s, 3)) / Math.max(dps(run, 1), dps(run, 3)) - 1, h = maxHp(s) / maxHp(run) - 1; return d + 1.2 * h + 0.004 * ((s.stats.armor ?? 0) - (run.stats.armor ?? 0)) + r.next() * 0.12; } },
+  strongest: { slot: null, card: (run, o) => { const s = clone(run); take(s, o); return Math.max(dps(s, 1), dps(s, 2) * 0.8); } },
+  sensible:  { slot: null, card: (run, o, r) => { const s = clone(run); take(s, o); const d = dps(s, 1) / dps(run, 1) - 1, h = maxHp(s) / maxHp(run) - 1; return d + 1.2 * h + 0.004 * ((s.stats.armor ?? 0) - (run.stats.armor ?? 0)) + r.next() * 0.12; } },
   blade:     { slot: 2, card: (run, o) => { const s = clone(run); take(s, o); return dps(s, 2); } },
   random:    { slot: null, card: (run, o, r) => r.next() },
-  weakest:   { slot: null, card: (run, o, r) => { const s = clone(run); take(s, o); return -Math.max(dps(s, 1), dps(s, 3)) + r.next() * 0.01; } },
+  weakest:   { slot: null, card: (run, o, r) => { const s = clone(run); take(s, o); return -dps(s, 1) + r.next() * 0.01; } },
 };
 const clone = (run) => ({ ...run, stats: { ...run.stats }, stacks: { ...run.stacks }, cov: { ...run.cov }, unions: [...run.unions], loadout: run.loadout });
 function take(run, o) { applyCard(run.stats, run.stacks, o); updateCovenants(run); updateUnions(run); }
@@ -57,7 +57,8 @@ function draft(run, rng, D, boss) {
   }
   if (best) { take(run, best.o); run.picks.push(best.o.id); }
 }
-function gear(run, rng, stage, boss, D) {
+function gear(run, rng, stage, boss, D) {   // a 777: a card, or a gun on loan
+  const kind = process.env.NOLOAN ? 'card' : reel(rng, boss); if (kind === 'relic') return; if (kind === 'card') { draft(run, rng, D, false); return; }
   const r = spin(rng, stage, boss, run.loadout, run.owned, run.stacks), s = WEAPONS[r.weapon].slot; if (run.owned[s].includes(r.weapon)) return; run.owned[s].push(r.weapon);
   const old = run.loadout[s]; if (!old) { run.loadout[s] = r.weapon; return; }
   if (D === DRAFT.random) { if (r.equip) run.loadout[s] = r.weapon; return; }
@@ -86,7 +87,7 @@ export function play(name, diff, seed, { coop = 1 } = {}) {
     for (let i = 0; i < g; i++) draft(run, rng, D, false);
     gear(run, rng, n, false, D); if (n % 2) gear(run, rng, n, false, D);            // reliquaries found on the way
     run.t = T; tickRun(run, 0); run.hp = maxHp(run); lastT = T;
-    run.slot = D.slot ?? [1, 2, 3].filter((s) => run.loadout[s] && (s !== 2 || name === 'strongest')).sort((a, b) => dps(run, b) * (b === 2 ? 0.8 : 1) - dps(run, a) * (a === 2 ? 0.8 : 1))[0]; if (name === 'random') run.slot = run.loadout[3] ? 3 : 1;
+    run.slot = D.slot ?? [1, 2].filter((s) => run.loadout[s] && (s !== 2 || name === 'strongest')).sort((a, b) => dps(run, b) * (b === 2 ? 0.8 : 1) - dps(run, a) * (a === 2 ? 0.8 : 1))[0]; if (name === 'random') run.slot = 1;
     const lvl = run.mobLevel; let hp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * (coop > 1 ? 2 : 1); hp = AI.bossHpAfter(run, hp); if (n % 2 && name === '-') hp *= 2;
     const armor = B.ARMOR ? AR.bossArmor(run) : 0, t = fight(run, rng, { hp, armor, n: 1 });
     out.push({ n, lvl: run.level, w: run.loadout[run.slot], t, dps: dps(run), hp, php: maxHp(run), dmg: 26 * mobDmgMul(lvl) * (B.DIFFICULTIES[diff].bossDmg ?? 1) });

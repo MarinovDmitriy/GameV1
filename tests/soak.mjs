@@ -32,8 +32,8 @@ for (const bi of jobs) {
   const info = await p.evaluate(async ({ bi, places }) => {
     const G = window.__SAYO, B = window.__bot, R = window.__R, pick = (a) => a[Math.floor(R() * a.length)]; B.on = false; if (G.fsm.state !== 'playing') G.fsm.go?.('playing');
     G.startRun(pick(['vigil', 'requiem', 'damnation', 'perdition', 'grave'])); const r = G.run, W = G.WEAPONS, by = (s) => Object.keys(W).filter((k) => W[k].slot === s); r.level = 1 + Math.floor(R() * 40);
-    G.gotoLoc(bi % places, 1 + bi); for (const s of [1, 2, 3]) { r.owned[s] = [pick(by(s)), pick(by(s))]; r.loadout[s] = r.owned[s][0]; } r.slot = 1 + Math.floor(R() * 3); if (R() < 0.5) r.slot = 3;
-    r.pendingLevels = 4; r.temper = { [r.loadout[3]]: Math.floor(R() * 4) }; r.pacts = []; const ids = ['crowns', 'glass', 'legion', 'powder']; if (R() < 0.7) r.pacts.push(pick(ids));
+    G.gotoLoc(bi % places, 1 + bi); for (const s of [1, 2]) { r.owned[s] = [pick(by(s)), pick(by(s))]; r.loadout[s] = r.owned[s][0]; } r.slot = R() < 0.7 ? 1 : 2;
+    r.pendingLevels = 4; r.temper = { [r.loadout[1]]: Math.floor(R() * 4) }; r.pacts = []; const ids = ['crowns', 'glass', 'legion', 'powder']; if (R() < 0.7) r.pacts.push(pick(ids));
     for (const id of ['judgement', 'chalice', 'censer', 'tincture', 'missiles', 'singular', 'opus', 'blink']) if (R() < 0.2) r.relic = id; r.relic ??= 'blink'; return [r.loadout, r.relic, r.pacts].map((x) => JSON.stringify(x)).join(' ');
   }, { bi, places });
   await p.waitForFunction(() => !window.__SAYO.holding && window.__SAYO.fsm.state === 'playing' && !document.querySelector('#arr.on'), null, { timeout: 25000 }).catch(() => note(`[${at}] never let go of the arrival`));

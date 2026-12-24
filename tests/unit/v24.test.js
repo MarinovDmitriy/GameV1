@@ -17,5 +17,6 @@ test('every new place is a little more crowded, and it adds up', () => {
 test('the tithe gives a minute; the flamethrower is gone, also from old saves', () => {
   assert.equal(QUESTS.tithe.t, 60); assert.ok(!WEAPONS.flamer && !Object.values(TIER_POOL).flat().includes('flamer'));
   const run = makeRun('requiem', 1); run.loadout[3] = 'flamer'; run.owned[3] = ['flamer', 'rifle']; run.slot = 3;
-  const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(back.loadout[3], 'rifle'); assert.deepEqual(back.owned[3], ['rifle']);
+  const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(back.loadout[1], 'sayo'); assert.deepEqual(back.owned, { 1: ['sayo', 'rifle'], 2: ['katana'] }); assert.equal(back.slot, 1);
+  run.loadout[3] = 'rifle'; const heavy = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.deepEqual(heavy.loadout, { 1: 'rifle', 2: 'katana' });
 });

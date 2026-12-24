@@ -20,7 +20,7 @@ const snap = () => G(() => { const S = window.__SAYO, r = S.run; return { loc: r
 await p.goto('file://' + resolve('docs/index.html')); await boot();
 ok(!(await G(() => /Continue/.test(document.getElementById('menu-title').textContent))), 'a new player sees no Continue');
 await G(() => { const S = window.__SAYO; S.startRun('damnation'); S.setGod(true); });
-await G(() => { const S = window.__SAYO; S.gotoLoc(3, 77); S.director.credits = -1e12; S.takeCard({ id: 'sin', rarity: 'blue', value: 0.2, name: 'Sin', card: {} }); const r = S.run; r.owned[3].push('rail'); r.relic = 'opus'; S.equipWeapon(3, 'rail'); r.stage = 2; r.level = 9; r.kills = 321; r.t = 700; S.player.x = 10; S.player.z = 30; });
+await G(() => { const S = window.__SAYO; S.gotoLoc(3, 77); S.director.credits = -1e12; S.takeCard({ id: 'sin', rarity: 'blue', value: 0.2, name: 'Sin', card: {} }); const r = S.run; r.owned[1].push('rail'); r.relic = 'opus'; S.equipWeapon(1, 'rail'); r.stage = 2; r.level = 9; r.kills = 321; r.t = 700; S.player.x = 10; S.player.z = 30; });
 await wait(300); await until(() => !window.__SAYO.holding); await wait(800); await G(() => window.__SAYO.saveRun()); const A = await snap();
 await p.reload(); await boot();
 const label = await G(() => document.querySelector('#menu-title .item').textContent); ok(/Continue.*Damnation.*Frozen Cloister.*Lv 9.*11:4/.test(label), 'title offers the saved vigil', label);

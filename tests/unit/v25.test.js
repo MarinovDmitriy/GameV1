@@ -11,20 +11,20 @@ import { coeff, label, labelIndex } from '../../src/progression/difficulty.js';
 
 test('the Mask lends a new gun: kept when won, gone when lost', () => {
   for (const won of [true, false]) {
-    const run = makeRun('requiem', 1), W = startWager(run, makeRng(3), 'rifle'); assert.ok(W.fresh); assert.equal(run.loadout[3], 'rifle'); assert.equal(run.slot, 3);
+    const run = makeRun('requiem', 1), W = startWager(run, makeRng(3), 'rifle'); assert.ok(W.fresh); assert.equal(run.loadout[1], 'rifle'); assert.equal(run.slot, 1);
     if (won) for (let i = 0; i < W.need; i++) { assert.equal(tickWager(run, 0.01), null); wagerKill(run); }
     assert.equal(won ? tickWager(run, 0.01) : tickWager(run, WAGER.t + 1), won);
-    const e = endWager(run, won); assert.equal(e.kept, won); assert.equal(run.owned[3].includes('rifle'), won); assert.equal(run.loadout[3], won ? 'rifle' : null); assert.equal(run.slot, won ? 3 : 1); assert.equal(run.wager, null);
+    const e = endWager(run, won); assert.equal(e.kept, won); assert.equal(run.owned[1].includes('rifle'), won); assert.equal(run.loadout[1], won ? 'rifle' : 'sayo'); assert.equal(run.slot, 1); assert.equal(run.wager, null);
   }
 });
 test('a gun you already own is not taken away; what a reliquary gives meanwhile waits for you', () => {
-  const run = makeRun('requiem', 1); run.owned[3] = ['smg', 'rifle']; run.loadout[3] = 'smg';
-  assert.equal(startWager(run, makeRng(1), 'rifle').fresh, false); run.owned[3].push('skullmg'); run.loadout[3] = 'skullmg'; run.slot = 1; holdWager(run); assert.equal(run.loadout[3], 'rifle'); assert.equal(run.slot, 3);
-  assert.equal(endWager(run, true).kept, false); assert.equal(run.loadout[3], 'skullmg'); assert.deepEqual(run.owned[3], ['smg', 'rifle', 'skullmg']);
+  const run = makeRun('requiem', 1); run.owned[1] = ['smg', 'rifle']; run.loadout[1] = 'smg';
+  assert.equal(startWager(run, makeRng(1), 'rifle').fresh, false); run.owned[1].push('skullmg'); run.loadout[1] = 'skullmg'; run.slot = 2; holdWager(run); assert.equal(run.loadout[1], 'rifle'); assert.equal(run.slot, 1);
+  assert.equal(endWager(run, true).kept, false); assert.equal(run.loadout[1], 'skullmg'); assert.deepEqual(run.owned[1], ['smg', 'rifle', 'skullmg']);
 });
 test('it lends firearms of the stage only, mostly new ones, and survives a save', () => {
   const rng = makeRng(5), run = makeRun('requiem', 1); for (let i = 0; i < 300; i++) { const w = WEAPONS[wagerGun(run, rng)]; assert.notEqual(w.kind, 'melee'); assert.ok(w.tier < 3); }
-  startWager(run, rng, 'rifle'); const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(back.wager.id, 'rifle'); assert.equal(tickWager(back, 0.1), null); assert.equal(back.loadout[3], 'rifle');
+  startWager(run, rng, 'rifle'); const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(back.wager.id, 'rifle'); assert.equal(tickWager(back, 0.1), null); assert.equal(back.loadout[1], 'rifle');
 });
 test('it comes by chance, never over something else', () => {
   const rng = makeRng(8), run = makeRun('requiem', 1); let n = 0; for (let t = 0; t < 40000; t++) if (wagerDue(run, 1, rng, true)) { n++; run.wagerIn = WAGER.rest; } const every = 40000 / n; assert.ok(every > 330 && every < 620, `every ${every} s`);

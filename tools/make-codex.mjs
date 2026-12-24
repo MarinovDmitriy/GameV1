@@ -8,7 +8,9 @@ import * as B from '../src/data/balance.js';
 import { MOBS, AFFIXES } from '../src/data/enemies.js';
 import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
-import { BONDS, temperMul, TEMPER } from '../src/progression/bonds.js';
+import { BONDS, temperMul, TEMPER, WAKE, wakeMul } from '../src/progression/bonds.js';
+import { GUN_CASE, COINS, SOULS_PER_COST, gunPrice } from '../src/progression/wallet.js';
+import { REEL } from '../src/progression/reliquary.js';
 import { UNIONS, UNION_AT } from '../src/progression/unions.js';
 import { OMENS, OMEN } from '../src/progression/omens.js';
 import { VOWS } from '../src/progression/vows.js';
@@ -56,22 +58,23 @@ w(`- Ниже ${pct(P.cdFloor)} от базы откаты не падают, с
   `- Базово: ${P.baseHp} HP, скорость ${P.moveSpeed} м/с, крит 5% с множителем ×2.`);
 
 w('## 3. Оружие');
-w(`Три слота: I револьверы, II клинки, III тяжёлое. Старт: ${Object.values(START_LOADOUT).filter(Boolean).map((k) => WEAPONS[k].name).join(' и ')}. DPS в таблицах «на бумаге»: одна цель, 1 уровень, без карт, критов и особенностей.`,
+w(`Две руки: I огнестрел, II клинок. Оба выбираются до забега за столом Маски (меню → The Mask's Table). У новичка: ${Object.values(START_LOADOUT).filter(Boolean).map((k) => WEAPONS[k].name).join(' и ')}. DPS в таблицах «на бумаге»: одна цель, 1 уровень, без карт, критов и особенностей.`,
   `Разгон: каждый выстрел подряд в магазине бьёт на ${pct(MAG_RAMP.perShot)} сильнее, в конце магазина счётчик сбрасывается.`,
   `Клинки: +${pct(MELEE.baseMove)} к скорости, −${pct(MELEE.baseGuard)} входящего урона ${MELEE.guardT} с после взмаха, лечение ${pct(MELEE.leech)} урона (не больше ${pct(MELEE.leechCap)} макс. HP за взмах). Каждый третий удар подряд добивающий.`);
-const KIND = { ray: 'пули', pellets: 'дробь', melee: 'клинок', cone: 'конус огня', chain: 'молния', rail: 'заряжаемое копьё', beam: 'луч' }, SLOT = { 1: 'Слот I: револьверы', 2: 'Слот II: клинки', 3: 'Слот III: тяжёлое' };
-for (const s of [1, 2, 3]) {
-  w(`### ${SLOT[s]}`); head('Оружие', 'Тир', 'Тип', 'Урон', 'Темп, /с', 'DPS', 'Магазин', 'Фишка');
-  for (const [id, x] of Object.entries(WEAPONS).filter(([, x]) => x.slot === s).sort((a, b) => a[1].tier - b[1].tier)) row(`**${x.name}**`, x.tier || 'старт', KIND[x.kind], x.pellets ? `${x.dmg}×${x.pellets}` : x.dmg, x.rate, Math.round(x.dmg * x.rate * (x.pellets ?? 1)), x.kind === 'melee' ? '' : x.mag, need(RU_WEAPONS, id, 'оружия'));
+const KIND = { ray: 'пули', pellets: 'дробь', melee: 'клинок', cone: 'конус огня', chain: 'молния', rail: 'заряжаемое копьё', beam: 'луч' }, SLOT = { 1: 'Слот I: огнестрел', 2: 'Слот II: клинки' };
+for (const s of [1, 2]) {
+  w(`### ${SLOT[s]}`); head('Оружие', 'Тир', 'Тип', 'Урон', 'Темп, /с', 'DPS', 'Магазин', 'Цена, души', 'Фишка');
+  for (const [id, x] of Object.entries(WEAPONS).filter(([, x]) => x.slot === s).sort((a, b) => a[1].tier - b[1].tier)) row(`**${x.name}**`, x.tier || 'старт', KIND[x.kind], x.pellets ? `${x.dmg}×${x.pellets}` : x.dmg, x.rate, Math.round(x.dmg * x.rate * (x.pellets ?? 1)), x.kind === 'melee' ? '' : x.mag, x.tier ? gunPrice(id) : 'твоё', need(RU_WEAPONS, id, 'оружия'));
   out.push('');
 }
-w('### Узы: у каждого ствола своя семья карт', `Семьи те же, что у ковенантов (раздел 5). Держишь ${COV_AT[0]} разные карты семьи ствола: просыпается первый подарок, ${COV_AT[1]} карт: второй. На карте при выборе написано STRENGTHENS или AWAKENS и имя твоего ствола. Реликварий чаще даёт оружие твоих семей.`);
+w('### Узы: у каждого ствола своя семья карт', `Семьи те же, что у ковенантов (раздел 5). Держишь ${COV_AT[0]} разные карты семьи ствола: просыпается первый подарок, ${COV_AT[1]} карт: второй. На карте при выборе написано STRENGTHENS или AWAKENS и имя твоего ствола. Реликварий чаще даёт взаймы оружие твоих семей.`);
 head('Семья', 'Оружие', `${COV_AT[0]} карты`, `${COV_AT[1]} карт`); for (const f in COVENANTS) for (const id in BONDS) if (BONDS[id].f === f) row(`${COVENANTS[f].icon} ${RU_COV[f].name}`, `**${WEAPONS[id].name}**`, ...need(RU_BONDS, id, 'уз')); out.push('');
+w('### Стволы просыпаются', `Оружие выбрано до забега и меняться почти не будет, поэтому растёт оно само: с каждым из первых ${WAKE.full} боссов все стволы становятся сильнее. Множитель урона на стадиях 1–5: ${[0, 1, 2, 3, 4].map((t) => `${t ? `T${t}` : 'старт'} ${[0, 1, 2, 3, 4].map((s) => '×' + wakeMul(t, s).toFixed(2)).join(' → ')}`).join('; ')}. Лучший тир остаётся сильнее стартового примерно на треть, не больше.`);
 w('### Закалка: любимый ствол растёт', `Каждый второй босс, с которого ствол снял больше всех HP, делает его чуть сильнее, максимум ${TEMPER.max} раза. Полная закалка: T1 ×${temperMul(1, 3).toFixed(2)}, T2 ×${temperMul(2, 3).toFixed(2)}, T3 ×${temperMul(3, 3).toFixed(2)}, T4 ×${temperMul(4, 3).toFixed(2)}.`);
 const R = B.SPIN_TABLES;
-w('**Откуда берётся.** Барабан сначала ищет то, чего у тебя нет, дубликатов не бывает. Проигравшее оружие лежит в инвентаре.');
+w('### Откуда берётся оружие', `- **Кейс (The Coffin of Iron)**: ${GUN_CASE.cost} душ, каждый следующий на ${GUN_CASE.per} дороже. Шансы: ${Object.entries(GUN_CASE.odds).map(([t, p]) => `T${t} ${p}%`).join(', ')}. Дублей не бывает: пустой тир отдаёт свою долю остальным.`, '- **Купить конкретный ствол**: втрое дороже средней цены из кейса, цены в таблицах выше.', '- **Деяния** дают часть стволов бесплатно.', `- **Души** падают с каждого убитого (стоимость моба / ${1 / SOULS_PER_COST}), **монеты** с боссов: ${COINS.join(' / ')} по картам. В коопе каждый получает полностью. Забег, отданный Trials, не платит ничего. Монеты пойдут на скины.`, `- **777 в забеге**: реликвия ${pct(REEL.relic)} (только сундуки), ствол взаймы до конца забега ${pct(REEL.gun)} (с босса ${pct(REEL.bossGun)}), иначе карта. Редкость по барабанам:`);
 head('Источник', 'T1', 'T2', 'T3', 'T4'); row('Обычный реликварий', ...[1, 2, 3, 4].map((t) => R.random[t] + '%')); row('После босса', ...[1, 2, 3, 4].map((t) => R.boss[t] + '%')); out.push('');
-w(`T3 открывается с ${R.unlockT3Stage + 1}-й стадии, T4 с ${R.unlockT4Stage + 1}-й (стадия = убитые боссы + 1). Каждый десятый реликварий вместо оружия даёт реликвию. Нет сундука ${B.CHEST.pity / 60} мин: следующее убийство выронит гарантированно.`);
+w(`T3 открывается с ${R.unlockT3Stage + 1}-й стадии, T4 с ${R.unlockT4Stage + 1}-й (стадия = убитые боссы + 1). Нет сундука ${B.CHEST.pity / 60} мин: следующее убийство выронит гарантированно.`);
 
 const RAR = B.RARITY, RN = { white: 'белая', blue: 'синяя', purple: 'фиолетовая', gold: 'золотая' };
 const live = CARDS.filter((c) => IMPLEMENTED_CARDS.has(c.id));

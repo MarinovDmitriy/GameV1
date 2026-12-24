@@ -44,5 +44,5 @@ test('reliquary: chance scales down with C; T4 locked early', () => {
   assert.ok(Math.abs(chestChance(8, 1) - 8 / (5200 * 1.4)) < 1e-12);
   assert.equal(spinTable(0, false)[4], 0); assert.equal(spinTable(0, true)[3], 0); assert.equal(spinTable(3, false)[4], 6);
   const rng = makeRng(7);
-  for (let i = 0; i < 500; i++) assert.ok(spin(rng, 0, true, { 1: 'sayo', 2: 'katana', 3: null }).tier <= 2);
+  for (let i = 0; i < 500; i++) assert.ok(spin(rng, 0, true, { 1: 'sayo', 2: 'katana' }).tier <= 2);
 });

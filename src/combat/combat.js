@@ -39,7 +39,7 @@ export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool -= dt; cb.swap -= dt; cb.sinceShot += dt; cb.cycleT = Math.max(0, cb.cycleT - dt);
   if (input.cycle && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
-    for (let k = 1; k <= 3; k++) { const s = ((run.slot - 1 + k) % 3) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
+    for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
   if (cb.waves.list.length) tickWaves(cb.waves, dt, ctx.mobs, (v, m, L) => {
     const { dmg, crit } = hitDamage(run, v.weapon, v.ramp, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);

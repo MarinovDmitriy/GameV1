@@ -24,7 +24,7 @@ import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.
 
 const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
 const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
-const SLOT_NAME = { 1: 'I · REVOLVERS', 2: 'II · BLADES', 3: 'III · HEAVY' };
+const SLOT_NAME = { 1: 'I · FIREARMS', 2: 'II · BLADES' };
 const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING', rail: 'CHARGED LANCE', beam: 'FOCUSED BEAM' };
 const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
 const CSS = `
@@ -79,7 +79,7 @@ export function makeInventoryUi(root) {
 
   function build() {
     items = [];
-    for (const slot of [1, 2, 3]) {
+    for (const slot of [1, 2]) {
       const owned = (run.owned?.[slot] ?? []).slice().sort((a, b) => WEAPONS[b].tier - WEAPONS[a].tier);
       owned.forEach((id, row) => items.push({ kind: 'w', slot, id, row }));
     }
@@ -93,7 +93,7 @@ export function makeInventoryUi(root) {
     if (!it) return '<span style="opacity:.5">Nothing here yet.</span>';
     if (it.kind === 'w') {
       const w = forge(run, it.id), B = BONDS[it.id], C = COVENANTS[B.f], b = bondOf(run, it.id), up = run.temper?.[it.id] ?? 0, dps = Math.round(w.dmg * w.rate * (w.pellets ?? 1));
-      return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II', 'III'][w.slot]}<br>`
+      return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II'][w.slot]}<br>`
         + `${KIND[w.kind]} · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
         + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
         + `<br><span style="color:#e8c78a">${TRAIT[it.id] ?? ''}</span>`
@@ -118,7 +118,7 @@ export function makeInventoryUi(root) {
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');
     el.innerHTML = `<h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
       + covPanel(run) + threatPanel(run)
-      + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}${col(3)}</div>`
+      + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}</div>`
       + `<div class="sec">CARDS</div>${cards.length ? `<div class="grid">${cards.map(([it, i]) => {
         const c = CARD_BY_ID[it.id], r = best(it.id);
         return `<div class="c ${i === sel ? 'sel' : ''}" style="--c:${RARITY.color[r]}" data-i="${i}" title="${c.name}"><div class="i">${ICON[c.stat] ?? (c.cursed ? '☾' : '✦')}</div><div class="x">×${run.stacks[it.id]}</div></div>`;
@@ -134,12 +134,12 @@ export function makeInventoryUi(root) {
     const it = items[sel]; if (!it || it.kind !== 'w' || performance.now() - openedAt < 250) return;
     if (run.loadout[it.slot] !== it.id || run.slot !== it.slot) { onEquip?.(it.slot, it.id); render(); }
   }
-  // Grid navigation: weapons are 3 columns (slots) of rows; cards are a 12-wide grid below.
+  // Grid navigation: weapons are 2 columns (slots) of rows; cards are a 12-wide grid below.
   function move(dx, dy) {
     const it = items[sel]; if (!it) return;
     if (it.kind === 'w') {
       if (dx) {
-        for (let s = it.slot + dx; s >= 1 && s <= 3; s += dx) {
+        for (let s = it.slot + dx; s >= 1 && s <= 2; s += dx) {
           const col = items.map((o, i) => [o, i]).filter(([o]) => o.kind === 'w' && o.slot === s);
           if (col.length) { sel = col[Math.min(it.row, col.length - 1)][1]; return; }
         }

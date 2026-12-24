@@ -75,10 +75,10 @@ test('director: elites appear once credits pool up (late game)', () => {
 });
 test('reliquary: early chests never give T3/T4; weapons first, never a duplicate', () => {
   const rng = makeRng(9);
-  for (let i = 0; i < 500; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'katana', 3: null }); assert.ok(r.tier <= 2); assert.ok(r.equip); assert.notEqual(r.weapon, 'katana'); }
-  const owned = { 1: ['sayo'], 2: ['katana', 'daggers'], 3: ['shotgun'] };
-  for (let i = 0; i < 300; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'daggers', 3: 'shotgun' }, owned); assert.ok(!['sayo', 'katana', 'daggers', 'shotgun'].includes(r.weapon)); }
+  for (let i = 0; i < 500; i++) { const r = spin(rng, 0, false, { 1: 'sayo', 2: 'katana' }); assert.ok(r.tier <= 2); assert.ok(r.equip); assert.notEqual(r.weapon, 'katana'); }
+  const owned = { 1: ['sayo', 'shotgun'], 2: ['katana', 'daggers'] };
+  for (let i = 0; i < 300; i++) { const r = spin(rng, 0, false, { 1: 'shotgun', 2: 'daggers' }, owned); assert.ok(!['sayo', 'katana', 'daggers', 'shotgun'].includes(r.weapon)); }
   // nothing new left in unlocked tiers → consolation card
-  const all = { 1: ['hexnail'], 2: ['katana', 'daggers', 'maul', 'waveblade', 'twinkatana'], 3: ['shotgun', 'smg', 'crossbow', 'rifle', 'censer', 'harpoon', 'cinder', 'vesper', 'midwife', 'sunday', 'widow', 'locust', 'butcher'] };
-  const r = spin(rng, 0, false, { 1: 'sayo', 2: 'twinkatana', 3: 'rifle' }, all); assert.equal(r.equip, false);
+  const all = { 2: ['katana', 'daggers', 'maul', 'waveblade', 'twinkatana'], 1: ['hexnail', 'shotgun', 'smg', 'crossbow', 'rifle', 'censer', 'harpoon', 'cinder', 'vesper', 'midwife', 'sunday', 'widow', 'locust', 'butcher'] };
+  const r = spin(rng, 0, false, { 1: 'rifle', 2: 'twinkatana' }, all); assert.equal(r.equip, false);
 });

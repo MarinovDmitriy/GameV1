@@ -15,21 +15,21 @@ export function spinTable(stage, boss) {
   return t;
 }
 // Returns { tier, weapon, equip, consolation }. v0.11: weapons first, never a duplicate.
-// Candidates = weapons of unlocked tiers you don't own yet. Upgrades (empty slot, or tier >= the equipped one)
+// Candidates = weapons of unlocked tiers you don't own yet. Upgrades (a higher tier than the one in your hand)
 // are preferred; the tier roll is re-weighted over tiers that still hold an upgrade. Only when nothing new
 // is left does the reel pay out a consolation card (and a lower-tier newcomer goes to the inventory).
 export function spin(rng, stage, boss, loadout, owned = null, stacks = null) {
   const table = spinTable(stage, boss);
   const have = new Set(Object.values(loadout).filter(Boolean));
   if (owned) for (const k in owned) for (const id of owned[k]) have.add(id);
-  const isUp = (id) => { const w = WEAPONS[id], cur = loadout[w.slot]; return !cur || w.tier >= WEAPONS[cur].tier; };
+  const isUp = (id) => { const w = WEAPONS[id], cur = loadout[w.slot]; return !cur || w.tier > WEAPONS[cur].tier; };
   const fresh = (t) => (TIER_POOL[t] ?? []).filter((id) => !have.has(id));
   const pickFrom = (filter) => {
     const w = {}; for (const t in table) if (table[t] > 0 && fresh(t).some(filter)) w[t] = table[t];
     if (!Object.keys(w).length) return null;
     const tier = Number(rng.weighted(w)); return { tier, weapon: rng.weighted(Object.fromEntries(fresh(tier).filter(filter).map((id) => [id, affinity(id, stacks)]))) };
   };
-  const cons = (t) => ['white', 'white', 'blue', 'purple', 'gold'][t];
+  const cons = (t) => TIER_CARD[t];
   let r = pickFrom(isUp);
   if (r) return { ...r, equip: true, consolation: cons(r.tier) };
   r = pickFrom(() => true);
@@ -38,3 +38,8 @@ export function spin(rng, stage, boss, loadout, owned = null, stacks = null) {
   const tier = Number(rng.weighted(table));
   return { tier, weapon: rng.pick(TIER_POOL[tier]), equip: false, consolation: cons(tier) };
 }
+
+/** What a 777 holds: 'relic' (chests only), 'gun' (on loan until the vigil ends) or 'card' (its rarity is the tier of the reels). */
+export const REEL = { relic: 0.14, gun: 0.3, bossGun: 0.35 };
+export function reel(rng, boss) { const x = rng.next(), r = boss ? 0 : REEL.relic; return x < r ? 'relic' : x < r + (boss ? REEL.bossGun : REEL.gun) ? 'gun' : 'card'; }
+export const TIER_CARD = ['white', 'white', 'blue', 'purple', 'gold'];

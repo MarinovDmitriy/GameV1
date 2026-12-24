@@ -1,5 +1,5 @@
 // Run history + records (localStorage). Pure helpers take a Storage-like object so they are unit-testable.
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, SLOTS } from '../data/weapons.js';
 import { DIFFICULTIES } from '../data/balance.js';
 import { label } from './difficulty.js';
 
@@ -23,7 +23,7 @@ export function makeRecord(run, outcome, cause = '') {
     difficulty: run.difficulty, time: Math.round(run.t), level: run.level, stage: run.stage, bosses: run.bossKills ?? 0,
     kills: run.kills, combo: Math.max(run.bestCombo ?? 0, run.comboNow ?? 0), killsByType: { ...run.killsByType }, elites: run.elites ?? 0, chests: run.chests ?? 0,
     topHit: Math.round(run.topHit), topBurst: Math.round(run.topBurst ?? 0), damage: Math.round(run.damageDealt),
-    label: label(run.C), loadout: [1, 2, 3].map((s) => run.loadout[s] ?? null), picks: run.picks.length,
+    label: label(run.C), loadout: SLOTS.map((s) => run.loadout[s] ?? null), picks: run.picks.length, souls: Math.round(run.purse?.souls ?? 0), coins: run.purse?.coins ?? 0,
     cursed: Object.keys(run.stats).filter((k) => k.startsWith('cursed_')).map((k) => k.slice(7)),
   };
 }

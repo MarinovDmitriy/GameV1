@@ -69,7 +69,7 @@ const TIER_FACE = ['', s1, s2, s3, s4];   // crossed bones, a skull, a horned sk
 const TIER_NAME = ['', 'Tier I · old bones', 'Tier II · a head', 'Tier III · a horned head', 'Tier IV · the crowned one'];
 const TIER_COLOR = ['', '#b9ab94', '#e8d8bc', '#e8202c', '#ffb040'];   // the signs say how good it is: bone, bone, blood, gold
 const FILLER = ['✠', '☩', '♰', '☠'];
-const SLOT_ROMAN = ['', 'I', 'II', 'III'];
+const SLOT_ROMAN = ['', 'I', 'II'];
 const STOP_T = [1.0, 1.5, 2.2];
 const CELLS_PER_S = 15;            // average strip travel speed used to size each reel's distance
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -136,10 +136,10 @@ export function makeSpinUi(root) {
     if (r.relic) {
       h += `<div class="l1">Relic: <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
     } else if (r.equip) {
-      h += `<div class="l1">New weapon: <span>${esc(r.weaponName)}</span></div><div class="l2">SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}${r.bond ? ` · <span style="color:${r.bond.color}">${esc(r.bond.text)}</span>` : ''}</div>`;
+      h += `<div class="l1">New weapon: <span>${esc(r.weaponName)}</span></div><div class="l2">ON LOAN UNTIL THE VIGIL ENDS · SLOT ${SLOT_ROMAN[r.weaponSlot] ?? r.weaponSlot}${r.bond ? ` · <span style="color:${r.bond.color}">${esc(r.bond.text)}</span>` : ''}</div>`;
     } else {
       const cs = r.consolation, k = cs ? RARITY.color[cs.rarity] ?? RARITY.color.white : RARITY.color.white;
-      h += `<div class="l1">${r.stored ? 'Stored in inventory' : 'Already yours'}: <span>consolation</span></div><div class="l2">${esc(r.weaponName)}</div>`;
+      h += r.card ? '<div class="l1">The Mask deals you <span>a card</span></div>' : `<div class="l1">${r.stored ? 'On loan, in your inventory' : 'Already yours'}: <span>consolation</span></div><div class="l2">${esc(r.weaponName)}</div>`;
       if (cs) h += `<div class="cons" style="--k:${k}"><div class="band"></div><div class="rar">${esc(cs.rarity).toUpperCase()}</div><div class="nm">${esc(cs.name)}</div><div class="ds">${esc(cs.desc)}</div></div>`;
     }
     res.innerHTML = h; res.classList.add('on');

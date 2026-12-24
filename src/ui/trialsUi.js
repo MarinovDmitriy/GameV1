@@ -26,7 +26,7 @@ const CSS = `
 #tri .d{width:min(1150px,95vw);box-sizing:border-box;min-height:4.4em;margin-top:1.2vh;padding:8px 14px;border-left:2px solid #6d0a14;background:#0009;font:500 clamp(13px,2.2vh,16px)/1.35 ${BOOK}}#tri .d b{font-family:${SERIF};letter-spacing:.1em;text-transform:uppercase}
 #tri .h{opacity:.5;font-size:11px;letter-spacing:.14em;margin-top:.8vh;text-align:center}
 `;
-const SLOT = { 1: 'I · Revolvers', 2: 'II · Blades', 3: 'III · Heavy' };
+const SLOT = { 1: 'I · Firearms', 2: 'II · Blades' };
 
 /** hooks: { run(), weapon(id), card(pick), clear(), full(card) } */
 export function makeTrialsUi(root, H) {
@@ -42,7 +42,7 @@ export function makeTrialsUi(root, H) {
   };
   function render() {
     const run = H.run(), W = innerWidth, top = [], body = [], keep = el.querySelector('.g')?.scrollTop ?? 0;
-    for (const s of [1, 2, 3]) top.push({ label: SLOT[s], act: tab === s, go: () => { tab = s; }, tip: 'Take any weapon into your hands.' });
+    for (const s of [1, 2]) top.push({ label: SLOT[s], act: tab === s, go: () => { tab = s; }, tip: 'Take any weapon into your hands.' });
     top.push({ label: '✦ Cards', act: tab === 4, go: () => { tab = 4; }, tip: 'Take any card, as many copies as you like.' });
     if (tab === 4) { for (const r of RAR) top.push({ label: r, act: rar === r, col: RARITY.color[r], go: () => { rar = r; }, tip: 'The rarity of the copies you take.' }); top.push({ label: '✕ Burn all cards', go: () => H.clear(), tip: 'Every card, covenant and union is gone.' }); }
     top.push({ label: 'Back', go: () => { api.done = true; }, tip: '' });
@@ -62,9 +62,9 @@ export function makeTrialsUi(root, H) {
   function press() { if (performance.now() - openedAt < 250) return; items[sel]?.go(); if (!api.done) render(); }
   function move(dx, dy) {
     if (sel < nTop) { if (dx) sel = Math.max(0, Math.min(nTop - 1, sel + dx)); else if (dy > 0 && items.length > nTop) sel = nTop; return; }
-    const k = sel - nTop, n = items.length - nTop; if (dx) sel = nTop + Math.max(0, Math.min(n - 1, k + dx)); else if (dy < 0 && k < cols) sel = Math.min(tab - 1, nTop - 1); else sel = nTop + Math.max(0, Math.min(n - 1, k + dy * cols));
+    const k = sel - nTop, n = items.length - nTop; if (dx) sel = nTop + Math.max(0, Math.min(n - 1, k + dx)); else if (dy < 0 && k < cols) sel = tab === 4 ? 2 : tab - 1; else sel = nTop + Math.max(0, Math.min(n - 1, k + dy * cols));
   }
-  api.show = (t = tab) => { tab = t; sel = tab - 1; api.open = true; api.done = false; openedAt = performance.now(); el.classList.add('on'); render(); };
+  api.show = (t = tab) => { tab = t; sel = tab === 4 ? 2 : tab - 1; api.open = true; api.done = false; openedAt = performance.now(); el.classList.add('on'); render(); };
   api.hide = () => { api.open = false; el.classList.remove('on'); };
   /** True when it wants to close. */
   api.update = (inp) => { if (api.done || inp.back) return true; const [x, y] = inp.nav; if (x || y) { move(Math.sign(x), Math.sign(y)); mark(); } if (inp.confirm) press(); return api.done; };

@@ -25,7 +25,7 @@ import { makeCombat, tickCombat } from '../../src/combat/combat.js'; import { ma
 
 // the real trigger against a body that never dies: `head` of the rounds go for the head, `miss` of them go past
 function sayo(head, miss, sec = 40) {
-  const run = makeRun('requiem', 3), rng = makeRng(9), mobs = makeMobs(), r = makeRng(5); run.loadout[1] = 'sayonara'; run.slot = 1; run.stats = {}; let sum = 0;
+  const run = makeRun('requiem', 3), rng = makeRng(9), mobs = makeMobs(), r = makeRng(5); run.loadout[1] = 'sayonara'; run.slot = 1; run.stage = 4; run.stats = {}; let sum = 0;
   const m = mobs.spawnCustom({ x: 0, y: 0, z: -8, radius: 0.6, height: 2, maxHp: 1e9, boss: true, arm: 0 }); m.dummy = (d) => { sum += d; m.hp = m.maxHp; };
   const cb = makeCombat(), ctx = { run, rng, mobs, world: makeWorld([], 60), eye: { x: 0, y: 1.6, z: 0 }, yaw: 0, pitch: 0, fx: {}, groundY: 0, later() {}, onKill() {}, firePool() {}, spawnGhost() {}, dashRefund() {} };
   for (let t = 0; t < sec; t += 1 / 60) { const q = r.next(); ctx.yaw = q < miss ? 0.6 : 0; ctx.pitch = q < miss + head ? Math.atan2(0.25, 8) : -0.1; run.t += 1 / 60; tickCombat(cb, 1 / 60, { fire: true, cycle: false }, ctx); } return sum / sec / (1 + 0.02 * 14.5);

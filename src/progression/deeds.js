@@ -1,5 +1,7 @@
 // Deeds (meta-progress): lifetime achievements kept in localStorage. Each one unlocks a sidegrade for the Armoury: another first revolver,
 // another first blade, or a keepsake (one starting relic / two extra rerolls). Nothing here raises raw power over the default loadout's tier.
+import { WEAPONS } from '../data/weapons.js';
+
 export const META_KEY = 'lastbell.meta.v1';
 export const DEEDS = [
   { id: 'first',   name: 'First Blood',        text: 'Slay 200 foes in total',              get: (m) => m.kills, need: 200,   give: { blade: 'daggers' } },
@@ -50,13 +52,15 @@ export function recordRun(m, run, outcome = 'abandoned') {
   const fresh = DEEDS.filter((d) => !m.done.includes(d.id) && d.get(m) >= d.need);
   m.done.push(...fresh.map((d) => d.id)); return fresh;
 }
-export function unlocked(m, kind) {
+/** guns: what the wallet has bought (wallet.js). */
+export function unlocked(m, kind, guns = []) {
   const base = { gun: ['sayo'], blade: ['katana'], keep: ['none'] }[kind];
-  return [...base, ...DEEDS.filter((d) => d.give[kind] && m.done.includes(d.id)).map((d) => d.give[kind])];
+  const mine = kind === 'keep' ? [] : guns.filter((id) => WEAPONS[id]?.slot === (kind === 'gun' ? 1 : 2));
+  return [...new Set([...base, ...DEEDS.filter((d) => d.give[kind] && m.done.includes(d.id)).map((d) => d.give[kind]), ...mine])];
 }
 /** Apply the Armoury choice to a fresh run (locked or unknown picks fall back to the default). */
-export function applyArmoury(run, m) {
-  const ok = (kind) => (unlocked(m, kind).includes(m.pick[kind]) ? m.pick[kind] : unlocked(m, kind)[0]);
+export function applyArmoury(run, m, guns = []) {
+  const ok = (kind) => (unlocked(m, kind, guns).includes(m.pick[kind]) ? m.pick[kind] : unlocked(m, kind, guns)[0]);
   const gun = ok('gun'), blade = ok('blade'), keep = ok('keep');
   run.loadout[1] = gun; run.loadout[2] = blade; run.owned[1] = [gun]; run.owned[2] = [blade];
   if (keep === 'rerolls') run.rerolls += 2; else if (keep !== 'none') run.relic = keep;

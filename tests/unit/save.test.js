@@ -12,7 +12,7 @@ function played() {
   const run = makeRun('damnation', 5); applyArmoury(run, loadMeta(store()));
   for (let i = 0; i < 600; i++) tickRun(run, 1); addXp(run, 5000); while (run.pendingLevels > 1) levelUp(run);
   Object.assign(run, { stage: 3, kills: 412, relic: 'opus', relicCd: 12, killsByType: { ghoul: 400 }, killsByWeapon: { katana: 300 }, lastHitBy: 'Imp' });
-  run.owned[3].push('rail'); run.loadout[3] = 'rail'; run.stats.dmgPct = 0.4; run.stacks.sin = 3; run.picks.push('sin'); run.cardRar.sin = { white: 3 }; addBurst(run, 50);
+  run.owned[1].push('rail'); run.loadout[1] = 'rail'; run.stats.dmgPct = 0.4; run.stacks.sin = 3; run.picks.push('sin'); run.cardRar.sin = { white: 3 }; addBurst(run, 50);
   return run;
 }
 test('save: a run survives the round trip exactly', () => {
@@ -26,7 +26,7 @@ test('save: broken or foreign data never loads, unknown content is dropped', () 
   const r = packRun(played()); assert.equal(unpackRun({ ...r, hp: 0 }), null); assert.equal(unpackRun({ ...r, difficulty: 'x' }), null);
   writeSave(st, { run: r, loc: 99 }); assert.equal(loadSave(st), null);
   const o = unpackRun({ ...r, loadout: { 1: 'gone', 2: 'katana', 3: 'gone' }, owned: { 1: ['gone'], 2: ['katana'], 3: ['gone'] }, relic: 'gone', slot: 3 });
-  assert.equal(o.loadout[1], 'sayo'); assert.equal(o.loadout[3], null); assert.equal(o.slot, 1); assert.equal(o.relic, null);
+  assert.equal(o.loadout[1], 'sayo'); assert.equal(o.loadout[3], undefined); assert.equal(o.slot, 1); assert.equal(o.relic, null);
   const old = { ...r }; delete old.killsByWeapon; assert.deepEqual(unpackRun(old).killsByWeapon, {});   // a field newer than the save
 });
 test('save: live objects and non-finite numbers stay out', () => {

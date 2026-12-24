@@ -29,7 +29,7 @@ test('history: newest first, capped, survives garbage, records pick the best run
   const r = records(h);
   assert.equal(r.longest, h[0]); assert.equal(r.topHit, h[0]);
   assert.equal(r.kills.kills, Math.max(...h.map((x) => x.kills)));
-  assert.equal(h[0].cause, 'Ghoul'); assert.deepEqual(h[0].loadout, ['sayo', 'katana', null]);
+  assert.equal(h[0].cause, 'Ghoul'); assert.deepEqual(h[0].loadout, ['sayo', 'katana']);
 });
 
 test('records on an empty history are null', () => {

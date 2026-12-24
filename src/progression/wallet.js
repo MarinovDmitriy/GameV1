@@ -1,0 +1,46 @@
+// What outlives a vigil: souls (from every body), coins (from bosses) and the guns they bought. Local, one per browser; each hunter of a co-op pair earns
+// for themselves. Nothing here can be bought with real money. Everything that pays asks counts(run): a vigil given up to the Trials earns nothing.
+import { WEAPONS, START_LOADOUT } from '../data/weapons.js';
+import { counts } from './deeds.js';
+
+export const WALLET_KEY = 'lastbell.wallet.v1';
+export const COINS = [1, 3, 10, 15, 20, 25, 30, 40];            // a Bell answered, by place
+export const SOULS_PER_COST = 1 / 8;
+export const GUN_CASE = { cost: 800, per: 60, odds: { 1: 62, 2: 28, 3: 8.5, 4: 1.5 }, buy: 3, debtPerKill: 0.6, debtMax: 2600 };
+// How good a gun is beside its own tier (tools: fight() of balance.mjs over 40 000 HP), held to ±20 %
+const WORTH = { crossbow: 0.8, shotgun: 0.82, midwife: 1.09, smg: 1.16, sunday: 1.16, maul: 1, daggers: 1, butcher: 0.8, censer: 0.82, cinder: 1.07, rifle: 1.08, harpoon: 1.09, locust: 1.09, widow: 1.18, twinkatana: 0.92, waveblade: 1.08,
+  rail: 1, carillon: 0.81, runecannon: 0.87, stormcrow: 1.08, skullmg: 1.12, absolver: 1.15, beam: 1.19, autodafe: 1.2, reaper: 0.8, flail: 0.92, chakram: 1.2, sayonara: 1.2, victoria: 1.2 };
+
+const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0 };
+const int = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+/** meta (deeds.js): hunters from before there was a wallet are paid an old debt once, for what they have already killed. */
+export function loadWallet(storage, meta = null) {
+  let w = null; try { w = JSON.parse(storage.getItem(WALLET_KEY) || 'null'); } catch { /* broken: start clean */ }
+  if (!w || typeof w !== 'object') return { ...ZERO, guns: [], souls: meta ? Math.min(GUN_CASE.debtMax, Math.floor((meta.kills ?? 0) * GUN_CASE.debtPerKill)) : 0 };
+  return { ...ZERO, ...w, souls: Number.isFinite(w.souls) && w.souls > 0 ? w.souls : 0, coins: int(w.coins), opened: int(w.opened), guns: [...new Set(Array.isArray(w.guns) ? w.guns : [])].filter((id) => WEAPONS[id]) };
+}
+export function saveWallet(storage, w) { try { storage.setItem(WALLET_KEY, JSON.stringify(w)); return true; } catch { return false; } }
+
+/** Pay for a kill / for a Bell. Returns what was paid (0 in a vigil that does not count). run.purse keeps this vigil's own total for the last page. */
+export function earnSouls(run, w, cost) { if (!counts(run) || !(cost > 0)) return 0; const n = cost * SOULS_PER_COST; w.souls += n; (run.purse ??= { souls: 0, coins: 0 }).souls += n; return n; }
+export function earnCoins(run, w, loc) { if (!counts(run)) return 0; const n = COINS[Math.max(0, Math.min(COINS.length - 1, loc))]; w.coins += n; (run.purse ??= { souls: 0, coins: 0 }).coins += n; return n; }
+
+/** Every gun this hunter may walk in with. deeds: guns given by deeds. */
+export const arsenal = (w, deeds = []) => [...new Set([START_LOADOUT[1], START_LOADOUT[2], ...deeds, ...w.guns])].filter((id) => WEAPONS[id]);
+export const caseCost = (w) => GUN_CASE.cost + GUN_CASE.per * w.opened;
+const left = (have) => { const o = {}; for (const id in WEAPONS) { const t = WEAPONS[id].tier; if (t > 0 && !have.includes(id)) (o[t] ??= []).push(id); } return o; };
+/** The odds as they stand now, in %: a tier that holds nothing new gives its share to the others. Printed on the case, and exactly what is rolled. */
+export function caseOdds(have) {
+  const L = left(have), t = Object.keys(GUN_CASE.odds).filter((k) => L[k]?.length), sum = t.reduce((s, k) => s + GUN_CASE.odds[k], 0);
+  return Object.fromEntries(t.map((k) => [k, GUN_CASE.odds[k] / sum * 100]));
+}
+/** Open one: never a double. Returns { id, tier } or null (too poor, or nothing left to win). */
+export function openGunCase(w, have, rnd = Math.random) {
+  const odds = caseOdds(have), keys = Object.keys(odds), cost = caseCost(w); if (!keys.length || w.souls < cost) return null;
+  let r = rnd() * 100, tier = keys[keys.length - 1]; for (const k of keys) if ((r -= odds[k]) < 0) { tier = k; break; }
+  const pool = left(have)[tier], id = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))];
+  w.souls -= cost; w.opened++; w.guns.push(id); return { id, tier: +tier };
+}
+/** A gun of your choice costs three times what it is worth on average in cases. */
+export const gunPrice = (id) => { const t = WEAPONS[id].tier; return t ? Math.round(GUN_CASE.buy * GUN_CASE.cost / (4 * GUN_CASE.odds[t] / 100) * (WORTH[id] ?? 1) / 10) * 10 : 0; };
+export function buyGun(w, have, id) { const p = gunPrice(id); if (!WEAPONS[id] || have.includes(id) || w.souls < p) return false; w.souls -= p; w.guns.push(id); return true; }

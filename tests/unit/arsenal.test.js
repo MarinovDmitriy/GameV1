@@ -175,10 +175,10 @@ test('omens: roll, apply, expire, never over a boss; a hunt is won when every ma
   assert.equal(hitDamage(run, WEAPONS.sayo, 0, r).dmg, 2 * hitDamage(base, WEAPONS.sayo, 0, r).dmg); assert.equal(hurt(run, 10, r), 15); assert.ok(Object.keys(OMENS).length >= 7);
 });
 test('vows: every one can be kept, rewarded exactly once', () => {
-  const run = makeRun('requiem', 1); run.loadout[3] = 'rifle';
+  const run = makeRun('requiem', 1); run.loadout[1] = 'rifle';
   for (const id in VOWS) {
     run.vow = { id, n: 0, need: 5, done: false }; let won = 0;
-    for (let i = 1; i <= 40; i++) for (const [e, x] of [['kill', { slot: (i % 3) + 1, elite: true, sande: true, air: true }], ['combo', { n: i }], ['wave', { n: 2 }], ['quest'], ['rite'], ['ring', { armour: 0.8 }], ...(id === 'jailer' ? [['kill', { air: false }], ['kill', { air: false }]].flatMap((k) => [k, k, k]) : [])]) if (vowEvent(run, e, x)) won++;
+    for (let i = 1; i <= 40; i++) for (const [e, x] of [['kill', { slot: (i % 2) + 1, near: true, elite: true, sande: true, air: true }], ['combo', { n: i }], ['wave', { n: 2 }], ['quest'], ['rite'], ['ring', { armour: 0.8 }], ...(id === 'jailer' ? [['kill', { air: false }], ['kill', { air: false }]].flatMap((k) => [k, k, k]) : [])]) if (vowEvent(run, e, x)) won++;
     assert.equal(won, 1, id);
   }
   run.vow = { id: 'scent', n: 4, need: 5, done: false }; vowEvent(run, 'hurt'); assert.equal(run.vow.n, 0);

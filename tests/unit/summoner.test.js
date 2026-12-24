@@ -40,7 +40,7 @@ test('the mark: what an eye strikes takes more from your gun, not from the eyes,
 });
 test('balance: eyes alone win nothing, a few eye cards in a gun build pay for themselves', () => {
   const avg = (c) => { let s = 0, w = 0; for (const r in c.v) { s += c.v[r] * RARITY.weights[r]; w += RARITY.weights[r]; } return s / w; };
-  const build = (lv, wid, seq, n) => { const r = makeRun('requiem', 1); r.level = lv; r.loadout[3] = wid; r.slot = 3; for (let i = 0; i < n; i++) { const c = CARDS.find((k) => k.id === seq[i % seq.length]); if (c.cap && (r.stats[c.stat] ?? 0) >= c.cap) continue; applyCard(r.stats, r.stacks, { id: c.id, rarity: 'white', value: avg(c), card: c }); updateCovenants(r); } return r; };
+  const build = (lv, wid, seq, n) => { const r = makeRun('requiem', 1); r.level = lv; r.loadout[WEAPONS[wid].slot] = wid; r.slot = WEAPONS[wid].slot; for (let i = 0; i < n; i++) { const c = CARDS.find((k) => k.id === seq[i % seq.length]); if (c.cap && (r.stats[c.stat] ?? 0) >= c.cap) continue; applyCard(r.stats, r.stacks, { id: c.id, rarity: 'white', value: avg(c), card: c }); updateCovenants(r); } return r; };
   const gun = (r, w) => { const cc = Math.min(1, 0.05 + (r.stats.critChance ?? 0)); return hitDamage(r, w, (magSize(r, w) - 1) / 2, { next: () => 0.999999 }).dmg * (1 + cc * (1 + (r.stats.critDmg ?? 0))) / fireInterval(r, w) * (minionStats(r).on ? 1 + minionStats(r).mark : 1); };
   const eyes = (r) => { const M = minionStats(r); return M.on ? M.max * M.dmg / M.cd : 0; };
   const G = ['slot1', 'sin', 'litany', 'eye', 'slot1', 'guillotine'], S = ['mask', 'cruelgaze', 'longwatch', 'brood', 'unblinking', 'weeping'], MIX = ['slot1', 'sin', 'longwatch', 'litany', 'cruelgaze', 'eye', 'slot1', 'brood', 'guillotine'];

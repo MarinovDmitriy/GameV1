@@ -46,17 +46,17 @@ test('awakened guns hit harder in play, not only on paper', () => {
   }
 });
 test('temper: every second boss, three times at most, small steps, survives a save', () => {
-  const run = makeRun('requiem', 1); run.loadout[3] = 'smg'; run.owned[3] = ['smg']; run.bossDmg = { sayo: 10, smg: 500 };
+  const run = makeRun('requiem', 1); run.loadout[1] = 'smg'; run.owned[1] = ['smg']; run.bossDmg = { sayo: 10, smg: 500 };
   assert.equal(temper(run), null, 'one boss is not enough'); run.bossDmg = { sayo: 10, smg: 500 };
   assert.equal(temper(run), 'smg'); assert.equal(run.temper.smg, 1); assert.deepEqual(run.bossDmg, {});
-  assert.ok(forge(run, 'smg').dmg > WEAPONS.smg.dmg * 1.2);
+  assert.ok(forge(run, 'smg').dmg > forge(makeRun('requiem', 1), 'smg').dmg * 1.1);
   const back = unpackRun(JSON.parse(JSON.stringify(packRun(run)))); assert.equal(forge(back, 'smg').dmg, forge(run, 'smg').dmg);
-  assert.equal(temperMul(3, 0), 1); assert.ok(temperMul(1, 3) < 1.8 && temperMul(4, 3) < 1.25); assert.equal(temperMul(1, 9), temperMul(1, 3), 'an old save with more is held to the cap');
+  assert.equal(temperMul(3, 0), 1); assert.ok(temperMul(1, 3) < 1.5 && temperMul(4, 3) < 1.25); assert.equal(temperMul(1, 9), temperMul(1, 3), 'an old save with more is held to the cap');
   for (let i = 0; i < 20; i++) { back.bossDmg = { smg: 5 }; temper(back); } assert.equal(back.temper.smg, 3);
   const s = scene('smg'); s.list[0].boss = true; s.go(0.5); assert.ok(s.run.bossDmg.smg > 0);
 });
 test('the reliquary leans toward your families', () => {
-  const count = (stacks) => { const rng = makeRng(3); let n = 0; for (let i = 0; i < 1500; i++) if (BONDS[spin(rng, 3, false, { 1: 'sayo', 2: 'katana', 3: null }, null, stacks).weapon].f === 'storm') n++; return n; };
+  const count = (stacks) => { const rng = makeRng(3); let n = 0; for (let i = 0; i < 1500; i++) if (BONDS[spin(rng, 3, false, { 1: 'sayo', 2: 'katana' }, null, stacks).weapon].f === 'storm') n++; return n; };
   const st = {}; COVENANTS.storm.cards.slice(0, 5).forEach((c) => { st[c] = 1; }); assert.ok(count(st) > count({}) * 1.6, `${count({})} -> ${count(st)}`);
 });
 test('Midwife: 20 kills hatch an eye, the bitten hurt more', () => {
@@ -81,7 +81,7 @@ test('Pallbearer: barrier has a ceiling; Gravedigger digs time; Auto-da-Fé feed
   const s = scene('pallbearer'); s.go(8); assert.ok(s.run.barrier > maxHp(s.run) * 0.15 && s.run.barrier <= maxHp(s.run) * 0.2 + 1e-6);
   const d = scene('digger', { bond: 2 }); d.run.relicCd = 10; kill(d); assert.ok(Math.abs(d.run.relicCd - 9.75) < 1e-9); assert.deepEqual(d.refunds, [0.2]);
   const a = scene('autodafe'); a.step(); const cold = a.lost(); const b = scene('autodafe'); ignite(b.list[0], 0.0001, { max: 1, t: 99 }); b.step(); assert.ok(b.lost() > cold * 1.4);
-  const o = scene('doomsday', { at: [[0, -10], [4, -10]] }); o.step(); o.go(1.2, false); assert.ok(o.lost(1) > 0 && o.lost(0) > 300, `${o.lost(0)} ${o.lost(1)}`);
+  const o = scene('doomsday', { at: [[0, -10], [4, -10]] }); o.run.stage = 4; o.step(); o.go(1.2, false); assert.ok(o.lost(1) > 0 && o.lost(0) > 300, `${o.lost(0)} ${o.lost(1)}`);
 });
 test('kills shave a relic only down to 30% of its base cooldown', () => {
   const run = makeRun('requiem', 1); run.relic = 'blink'; useRelic(makeRelicState(), { run, player: { x: 0, y: 0, z: 0 }, yaw: 0, world: WORLD, mobs: { near: () => [] }, iframes() {}, later() {} });

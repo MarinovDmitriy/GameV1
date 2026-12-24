@@ -2,9 +2,10 @@
 import { META_KEY, loadMeta } from './deeds.js';
 import { HISTORY_KEY, loadHistory } from './history.js';
 import { SAVE_KEY } from './save.js';
+import { WALLET_KEY } from './wallet.js';
 
 export const PROFILE_KEY = 'lastbell.profile.v1', SETTINGS_KEY = 'lastbell.settings.v1';
-const KEYS = [PROFILE_KEY, META_KEY, HISTORY_KEY, SAVE_KEY, SETTINGS_KEY];   // the co-op relay password is left out on purpose
+const KEYS = [PROFILE_KEY, META_KEY, WALLET_KEY, HISTORY_KEY, SAVE_KEY, SETTINGS_KEY];   // the co-op relay password is left out on purpose
 export const cleanName = (s) => String(s ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
 
 export function loadProfile(storage) {

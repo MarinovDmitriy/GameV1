@@ -53,7 +53,11 @@ export function bondOf(run, id) {
 }
 
 // Temper: a favourite keeps up, it does not take over. Every second boss a weapon leads on makes it grow, three times at most; the better the weapon, the smaller the step.
-export const TEMPER = { every: 2, max: 3, step: [0.25, 0.25, 0.25, 0.15, 0.08] };
+export const TEMPER = { every: 2, max: 3, step: [0.15, 0.15, 0.15, 0.12, 0.08] };
+// The guns wake with the bosses: you keep the one you walked in with, so it grows with the vigil. `power` is what a tier really does (measured), and the vigil
+// moves from tier 1 to tier 4 over four bosses; k < 1 leaves the better gun an edge (about a third between the first revolver and the best).
+export const WAKE = { power: [1, 1.25, 1.9, 2.5, 3.1], from: 1, per: 0.75, k: 0.75, full: 4 };
+export function wakeMul(tier, stage = 0) { const P = WAKE.power, x = Math.min(P.length - 1, WAKE.from + WAKE.per * Math.max(0, stage)), i = Math.floor(x), v = P[i] + (x - i) * ((P[i + 1] ?? P[i]) - P[i]); return (v / P[tier]) ** WAKE.k; }
 export const temperMul = (tier, n = 0) => 1 + TEMPER.step[tier] * Math.min(TEMPER.max, n);
 /** A boss fell: the weapon that hurt it most takes the credit. Returns its id when that made it grow, else null. */
 export function temper(run) {
@@ -66,13 +70,13 @@ export function temper(run) {
 
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' ? merge(o[k] ?? {}, b[k]) : b[k]; return o; };
 const cache = new Map();
-/** The weapon as it is in this run's hands: base + awakened bonds + temper. Cached: same state, same object. */
+/** The weapon as it is in this run's hands: base + awakened bonds + temper + how far the vigil has woken it. Cached: same state, same object. */
 export function forge(run, id) {
-  const { tier } = bondOf(run, id), n = run.temper?.[id] ?? 0, key = `${id}|${tier}|${n}`;
+  const { tier } = bondOf(run, id), n = run.temper?.[id] ?? 0, S = Math.min(WAKE.full, run.stage ?? 0), key = `${id}|${tier}|${n}|${S}`;
   let w = cache.get(key);
   if (!w) {
     w = { ...WEAPONS[id], id }; for (let k = 0; k < tier; k++) w = merge(w, BONDS[id].t[k].give);
-    w.dmg = WEAPONS[id].dmg * temperMul(w.tier, n); cache.set(key, w);
+    w.dmg = WEAPONS[id].dmg * temperMul(w.tier, n) * wakeMul(w.tier, S); cache.set(key, w);
   }
   return w;
 }

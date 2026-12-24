@@ -17,7 +17,7 @@ await p.evaluate(() => { const G = window.__SAYO; G.startRun(); G.run.hp = 1e6; 
 const setup = (weapon, lineup) => p.evaluate(([weapon, lineup]) => {
   const G = window.__SAYO, P = G.player; G.mobs.reset(); G.run.hp = 1e6;
   P.x = 0; P.z = 40; P.y = 0; P.yaw = 0; P.pitch = -0.04;
-  if (weapon) { G.run.loadout[3] = weapon; G.run.slot = 3; }
+  if (weapon) { const s = G.WEAPONS[weapon].slot; G.run.loadout[s] = weapon; G.run.slot = s; }
   for (const [t, x, z, elite] of lineup) { const m = G.spawnMob(t, x, z, elite ? { elite: 1, hpMul: 4, dmgMul: 2, costMul: 6 } : {}); m.state = 'move'; m.spawnT = 0; if (elite) { m.affix = elite; m.eliteColor = { ashen: '#ff5a1f', stormbound: '#57b8ff', rimebound: '#bff4ff' }[elite]; m.shield = m.shieldMax = elite === 'stormbound' ? m.maxHp * 0.5 : 0; } }
 }, [weapon, lineup]);
 // 1) Sandevistan + elites
