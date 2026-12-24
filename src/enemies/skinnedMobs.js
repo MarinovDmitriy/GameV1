@@ -128,7 +128,7 @@ export const SKINNED_BOSS = {
   // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
   bellwarden: { ...KNIGHT, height: 5.0, girth: 1.12, veins: 1.0, rim: [0.55, 0.1, 0.08, 0.18], variants: [[1, 1, 1]], pat: 5, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.78, 0.72, 0.66] }, Helmet: { tint: [0.7, 0.62, 0.55] }, Gauntlet: { tint: [0.55, 0.2, 0.18] }, Longsword: { tint: [0.6, 0.55, 0.5] } },
-    move: { idle: 'k_idle', run: ['k_jog', 4.6], sprint: ['k_jog', 4.6] },
+    move: { idle: 'k_idle', run: ['k_walk', 4.6], sprint: ['k_walk', 4.6] },
     moves: { glaiveDash: 'bw_charge', boomerang: 'k_throw', swipe: 'k_a', bellDrop: ['k_r', 'k_b', 'k_c'], crossCut: ['k_a', 'k_b', 'k_c'], crescents: ['k_c', 'k_d', 'k_a'], bloodCage: 'k_r', bloodWheel: { c: 'k_r', h: [0.95, 1.2], out: 'k_d' }, turn: { c: 'k_r', h: [0.95, 1.2], out: 'k_c' } }, gripClip: 'k_idle', impacts: { k_throw: 0.35 }, die: ['dieB'], hit: 'w_hit' },
   // The Hollow Bishop: a towering levitating prelate in bone and gold (witch): summoning circle, overhead storm, push
   bishop: { ...WITCH, height: 5.4, girth: 1.1, veins: 0.9, rim: [0.8, 0.6, 0.25, 0.2], variants: [[1, 1, 1]], pat: 7, veinC: [0.9, 0.5, 0.15],
@@ -140,7 +140,7 @@ export const SKINNED_BOSS = {
   verdigris: { ...WITCH, height: 4.8, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.15, 0.45, 0.25],
     mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },
       LipRim: { tint: [0.2, 0.3, 0.25] }, Mouth: { tint: [0.3, 0.1, 0.1] } },
-    move: { idle: 'v_idle', run: ['v_jog', 4.0], sprint: ['v_jog', 4.0] },
+    move: { idle: 'v_idle', run: ['v_walk', 3.3], sprint: ['v_walk', 3.3] },
     moves: { flasks: ['v_flingA', 'v_flingB'], poisonPools: 'v_hex', orbs: 'v_flingB', gasLanes: 'v_heave', gravebloom: { c: 'v_brew', h: [0.5, 1.1] }, bloodCage: 'v_hex', thorns: 'v_heave', turn: { c: 'v_brew', h: [0.5, 1.1], out: 'v_heave' } }, die: ['dieC'], hit: 'hit' },
   // Carrion Matriarch: the vampiric blight queen spider: leap, egg-laying brood, abdomen sweep; burrows away when slain
   matriarch: { glb: queenGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 4.2, girth: 1, veins: 1.0, rim: [0.6, 0.08, 0.05, 0.2], variants: [[1, 1, 1]], pat: 2, veinC: [0.55, 0.02, 0.09],
@@ -837,7 +837,8 @@ export function makeSkinnedMobs(scene, fx = null) {
   // share of the rate in a mismatch]. Returns the rate and leaves the stride in S.warp.
   function gait(S, T, sc, v, dt) {
     const { cfg, baked } = T, [r, rs] = cfg.move.run, [q, qs] = cfg.move.sprint, nr = native(T, r, rs, sc), ns = q === r ? Infinity : native(T, q, qs, sc);
-    const mid = Math.sqrt(nr * ns); S.sprint = v > (S.sprint ? mid * 0.88 : mid); const nm = S.sprint ? q : r, n = S.sprint ? ns : nr, c = baked.clips[nm], [lo, hi, k] = cfg.cad ?? [0.72, 1.5, 0.5];
+    // out of a blow it first goes on in the gait the legs kept under it
+    const mid = Math.sqrt(nr * ns), under = S.clip !== r && S.clip !== q && S.lw > 0.5; if (under) S.sprint = S.pclip === q && q !== r; else if (!(S.lk < 0.5 && S.fade > 0)) S.sprint = v > (S.sprint ? mid * 0.88 : mid); const nm = S.sprint ? q : r, n = S.sprint ? ns : nr, c = baked.clips[nm], [lo, hi, k] = cfg.cad ?? [0.72, 1.5, 0.5];
     if (S.clip !== nm) {
       const o = baked.clips[S.clip], was = S.clip === r || S.clip === q, from = was ? S.t / o.dur * o.cyc - o.p0 : S.lw > 0.5 && baked.clips[S.pclip] ? S.pt / baked.clips[S.pclip].dur * baked.clips[S.pclip].cyc - baked.clips[S.pclip].p0 : null, lw = was ? 0 : S.lw;
       setClip(S, nm, true, was ? 0.22 : cfg.fade ?? 0.18); S.t = from == null ? Math.random() * c.dur : (from + c.p0) / c.cyc * c.dur; S.lk = 1 - lw; S.lw = 0;   // the next gait goes on in the same step
@@ -968,11 +969,11 @@ export function makeSkinnedMobs(scene, fx = null) {
         if (!walk) {
           S.lw += (lay && !more ? (1 - S.lw) * Math.min(1, dt * 9) : -S.lw * Math.min(1, dt * (more ? 16 : 9)));   // before the next clip of a move the legs come back into the clip, or they would jump with it
           if (S.lw < 0.02) S.lw = 0;
-          if (lay && S.fade <= 0 && !loco(S.pclip)) { S.pclip = run; S.pt = 0; S.ploop = true; S.lw = 0; }   // the legs ease into the walk, they don't jump into it
+          if (lay && S.fade <= 0 && !loco(S.pclip)) { const w = baked.clips[run]; S.pclip = run; S.pt = ((S.ph ?? 0) / 6.2831853 + w.p0) / w.cyc * w.dur; S.ploop = true; S.lw = 0; }   // the legs ease into the walk, they don't jump into it
           if (S.lw > 0 && loco(S.pclip)) { const n = native(T, S.pclip, cfg.move.run[1], sc), x = spd / Math.max(0.05, n), r = Math.max(0.6, Math.min(1.5, Math.sqrt(x))); S.pr = r * dir; warp = Math.min(1.5, x / r); }
           S.warp += (warp - S.warp) * Math.min(1, dt * 10); legs = lay ? Math.min(0.6, Math.max(-0.6, legs)) : 0;
         }
-        S.legs += (legs - S.legs) * Math.min(1, dt * 18);   // slower, and the soles of a weaving mob skate
+        { const d = (legs - S.legs) * Math.min(1, dt * 18), q = isBoss ? dt * 7 : 9; S.legs += Math.max(-q, Math.min(q, d)); }   // slower, and the soles of a weaving mob skate; five metres of boss don't whip round in a tenth of a second
         if (cfg.hover) { S.hv += ((walk ? 1 : 0) - S.hv) * Math.min(1, dt * 5); y += cfg.hover * cfg.height * sc * S.hv; }   // floats only while it travels: comes down to cast
         if (cfg.swell) S.sw = fuse ? Math.min(1, S.sw + dt * 2.6) : m.state === 'windup' ? Math.min(1, m.t / wu) : Math.max(0, S.sw - dt * 3);
         const swK = cfg.swell ? 1 + cfg.swell * heave(S.sw) : 1;
@@ -987,7 +988,8 @@ export function makeSkinnedMobs(scene, fx = null) {
         const M = MANNER[isBoss ? m.bossId : m.type] ?? DEFAULT, Y = S.body, c = baked.clips[S.clip]; let row = 0, pitch = 0, roll = 0, hx = 0, hz = 0;   // hx: forward, hz: to its left
         if (near && (isBoss || rowN < ROWS - 40)) {
           const top1 = 1.4 * top, dx = camX - m.x, dz = camZ - m.z; IN.left = left; IN.wu = wu; IN.hold = hold; IN.mv = Math.min(1, spd / (0.6 * top)); IN.vf = Math.max(-1.4, Math.min(1.4, vf / top1)); IN.vs = Math.max(-1.4, Math.min(1.4, vs / top1)); IN.legs = S.legs;
-          if (walk) S.ph = 6.2831853 * (S.t / c.dur * c.cyc - c.p0); IN.ph = S.ph;
+          if (walk) S.ph = 6.2831853 * (S.t / c.dur * c.cyc - c.p0); else if (S.lw > 0 && loco(S.pclip)) { const w = baked.clips[S.pclip]; S.ph = 6.2831853 * (S.pt / w.dur * w.cyc - w.p0); }   // sway and bob go on with the legs under a blow
+          IN.ph = S.ph;
           IN.look = Math.atan2(dx * cy - dz * sy, dx * sy + dz * cy); IN.lookP = Math.atan2(m.y + cfg.height * sc * 0.9 - camY, Math.max(1, camD)); if (Math.abs(IN.look) > 1.9) IN.look = IN.lookP = 0;
           IN.mad = isBoss && B?.phase === 2 ? 1 : m.frenzy ? 0.8 : 0; IN.flash = m.hitFlash ?? 0; IN.amp = isBoss ? 1 : Math.min(1, (bodyR - camD) / (bodyR * 0.3)); IN.swell = S.sw;
           row = bodyRow(T, Y, M, IN, dt); if (row) { const q = cfg.height * sc; pitch = Y.ch[RT.pitch]; roll = Y.ch[RT.roll]; y += Y.ch[RT.dy] * q; if (Y.ch[RT.hang]) { const l = q * 0.85; hx = -Math.sin(pitch) * l; hz = Math.sin(roll) * l; } }   // hung by the neck: the head stays where it is, the rest swings
