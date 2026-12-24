@@ -26,8 +26,8 @@ export const NEW_SKINS = {
   // A flayed saint with three pairs of arms and a skull for a face, sweeping the floor with his skirts (Phase)
   sixfold: { ...base, glb: sixfoldGlb, idle: 'x_idle', height: 6.2, rim: [0.25, 0.12, 0.1, 0.2], mats: { saint: { tint: [0.5, 0.42, 0.37] } }, stride: false,
     move: { idle: 'x_idle', run: ['x_glide', 3], sprint: ['x_glide', 3] },
-    moves: { sixHands: { c: 'x_loop', h: [0.2, 2.2], out: 'x_q' }, halo: ['x_c', 'x_d'], orbs: 'x_throw', crossCut: ['x_a', 'x_b', 'x_c', 'x_d'], umbral: ['x_pull', 'x_throw'], bloodWheel: { c: 'x_loop', h: [0.2, 2.2], out: 'x_alt' }, lanceMarch: ['x_q', 'x_alt'], turn: { c: 'x_ri', h: [0.2, 1.2], out: 'x_q' } },
-    impacts: { x_q: 0.6 }, die: ['x_die'], hit: 'x_hit' },
+    moves: { sixHands: 'z_six', halo: ['z_h0', 'z_h1'], orbs: 'x_throw', crossCut: ['z_x0', 'z_x1', 'z_x2'], umbral: ['z_u0', 'z_u1'], bloodWheel: { c: 'z_wh', h: [0.5, 2.6], out: 'z_h0' }, lanceMarch: ['z_u0', 'z_h0'], turn: { c: 'x_ri', h: [0.2, 1.2], out: 'x_q' } },
+    impacts: { x_q: 0.6, z_x0: 0.9, z_x1: 0.56, z_x2: 0.56, z_h0: 1.25, z_h1: 0.875, z_u0: 1.1, z_u1: 0.665 }, die: ['x_die'], hit: 'x_hit' },
   // The old count in a floor-length coat (Yin): the coat's tails are simulated, bats leave from under it
   count: { ...base, glb: countGlb, idle: 'y_idle', height: 4.9, rim: [0.3, 0.05, 0.06, 0.25], mats: { coat: { tint: [0.6, 0.55, 0.55] }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'y_idle', run: ['y_walk', 5], sprint: ['y_walk', 5] },
