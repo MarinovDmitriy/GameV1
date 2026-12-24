@@ -142,9 +142,18 @@ await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S
 // 11. the signature Condemned: drawn, looked at (V), fired, put away, taken off again
 for (const g of ['victoria', 'sayonara']) {
   await fresh(); await G((g) => { const S = window.__SAYO, w = S.wallet; if (!w.skins.includes(g + '.x')) w.skins.push(g + '.x'); w.wear[g] = g + '.x'; S.run.loadout[1] = g; S.run.slot = 1; }, g); check(await until((g) => window.__VM.cur?.soul?.kind === (g === 'victoria' ? 'angel' : 'pair'), 20000, g), `${g}.x: its creature is there`);
+  await G(() => { window.__SAYO.run.slot = 2; }); await until((g) => window.__VM.api.current !== g && window.__VM.cur && !window.__VM.cur.soul, 8000, g); await G(() => { window.__SAYO.run.slot = 1; });
+  check(await until((g) => { let o = window.__VM.api.current === g && window.__VM.cur.soul?.root; while (o?.parent) o = o.parent; return !!o && o === window.__SAYO.vm.scene; }, 8000, g), `${g}.x: put away and drawn again, its creature comes back`);
   await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${g}.x: V looks at it`);
   await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__SAYO.run.loadout[1]], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${g}.x: a shot ends the look`);
   await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check(await G(() => !window.__VM.cur.soul), `${g}.x: taken off, nothing is left of it`);
+}
+
+// the other seven: something comes out of the weapon when it is looked at, and a shot sends it home
+for (const g of ['carillon', 'skullmg', 'autodafe', 'nocturne', 'reaper', 'doomsday', 'organ']) {
+  await fresh(); await G((g) => { const S = window.__SAYO, w = S.wallet, k = S.WEAPONS[g].slot; if (!w.skins.includes(g + '.x')) w.skins.push(g + '.x'); w.wear[g] = g + '.x'; S.run.loadout[k] = g; S.run.slot = k; }, g);
+  check(await until((g) => window.__VM.api.current === g && window.__VM.cur?.soul?.kind === 'fam', 20000, g), `${g}.x: it is inhabited`); await until(() => !(window.__VM.st.insT > -1) && window.__VM.cur.soul.S.flight < 0, 15000);
+  await G(() => window.__VM.api.inspect()); const out = await until(() => window.__VM.cur.soul.root.visible, 4000); await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__VM.api.current], 1)); check(out && await until(() => !window.__VM.cur.soul.root.visible, 8000), `${g}.x: it comes out, and a shot sends it back`);
 }
 
 await b.close();

@@ -115,7 +115,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.39.0 — ten rooms';
+const VERSION = '0.40.0 — they come out';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -706,7 +706,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -1052,7 +1052,7 @@ function doSpin(boss, done) {
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
-    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.warmUp(r.weapon, renderer);
+    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
     takeCard(c);

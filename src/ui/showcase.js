@@ -6,6 +6,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { dress, tickSkins } from '../combat/vmSkin.js';
 import { loadGrowthKit } from '../combat/vmGrowth.js';
 import { makeAngel, makePair, ready } from '../combat/vmSignature.js';
+import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
 import { SKIN } from '../combat/vmTime.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
@@ -73,12 +74,13 @@ export function makeShowcase() {
   // the creature of a signature skin: it takes off as soon as the weapon has risen, then again every now and then
   let soul = null, soulT = 0; const G4 = new THREE.Matrix4(), HP = { p: new THREE.Vector3(), s: 2.5 }, EY = new THREE.Vector3(), PM = [new THREE.Matrix4(), new THREE.Matrix4()], PH = { p: HP.p, s: 3.4 };
   function ensoul() {
-    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } if (soul || !cur || !coat?.creature || !ready()) return;
-    const env = scene.environment; soul = coat.creature === 'angel' ? makeAngel(env) : makePair(env); soul.kind = coat.creature; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
+    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } const fam = coat?.r === 'condemned' && !coat.creature && hasFamiliar(coat.gun); if (soul || !cur || !fam && !coat?.creature || !ready()) return;
+    const env = scene.environment; soul = fam ? makeFamiliar(coat.gun, env) : coat.creature === 'angel' ? makeAngel(env) : makePair(env); soul.kind = fam ? 'fam' : coat.creature; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
     if (soul.kind === 'pair') soul.guns = cur.children.slice(0, 2).map((o) => { let r = null; o.traverse((c) => { if (!r && c.name === 'cylinder') r = c.parent; }); return r; });
   }
   function tickSoul(dt) {
     soulT += dt; camera.getWorldPosition(EY); const T = soulT % 11;
+    if (soul.kind === 'fam') { if (T > 1.3 && T - dt <= 1.3) soul.fly(5.6); let r = null; cur.traverse((c) => { if (!r && c.userData.growth) r = c.parent; }); r ??= cur; r.updateWorldMatrix(true, false); G4.copy(r.matrixWorld); HP.p.set(rack.position.x, 1.12, 1.7); soul.update(t, dt, { gun: G4, eye: EY, hover: { p: HP.p, s: 2.6 } }); return; }
     if (soul.kind === 'angel') { if (T > 1.3 && T - dt <= 1.3) soul.fly(4.6); let r = null; cur.traverse((c) => { if (!r && c.name === 'eye0') r = c.parent; }); r ??= cur; r.updateWorldMatrix(true, false); G4.copy(r.matrixWorld); HP.p.set(rack.position.x, 1.18, 1.75); soul.update(t, dt, { gun: G4, eye: EY, hover: HP, n: 14 + 14 * Math.sin(soulT * 0.4) }); return; }
     if (T > 1.3 && T - dt <= 1.3) soul.fly(5.2); soul.guns.forEach((g, i) => { g.updateWorldMatrix(true, false); PM[i].copy(g.matrixWorld); }); HP.p.set(rack.position.x, 1.10, 1.7); SKIN.fold.value = 0.35 - 0.35 * Math.sin(soulT * 0.7); soul.update(t, dt, { guns: PM, eye: EY, hover: PH, n: 0.5 + 0.4 * Math.sin(soulT * 0.4), thick: 1.8 });
   }

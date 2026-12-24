@@ -12,6 +12,7 @@ import { tickBlood } from './vmNoir.js';
 import { dress, tickSkins, feedSkin, jolt, SKIN } from './vmSkin.js';
 import { GFX } from '../core/gfx.js';
 import { makeAngel, makePair, loadGrowthKit, ready } from './vmSignature.js';
+import { hasFamiliar, makeFamiliar } from './vmFamiliars.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
@@ -257,22 +258,27 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); if (cur.soul) root.add(cur.soul.root); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
   function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); ensoul(s); }
-  // the two signature weapons have a creature of their own (vmSignature.js)
+  // the two signature weapons have a creature of their own (vmSignature.js), the other Condemned something that comes out to perform (vmFamiliars.js). Each is built once
+  const souls = {};
+  function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature === 'angel' ? makeAngel(envTex(), { few }) : s.creature ? makePair(envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind = s.creature ?? 'fam'; return (souls[k] = o); }
+  /** Builds what lives in these weapons before it is needed: at the start of a run, not in the middle of a fight. */
+  function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
   function ensoul(s) {
-    const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } if (!s?.creature || !c.glb || !hasDom) return;
+    const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } const fam = s?.r === 'condemned' && !s.creature && hasFamiliar(curId); if (!fam && (!s?.creature || !c.glb) || !hasDom) return;
     if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
-    const few = GFX.particles != null && GFX.particles < 0.6; c.soul = s.creature === 'angel' ? makeAngel(envTex(), { few }) : makePair(envTex(), { few }); c.soul.kind = s.creature; root.add(c.soul.root);
+    c.soul = soulOf(curId, s); root.add(c.soul.root);
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
   const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
     const o = cur.soul; root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert();
-    if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9) }); return; }
+    if (o.kind === 'fam') { if (o.S.flight < 0) { o.root.visible = false; return; } if (!o.node?.parent) cur.group.traverse((q) => { if (q.userData.growth) o.node = q.parent; }); gunM.multiplyMatrices(rootI, (o.node ?? cur.group).matrixWorld); camera.getWorldPosition(eyeAt); const look = st.insT > -1; HOVER.s = look ? 1.15 : 0.72; HOVER.p.set(look ? -0.01 : -0.12, look ? 0.035 : -0.085, -0.50).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER }); return; }
+    HOVER.s = 1.15; if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9) }); return; }
     const L = cur.handPos[0].x < 0 ? 0 : 1, ago = (h) => st.t - (st.shotAt?.[h] ?? -9); [L, 1 - L].forEach((h, i) => pairM[i].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld)); camera.getWorldPosition(eyeAt); HOVER.p.set(0, 0.02, -0.50).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI);
     SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); o.update(st.t, dt, { guns: pairM, eye: eyeAt, hover: HOVER, n: judged.petals / 15, shots: [ago(L), ago(1 - L)] }); st.join = o.S.join; if (o.S.slam === 1) { o.S.slam = 2; jolt(1.2); feedSkin(0.8); }
   }
@@ -365,7 +371,7 @@ export function makeViewmodelLayer() {
     const L = [...todo], next = () => { const t = L.shift(); if (!t) return; renderer.initTexture(t); setTimeout(next, 45); }; setTimeout(next, 120);
   }
   const api = {
-    scene, camera, equip, warmUp, melee: mel,
+    scene, camera, equip, warmUp, foresee, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
     skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), jolt: (k) => { if (st.living) jolt(k); },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
@@ -471,15 +477,15 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !cur.soul ? DRAW[curId] : null, T = D ? D.T + 1.5 : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
       if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
-        const own = st.living && !cur.soul && DRAW[curId]; if (own) { const T = own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
+        const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && DRAW[curId]; if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
         const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
-        g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt;
-        g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt;
+        if (cur.kind === 'melee' && st.living) { g.position.x += 0.10 * tilt; g.position.y -= 0.13 * tilt; g.rotation.z -= 0.16 * tilt; }   // held aside: the arm must not hide what comes out of the blade
+        else { g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt; g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt; }
         const tap = Math.max(0, Math.sin(clamp01((insK - 0.6) / 0.12) * Math.PI)) * insW;
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
         if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;

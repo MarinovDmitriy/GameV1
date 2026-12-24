@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Growth, V3, basis, kit, loadGrowthKit, material, tube } from './vmGrowth.js';
 import { eyeMaterial } from './vmEye.js';
 import { feather, petal } from './vmCondemned.js';
+import { SKIN } from './vmTime.js';
 
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const I4 = () => new THREE.Matrix4(), UP = V3(0, 1, 0);
@@ -54,7 +55,7 @@ export function makeAngel(env, { few = false } = {}) {
   const wings = []; for (const e of [-1, 1]) { wings.push(wing(e, 1, 0)); if (!few) { wings.push(wing(e, 0.8, 1)); wings.push(wing(e, 0.72, 2)); } }
   // where a wing is at open o (0 lies along the back .. 1 spread wide)
   const REST = [[0.032, 0.010, -0.016], [0.026, 0.026, -0.022], [0.024, -0.018, -0.022]];
-  const S = { open: 0, burn: 0, lid: 0, off: 0, seen: 0, flight: -1, len: 3.4, flap: 0, n: 0, last: 99, sac: V3(), sacT: 0, pupil: 0.3, wake: 0 };
+  const S = { open: 0, burn: 0, lid: 0, off: 0, seen: 0, flight: -1, len: 3.4, flap: 0, n: 0, last: 99, sac: V3(), sacT: 0, pupil: 0.3, wake: 0, watch: 0, watchT: 2, on: 1, peek: -1, peekT: 6, bl: 1, blT: 2 };
   const pq = new THREE.Quaternion(), hq = new THREE.Quaternion(), tq = new THREE.Quaternion(), pp = V3(), hp = V3(), v = V3(), w = V3(), M = I4(), sc = V3();
   const face = (from, to, out) => out.setFromRotationMatrix(M.lookAt(to, from, UP));   // +z toward `to`
   return {
@@ -66,22 +67,27 @@ export function makeAngel(env, { few = false } = {}) {
       if (S.flight >= 0) { S.flight += dt / S.len; if (S.flight >= 1) S.flight = -1; }
       const F = S.flight, air = F < 0 ? 0 : ease(F / 0.16) * (1 - ease((F - 0.8) / 0.2)), show = F < 0 ? 0 : ease((F - 0.13) / 0.2) * (1 - ease((F - 0.74) / 0.16)), gaze = F < 0 ? 0 : ease((F - 0.36) / 0.05) * (1 - ease((F - 0.8) / 0.08));
       S.n = damp(S.n, n, 5, dt); const bored = clamp((8 - S.n) / 6), glad = clamp((S.n - 18) / 8), hit = verdict < 1.1 ? Math.sin(Math.PI * ease(verdict / 1.1)) : 0;
-      S.open = damp(S.open, Math.max(show, 0.10 + 0.34 * glad - 0.1 * bored + 0.55 * hit), show > S.open ? 9 : 7, dt); S.burn = damp(S.burn, clamp(Math.max(gaze * 0.95, glad * 0.8, hit * 1.1)), 6, dt); S.lid = damp(S.lid, F >= 0 && F < 0.36 ? 0 : Math.max(gaze, 0.62 - 0.42 * bored + 0.3 * glad + hit * 0.3) * (shot < 0.12 ? 0.75 : 1), gaze > 0.3 ? 30 : 11, dt);
+      // on the perch it is awake: it stares, looks away, stares again, blinks, and now and then lifts itself off to see your face
+      const calm = F < 0 && shot > 2.5, fed = clamp(SKIN.kill.value); S.watchT -= dt; if (S.watchT <= 0) { S.on = S.on ? 0 : 1; S.watchT = S.on ? 1.6 + Math.random() * 2.6 : 0.7 + Math.random() * (0.8 + 1.6 * bored); } S.watch = damp(S.watch, S.on, 10, dt);
+      S.blT -= dt; if (S.blT <= 0) { S.bl = 0; S.blT = Math.random() < 0.3 ? 0.32 : 1.6 + Math.random() * 3; } S.bl = Math.min(1, S.bl + dt / 0.24); const blink = Math.sin(Math.PI * S.bl);
+      if (S.peek < 0) { S.peekT = calm ? S.peekT - dt : Math.max(S.peekT, 3); if (S.peekT <= 0) { S.peek = 0; S.peekT = 8 + Math.random() * 7; } } else { S.peek += dt / 3.0; if (S.peek >= 1 || !calm) S.peek = -1; }
+      S.up = damp(S.up ?? 0, S.peek < 0 ? 0 : ease(S.peek / 0.18) * (1 - ease((S.peek - 0.78) / 0.22)), S.peek < 0 ? 8 : 30, dt); const up1 = S.up;
+      S.open = damp(S.open, Math.max(show, 0.55 * up1, 0.10 + 0.34 * glad - 0.1 * bored + 0.55 * hit), show > S.open ? 9 : 7, dt); S.burn = damp(S.burn, clamp(Math.max(gaze * 0.95, glad * 0.8, hit * 1.1, fed * 0.8, 0.25 * up1)), 6, dt); S.lid = damp(S.lid, F >= 0 && F < 0.36 ? 0 : Math.max(gaze, (0.62 - 0.22 * bored * (1 - S.watch) + 0.3 * glad + hit * 0.3 + 0.25 * up1 + 0.25 * fed) * (1 - 0.95 * blink)) * (shot < 0.12 ? 0.75 : 1), gaze > 0.3 ? 30 : S.bl < 1 ? 40 : 11, dt);
       // the body: on its perch, or in the air
-      gun.decompose(pp, pq, sc); const k = sc.x; pp.set(perch[0], perch[1], perch[2]).applyMatrix4(gun); w.copy(eye); v.set(-1, 0.25, -1.4).applyQuaternion(pq).add(pp); w.lerp(v, clamp(bored + (shot < 0.5 ? 0.25 : 0))); face(pp, w, tq); hq.copy(pq).slerp(tq, 0.85);
+      gun.decompose(pp, pq, sc); const k = sc.x; pp.set(perch[0], perch[1], perch[2]).applyMatrix4(gun); w.copy(eye); v.set(-1, 0.25, -1.4).applyQuaternion(pq).add(pp); w.lerp(v, clamp((1 - S.watch) * (0.45 + 0.4 * bored) + (shot < 0.5 ? 0.35 : 0)) * (1 - up1)); pp.addScaledVector(v.set(-0.35, 1, 0.45).applyQuaternion(pq), 0.034 * k * up1 + 0.0015 * k * Math.sin(t * 2.3)); pp.y += 0.004 * k * Math.sin(t * 6.1) * up1; face(pp, w, tq); hq.copy(pq).slerp(tq, 0.93); if (up1 > 0.01) hq.multiply(new THREE.Quaternion().setFromAxisAngle(v.set(0, 0, 1), 0.55 * up1 * Math.sin((S.peek < 0 ? 0 : S.peek) * 9.5)));
       hp.set(hover.p.x + Math.sin(t * 1.1) * 0.006, hover.p.y + Math.sin(t * 1.7) * 0.007 + Math.sin(t * 5.2) * 0.004 * show, hover.p.z + 0.05 * bump(F, 0.40, 0.05)); face(hp, eye, tq); tq.multiply(new THREE.Quaternion().setFromAxisAngle(v.set(0, 0, 1), 0.10 * Math.sin(t * 0.9) + 0.35 * bump(F, 0.2, 0.08)));
-      const arc = Math.sin(Math.PI * air) * 0.06; root.position.copy(pp).lerp(hp, air); root.position.y += arc; root.quaternion.copy(hq).slerp(tq, air); root.scale.setScalar(k * (0.86 + (hover.s / k - 0.86) * air)); const tremble = F >= 0 && F < 0.1 ? 0.0022 : shot < 0.1 ? 0.0014 : 0; if (tremble) root.position.add(v.set(Math.sin(t * 91), Math.sin(t * 77 + 1), Math.sin(t * 83 + 2)).multiplyScalar(tremble));
+      const arc = Math.sin(Math.PI * air) * 0.06; root.position.copy(pp).lerp(hp, air); root.position.y += arc; root.quaternion.copy(hq).slerp(tq, air); root.scale.setScalar(k * (0.98 + (hover.s / k - 0.98) * air)); const tremble = F >= 0 && F < 0.1 ? 0.0022 : shot < 0.1 ? 0.0014 : 0; if (tremble) root.position.add(v.set(Math.sin(t * 91), Math.sin(t * 77 + 1), Math.sin(t * 83 + 2)).multiplyScalar(tremble));
       halo.rotation.z = t * (0.25 + 1.4 * S.burn); halo.scale.setScalar(0.55 + 0.6 * S.open + 0.08 * S.burn);
       lids.forEach((o, i) => { o.rotation.x = (i ? 1 : -1) * (0.02 + 1.12 * S.lid); });
-      const beat = Math.sin(t * (2.4 + 3 * show)) * (0.05 + 0.10 * show) + hit * 0.5 * Math.sin(verdict * 9);
+      const beat = Math.sin(t * (2.4 + 3 * show)) * (0.05 + 0.10 * show + 0.16 * up1) + hit * 0.5 * Math.sin(verdict * 9);
       for (const q of wings) {   // on the perch the right wing keeps closed: it would cover the sight
-        const o = clamp(S.open * (q.e > 0 ? 0.35 + 0.65 * Math.max(air, 0) : 1) + 0.02 * Math.sin(t * 1.7 + q.row)), [x, y, z] = REST[q.row], b = beat * (q.row === 1 ? 0.8 : 1), c = 1 - o;
+        const o = clamp(S.open * (q.e > 0 ? 0.35 + 0.65 * Math.max(air, 0.5 * up1) : 1) + 0.02 * Math.sin(t * 1.7 + q.row)), [x, y, z] = REST[q.row], b = beat * (q.row === 1 ? 0.8 : 1), c = 1 - o;
         q.arm.position.set(q.e * x, y, z); const up = [0.42, 1.12, -0.62][q.row], dn = [-1.25, -1.05, -1.42][q.row]; q.arm.rotation.set(0, q.e * (c * 0.95 - 0.12 * o + b * 0.6), q.e * (dn * c + up * o + b)); q.hand.rotation.set(0, q.e * (-c * 0.35 + b * 0.5), q.e * (-0.85 * c + [-0.35, 0.05, -0.25][q.row] * o - b * 0.6)); q.arm.scale.setScalar(0.5 + 0.5 * ease(Math.max(air, S.open * 1.3 - 0.2))); if (!q.row) q.u.fold.value = c;   // folded small: it must not cut the sleeve of the hand under it
         if (!q.row) q.u.burn.value = S.burn;
       }
       // the eye itself
-      S.sacT -= dt; if (S.sacT <= 0) { S.sacT = 0.3 + Math.random() * (gaze ? 0.5 : 1.6); S.sac.set((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.2, 0); } if (gaze > 0.5) S.sac.multiplyScalar(0.9);
-      ball.rotation.x = damp(ball.rotation.x, -S.sac.y, 24, dt); ball.rotation.y = damp(ball.rotation.y, S.sac.x, 24, dt); S.pupil = damp(S.pupil, F >= 0.34 && F < 0.42 ? 0.95 : gaze ? 0.12 + 0.06 * Math.sin(t * 6) : shot < 0.3 ? 0.03 : 0.3, 9, dt); U.uPupil.value = clamp(S.pupil); U.uRage.value = clamp(S.burn); U.uT.value = t;
+      S.sacT -= dt; if (S.sacT <= 0) { S.sacT = 0.3 + Math.random() * (gaze ? 0.5 : 1.6); S.sac.set((Math.random() - 0.5) * 0.62, (Math.random() - 0.5) * 0.36, 0); } if (gaze > 0.5) S.sac.multiplyScalar(0.9);
+      ball.rotation.x = damp(ball.rotation.x, -S.sac.y, 24, dt); ball.rotation.y = damp(ball.rotation.y, S.sac.x, 24, dt); S.pupil = damp(S.pupil, F >= 0.34 && F < 0.42 ? 0.95 : gaze ? 0.12 + 0.06 * Math.sin(t * 6) : shot < 0.3 ? 0.03 : 0.3 + 0.35 * up1 + 0.10 * Math.sin(t * 0.8) - 0.18 * fed, 9, dt); U.uPupil.value = clamp(S.pupil); U.uRage.value = clamp(S.burn); U.uT.value = t;
     },
   };
 }
@@ -146,18 +152,20 @@ export function makePair(env, { few = false } = {}) {
     /** guns: matrices of the [left, right] pistol in the space of root's parent; eye, hover: as for the angel; n: petals held 0..1; shots: seconds since the last shot of each. */
     update(t, dt, { guns, eye, hover = null, n = 0.4, shots = [99, 99], thick = 1 }) {
       dt = Math.min(dt, 0.05); if (S.flight >= 0) { S.flight += dt / S.len; if (S.flight >= 1) S.flight = -1; }   // a spring must not blow up on a long frame
+      // at rest the halves talk to each other, and laugh when something dies
+      if (S.flight < 0) { S.talkT = (S.talkT ?? 5) - dt; if (S.talkT <= 0) S.talkT = 6 + Math.random() * 7; } S.talk = damp(S.talk ?? 0, Math.max(clamp(SKIN.kill.value * 1.3), S.flight < 0 && S.talkT < 2 && Math.min(...shots) > 2 ? 1 : 0), 7, dt);
       const F = hover ? S.flight : -1, air = F < 0 ? 0 : ease(F / 0.17) * (1 - ease((F - 0.81) / 0.19)), join = F < 0 ? 0 : clamp((F - 0.31) / 0.05) ** 3 * (1 - ease((F - 0.73) / 0.05)), roar = F < 0 ? 0 : ease((F - 0.37) / 0.05) * (1 - ease((F - 0.70) / 0.06));
       if (join > 0.95 && !S.slam) S.slam = 1; S.join = join; S.n = damp(S.n, n, 5, dt); S.burn = damp(S.burn, clamp(Math.max(roar, (S.n - 0.55) * 1.6)), 6, dt); own.burn.value = S.burn;
       wreath.visible = join > 0.5; wo.fold.value = damp(wo.fold.value, join > 0.95 && F < 0.70 ? 0.08 : 1, join > 0.95 ? 5 : 9, dt);
       S.sacT -= dt; if (S.sacT <= 0) { S.sacT = 0.25 + Math.random() * 1.5; S.sac.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0); } if (join > 0.5) S.sac.multiplyScalar(0.85);
       H.forEach((h, i) => {
         const side = i ? 1 : -1, shot = shots[i], k0 = shot < 0.5 ? Math.exp(-shot * 13) : 0; guns[i].decompose(p0, q0, sc); const k = sc.x; v.set(side * SEAT[0], SEAT[1] + 0.006 * k0, SEAT[2] + 0.016 * k0).applyMatrix4(guns[i]);
-        look(v, eye, q1); tq.setFromAxisAngle(UP, Math.PI); q0.multiply(tq); q0.slerp(q1, 0.62); tq.setFromAxisAngle(w.set(1, 0, 0), -0.10 + 0.5 * k0 + 0.03 * Math.sin(t * 1.3 + i)); q0.multiply(tq); tq.setFromAxisAngle(w.set(0, 0, 1), side * (0.16 + 0.05 * Math.sin(t * 0.9 + i * 2))); q0.multiply(tq);
+        look(v, eye, q1); tq.setFromAxisAngle(UP, Math.PI); q0.multiply(tq); q0.slerp(q1, 0.62); tq.setFromAxisAngle(w.set(1, 0, 0), -0.10 + 0.5 * k0 + 0.03 * Math.sin(t * 1.3 + i)); q0.multiply(tq); tq.setFromAxisAngle(UP, side * -0.42 * S.talk * (1 - air)); q0.multiply(tq); tq.setFromAxisAngle(w.set(0, 0, 1), side * (0.16 + 0.05 * Math.sin(t * 0.9 + i * 2) + 0.12 * S.talk * Math.sin(t * 5.3 + i * 2))); q0.multiply(tq);
         let s = k * SEAT_S; if (air > 0) {   // they circle one another, look into each other's cut, and slam shut
           const gap = (1 - join) * (0.085 + 0.035 * Math.sin(Math.PI * clamp(F / 0.31))) * (F > 0.5 ? 1.4 : 1); w.copy(hover.p); look(w, eye, q1); p1.set(-side * gap, 0.012 * Math.sin(t * 2.1 + i * 2) * (1 - join) + 0.004 * Math.sin(t * 1.6), join * 0.0 + (1 - join) * side * 0.02).applyQuaternion(q1).add(w); tq.setFromAxisAngle(UP, -side * (1 - join) * 0.62); q1.multiply(tq); tq.setFromAxisAngle(w.set(1, 0, 0), 0.16 * roar); q1.multiply(tq);
           if (roar > 0) p1.add(w.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.0016 * roar)); if (join > 0) p1.addScaledVector(w.set(0, 0, -1).applyQuaternion(q1), 0.05 * bump(F, 0.40, 0.04)); v.lerp(p1, air); v.y += Math.sin(Math.PI * air) * 0.05; q0.slerp(q1, air); s += (hover.s * 0.150 - s) * air; }
         if (F >= 0 && F < 0.1) v.add(w.set(Math.sin(t * 91 + i), Math.sin(t * 77), 0).multiplyScalar(0.002)); h.g.position.copy(v); h.g.quaternion.copy(q0); h.g.scale.setScalar(s);
-        const want = Math.max(roar * (0.62 + 0.05 * Math.sin(t * 31)), 0.05 + 0.24 * S.n + 0.03 * Math.sin(t * 1.9 + i), shot < 0.09 ? 0.62 : 0, F >= 0 && F < 0.30 ? 0.22 : 0); h.open = damp(h.open, want, want > h.open ? 40 : 13, dt); h.jaw.rotation.x = -h.open + 0.30;   // sculpted open: 0.30 shuts it
+        const want = Math.max(roar * (0.62 + 0.05 * Math.sin(t * 31)), 0.05 + 0.24 * S.n + 0.03 * Math.sin(t * 1.9 + i), S.talk > 0 ? S.talk * (0.20 + 0.18 * Math.sin(t * 17 + i * 1.6)) : 0, shot < 0.09 ? 0.62 : 0, F >= 0 && F < 0.30 ? 0.22 : 0); h.open = damp(h.open, want, want > h.open ? 40 : 13, dt); h.jaw.rotation.x = -h.open + 0.30;   // sculpted open: 0.30 shuts it
         const up = Math.max(roar, 0.6 * S.n); h.hair.rotation.x = 0.35 - 0.75 * up; h.hair.scale.setScalar(0.85 + 0.35 * up); h.ball.rotation.set(-S.sac.y, Math.PI + S.sac.x, 0); W[i].set(0, -0.55, 0.05).applyMatrix4(M.compose(v, q0, sc.setScalar(s)));
         if (join > 0.5 && !i) { wreath.position.copy(p1); wreath.quaternion.copy(q1); wreath.scale.setScalar(s * (0.6 + 0.4 * join)); }
       });
