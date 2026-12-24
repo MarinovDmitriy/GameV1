@@ -6,7 +6,9 @@
 import { noiseTexture } from '../impacts.js';
 import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
-import { MELEE_ARM } from '../vmArms.js';
+import { gripFrame } from '../vmArms.js';
+import { armFit, layFit } from '../armFit.js';
+import { SOLVED } from './solved.js';   // keys of every swing fitted to the arm (tools/swing-solve.mjs)
 import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
 
 export { MELEE_IDS };
@@ -25,8 +27,7 @@ const EASE = {
 };
 
 // ---------------------------------------------------------------- pose helpers
-const _x = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
-const mir = (v) => [-v[0], v[1], v[2]];
+export const mir = (v) => [-v[0], v[1], v[2]];
 
 // key: { t, p, d, ease, trail?, hit?, cam? }   (t = fraction of the action's duration)
 // The first key of a played sequence is always the hand's current pose; 'REST' as last key = the live rest pose.
@@ -37,7 +38,7 @@ const K = (t, p, d, ease = 'inOut', o = {}) => ({ t, p, d, ease, ...o });
 // position and blade direction are authored; the roll about the blade comes from the arm (armQuat): the wrist stays
 // natural and the edge leads the cut as far as the wrist allows.
 const REST = (ease = 'inOut') => K(1, 'REST', null, ease);
-const SHAPES = {
+export const SHAPES = {
   // kesa-giri: over the right shoulder down to the left hip
   slashDown: () => [
     K(0.17, [0.32, 0.03, -0.44], [0.42, 0.82, 0.4], 'out'),
@@ -77,9 +78,9 @@ const SHAPES = {
     REST(),
   ],
   thrust: () => [
-    K(0.2, [0.3, -0.2, -0.36], [0.05, 0.6, -0.8], 'out'),
-    K(0.34, [0.07, -0.1, -0.68], [-0.22, 0.42, -0.88], 'out5', { trail: 1, hit: 1 }),
-    K(0.5, [0.05, -0.08, -0.66], [-0.3, 0.5, -0.8], 'out', { trail: 1 }),
+    K(0.2, [0.3, -0.24, -0.36], [0.05, 0.78, -0.62], 'out'),
+    K(0.34, [0.08, -0.2, -0.67], [-0.26, 0.58, -0.77], 'out5', { trail: 1, hit: 1 }),
+    K(0.5, [0.06, -0.18, -0.65], [-0.32, 0.62, -0.72], 'out', { trail: 1 }),
     REST(),
   ],
   // two passes: right -> left, a fast wind over the head, right -> left again deeper
@@ -139,38 +140,75 @@ const SHAPES = {
   ],
   // one quick stab with a twist (dagger flurry)
   stab: () => [
-    K(0.25, [0.26, -0.2, -0.38], [0.0, 0.5, -0.86], 'out'),
-    K(0.5, [0.05, -0.1, -0.72], [-0.15, 0.36, -0.92], 'out5', { trail: 1, hit: 1 }),
+    K(0.25, [0.26, -0.24, -0.38], [0.0, 0.72, -0.7], 'out'),
+    K(0.5, [0.06, -0.2, -0.7], [-0.2, 0.56, -0.8], 'out5', { trail: 1, hit: 1 }),
     REST(),
   ],
 };
 
-// Blade orientation from the arm: +Y = d, the spine side (+Z) turned toward the forearm so the wrist never bends sideways,
-// then rolled toward the cut (motion = where the blade is heading) within ROLL_MAX.
-const ARM_L = [0.27, 0.27], ROLL_MAX = 0.75;
-const _T = new THREE.Vector3(), _D = new THREE.Vector3(), _F = new THREE.Vector3(), _pv = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
-function armQuat(P, d, side, motion, out = new THREE.Quaternion()) {
-  const s = side < 0 ? 'L' : 'R', sh = MELEE_ARM.sh[s], pole = MELEE_ARM.pole[s];
-  _D.set(d[0], d[1], d[2]).normalize();
-  // elbow of the two-bone arm (wrist ~ hilt)
-  _T.set(P[0], P[1], P[2]).sub(sh); const D = Math.min(_T.length(), (ARM_L[0] + ARM_L[1]) * 0.98); _T.normalize();
-  const a = D / 2, h = Math.sqrt(Math.max(0, ARM_L[0] ** 2 - a * a));
-  _pv.copy(pole).addScaledVector(_T, -pole.dot(_T)).normalize();
-  _F.copy(_T).multiplyScalar(-a).addScaledVector(_pv, h).normalize();   // wrist -> elbow
-  _z.copy(_F).addScaledVector(_D, -_F.dot(_D));
-  const sure = Math.min(1, _z.length() * 1.6);                           // forearm along the blade: its roll says little
-  if (_z.lengthSq() < 1e-5) _z.set(0, 0, 1).addScaledVector(_D, -_D.z);
-  _z.normalize();
-  if (motion) {                                                          // edge (-Z) toward the motion
-    _c.copy(motion).negate().addScaledVector(_D, motion.dot(_D));
-    if (_c.lengthSq() > 1e-4) {
-      _c.normalize(); _n.crossVectors(_z, _c);
-      const ang = Math.atan2(_n.dot(_D), _z.dot(_c)), lim = ROLL_MAX + (1 - sure) * 0.8;
-      _z.applyAxisAngle(_D, Math.max(-lim, Math.min(lim, ang)) * (Math.abs(ang) > 2.6 ? (Math.PI - Math.abs(ang)) / 0.54 : 1));
-    }
+// Blade orientation from the arm: +Y = d; of all the turns about the blade take the one an arm can really hold (armFit), with the
+// edge (-Z) as close to the way of the cut as that allows. The hand grips the blade in one way only, so this decides the wrist.
+const _T = new THREE.Vector3(), _D = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _w = new THREE.Vector3(), _n = new THREE.Vector3(), _o = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** Everything armFit needs about one hand on this blade: grip frames in blade space (+ the off hand of a two-hander). */
+export function makeHold(id, side, k) {
+  const L = side < 0 ? 'L' : 'R', g = [gripFrame(id, L, k)]; if (side > 0) { const l = gripFrame(id, 'L', k); if (l.off) g.push(l); }
+  return g.map((h) => ({ h, o: { T: [0, 0, 0], F: [0, 0, 0], B: [0, 0, 0], U: [0, 0, 0], S: h.S.toArray(), side: h.side, l1: h.l1, l2: h.l2, pole: h.pole, ...(h.off ? { axis: [0, 1, 0], centre: [0, 0, 0], turn: 2.2 } : {}) } }));
+}
+const _laid = [0, 0, 0, 0, 0, 0];
+/** Price of holding the blade at P with orientation q. */
+export function holdPrice(hold, P, q, quick) {
+  let J = 0;
+  for (const { h, o } of hold) {
+    o.oth = h.off ? _laid : null;
+    _T.copy(h.T).applyQuaternion(q); o.T[0] = P[0] + _T.x; o.T[1] = P[1] + _T.y; o.T[2] = P[2] + _T.z;
+    _T.copy(h.F).applyQuaternion(q).toArray(o.F); _T.copy(h.B).applyQuaternion(q).toArray(o.B); _T.copy(h.U).applyQuaternion(q).toArray(o.U);
+    if (o.axis) { UP.toArray(o.axis); _T.set(o.axis[0], o.axis[1], o.axis[2]).applyQuaternion(q).toArray(o.axis); o.centre[0] = P[0] + o.axis[0] * h.T.y; o.centre[1] = P[1] + o.axis[1] * h.T.y; o.centre[2] = P[2] + o.axis[2] * h.T.y; }
+    const r = armFit(o, quick); J += r.J * (h.off ? 0.6 : 1); o.px = r.x; o.py = r.y; o.pz = r.z; o.pt = r.th; if (!h.off) layFit(o, r, _laid);
   }
-  _x.crossVectors(_D, _z);
-  return out.setFromRotationMatrix(_m.makeBasis(_x, _D, _z));
+  return J;
+}
+/** want = direction the edge should lead to (its length = how much it matters); prev = orientation of the key before. */
+export function armQuat(hold, P, d, want, prev, out = new THREE.Quaternion()) {
+  _D.set(d[0], d[1], d[2]).normalize(); _q0.setFromUnitVectors(UP, _D);
+  _w.copy(want).addScaledVector(_D, -want.dot(_D)); const wl = Math.min(1, _w.length()); if (wl > 1e-4) _w.normalize();
+  for (const { o } of hold) o.px = undefined;
+  const at = (a) => {
+    _q1.setFromAxisAngle(_D, a).multiply(_q0); let J = holdPrice(hold, P, _q1, true);
+    J += 1.1 * wl * (1 - _w.dot(_n.set(0, 0, -1).applyQuaternion(_q1)));
+    if (prev) { _o.set(0, 1, 0).applyQuaternion(prev); const extra = prev.angleTo(_q1) - Math.acos(Math.max(-1, Math.min(1, _o.dot(_D)))); J += 0.35 * extra * extra; }
+    return J;
+  };
+  let bJ = Infinity, bA = 0; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, J = at(a); if (J < bJ) { bJ = J; bA = a; } }
+  for (let st = 0.2; st > 0.03; st *= 0.5) for (const s of [1, -1]) { const J = at(bA + s * st); if (J < bJ) { bJ = J; bA += s * st; } }
+  out.setFromAxisAngle(_D, bA).multiply(_q0); out.cost = bJ; return out;
+}
+
+// Pose along a key list at time t (Catmull-Rom positions, splined orientation, eased per segment); returns the segment.
+const QS = [null, null, null, null], QW = [0, 0, 0, 0], QSG = [1, 1, 1, 1];
+export function sampleKeys(ks, t, outP, outQ, restP, restQ) {
+  const n = ks.length;
+  const P = (k) => (k.rest ? restP : k.p), Q = (k) => (k.rest ? restQ : k.q);
+  if (t <= 0) { outP.copy(P(ks[0])); outQ.copy(Q(ks[0])); return -1; }
+  let i = 0; while (i < n - 2 && t > ks[i + 1].t) i++;
+  const a = ks[i], b = ks[i + 1];
+  const u = clamp01((t - a.t) / Math.max(1e-4, b.t - a.t)), e = (EASE[b.ease] ?? EASE.inOut)(u);
+  const p0 = P(ks[Math.max(0, i - 1)]), p1 = P(a), p2 = P(b), p3 = P(ks[Math.min(n - 1, i + 2)]);
+  // centripetal-ish Catmull-Rom (tension 0.5)
+  const e2 = e * e, e3 = e2 * e;
+  outP.set(0, 0, 0)
+    .addScaledVector(p0, -0.5 * e3 + e2 - 0.5 * e)
+    .addScaledVector(p1, 1.5 * e3 - 2.5 * e2 + 1)
+    .addScaledVector(p2, -1.5 * e3 + 2 * e2 + 0.5 * e)
+    .addScaledVector(p3, 0.5 * e3 - 0.5 * e2);
+  // orientation: the same spline on sign-aligned quaternions, so the tip draws one smooth arc through the keys
+  const qs = QS, w = QW;
+  qs[0] = Q(ks[Math.max(0, i - 1)]); qs[1] = Q(a); qs[2] = Q(b); qs[3] = Q(ks[Math.min(n - 1, i + 2)]);
+  w[0] = -0.5 * e3 + e2 - 0.5 * e; w[1] = 1.5 * e3 - 2.5 * e2 + 1; w[2] = -1.5 * e3 + 2 * e2 + 0.5 * e; w[3] = 0.5 * e3 - 0.5 * e2;
+  let x = 0, y = 0, z = 0, ww = 0; const sg = QSG;
+  sg[0] = qs[0].dot(qs[1]) < 0 ? -1 : 1; sg[2] = qs[1].dot(qs[2]) < 0 ? -1 : 1; sg[3] = qs[2].dot(qs[3]) < 0 ? -sg[2] : sg[2];
+  for (let j = 0; j < 4; j++) { const m = w[j] * sg[j]; x += qs[j].x * m; y += qs[j].y * m; z += qs[j].z * m; ww += qs[j].w * m; }
+  outQ.set(x, y, z, ww).normalize();
+  return i;
 }
 
 // camera reaction at contact: roll (rad, + = follow a right->left cut), pitch kick, yaw nudge, fov punch
@@ -183,7 +221,7 @@ const CAM = {
 // ---------------------------------------------------------------- per-weapon specs
 // rest: hand position + blade direction; charge (spin|cleave); set: combo shapes; fin; heavy; off: key offset; dur: strike length ×1/rate
 const R = (p, d) => ({ p, d });
-const SPEC = {
+export const SPEC = {
   katana: { rest: R([0.25, -0.2, -0.56], [-0.26, 0.88, -0.4]),
     set: ['slashDown', 'slashUp'], fin: 'iai', heavy: 'cleave', trail: [0xc01024, 0xffe0d8], width: 1 },
   daggers: { dual: true, rest: R([0.23, -0.18, -0.5], [-0.22, 0.86, -0.46]),
@@ -200,7 +238,13 @@ const SPEC = {
     set: ['slashDown', 'horizL2R'], fin: 'cleave', heavy: 'cleave', trail: [0xa80a1a, 0xffc070], width: 1.6, off: [0, 0.03, -0.02] },
 };
 Object.assign(SHAPES, ARSENAL_SHAPES); Object.assign(CAM, ARSENAL_CAM); Object.assign(SPEC, ARSENAL_SPEC);
-const CHARGE = { spin: R([0.36, -0.1, -0.42], [0.85, 0.35, 0.4]), cleave: R([0.22, 0.12, -0.42], [0.24, 0.72, 0.65]) };
+export const CHARGE = { spin: R([0.36, -0.1, -0.42], [0.85, 0.35, 0.4]), cleave: R([0.22, 0.12, -0.42], [0.24, 0.72, 0.65]) };
+
+export const chargeOf = (sp) => sp.chargeAs ?? (sp.heavy === 'spin' ? 'spin' : 'cleave'), REST_EDGE = [-0.75, 0.1, -0.65];   // at rest the flat of the blade is half turned to the eye
+export const pairX = (x) => (x < 0.075 ? 0.075 + (x - 0.075) * 0.12 : x);   // a pair crosses blades, not wrists: each fist stays on its own side
+/** Every shape a weapon can be asked for. */
+export const shapesOf = (id) => { const s = SPEC[id]; return [...new Set([...s.set, s.fin, s.heavy, 'dash', 'plungeAir', 'plungeLand', 'equip', ...(id === 'daggers' ? ['stab'] : [])])]; };
+const solvedQ = (k, side) => new THREE.Quaternion(k[3], k[4] * side, k[5] * side, k[6]);   // mirrored across x for the left hand
 
 // ---------------------------------------------------------------- textures
 // The bite of the blade: a torn bloom of light, uneven splinters, no two alike once it is turned (never a neat star or cross).
@@ -271,28 +315,26 @@ export function makeMeleeAnim(scene) {
     cam: { r: 0, p: 0, y: 0, vr: 0, vp: 0, vy: 0, fov: 0 }, sprintK: 0, rate: 2.5, rateMap: {} };
   const tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), restP = new THREE.Vector3(), restQ = new THREE.Quaternion();
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
-  const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0);
+  const AX_X = new THREE.Vector3(1, 0, 0), _want = new THREE.Vector3();
 
   // ---- hand state
-  function mkHand(i) { return { i, aside: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), seq: null, tipL: new THREE.Vector3(), baseL: new THREE.Vector3() }; }
+  function mkHand(i) { return { i, aside: 0, hold: null, chargeP: null, restQ: new THREE.Quaternion(), chargeQ: new THREE.Quaternion(), p: new THREE.Vector3(), q: new THREE.Quaternion(), seq: null, tipL: new THREE.Vector3(), baseL: new THREE.Vector3() }; }
   const hands = [mkHand(0), mkHand(1)];
 
   function restPose(h, outP, outQ) {
     const sp = S.spec, side = h.i === 1 ? -1 : 1;
     const base = sp.rest;
-    const ch = S.chargeShown, cp = ch > 0 ? CHARGE[S.spec.chargeAs ?? (S.spec.heavy === 'spin' ? 'spin' : 'cleave')] : null;
+    const ch = S.chargeShown, cp = ch > 0;
     const tp = (v) => (side < 0 ? mir(v) : v);
     const k = S.sprintK;
     // v0.11: running keeps the blade IN VIEW — a lowered, slightly dipped guard instead of the old over-the-shoulder
     // carry (its blade pointed back past the camera and read as the sword "flying away").
     const P0 = tp(base.p);
     outP.set(P0[0] + 0.02 * side * k, P0[1] - 0.06 * k, P0[2] + 0.03 * k);
-    armQuat(P0, tp(base.d), side, null, outQ);
-    outQ.multiply(qB.setFromAxisAngle(AX_Y, side * (sp.roll ?? 0.55)));   // turn the flat of the blade to the eye
-    if (k > 0.01) outQ.premultiply(qB.setFromAxisAngle(AX_X, -0.28 * k));
+    outQ.copy(h.restQ);
+    if (k > 0.01) outQ.premultiply(qB.setFromAxisAngle(AX_X, -0.2 * k));
     if (cp) {
-      const cP = offsetP(tp(cp.p));
-      outP.lerp(vC.set(cP[0], cP[1], cP[2]), ch); outQ.slerp(armQuat(cP, tp(cp.d), side, null, qB), ch);
+      outP.lerp(h.chargeP, ch); outQ.slerp(h.chargeQ, ch);
       if (ch >= 1) { outP.x += Math.sin(S.t * 90) * 0.003; outP.y += Math.cos(S.t * 77) * 0.003; }
       else { outP.x += Math.sin(S.t * 60) * 0.0015 * ch; }
     }
@@ -306,10 +348,13 @@ export function makeMeleeAnim(scene) {
   // soft knee. Applied to the live pose and to the trail samples alike, so the ribbon stays glued to the steel.
   const TAN = Math.tan((60 / 2) * Math.PI / 180), ASP = 1.6, gInvQ = new THREE.Quaternion(), fM = new THREE.Vector3(), fD = new THREE.Vector3();
   const soft = (x, lim) => (x > lim ? (x - lim) * 0.85 : x < -lim ? (x + lim) * 0.85 : 0);
+  let spread = 0;   // the player's own distance between the hands of a pair; none of it left where the fists meet
   function keepInFrame(h, P, Q, g) {
+    if (spread) { const sd = h.i === 1 ? -1 : 1; P.x += sd * spread * clamp01((P.x * sd - 0.04) / 0.16); }
     fM.copy(h.baseL).lerp(h.tipL, 0.4).applyQuaternion(Q).add(P).applyMatrix4(g.matrix);
     const d = Math.max(0.2, -fM.z), nx = fM.x / (d * TAN * ASP), ny = fM.y / (d * TAN);
-    const ex = soft(nx, 1.05), ey = ny < -0.62 ? (ny + 0.62) * 0.85 : ny > 0.8 ? (ny - 0.8) * 0.85 : 0;
+    const up = h.seq?.name === 'equip' ? clamp01((P.y + 0.45) / 0.25) : 1;   // drawn from below the frame: not hauled up to the eye while still in the sheath
+    const ex = soft(nx, 1.05) * up, ey = up * (ny < -0.62 ? (ny + 0.62) * 0.85 : ny > 0.8 ? (ny - 0.8) * 0.85 : 0);
     if (!ex && !ey) return;
     fD.set(-ex * d * TAN * ASP, -ey * d * TAN, 0).applyQuaternion(gInvQ.copy(g.quaternion).invert());
     P.add(fD);
@@ -322,15 +367,20 @@ export function makeMeleeAnim(scene) {
     const tp = (v) => (side < 0 ? mir(v) : v);
     const seq = { name, dur, t: -(opts.delay ?? 0), keys: [], hold: !!opts.hold, cam: CAM[name], contact: -1, hit: !!opts.hit, big: !!opts.big, camDone: false, hsDone: false };
     seq.keys.push({ t: 0, p: h.p.clone(), q: h.q.clone(), ease: 'lin' });
-    const tips = keys.map((k) => k.d && new THREE.Vector3(...tp(k.d)).normalize()), start = new THREE.Vector3(0, 1, 0).applyQuaternion(h.q);
+    const tips = keys.map((k) => k.d && new THREE.Vector3(...tp(k.d)).normalize()), start = new THREE.Vector3(0, 1, 0).applyQuaternion(h.restQ);
+    let prevQ = h.restQ;
     for (let ki = 0; ki < keys.length; ki++) {
       const k = keys[ki];
       if (k.p === 'REST') { seq.keys.push({ t: k.t * dur, rest: true, ease: k.ease }); continue; }
       const P = offsetP(tp(k.p)), d = tp(k.d); P[1] += opts.dy ?? 0;
-      if (S.cur.blades.length > 1 && P[0] * side < 0) P[0] *= 0.4;   // a pair crosses blades, not wrists
-      // where the blade is heading at this key (wind-up keys look ahead to the cut)
-      const before = ki > 0 && k.trail ? tips[ki - 1] ?? start : tips[ki], after = tips[ki + 1] ?? tips[ki];
-      const q = armQuat(P, d, side, new THREE.Vector3().subVectors(k.trail && !keys[ki + 1]?.trail ? tips[ki] : after, before));
+      if (S.cur.blades.length > 1) P[0] = pairX(P[0] * side) * side;
+      const sk = SOLVED[S.cur.id]?.[name]?.[ki]; let q;
+      if (sk) { P[0] = sk[0] * side; P[1] = sk[1] + (opts.dy ?? 0); P[2] = sk[2]; q = solvedQ(sk, side); }
+      else {   // not solved offline yet: the best turn of the blade for this key alone
+        // where the blade is heading at this key (wind-up keys look ahead to the cut)
+        const before = ki > 0 && k.trail ? tips[ki - 1] ?? start : tips[ki], after = tips[ki + 1] ?? tips[ki];
+        q = armQuat(h.hold, P, d, _want.subVectors(k.trail && !keys[ki + 1]?.trail ? tips[ki] : after, before).multiplyScalar(k.trail ? 1.6 : 0.5), prevQ); prevQ = q;
+      }
       seq.keys.push({ t: k.t * dur, p: new THREE.Vector3(P[0], P[1], P[2]), q, ease: k.ease, trail: !!k.trail, judder: !!k.judder });
       if (k.hit && seq.contact < 0) seq.contact = k.t * dur;
     }
@@ -342,31 +392,12 @@ export function makeMeleeAnim(scene) {
     h.seq = seq;
     return seq;
   }
-  const QS = [null, null, null, null], QW = [0, 0, 0, 0], QSG = [1, 1, 1, 1];
-  // Evaluate hand pose at local sequence time t (Catmull-Rom positions, slerped orientation, eased per segment)
+  // Evaluate hand pose at local sequence time t
   function evalSeq(h, seq, t, outP, outQ) {
-    const ks = seq.keys, n = ks.length;
-    const P = (k) => (k.rest ? restP : k.p), Q = (k) => (k.rest ? restQ : k.q);
-    if (t <= 0) { outP.copy(P(ks[0])); outQ.copy(Q(ks[0])); return; }
-    let i = 0; while (i < n - 2 && t > ks[i + 1].t) i++;
-    const a = ks[i], b = ks[i + 1];
-    const u = clamp01((t - a.t) / Math.max(1e-4, b.t - a.t)), e = (EASE[b.ease] ?? EASE.inOut)(u);
-    const p0 = P(ks[Math.max(0, i - 1)]), p1 = P(a), p2 = P(b), p3 = P(ks[Math.min(n - 1, i + 2)]);
-    // centripetal-ish Catmull-Rom (tension 0.5)
-    const e2 = e * e, e3 = e2 * e;
-    outP.set(0, 0, 0)
-      .addScaledVector(p0, -0.5 * e3 + e2 - 0.5 * e)
-      .addScaledVector(p1, 1.5 * e3 - 2.5 * e2 + 1)
-      .addScaledVector(p2, -1.5 * e3 + 2 * e2 + 0.5 * e)
-      .addScaledVector(p3, 0.5 * e3 - 0.5 * e2);
-    // orientation: the same spline on sign-aligned quaternions, so the tip draws one smooth arc through the keys
-    const qs = QS, w = QW;
-    qs[0] = Q(ks[Math.max(0, i - 1)]); qs[1] = Q(a); qs[2] = Q(b); qs[3] = Q(ks[Math.min(n - 1, i + 2)]);
-    w[0] = -0.5 * e3 + e2 - 0.5 * e; w[1] = 1.5 * e3 - 2.5 * e2 + 1; w[2] = -1.5 * e3 + 2 * e2 + 0.5 * e; w[3] = 0.5 * e3 - 0.5 * e2;
-    let x = 0, y = 0, z = 0, ww = 0; const sg = QSG;
-    sg[0] = qs[0].dot(qs[1]) < 0 ? -1 : 1; sg[2] = qs[1].dot(qs[2]) < 0 ? -1 : 1; sg[3] = qs[2].dot(qs[3]) < 0 ? -sg[2] : sg[2];
-    for (let j = 0; j < 4; j++) { const m = w[j] * sg[j]; x += qs[j].x * m; y += qs[j].y * m; z += qs[j].z * m; ww += qs[j].w * m; }
-    outQ.set(x, y, z, ww).normalize();
+    const i = sampleKeys(seq.keys, t, outP, outQ, restP, restQ); if (i < 0) return;
+    const a = seq.keys[i], b = seq.keys[i + 1], u = clamp01((t - a.t) / Math.max(1e-4, b.t - a.t));
+    // both hands cutting at once: past the middle the right arm goes over, the left under and nearer (never one through the other)
+    if (seq.big && S.cur.blades.length > 1) { const k = clamp01((0.2 - outP.x * (h.i ? -1 : 1)) / 0.16), c = k * k * (3 - 2 * k); outP.y += (h.i ? -0.06 : 0.035) * c; outP.z += (h.i ? 0.05 : -0.03) * c; }
     if (b.judder && u > 0.0) { const j = (1 - u) * 0.012 * (seq.big ? 1.6 : 1); outP.y += Math.sin(u * 40) * j; outP.x += Math.sin(u * 53) * j * 0.5; }
   }
 
@@ -405,6 +436,7 @@ export function makeMeleeAnim(scene) {
 
   return {
     get cam() { return S.cam; },
+    set spread(v) { spread = v; },
     equip(cur) {
       for (const tr of trails) tr.mesh.visible = false;
       flash.visible = false; gleam.visible = false; sparks.visible = false;
@@ -418,11 +450,21 @@ export function makeMeleeAnim(scene) {
         // tip/base in hand space (the model sits under the hand object, maybe mirrored)
         ch.model.updateMatrix(); ch.tip.updateMatrix(); ch.base.updateMatrix();
         h.tipL.copy(ch.tip.position).applyMatrix4(ch.model.matrix); h.baseL.copy(ch.base.position).applyMatrix4(ch.model.matrix);
+        // how this hand holds this blade at rest and charged; the keys of the swings are solved on first use and kept
+        const side = i === 1 ? -1 : 1, tp = (v) => (side < 0 ? mir(v) : v), mem = (ch.holds ??= {});
+        if (!mem.hold) {
+          mem.hold = makeHold(cur.id, side, Math.abs(ch.model.scale.y)); const so = SOLVED[cur.id];
+          mem.restQ = so?.rest ? solvedQ(so.rest[0], side) : armQuat(mem.hold, tp(S.spec.rest.p), tp(S.spec.rest.d), _want.fromArray(tp(S.spec.rest.e ?? REST_EDGE)), null);
+          const c = CHARGE[chargeOf(S.spec)]; mem.chargeP = so?.charge ? new THREE.Vector3(so.charge[0][0] * side, so.charge[0][1], so.charge[0][2]) : new THREE.Vector3(...offsetP(tp(c.p)));
+          mem.chargeQ = so?.charge ? solvedQ(so.charge[0], side) : armQuat(mem.hold, offsetP(tp(c.p)), tp(c.d), _want.set(0, 0, -0.3), mem.restQ);
+          mem.drawQ = armQuat(mem.hold, tp(SHAPES.equip()[0].p), tp(SHAPES.equip()[0].d), _want.set(0, 0, -0.3), mem.restQ);
+        }
+        h.hold = mem.hold; h.chargeP = mem.chargeP; h.restQ.copy(mem.restQ); h.chargeQ.copy(mem.chargeQ);
         restPose(h, h.p, h.q);
         // start in the sheath pose so the draw plays
-        const side = i === 1 ? -1 : 1;
         const P = side < 0 ? mir(SHAPES.equip()[0].p) : SHAPES.equip()[0].p;
-        h.p.set(P[0], P[1], P[2]); armQuat(P, side < 0 ? mir(SHAPES.equip()[0].d) : SHAPES.equip()[0].d, side, null, h.q);
+        h.p.set(P[0], P[1], P[2]); h.q.copy(mem.drawQ);
+        ch.obj.position.copy(h.p); ch.obj.quaternion.copy(h.q);   // already there on the very first frame, not at the eye
         play(h, 'equip', 0.42 + i * 0.06, side);
         h.seq.keys.splice(0, 1); h.seq.keys[0].t = 0;
       });
@@ -490,7 +532,7 @@ export function makeMeleeAnim(scene) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way
         const o = S.cur.blades.length > 1 ? hands[1 - i].seq : null;
-        h.aside += ((o && !seq && o.contact >= 0 && o.t < o.trail1 ? 1 : 0) - h.aside) * (1 - Math.exp(-dt * 14));
+        h.aside += ((o && (!seq || seq.t > seq.trail1) && o.contact >= 0 && o.t < o.trail1 ? 1 : 0) - h.aside) * (1 - Math.exp(-dt * 14));
         restPose(h, restP, restQ);
         const sd = i === 1 ? -1 : 1; restP.x += sd * 0.07 * h.aside; restP.y -= 0.07 * h.aside; restP.z += 0.06 * h.aside;
         if (seq) {

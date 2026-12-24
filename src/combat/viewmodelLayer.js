@@ -125,6 +125,11 @@ export const VM_PRESETS = {
   classic: { name: 'Classic', x: 0, y: 0, z: 0, fov: 0 }, low: { name: 'Low Profile', x: 2, y: -3.5, z: 2, fov: 4 },
   far: { name: 'At Arm\'s Length', x: 1, y: -1, z: 7, fov: 8 }, centre: { name: 'Centred', x: -6, y: -1.5, z: 2, fov: 2 }, close: { name: 'Up Close', x: -1, y: 1, z: -3, fov: -6 },
 };
+// Pairs (one thing in each hand) have a set of their own: x is not a shift but how far apart the hands are, so no setting can make a pair lopsided.
+export const VM_DUAL_PRESETS = {
+  classic: { name: 'Classic', x: 0, y: 0, z: 0, fov: 0 }, low: { name: 'Low Profile', x: 1, y: -3.5, z: 2, fov: 4 },
+  far: { name: 'At Arm\'s Length', x: 1, y: -1, z: 7, fov: 8 }, centre: { name: 'Close Together', x: -5, y: -1, z: 2, fov: 2 }, close: { name: 'Wide Open', x: 6, y: 0.5, z: 0, fov: 6 },
+};
 export const vmPlace = (o) => Object.fromEntries(Object.entries(VM_RANGE).map(([k, [lo, hi]]) => [k, Number.isFinite(o?.[k]) ? Math.max(lo, Math.min(hi, o[k])) : 0]));
 
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -146,12 +151,15 @@ export function makeViewmodelLayer() {
   const mel = makeMeleeAnim(scene);
   const arms = makeArms(scene, hasDom ? envTex() : null);
   const ars = makeArsenalAnim(scene);
-  const place = { gun: vmPlace(), melee: vmPlace(), bob: 1 };
+  const place = { gun: vmPlace(), melee: vmPlace(), dual: vmPlace(), bob: 1 };
+  const isPair = () => (cur?.hands?.length ?? cur?.blades?.length ?? 1) > 1, kindOf = () => (isPair() ? 'dual' : cur?.kind === 'melee' ? 'melee' : 'gun');
   const applyPlace = () => {
-    const kind = cur?.kind === 'melee' ? 'melee' : 'gun', V = place[kind]; camera.position.set(-V.x / 100, -V.y / 100, V.z / 100);
-    camera.fov = (VM_FOV[cur?.kind] ?? VM_FOV.gun) + V.fov; camera.updateProjectionMatrix();
+    const pair = isPair(), V = place[kindOf()], asp = camera.aspect; camera.position.set(pair ? 0 : -V.x / 100, -V.y / 100, V.z / 100);
+    // a tall screen (phone held upright): a wider lens until the hands fit, a pair also draws together
+    const fov = (VM_FOV[cur?.kind] ?? VM_FOV.gun) + V.fov, need = 2 * THREE.MathUtils.radToDeg(Math.atan(0.5 / asp)); camera.fov = Math.max(fov, Math.min(88, need));
+    spread = pair ? V.x / 100 - 0.04 * clamp01((1.1 - asp) / 0.6) : 0; mel.spread = arms.spread = spread; camera.updateProjectionMatrix();
   };
-  const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
+  let spread = 0; const cache = {}; let cur = null, curId = null, pendingId = null, feel = FEEL.sayo;
 
   // muzzle flash: barrel tongue + front burst (additive), smoke puff (normal blend)
   const flashMat = new THREE.SpriteMaterial({ map: hasDom ? flashTexture() : null, color: 0xffffff,
@@ -219,6 +227,10 @@ export function makeViewmodelLayer() {
       cur = cache[id] = isMeleeId(id) ? buildMeleeViewmodel(id) : tpl ? buildGlbViewmodel(id, tpl) : buildViewmodel(id);
       cur.basePos = cur.group.position.clone(); cur.baseRot = cur.group.rotation.clone();
       if (cur.hands) { cur.handPos = cur.hands.map((h) => h.position.clone()); cur.handRot = cur.hands.map((h) => h.rotation.clone()); }
+      if (cur.hands && cur.glb) cur.whirl = cur.hands.map((h, i) => {      // the finger in the guard: the axis of the gunslinger's whirl
+        const o = h.children[0], t = cur.glb.triggers[i]; if (!t) return null;
+        h.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(t).getCenter(new THREE.Vector3()); return { o, p0: o.position.clone(), c: h.worldToLocal(c), out: Math.sign(h.position.x) || 1 };
+      });
       if (cur.heatGeo) { cur.heat = new THREE.Mesh(cur.heatGeo, heatMat); cur.heat.visible = false; cur.heat.renderOrder = 1; cur.heatAt.add(cur.heat); }
       if (cur.bolts) cur.boltZ = cur.bolts.map((b) => b.position.z);
       if (cur.quarrel) cur.quarrelZ = cur.quarrel.position.z;
@@ -319,9 +331,9 @@ export function makeViewmodelLayer() {
   }
   const api = {
     scene, camera, equip, warmUp, melee: mel,
-    /** Player framing: { gun, melee: {x,y,z,fov}, bob }. */
-    setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
-    get kind() { return cur?.kind === 'melee' ? 'melee' : 'gun'; },
+    /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
+    setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
+    get kind() { return kindOf(); },
     get current() { return pendingId ?? curId; },
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
     newRun() {
@@ -372,7 +384,7 @@ export function makeViewmodelLayer() {
       return out.copy(tmp).applyMatrix4(mainCam.matrixWorld);
     },
     update(dt, p, lookDX, lookDY, aspect) {
-      if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
+      if (camera.aspect !== aspect) { camera.aspect = aspect; applyPlace(); }
       if (!cur) return;
       dt = Math.min(dt, 0.05);
       st.t += dt;
@@ -429,15 +441,17 @@ export function makeViewmodelLayer() {
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
           for (let h = 0; h < cur.hands.length; h++) {
-            const hd = cur.hands[h]; hd.position.copy(cur.handPos[h]); hd.rotation.copy(cur.handRot[h]);
+            const hd = cur.hands[h]; hd.position.copy(cur.handPos[h]); hd.position.x += Math.sign(cur.handPos[h].x) * spread; hd.rotation.copy(cur.handRot[h]);
             applyRecoil(hd, h);
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             if (st.cycle > 0) { const c = Math.sin((1 - st.cycle) * Math.PI); hd.rotation.z += c * 0.5 * (h ? -1 : 1); hd.rotation.x += c * 0.25; }
-            if (insK >= 0) {   // SAYONARA: gunslinger roll, right hand leads, left follows
-              const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW;
-              hd.rotation.x -= Math.PI * 2 * e * insW; hd.position.y += lift * 0.05; hd.position.z += lift * 0.04;
-              hd.rotation.z += lift * 0.35 * (h ? -1 : 1); hd.position.x += lift * 0.03 * (h ? 1 : -1);
-            }
+            const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
+            if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
+              const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
+              hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;
+              if (wh) { const a = -Math.PI * 2 * e * insW, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); }
+              if (sock) { sock.userData.open = op; sock.userData.spin = true; }
+            } else if (wh && wh.o.rotation.x) { wh.o.rotation.x = 0; wh.o.position.copy(wh.p0); if (sock) sock.userData.open = 0; }
           }
         } else {
           applyRecoil(g, 0);
@@ -537,7 +551,7 @@ export function makeViewmodelLayer() {
         const pull = smooth(clamp01(st.firing / 0.12)), left = cur.hands && st.hand !== (cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1);
         arms.squeeze.R = left ? 0 : pull; arms.squeeze.L = left ? pull : 0;
       } else arms.squeeze.R = arms.squeeze.L = 0;
-      arms.update();
+      arms.update(dt);
       updateCases(dt);
       // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl
       if (st.burst >= 3 && st.t - st.lastShot > 0.14 && feel.flash) { st.wispT = 1.3; st.burst = 0; }

@@ -69,6 +69,7 @@ export const ARSENAL_SPEC = {
 };
 
 // ---------------------------------------------------------------- Penance: chain and head
+const EYE = 0.36;               // the head keeps this far from the camera
 const NC = 9;                   // links
 /** rig = { obj (handle hand), tipL, link, head, group, pitch, scale } built by models.js */
 export function makeFlailSim(rig) {
@@ -99,8 +100,10 @@ export function makeFlailSim(rig) {
         h.addScaledVector(v, s);
         b.subVectors(h, a); const d = b.length();
         if (d > L) { b.divideScalar(d); h.copy(a).addScaledVector(b, L); const vr = v.dot(b); if (vr > 0) v.addScaledVector(b, -vr * 1.15); }
+        // never through the eye: the head goes round it, low
+        const ez = h.length(); if (ez < EYE) { b.set(h.x, h.y - 0.12, h.z + 0.05).normalize(); h.copy(b.multiplyScalar(EYE)); }
         // chain: verlet between the two pinned ends
-        for (let i = 1; i < NC; i++) { const p0 = P[i], o = O[i]; b.subVectors(p0, o).multiplyScalar(0.985); o.copy(p0); p0.add(b); p0.y -= 9 * s * s; }
+        for (let i = 1; i < NC; i++) { const p0 = P[i], o = O[i]; b.subVectors(p0, o).multiplyScalar(0.985); o.copy(p0); p0.add(b); p0.y -= 9 * s * s; if (p0.length() < 0.2) p0.setLength(0.2); }
         P[0].copy(a); P[NC].copy(h);
         for (let it = 0; it < 10; it++) for (let i = 0; i < NC; i++) {
           const A = P[i], B = P[i + 1]; b.subVectors(B, A); const l = b.length() || 1e-6, e = (l - rig.pitch) / l;

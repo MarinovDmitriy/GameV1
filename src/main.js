@@ -97,7 +97,7 @@ import { bossForIndex } from './enemies/bossAI.js';
 import { DIFFICULTIES } from './data/balance.js';
 import { packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
 import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
-import { VM_RANGE, VM_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
+import { VM_RANGE, VM_PRESETS, VM_DUAL_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { bloodyKill } from './combat/vmNoir.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
@@ -363,27 +363,30 @@ menus.define('settings', {
   ],
 });
 
-// ---------- viewmodel: sliders with the weapon in view. Guns and blades are framed separately; the previewed weapon decides which set moves.
+// ---------- viewmodel: sliders with the weapon in view. Guns, blades and pairs (one in each hand) are framed separately; the previewed weapon decides which set moves.
 const VM_IDS = Object.keys(WEAPONS).sort((a, b) => WEAPONS[a].slot - WEAPONS[b].slot || WEAPONS[a].tier - WEAPONS[b].tier);
 let vmEdit = null, vmWalk = 0;   // vmEdit: id of the previewed weapon while the menu is open
-const vmKind = () => (WEAPONS[vmEdit ?? 'sayo'].kind === 'melee' ? 'melee' : 'gun');
+const kindOfVm = (id) => (WEAPONS[id].dual ? 'dual' : WEAPONS[id].kind === 'melee' ? 'melee' : 'gun'), vmKind = () => kindOfVm(vmEdit ?? 'sayo');
+const VM_KINDS = { gun: 'Guns', melee: 'Blades', dual: 'Pairs' }, vmPresets = () => (vmKind() === 'dual' ? VM_DUAL_PRESETS : VM_PRESETS);
 const vmSet = (o) => { settings.vm = { bob: 1, ...settings.vm, [vmKind()]: vmPlace({ ...settings.vm?.[vmKind()], ...o }) }; vm.setPlace(settings.vm); saveSettings(); };
 const vmGet = (k) => vmPlace(settings.vm?.[vmKind()])[k];
-const vmPreset = () => Object.keys(VM_PRESETS).find((id) => Object.keys(VM_RANGE).every((k) => VM_PRESETS[id][k] === vmGet(k))) ?? 'custom';
+const vmPreset = () => Object.keys(VM_PRESETS).find((id) => Object.keys(VM_RANGE).every((k) => vmPresets()[id][k] === vmGet(k))) ?? 'custom';
 const vmSlider = (k, label, unit) => ({ label, slider: VM_RANGE[k], get: () => vmGet(k), set: (v) => vmSet({ [k]: v }), format: (v) => `${v > 0 ? '+' : ''}${v}${unit}` });
+const VM_SHOW = { gun: 'sayo', melee: 'katana', dual: 'sayonara' };
 const vmMenu = menus.define('viewmodel', {
   title: 'WEAPON & HANDS', dock: true, onBack: () => closeVmMenu(), hint: '◂ ▸ or drag — change · ○ / Esc — back',
   items: [
+    { label: 'Framing', values: Object.keys(VM_KINDS), get: vmKind, set: (v) => { if (v === vmKind()) return; vmEdit = kindOfVm(run.loadout[run.slot] ?? 'sayo') === v ? run.loadout[run.slot] : VM_SHOW[v]; vm.equip(vmEdit); vmSub(); }, format: (v) => VM_KINDS[v] },
     { label: 'Preview', values: VM_IDS, get: () => vmEdit ?? 'sayo', set: (v) => { vmEdit = v; vm.equip(v); vmSub(); }, format: (v) => WEAPONS[v].name },
-    { label: 'Preset', values: [...Object.keys(VM_PRESETS), 'custom'], get: vmPreset, set: (v) => { if (v === 'custom') v = 'classic'; vmSet(VM_PRESETS[v]); }, format: (v) => VM_PRESETS[v]?.name ?? 'Custom' },
-    vmSlider('x', 'Left · Right', ''), vmSlider('y', 'Down · Up', ''), vmSlider('z', 'Near · Far', ''), vmSlider('fov', 'Lens (FOV)', '°'),
+    { label: 'Preset', values: [...Object.keys(VM_PRESETS), 'custom'], get: vmPreset, set: (v) => { if (v === 'custom') v = 'classic'; vmSet(vmPresets()[v]); }, format: (v) => vmPresets()[v]?.name ?? 'Custom' },
+    Object.defineProperty(vmSlider('x', '', ''), 'label', { get: () => (vmKind() === 'dual' ? 'Together · Apart' : 'Left · Right') }), vmSlider('y', 'Down · Up', ''), vmSlider('z', 'Near · Far', ''), vmSlider('fov', 'Lens (FOV)', '°'),
     { label: 'Walk Sway', slider: [0, 1.5, 0.1], get: () => settings.vm?.bob ?? 1, set: (v) => { settings.vm = { ...settings.vm, bob: v }; vm.setPlace(settings.vm); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
-    { label: 'Same for Guns & Blades', action: () => { const v = vmPlace(settings.vm?.[vmKind()]); settings.vm = { bob: 1, ...settings.vm, gun: v, melee: { ...v } }; vm.setPlace(settings.vm); saveSettings(); vmMenu.sub = 'APPLIED TO BOTH'; menus.rerender(); } },
-    { label: 'Reset', action: () => { settings.vm = undefined; vm.setPlace(null); saveSettings(); menus.rerender(); } },
+    { label: 'Same for Guns & Blades', get disabled() { return vmKind() === 'dual'; }, action: () => { if (vmKind() === 'dual') return; const v = vmPlace(settings.vm?.[vmKind()]); settings.vm = { bob: 1, ...settings.vm, gun: v, melee: { ...v } }; vm.setPlace(settings.vm); saveSettings(); vmMenu.sub = 'APPLIED TO GUNS AND BLADES · PAIRS KEEP THEIR OWN'; menus.rerender(); } },
+    { get label() { return `Reset ${VM_KINDS[vmKind()]}`; }, action: () => { settings.vm = { ...settings.vm, [vmKind()]: vmPlace() }; vm.setPlace(settings.vm); saveSettings(); menus.rerender(); } },
     { label: 'Back', action: () => closeVmMenu() },
   ],
 });
-const vmSub = () => { vmMenu.sub = vmKind() === 'melee' ? 'YOU ARE FRAMING THE BLADES' : 'YOU ARE FRAMING THE GUNS'; };
+const vmSub = () => { vmMenu.sub = { gun: 'YOU ARE FRAMING THE GUNS', melee: 'YOU ARE FRAMING THE BLADES', dual: 'YOU ARE FRAMING THE PAIRS, ONE IN EACH HAND' }[vmKind()]; };
 const vmCross = document.createElement('div'); vmCross.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:none'; ui.appendChild(vmCross);
 function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdit); vmSub(); vmCross.innerHTML = crosshairSvg(settings.xhStyle, settings.xhColor, settings.xhSize); vmCross.style.display = 'block'; menus.open('viewmodel'); }
 function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
