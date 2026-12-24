@@ -350,7 +350,7 @@ export function buildMonastery(kit, H) {
   const font = P.fountain(3.0); delete font.ice; kit.place(font, mats, M(45.6, 0.9, 45.6)); kit.cyl(45.6, 45.6, 3.0, 1.75); kit.cyl(45.6, 45.6, 0.9, 5);
   kit.add(std({ color: 0x140a1c, roughness: 0.08, metalness: 0.2, envMap: e, envMapIntensity: 1.2 }), new THREE.CircleGeometry(2.68, 24), M(45.6, 1.55, 45.6, 0, 1, 1, 1, -Math.PI / 2));
   for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; cand(45.6 + Math.cos(a) * 5.6, null, 45.6 + Math.sin(a) * 5.6); }
-  kit.place(P.bell(1.9), mats, M(33.4, 1.75, 57.6, 0.8, 1, 1, 1, 1.75)); kit.cyl(33.2, 59, 2.1, 3.4); kit.occupy(33, 59, 4);
+  kit.place(P.bell(1.9), mats, M(33.4, 1.75, 57.6, 0.8, 1, 1, 1, 1.75)); kit.cyl(33.2, 59, 2.1, 3.4); kit.cyl(35.2, 58.6, 1.7, 3.4); kit.occupy(33, 59, 4);
   for (const [x, z, y] of [[59.4, 59.4, 0], [59.4, 32, 1]]) tomb(x, z, y);
   // tombs in the aisles
   for (const [x, z, y, h] of [[-19, 59.3, 1, 0.45], [19, 45.6, 1, 0.45], [45.6, 19, 0, 0], [-45.6, -19, 0, 0]]) tomb(x, z, y, h);

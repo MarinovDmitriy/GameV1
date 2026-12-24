@@ -135,9 +135,10 @@ export function buildFoundry(kit, H) {
   }
   // the yard: cooling bells in rows, broken moulds, anvils, coal heaps, scaffolds
   const coolBells = [P.bell(1.0), P.bell(1.4), P.bell(1.8, true)];
+  const shardAt = (() => { const b = new THREE.Box3(), c = new THREE.Vector3(); for (const g of Object.values(coolBells[2])) if (g) { g.computeBoundingBox(); b.union(g.boundingBox); } b.getCenter(c); return [c.x, c.z, Math.max(0.9, Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2)]; })();   // the broken one does not stand round its middle
   for (const [x, z] of [[-22, 28], [-14, 34], [-26, 40], [20, 30], [28, 40], [14, 44], [-8, 58], [10, 60], [-40, 50], [36, -30], [-34, -30]]) {
     if (!kit.free(x, z, 2.5)) continue;
-    const k = rng.int(0, 2); kit.place(coolBells[k], mats, M(x, k === 2 ? 0.2 : 0, z, rng.next() * 6)); kit.cyl(x, z, [1.1, 1.5, 1.4][k], [2.1, 2.9, 1.5][k]); kit.occupy(x, z, 3);
+    const k = rng.int(0, 2), yaw = rng.next() * 6, [ox, oz, or] = k === 2 ? shardAt : [0, 0, [1.1, 1.5][k]], c = Math.cos(yaw), s = Math.sin(yaw); kit.place(coolBells[k], mats, M(x, k === 2 ? 0.2 : 0, z, yaw)); kit.cyl(x + ox * c + oz * s, z - ox * s + oz * c, or, [2.1, 2.9, 2.2][k]); kit.occupy(x, z, 3);
   }
   const mould = { stone: parts([[new THREE.ConeGeometry(1.8, 3.2, 12, 1, true), M(0, 1.6, 0)], [new THREE.CylinderGeometry(1.9, 1.9, 0.4, 12), M(0, 0.2, 0)]]) };
   for (const [x, z] of [[-60, -40], [-52, -44], [56, -42], [62, -36], [0, 40], [-64, 62], [64, 64]]) { if (!kit.free(x, z, 2.5)) continue; kit.place(mould, mats, M(x, 0, z, rng.next() * 6, rng.range(0.8, 1.2))); kit.cyl(x, z, 1.8, 3.0); kit.occupy(x, z, 3); }

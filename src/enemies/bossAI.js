@@ -11,6 +11,7 @@ import { omenK } from '../progression/omens.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve } from '../world/collision.js';
 import { addRing, addLine, addShock, addSweep, addProj, addPool } from './hazards.js';
+import { WALK_CAST, aimAt, mindOf, press, rollLead, slip, watch } from './bossMind.js';
 import { signatureMoves } from './bossMoves.js';
 import { NEW_CFG, NEW_HEAVY, newMoves } from './newBosses.js';
 
@@ -80,7 +81,8 @@ function barrier(b, ctx) {
 function hold(ctx, e, r) { const p = { x: e.x, y: e.y, z: e.z }; resolve(ctx.world, p, r, Math.max(2, (e.height ?? 2) * 0.8)); if (Number.isFinite(p.x + p.z)) { e.x = p.x; e.z = p.z; } }
 
 export function tickBoss(b, dt, ctx) { const r = think(b, dt, ctx); if (r === 'alive') barrier(b, ctx); return r; }
-function think(b, dt, ctx) {
+function think(b, dt, ctx0) {
+  const real = ctx0.player, ctx = b.see ??= Object.create(ctx0, { player: { value: real, writable: true } }); ctx.player = real;
   const { m, cfg } = b, P = ctx.player, h = ctx.hazards;
   if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
   b.t += dt;
@@ -99,7 +101,9 @@ function think(b, dt, ctx) {
 
   // ---- locomotion (only when no move is controlling the body)
   const dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1e-6;
-  if (!b.move || b.mv.free) locomote(b, ctx, dt, dx / dist, dz / dist, dist);
+  const aim = watch(b, ctx, dt), cast = b.move && WALK_CAST.has(b.move) && !b.mv.noFace;   // `aim` is what the moves see as the player
+  if (!b.move || b.mv.free || cast) { slip(b, ctx); locomote(b, ctx, dt, dx / dist, dz / dist, dist, cast && !b.mv.free ? mindOf(ctx).walk[b.phase === 2 ? 1 : 0] * (b.n > 1 ? 0.6 : 1) : 1); }
+  press(b, ctx, dt, h, dist, ground);
   if (!b.mv.noFace && !(cfg.loco === 'wyrm' && (!b.move || b.mv.free))) m.yaw = turn(m.yaw, angTo(m.x, m.z, P.x, P.z), dt * 3);
 
   // ---- move scheduler
@@ -111,11 +115,12 @@ function think(b, dt, ctx) {
     if (k === 'swipe' && dist > cfg.radius + 5) { k = b.bag.pop() ?? cfg.moves.find((x) => x !== 'swipe'); }
     if (HEAVY.has(k) && ctx.crowded?.(b)) k = cfg.moves.find((x) => !HEAVY.has(x) && x !== b.last && (x !== 'swipe' || dist < cfg.radius + 5)) ?? cfg.moves[0];
     else if (b.next) { b.bag.unshift(k); k = b.next; b.next = null; }
-    b.move = k; b.last = k; b.mt = 0; b.mv = {};
+    b.move = k; b.last = k; b.mt = 0; b.mv = {}; rollLead(b, ctx); aimAt(b, ctx);
   }
   if (b.move) {
     b.mt += dt;
-    if (MOVES[b.move](b, ctx, dt, h)) { b.move = null; b.mv = {}; const red = b.phase === 2, chain = red && !b.chained && !(b.n > 1) && ctx.rng.next() < PHASE2.chain; b.chained = chain;
+    ctx.player = aim; const over = MOVES[b.move](b, ctx, dt, h); ctx.player = real;
+    if (over) { b.move = null; b.mv = {}; const red = b.phase === 2, chain = red && !b.chained && !(b.n > 1) && ctx.rng.next() < PHASE2.chain; b.chained = chain;
       b.cd = chain ? 0.25 : (CD[0] + ctx.rng.next() * CD[1]) * (red ? PHASE2.cd : 1) * (b.def.loop ? 0.85 : 1) * (b.pace ?? 1); }
   }
   syncParts(b, ctx, dt);
@@ -134,10 +139,11 @@ function turnRed(b, ctx, h) {
 
 function turn(a, target, k) { let d = target - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
 
-function locomote(b, ctx, dt, nx, nz, dist) {
-  const { m } = b, cfg = b.quick ? { ...b.cfg, speed: b.cfg.speed * b.quick } : b.cfg, [kmin, kmax] = cfg.loco !== 'wyrm' && ctx.waits?.(b) ? [Math.max(14, cfg.keep[0]), Math.max(21, cfg.keep[1])] : cfg.keep;   // a crowd of bosses: two press you, the rest hold a ring and wait
+function locomote(b, ctx, dt, nx, nz, dist, k = 1) {
+  const { m } = b, cfg = b.quick || k !== 1 || b.burst > 0 ? { ...b.cfg, speed: b.cfg.speed * (b.quick ?? 1) * k * (b.burst > 0 ? 2.1 : 1) } : b.cfg, [kmin, kmax] = cfg.loco !== 'wyrm' && ctx.waits?.(b) ? [Math.max(14, cfg.keep[0]), Math.max(21, cfg.keep[1])] : cfg.keep;   // a crowd of bosses: two press you, the rest hold a ring and wait
   const radial = dist < kmin ? -1 : dist > kmax ? 1 : 0, strafe = Math.sin(b.t * 0.6) * 0.6;
   let vx = (nx * radial - nz * strafe) * cfg.speed, vz = (nz * radial + nx * strafe) * cfg.speed;
+  if (b.slipK > 0) { b.slipK -= dt; const q = Math.max(9, cfg.speed * 2.4) * b.slipS; vx = -nz * q; vz = nx * q; }
   if (cfg.loco === 'wyrm') {   // it cannot step sideways: it steers, weaves on the way in and circles you when it is close
     const near = 1 - Math.min(1, Math.max(0, (dist - 7) / 7)), side = (b.side ??= ctx.rng.next() < 0.5 ? -1 : 1), want = Math.atan2(nx, nz) + Math.sin(b.t * 1.4) * 0.55 * (1 - near) + side * near * 1.45;
     const d = Math.atan2(Math.sin(want - b.hd), Math.cos(want - b.hd)), rate = 2.3 * (b.quick ?? 1) * dt; b.hd += Math.max(-rate, Math.min(rate, d)); m.yaw = b.hd;
