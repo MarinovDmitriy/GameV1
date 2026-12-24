@@ -1,10 +1,21 @@
 // The Crescent Horn: the crown is the weapon. Crescent fan = he rears up and rams the horns into the floor between his fists, then tosses them up again out of the crouch;
 // shockwave = both fists from full height, he goes down with them.
-import { slam } from './lib.mjs';
+import { slam, rage } from './lib.mjs';
 const two = (a) => ({ R: a, L: a });
 export default {
   base: 't_idle', dyn: { tail: { k: 0.2, damp: 0.8, wind: 0.06, per: 2.2 } }, drop: ['t_d', 't_cast', 't_rmb'],
   clips: {
+    // the turn: he takes his own crown in both fists and wrenches it round on his neck until it gives
+    h_tn: rage([
+      [0.4, { P: [0, -0.05, 0], H: [8, 0, 0], S: [24, 0, 0], N: [26, 0, 0], ...two([10, 60, 0.62, 60, 40]) }],
+      [0.75, { P: [0.03, -0.09, 0], H: [8, 12, 6], S: [20, 24, 22], N: [20, 30, 34], ...two([8, 66, 0.6, 60, 40]) }],
+      [1.05, { P: [-0.03, -0.08, 0], H: [8, -12, -6], S: [20, -24, -22], N: [20, -30, -34], ...two([8, 66, 0.6, 60, 40]) }],
+      [1.3, { P: [0.04, -0.12, 0], H: [12, 14, 8], S: [28, 28, 26], N: [30, 34, 40], ...two([6, 64, 0.58, 60, 45]) }],
+      [1.55, { P: [-0.04, -0.12, 0], H: [12, -14, -8], S: [28, -28, -26], N: [30, -34, -40], ...two([6, 64, 0.58, 60, 45]) }],
+      [1.95, { P: [0, -0.17, 0.02], H: [20, 0, 0], S: [46, 0, 0], N: [62, 0, 0], ...two([6, 56, 0.58, 60, 50]), FL: [0.05, 0, 0.1, 0] }]],
+      { P: [0, -0.23, 0.02], H: [26, 0, 0], S: [58, 0, 0], N: [78, 0, 0], ...two([4, 50, 0.56, 60, 50]), FL: [0.05, 0, 0.1, 0] },
+      { P: [0, -0.07, 0.05], H: [0, 0, 0], S: [4, 0, 0], N: [4, 0, 0], ...two([50, 50, 0.97, 30]), FL: [0.05, 0, 0.1, 0] },
+      { P: [0, -0.02, 0.05], H: [-10, 0, 0], S: [-36, 0, 0], N: [-44, 0, 0], ...two([110, 10, 0.98, 20, 30]), FL: [0.05, 0, 0.1, 0] }, { sink: { P: [0, -0.05, 0.04] } }),
     h_sw: slam(0.9, { down: 0.24, out: 26, lean: 56 }),
     h_f0: { hit: 1.15, shake: [0.5, 0.98, 1.6], keys: [
       [0.45, { P: [0, -0.06, -0.01], H: [6, 0, 0], S: [20, 0, 0], N: [24, 0, 0], ...two([50, -40, 0.85, 20]) }],

@@ -1,10 +1,21 @@
 // The Veiled Widow: dirge = she bends over the crystal and drinks from it, then screams with her head thrown back; the next one is torn out of her own face. Gravebloom = a
 // puppeteer over the floor, her hands pull in turn; voidWell = the embrace: arms wide, dragged shut against a weight, then thrust away.
-import { claw, rip } from './lib.mjs';
+import { claw, rip, rage } from './lib.mjs';
 const air = { legs: false, sink: 0.05, step: 0.1 };
 export default {
   base: 'm_idle', gust: 0.35, floor: -1, dyn: { gown: { k: 0.14, damp: 0.82, wind: 0.1, per: 3.1 }, veil: { k: 0.16, damp: 0.8, wind: 0.08, per: 2.6 } }, drop: ['m_a', 'm_b', 'm_r', 'm_ri', 'm_rmb', 'm_q'],
   clips: {
+    // the turn: she weeps herself into a knot, sob after sob, the crystal beating with it, and comes out of the veil screaming
+    w_tn: rage([
+      [0.45, { P: [0, -0.04, -0.02], H: [10, 0, 0], S: [40, 0, 0], N: [44, 0, 0], R: [-34, 34, 0.45, 50, 60], L: [-34, 38, 0.45, 50, 60] }],
+      [0.72, { P: [0.01, 0.0, -0.01], H: [2, 6, 0], S: [16, 10, 6], N: [14, 10, 10], R: [-26, 40, 0.5, 50, 50], L: [-34, 38, 0.45, 50, 60] }],
+      [1.0, { P: [0, -0.08, -0.02], H: [16, 0, 0], S: [54, 0, 0], N: [52, 0, 0], R: [-38, 34, 0.42, 50, 65], L: [-38, 38, 0.42, 50, 65] }],
+      [1.28, { P: [-0.01, -0.03, -0.01], H: [6, -8, 0], S: [26, -14, -8], N: [20, -12, -14], R: [-34, 34, 0.45, 50, 60], L: [-24, 42, 0.5, 50, 50] }],
+      [1.55, { P: [0, -0.12, -0.02], H: [22, 0, 0], S: [64, 0, 0], N: [58, 0, 0], R: [-42, 30, 0.4, 50, 70], L: [-42, 34, 0.4, 50, 70] }],
+      [1.85, { P: [0.01, -0.09, -0.01], H: [16, 6, 0], S: [48, 10, 8], N: [40, 10, 14], R: [-38, 34, 0.42, 50, 60], L: [-40, 34, 0.42, 50, 60] }]],
+      { P: [0, -0.17, -0.03], H: [28, 0, 0], S: [74, 0, 0], N: [64, 0, 0], R: [-46, 26, 0.38, 50, 70], L: [-46, 30, 0.38, 50, 70], G: [0, -0.4, 0.3] },
+      { P: [0, 0.04, 0.03], H: [-6, 0, 0], S: [-6, 0, 0], N: [-10, 0, 0], R: [44, 44, 0.99, 25], L: [44, 44, 0.99, 25], G: [0, 0.8, -0.4] },
+      { P: [0, 0.11, 0.03], H: [-14, 0, 0], S: [-46, 0, 0], N: [-44, 0, 0], R: [108, 34, 0.998, 15, -40], L: [108, 34, 0.998, 15, -40], G: [0, 1.0, -0.5] }, { blaze: [0.45, 1.0, 1.55, 2.6] }),
     w_d0: { hit: 1.15, shake: [0.4, 1.0, 2], keys: [
       [0.4, { P: [0.01, -0.02, 0], H: [4, 14, 0], S: [16, 20, 4], N: [10, 30, 4], R: [-30, 0, 0.75, 30, 20], L: [40, 10, 0.7, 30, 20] }],
       [0.98, { P: [0.03, -0.07, -0.02], H: [10, 26, 4], S: [44, 36, 10], N: [36, 40, 8], R: [-46, 14, 0.62, 40, 45], L: [44, 16, 0.55, 40, 45] }],

@@ -1,6 +1,7 @@
 // The Sixfold Saint: three pairs of arms (R L in front, RB LB above, RC LC at the ribs). Six hands = the fan opens, then palm after palm comes down, each with its own
 // blow of the body, and all six together at the end; crossCut = three claws of one side, three of the other, then a scissor of six; halo = he folds up and bursts open,
 // then slams the ring shut on the floor; umbral = six arms fall as one blade, then a mill of three up and three down.
+import { rage } from './lib.mjs';
 const fan = (k = 0) => ({ R: [88, 8 + k, 0.97, 20, -15], L: [88, 8 + k, 0.97, 20, -15], RB: [74, 56 + k, 0.98, 20, -15], LB: [74, 56 + k, 0.98, 20, -15], RC: [78, -34 + k, 0.96, 20, -15], LC: [78, -34 + k, 0.96, 20, -15] });
 const all = (a, b = a, c = a) => ({ R: a, L: a, RB: b, LB: b, RC: c, LC: c }), side = (s, a, b, c) => ({ [s]: a, [s + 'B']: b, [s + 'C']: c });
 const six = () => {   // palm k lands at 1.0 + 0.3 k (newBosses.js), the seventh blow at 3.35
@@ -26,9 +27,19 @@ const claws = (S, from) => { const s = S === 'R' ? -1 : 1, O = S === 'R' ? 'L' :
   [h + 0.09, { ...side(S, [-52, -18, 0.95, 10, 25], [-34, 6, 0.97, 10, 25], [-20, -40, 0.95, 10, 25]), ...side(O, [104, 0, 0.92, 20, -20], [108, 34, 0.95, 20, -20], [96, -30, 0.92, 20, -20]), P: [-0.05 * s, -0.05, 0.09], H: [10, -20 * s, 0], S: [20, -48 * s, -12 * s], N: [4, 0, 0], G: [0.9 * s, 0.4, -0.5] }],
   [h + 0.24, { ...side(S, [-66, -28, 0.85, 10, 25], [-54, -4, 0.9, 10, 25], [-48, -50, 0.85, 10, 25]), ...side(O, [112, 4, 0.92, 20, -20], [116, 38, 0.95, 20, -20], [104, -26, 0.92, 20, -20]), P: [-0.05 * s, -0.05, 0.085], H: [10, -22 * s, 0], S: [20, -54 * s, -12 * s], G: [0.6 * s, 0.2, -0.3] }],
   [h + 0.6, { P: [-0.02 * s, -0.02, 0.04], S: [8, -20 * s, 0] }], [h + 1.1, {}]] }; };
+// the turn: his arms break outwards one by one, each with a crack that runs through him, hang there wrong, are dragged in and burst open
+const breaking = () => {
+  const order = ['L', 'RC', 'LB', 'R', 'LC', 'RB'], K = [[0.35, { ...all([-30, 6, 0.55, 50, 60], [-20, 30, 0.6, 50, 60], [-30, -30, 0.55, 40, 60]), P: [0, -0.05, 0], H: [8, 0, 0], S: [36, 0, 0], N: [34, 0, 0] }]];
+  order.forEach((a, k) => { const t = 0.68 + 0.27 * k, s = a[0] === 'L' ? 1 : -1, up = { B: 62, C: -40 }[a[1]] ?? 14;
+    K.push([t - 0.1, { [a]: [0, up * 0.6, 0.6, 60, 60] }], [t, { [a]: [118, up, 0.9, 95, -70], P: [0.03 * s, -0.02 - 0.008 * k, 0], H: [4, 8 * s, -5 * s], S: [14 + 3 * k, 20 * s, -20 * s], N: [10, 24 * s, -30 * s], G: [0.3 * s, 0.2, 0] }], [t + 0.12, { [a]: [104, up - 14, 0.84, 95, -75] }]); });
+  return K.sort((a, b) => a[0] - b[0]);
+};
 export default {
   base: 'x_idle', floor: 0.01, gust: 0.3, dyn: { gown: { k: 0.17, damp: 0.8, wind: 0.07, per: 2.8 }, grow: { k: 0.3, damp: 0.85, wind: 0.12, per: 1.9 } }, drop: ['x_a', 'x_b', 'x_c', 'x_d', 'x_pull', 'x_alt', 'x_loop'],
   clips: {
+    z_tn: rage(breaking(), { ...all([-44, 4, 0.5, 50, 60], [-34, 30, 0.52, 50, 60], [-44, -34, 0.5, 40, 60]), P: [0, -0.13, 0], H: [14, 0, 0], S: [58, 0, 0], N: [44, 0, 0] },
+      { ...all([40, 6, 0.998, 20], [38, 46, 0.998, 20], [44, -34, 0.998, 20]), P: [0, 0.03, 0.02], H: [-4, 0, 0], S: [-10, 0, 0], N: [-6, 0, 0], G: [0, 0.8, 0] },
+      { ...all([98, 14, 0.99, 20, -30], [88, 62, 0.99, 20, -30], [92, -30, 0.99, 20, -30]), P: [0, 0.08, 0.02], H: [-10, 0, 0], S: [-40, 0, 0], N: [-34, 0, 0], G: [0, 1.6, 0] }),
     z_six: { hit: 3.35, aim: false, keys: six() },
     z_x0: claws('R'), z_x1: claws('L', ['z_x0', 1.14]),
     // the scissor of six, pair after pair

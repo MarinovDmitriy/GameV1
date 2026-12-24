@@ -108,7 +108,7 @@ if (mode === 'film') {
       if (!SEC) { await sp(); await run(0.7, true); rows.push(['walk', await strip(N, 0.12, V, true)]); }
       const mv = SEC ?? (await page.evaluate(([t, ph]) => window.__moves(t, ph), [t, ph])).slice(0, 9);
       if (ph === 1 && !SEC) { await sp({ dist: 5 }); rows.push(['idle', await strip(N, 0.4, { ...V, a: 0.3 })]); }
-      for (const k of mv) { await sp({ dist: 8 }); if (k === 'death') { await page.evaluate(() => window.__kill()); rows.push([k, await strip(N, 0.3, { ...V, still: true })]); continue; } await set({ boss: { move: k, mt: 0, mv: {} } }); rows.push([k, await strip(N, +(process.env.STEP ?? 0.16), { ...V, a: 0.5 })]); }
+      for (const k of mv) { await sp({ dist: 8 }); if (k === 'turn') { await sp({ dist: 8, phase: 1 }); await set({ mob: { hp: 1 } }); rows.push([k, await strip(N, +(process.env.STEP ?? 0.16), { ...V, a: 0.5 })]); continue; } if (k === 'death') { await page.evaluate(() => window.__kill()); rows.push([k, await strip(N, 0.3, { ...V, still: true })]); continue; } await set({ boss: { move: k, mt: 0, mv: {} } }); rows.push([k, await strip(N, +(process.env.STEP ?? 0.16), { ...V, a: 0.5 })]); }
       if (ph === 2 && !SEC) { await sp({ dist: 8, phase: 1 }); await set({ mob: { hp: 1 } }); rows.push(['turn', await strip(N, 0.3, { ...V, a: 0.5 })]); await sp({ dist: 8 }); await page.evaluate(() => window.__kill()); rows.push(['death', await strip(N, 0.3, { ...V, still: true })]); }
       sheet(rows, `${OUT}/${t}_${ph}.jpg`); console.log('film', t, ph);
     }
