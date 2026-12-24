@@ -3,9 +3,10 @@ import { META_KEY, loadMeta } from './deeds.js';
 import { HISTORY_KEY, loadHistory } from './history.js';
 import { SAVE_KEY } from './save.js';
 import { WALLET_KEY } from './wallet.js';
+const FRIENDS_KEY = 'lastbell.friends.v1';   // net/friends.js: the hunter's own code and the list
 
 export const PROFILE_KEY = 'lastbell.profile.v1', SETTINGS_KEY = 'lastbell.settings.v1';
-const KEYS = [PROFILE_KEY, META_KEY, WALLET_KEY, HISTORY_KEY, SAVE_KEY, SETTINGS_KEY];   // the co-op relay password is left out on purpose
+const KEYS = [PROFILE_KEY, META_KEY, WALLET_KEY, HISTORY_KEY, SAVE_KEY, SETTINGS_KEY, FRIENDS_KEY];   // the co-op relay password is left out on purpose
 export const cleanName = (s) => String(s ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
 
 export function loadProfile(storage) {
@@ -33,8 +34,8 @@ export function importAll(storage, text) {
   const got = KEYS.filter((k) => f.data[k] && typeof f.data[k] === 'object'); if (!got.length) return false;
   if (/[<>]/.test(JSON.stringify(got.map((k) => f.data[k])))) return false;   // menus print these texts as HTML: a backup never holds markup
   const old = KEYS.map((k) => [k, storage.getItem(k)]);
-  try { for (const k of KEYS) if (got.includes(k)) storage.setItem(k, JSON.stringify(f.data[k])); else if (k !== SETTINGS_KEY) storage.removeItem(k); return true; }
+  try { for (const k of KEYS) if (got.includes(k)) storage.setItem(k, JSON.stringify(f.data[k])); else if (k !== SETTINGS_KEY && k !== FRIENDS_KEY) storage.removeItem(k); return true; }
   catch { for (const [k, v] of old) { try { if (v === null) storage.removeItem(k); else storage.setItem(k, v); } catch { /* full: keep what fits */ } } return false; }
 }
-/** Forget the hunter: progress, history, saved vigil. Settings stay. */
-export function eraseAll(storage) { for (const k of KEYS) if (k !== SETTINGS_KEY) storage.removeItem(k); }
+/** Forget the hunter: progress, history, saved vigil. Settings and friends stay. */
+export function eraseAll(storage) { for (const k of KEYS) if (k !== SETTINGS_KEY && k !== FRIENDS_KEY) storage.removeItem(k); }

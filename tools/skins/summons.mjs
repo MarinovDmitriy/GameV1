@@ -1,0 +1,22 @@
+// Who is calling: a close, wrong picture of the hunter in every coat. node tools/skins/summons.mjs <out dir> [ids]; then summons.py draws the madness over it.
+import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { wardOf } from '../../src/progression/wardrobe.js';
+const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]); mkdirSync(out, { recursive: true }); const N = 900;
+// per coat: where the camera stands round the head (yaw, up, metres), its roll, field of view, and how the head hangs (nod, turn, tilt)
+const POSE = { bare: [0.15, -0.16, 0.95, 0.1, 34, 0.1, 0, 0.12], ash: [-0.3, -0.24, 0.9, -0.12, 36, 0.14, 0.12, -0.2], moss: [0.1, 0.05, 0.85, 0.2, 38, 0.02, 0, 0.42], butcher: [0.5, -0.2, 0.95, 0.06, 36, 0.12, 0.3, 0.1], plague: [-0.55, -0.1, 1.05, -0.1, 34, 0.06, -0.05, -0.16], widow: [0.05, -0.06, 0.9, -0.08, 35, 0.12, 0, -0.3],
+  rope: [0.25, 0.0, 1.0, -0.14, 36, 0.24, 0, 0.55], sexton: [-0.2, -0.28, 1.05, 0.1, 38, 0.12, 0, 0.14], tithe: [0.3, -0.18, 1.0, -0.08, 38, 0.1, 0.1, -0.14], murder: [-0.4, -0.14, 1.1, 0.16, 40, 0.16, 0.2, 0.2], saint: [0, -0.3, 1.1, -0.05, 38, 0.1, 0, 0.26], morning: [0.12, -0.26, 1.35, 0.08, 42, 0.14, 0, -0.18], forest: [-0.15, -0.24, 1.25, -0.1, 42, 0.1, 0, 0.2] };
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 400)));
+await p.goto('file://' + resolve('docs/index.html')); await p.waitForFunction(() => window.__SAYO?.loop.fps > 0 && window.__SAYO.avatar.rig, null, { timeout: 60000 });
+await p.evaluate((n) => { const S = window.__SAYO, T = S.THREE, R = S.renderer; S.__r = R.render.bind(R); R.render = () => {}; R.setPixelRatio(1); R.setSize(n, n, false); const sc = window.__sc = new T.Scene(), A = S.avatar; sc.add(A.group); A.update = ((u) => () => {})(); A.group.visible = true; A.group.position.set(0, 0, 0); A.group.rotation.set(0, 0, 0);
+  sc.add(new T.HemisphereLight(0x8c8c98, 0x100808, 0.5)); const k = new T.DirectionalLight(0xffe0c4, 4.2); k.position.set(-2.2, -0.6, -2.0); k.target.position.set(0, 1.5, 0); const r1 = new T.DirectionalLight(0xc8d0e0, 4.5); r1.position.set(2.6, 2.6, 2.0); r1.target.position.set(0, 1.5, 0); sc.add(k, k.target, r1, r1.target); }, N);
+const ids = process.argv[3] ? process.argv[3].split(',') : ['bare', ...wardOf('coat').map((s) => s.id.slice(2))], marks = {};
+for (const id of ids) {
+  const r = await p.evaluate(async ([id, P, n]) => { const S = window.__SAYO, T = S.THREE, A = S.avatar, R = S.renderer; for (let i = 0; i < 12; i++) { A.wear(id === 'bare' ? null : 'c.' + id); await new Promise((r) => setTimeout(r, 90)); }
+    const g = A.group, H = A.rig.bones.head; g.traverse((o) => { if (o !== g && o.geometry?.type === 'OctahedronGeometry') o.visible = false; }); H.userData.q ??= H.quaternion.clone(); H.quaternion.copy(H.userData.q); g.updateMatrixWorld(true);
+    const pq = H.parent.getWorldQuaternion(new T.Quaternion()), add = new T.Quaternion().setFromEuler(new T.Euler(P[5], P[6], P[7])); H.quaternion.copy(pq.clone().invert().multiply(add).multiply(pq).multiply(H.userData.q)); g.updateMatrixWorld(true);
+    const M = H.matrixWorld.clone().multiply(A.rig.restInv.head), at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(M), c = at(0, 1.6, -0.03), cam = new T.PerspectiveCamera(P[4], 1, 0.03, 20);
+    cam.position.set(c.x + Math.sin(P[0]) * P[2], c.y + P[1] * P[2], c.z - Math.cos(P[0]) * P[2]); cam.lookAt(c.x, c.y - 0.06, c.z); cam.rotateZ(P[3]); cam.updateMatrixWorld(); const out = [];
+    for (const v of [0, 1]) { window.__sc.background = new T.Color(v, v, v); R.setRenderTarget(null); R.clear(); S.__r(window.__sc, cam); out.push(R.domElement.toDataURL('image/png')); }
+    const m = {}; for (const [k, q] of Object.entries({ eyeL: [0.034, 1.592, -0.085], eyeR: [-0.034, 1.592, -0.085], mouth: [0, 1.53, -0.095], chin: [0, 1.49, -0.08], brow: [0, 1.62, -0.09], nose: [0, 1.555, -0.11] })) { const s = at(...q).project(cam); m[k] = [(s.x + 1) / 2 * n, (1 - s.y) / 2 * n]; } return [out, m]; }, [id, POSE[id], N]);
+  r[0].forEach((d, k) => writeFileSync(`${out}/${id}_${k}.png`, Buffer.from(d.split(',')[1], 'base64'))); marks[id] = r[1];
+}
+writeFileSync(`${out}/marks.json`, JSON.stringify(marks)); await b.close();

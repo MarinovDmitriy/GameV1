@@ -3,6 +3,7 @@
 // Each side owns its own player (movement, HP, cards, loadout); the client reports damage it deals, the host decides kills.
 import { bossesOf } from '../world/bell.js';
 import { strip } from '../combat/armor.js';
+import { cleanName } from '../progression/profile.js';
 import { makeNet, normCode } from './net.js';
 import { encodeSnap, decodeSnap, encodePose, decodePose, PK_SNAP, PK_POSE } from './snapshot.js';
 import { mirrorHazard } from '../enemies/hazards.js';
@@ -32,13 +33,13 @@ export function makeCoop(G) {
     get isClient() { return co.active && net?.role === 'client'; },
     get connected() { return !!net?.connected; },
     localBusy: false, remoteScale: 1, localDead: false, corpse: null, lastSnapT: 0, heardAt: 0, chestSeq: 0,
-    status: '', onLobby: null,
+    status: '', onLobby: null, partner: null,   // partner: { id, name, ver } as they introduced themselves
 
     host() { co.leave(true); net = makeNet({ turn: loadTurn() }); wire(); net.host().then(() => G.onNet?.('hosting'), (e) => G.onNet?.('error', e)); return net; },
     join(code) { co.leave(true); net = makeNet({ turn: loadTurn() }); wire(); net.join(normCode(code)).catch((e) => G.onNet?.('error', e)); return net; },
     leave(silent = false) {
       if (net) { if (!silent && net.connected) net.send('bye', 1); net.close(); }
-      net = null; co.active = false; remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; co.localDead = false;
+      net = null; co.partner = null; co.active = false; remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; co.localDead = false;
     },
     // host → both: start a run with a shared seed
     begin(difficulty, pacts = []) {
@@ -100,6 +101,7 @@ export function makeCoop(G) {
   };
   let acc = 0, bellAcc = 0;
 
+  co.turn = () => loadTurn();
   function loadTurn() { try { return JSON.parse(localStorage.getItem(TURN_KEY) || 'null'); } catch { return null; } }
   function killMsg(m, by) { return { i: m.i, gen: m.gen, by, x: r2(m.x), y: r2(m.y), z: r2(m.z), cost: m.cost, type: m.type, elite: m.elite ?? null }; }
   function flushSpawns() {
@@ -119,7 +121,7 @@ export function makeCoop(G) {
   // ---------- receiving
   function wire() {
     const n = net, on = (type, fn) => n.on(type, (d) => { if (net === n) fn(d); });   // ignore a closed session's stragglers
-    on('connected', () => { co.status = 'connected'; G.onNet?.('connected'); });
+    on('connected', () => { co.status = 'connected'; co.partner = null; n.send('who', G.whoAmI?.() ?? {}); G.onNet?.('connected'); });
     on('disconnected', (why) => { const was = co.active; co.active = false; remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
     on('u', (buf) => {
       const kind = new DataView(buf).getUint8(0);
@@ -128,6 +130,7 @@ export function makeCoop(G) {
     });
     on('start', ({ seed, difficulty, pacts }) => { if (n.role === 'client') co.startLocal(difficulty, seed, Array.isArray(pacts) ? pacts : []); });
     on('bye', () => { const was = co.active; co.active = false; remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; G.onNet?.('left', { was }); });
+    on('who', (w) => { if (w && typeof w === 'object') { co.partner = { id: String(w.id ?? '').slice(0, 8), name: cleanName(w.name) || 'Hunter', ver: String(w.ver ?? '').replace(/[^0-9.]/g, '').slice(0, 9) }; G.onNet?.('who'); } });
     on('busy', (b) => { remote.picking = b === 'cards'; remote.away = b === true; });
     on('sande', (k) => { co.remoteScale = +k || 1; G.applyScale(); });
     on('hit', ({ dmg, by }) => { if (co.active) G.hurtLocal(dmg, by); });

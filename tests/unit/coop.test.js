@@ -33,7 +33,7 @@ test('lobby codes: 5 chars, no ambiguous letters, normalised input', () => {
   for (let i = 0; i < 200; i++) assert.match(makeCode(), /^[A-HJ-NP-Z2-9]{5}$/);
   assert.equal(normCode(' ab-c d9xx '), 'ABCD9');
   const o = peerOptions('?peer=localhost:9123', { urls: 'turn:x:443', username: 'u', credential: 'c' });
-  assert.equal(o.host, 'localhost'); assert.equal(o.port, 9123); assert.equal(o.config.iceServers.length, 2);
+  assert.equal(o.host, 'localhost'); assert.equal(o.port, 9123); assert.equal(o.config.iceServers.length, 3); assert.equal(o.config.iceServers[2].urls, 'turn:x:443');
 });
 
 test('client damage goes to the host, not into a local kill', () => {

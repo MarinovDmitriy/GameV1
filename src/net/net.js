@@ -1,17 +1,20 @@
 // Online co-op transport: WebRTC data channels via PeerJS. Host-authoritative (host runs the world, client sends intents).
 // Two channels: 'r' reliable+ordered (events) and 'u' unreliable (20 Hz snapshots, player poses).
 // Signaling: PeerJS cloud by default (no account); override with ?peer=host:port[/path] (tests run a local server).
-// NAT: Google STUN by default; a TURN relay (needed on some mobile / strict networks) can be set in-game, stored locally only.
+// NAT: Google STUN and the public PeerJS relays by default; an own TURN relay (some mobile / strict networks need it) can be set in-game, stored locally only.
 import * as PJ from 'peerjs';
 const Peer = PJ.Peer ?? PJ.default?.Peer;
 
 export const NET_PREFIX = 'lastbell-v1-';
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
+export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
 export const makeCode = (rnd = Math.random) => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(rnd() * CODE_CHARS.length)]).join('');
 export const normCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 
+// The relays PeerJS ships as its defaults: used only when two networks refuse to talk directly (mobile operators do that)
+const PUBLIC_TURN = { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' };
+
 export function peerOptions(search = location.search, turn = null) {
-  const q = new URLSearchParams(search), o = { debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] } };
+  const q = new URLSearchParams(search), o = { debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, PUBLIC_TURN] } };
   const ps = q.get('peer');
   if (ps) { const m = ps.match(/^([^:/]+)(?::(\d+))?(\/.*)?$/); if (m) Object.assign(o, { host: m[1], port: +(m[2] ?? 9000), path: m[3] ?? '/', secure: q.get('peerSecure') === '1' }); }
   if (turn?.urls) o.config.iceServers.push({ urls: turn.urls, username: turn.username, credential: turn.credential });

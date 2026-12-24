@@ -66,7 +66,9 @@ import { makeSkinnedMobs } from './enemies/skinnedMobs.js';
 import { makeDirector, creditRate, tickDirector, findSpawnPoint } from './enemies/director.js';
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, COOP_MOB_HP, TURN_KEY } from './net/coop.js';
-import { NET_ERRORS } from './net/net.js';
+import { makeFriends, readCode, showCode, isFriendCode } from './net/friends.js';
+import { makeCodeSlab, makeCallUi } from './ui/summonUi.js';
+import { NET_ERRORS, peerOptions } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
 import { makeFx } from './combat/fx.js';
 import { makeWaveRender } from './combat/waveRender.js';
@@ -115,7 +117,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.43.0 — every blow has a face';
+const VERSION = '0.44.0 — who is calling';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -249,7 +251,7 @@ const titleMenu = menus.define('title', {
   items: [
     { label: 'Continue', action: () => continueRun() },
     { label: 'Begin the Vigil', action: () => { diffMenu.sub = solo() ? 'YOUR SAVED VIGIL WILL END' : ''; diffMenu.sel = 1 + Math.max(0, Object.keys(DIFFICULTIES).indexOf(settings.difficulty ?? 'requiem')); refreshDiff(); menus.open('difficulty'); } },
-    { label: 'Play Together', action: () => menus.open('coop') },
+    { label: 'Play Together', action: () => { coopMsg = ''; openCoop(); } },
     { label: 'Arsenal', action: () => openTable() },
     { label: 'One More', action: () => openHall() },
     { label: 'Settings', action: () => { settingsReturn = S.TITLE; fsm.go(S.SETTINGS); } },
@@ -287,7 +289,7 @@ function refreshProfile() {
   ].map(([k, v]) => cell(k, v)).join('')}</div>`;
   profMenu.hint = profMsg || '✕ / Enter — select · ○ / Esc — back';
   profMenu.items = [
-    { label: 'Change Name', action: () => { const n = prompt('Your name (up to 18 characters)', p.name); if (n !== null) { saveProfile(localStorage, { name: cleanName(n) || p.name, since: p.since ?? Date.now() }); profileMsg('NAME CHANGED'); } } },
+    { label: 'Change Name', action: () => { if (rename()) profileMsg('NAME CHANGED'); } },
     { label: 'Run History', action: () => showHistory(true) },
     { label: 'Save Backup to File', action: () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll(localStorage)], { type: 'application/json' })); a.download = `last-bell-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -320,7 +322,7 @@ function openHall() { meta = loadMeta(localStorage); menus.close(); hall.show();
 function closeHall() { hall.hide(); refreshTitle(); menus.open('title'); }
 let tableBack = 'title';
 function openTable(back = 'title') { meta = loadMeta(localStorage); tableBack = back; menus.close(); table.show(); }
-function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) tableBack = 'coop'; else refreshLobby(); } menus.open(tableBack); }
+function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) { openCoop(); return; } else refreshLobby(); } menus.open(tableBack); }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
@@ -502,17 +504,79 @@ const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 
 // ---------- Play Together (online co-op lobby)
 let joinParam = new URLSearchParams(location.search).get('join');   // an invite link: the first press goes straight to the partner's lobby
 let lobbyMsg = '', lobbyDiff = settings.difficulty ?? 'requiem';
-menus.define('coop', {
-  title: 'PLAY TOGETHER', sub: 'TWO HUNTERS · TWO DEVICES · ONE BELL', onBack: () => menus.open('title'),
-  items: [
-    { label: 'Host a Vigil', action: () => { lobbyMsg = 'OPENING…'; coop.host(); refreshLobby(); menus.open('lobby'); } },
-    { label: 'Join a Vigil', action: () => { const c = prompt('Enter your partner\'s 5-letter code'); if (c) startJoin(c); } },
-    { label: 'Relay (TURN)', values: [false, true], get: () => !!localStorage.getItem(TURN_KEY), set: () => editTurn(), format: (v) => (v ? 'Set' : 'Off') },
-    { label: 'Back', action: () => menus.open('title') },
-  ],
-});
-const lobbyMenu = menus.define('lobby', { title: 'VIGIL FOR TWO', sub: '', onBack: () => { coop.leave(); menus.open('coop'); }, items: [] });
-function startJoin(code) { lobbyMsg = 'SEEKING YOUR PARTNER…'; coop.join(code); refreshLobby(); menus.open('lobby'); }
+const slab = makeCodeSlab(ui, { read: readCode, done: ({ room, friend }) => {
+  if (room) { startJoin(room); return; }
+  const r = friends.add(friend); coopMsg = r === 'self' ? 'THAT IS YOUR OWN CODE' : r === 'known' ? 'ALREADY YOUR FRIEND' : r === 'full' ? 'THE LIST IS FULL' : 'ASKED · THEY WILL SEE IT AS SOON AS THEY ARE IN THE GAME'; openCoop();
+} });
+const callUi = makeCallUi(ui);
+let coopMsg = '', calling = null, called = null, ring = null, forget = false;   // calling: the friend I want in my lobby; called: they have been told; ring: { f, code, coat, t } a friend's call to me
+const friends = makeFriends({ storage: localStorage, name: () => loadProfile(localStorage).name, coat: () => wornCoat(wallet), options: () => peerOptions(location.search, coop.turn()), on: friendNews });
+const coopMenu = menus.define('coop', { title: 'PLAY TOGETHER', sub: '', items: [], onBack: () => { if (forget) { forget = false; refreshCoop(); menus.rerender(); } else menus.open('title'); } });
+function openCoop() { forget = false; friends.start(); refreshCoop(); menus.open('coop'); }
+const DOING = { menu: 'in the menu', lobby: 'waits in a lobby', solo: 'in a vigil alone', duo: 'in a vigil for two' };
+function refreshCoop() {
+  const m = coopMenu, was = m.items[m.sel]?.key, L = friends.list(), dot = (c) => `<span style="display:inline-block;width:8px;height:8px;margin-right:12px;transform:rotate(45deg);background:${c}"></span>`;
+  m.sub = coopMsg || (friends.status === 'error' ? 'NO CONNECTION TO THE SIGNAL SERVER · TRYING AGAIN' : `YOUR FRIEND CODE <b style="color:#fff;font-size:1.5em;letter-spacing:.2em">${showCode(friends.id)}</b>`);
+  m.items = forget ? [...L.map((f) => ({ key: f.id, label: `✕ ${f.name}`, action: () => { friends.remove(f.id); forget = friends.size > 0; refreshCoop(); menus.rerender(); } })), { key: 'fb', label: 'Back', action: () => m.onBack() }] : [
+    ...friends.asks.map((a) => ({ key: `a${a.id}`, label: `${dot('#e8b75a')}${a.name}  <small>wants to be your friend</small>`, action: () => friends.accept(a.id) })),
+    ...L.map((f) => ({ key: f.id, disabled: !f.on || f.st === 'duo', label: `${dot(f.on ? '#d5202e' : '#4a4038')}${f.name}  <small>${f.wait ? 'has not answered yet' : !f.on ? 'not here' : `${DOING[f.st] ?? ''}${f.st === 'duo' ? '' : f.st === 'lobby' ? ' · join' : ' · call'}`}</small>`, action: () => callFriend(f.id) })),
+    { key: 'host', label: L.length ? 'Open a Lobby' : 'Open a Lobby  <small>for a partner with its code</small>', action: () => hostLobby() },
+    { key: 'code', label: 'Enter a Code  <small>a friend or a lobby</small>', action: () => { coopMsg = ''; menus.close(); slab.show(); } },
+    { key: 'mine', label: 'Send My Friend Code', action: () => { const t = `LAST BELL · my friend code: ${showCode(friends.id)}`; if (navigator.share) navigator.share({ title: 'LAST BELL', text: t }).catch(() => {}); else navigator.clipboard?.writeText(showCode(friends.id)).then(() => { coopMsg = 'CODE COPIED'; refreshCoop(); menus.rerender(); }, () => {}); } },
+    { key: 'name', label: `Your Name  <small>${loadProfile(localStorage).name}</small>`, action: () => { rename(); refreshCoop(); menus.rerender(); } },
+    ...(L.length ? [{ key: 'del', label: 'Forget a Friend', action: () => { forget = true; m.sel = 0; refreshCoop(); menus.rerender(); } }] : []),
+    { key: 'turn', label: 'Relay (TURN)', values: [false, true], get: () => !!localStorage.getItem(TURN_KEY), set: () => { editTurn(); refreshCoop(); }, format: (v) => (v ? 'Yours' : 'Public') },
+    { key: 'back', label: 'Back', action: () => { coopMsg = ''; menus.open('title'); } },
+  ];
+  const k = m.items.findIndex((it) => it.key === was && !it.disabled); m.sel = k >= 0 ? k : Math.max(0, m.items.findIndex((it) => !it.disabled));
+}
+function rename() {
+  const p = loadProfile(localStorage), n = prompt('Your name (up to 18 characters)', p.name); if (n === null) return false;
+  saveProfile(localStorage, { name: cleanName(n) || p.name, since: p.since ?? Date.now() }); friends.rename(); return true;
+}
+function hostLobby() { lobbyMsg = 'OPENING…'; coop.host(); refreshLobby(); menus.open('lobby'); }
+function callFriend(id) {
+  const f = friends.list().find((o) => o.id === id); if (!f?.on) return;
+  if (f.st === 'lobby' && f.code) { startJoin(f.code); return; }
+  calling = f; if (coop.net?.role === 'host' && coop.net.status === 'hosting') ringFriend(); else hostLobby();
+}
+function ringFriend() { if (calling && friends.tell(calling.id, 'call', { code: coop.net.code })) { called = calling; lobbyMsg = `CALLING ${calling.name.toUpperCase()}…`; } calling = null; refreshLobby(); }
+function friendNews(ev, f, x) {
+  if (ev === 'call') { ring = { f, ...x, t: performance.now(), told: false }; }
+  else if (ev === 'uncall') { if (ring && ring.f.id === f?.id) { ring = null; if (callUi.key === 'ring') callUi.hide(); } }
+  else if (ev === 'nah') { if (called?.id === f.id) { lobbyMsg = `${f.name.toUpperCase()} CANNOT COME NOW`; called = null; refreshLobby(); } }
+  else if (ev === 'yes') coopMsg = `${f.name.toUpperCase()} IS YOUR FRIEND NOW`;
+  else if (ev === 'no') coopMsg = `${f.name.toUpperCase()} REFUSED`;
+  if (menus.active === 'coop') { refreshCoop(); menus.rerender(); } else if (menus.active === 'lobby') refreshLobby();
+}
+/** Going to a friend out of a vigil played alone: it is saved first, like Save & Quit. */
+function answer() {
+  const r = ring; ring = null; if (!r || coop.active) return;
+  if (fsm.state !== S.TITLE) { if (fsm.state === S.PAUSE) { saveRun(); if (solo()) runSaved = true; else endRun('abandoned'); } fsm.go(S.TITLE); }
+  titleReady = true; titleMenu.sub = ''; startJoin(r.code);
+}
+// Once a second: what friends see me doing, and where their call may be shown
+const TAB = document.title;
+setInterval(() => {
+  const t = fsm.state === S.TITLE, n = coop.net, hosting = n?.role === 'host' && n.status === 'hosting' && !n.connected;
+  friends.state(coop.active || coop.connected ? 'duo' : t ? (hosting ? 'lobby' : 'menu') : 'solo', hosting && t ? n.code : '');
+  if (called && !hosting) { if (!coop.connected) friends.tell(called.id, 'uncall'); called = null; }
+  if (ring && (performance.now() - ring.t > 90000 || coop.active || coop.connected)) { if (callUi.key === 'ring') callUi.hide(); ring = null; }
+  const title = ring ? `${ring.f.name} calls · ${TAB}` : TAB; if (document.title !== title) document.title = title;
+  const free = t && !callUi.open && !slab.open && !hall.open && !table.open && !controlsOpen && !historyOpen;
+  if (ring && !ring.told) {
+    const name = ring.f.name.toUpperCase();
+    if (free) { ring.told = true; callUi.show({ key: 'ring', coat: ring.coat, title: `${name} CALLS YOU`, text: 'The Bell will not wait long for two.', yes: 'Answer', no: 'Not now', onYes: answer, onNo: () => { const r = ring; ring = null; if (r) friends.tell(r.f.id, 'nah'); } }); }
+    else if (fsm.state === S.PLAYING && !ring.said) { ring.said = true; hud.banner(`${name} CALLS YOU`, 'PAUSE TO ANSWER · THIS VIGIL WILL BE SAVED', 4); }
+  } else if (free && friends.asks.length && menus.active !== 'coop') { const a = friends.asks[0]; callUi.show({ key: 'ask', coat: a.coat, title: `${a.name.toUpperCase()} WANTS TO BE YOUR FRIEND`, text: 'You will see each other in Play Together and call each other with one press.', yes: 'Accept', no: 'Refuse', onYes: () => friends.accept(a.id), onNo: () => friends.refuse(a.id) }); }
+  if (menus.active === 'coop' && ++pollN % 12 === 0) friends.poll();
+}, 1000);
+let pollN = 0; setTimeout(() => { if (friends.size) friends.start(); });   // after this file has run: the options come from coop, made further down
+// no friends yet: nothing goes out until Play Together is opened
+addEventListener('pagehide', () => friends.stop()); addEventListener('pageshow', (e) => { if (e.persisted && friends.size) friends.start(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && friends.status !== 'off') friends.poll(); });
+const lobbyMenu = menus.define('lobby', { title: 'VIGIL FOR TWO', sub: '', onBack: () => { coop.leave(); calling = null; openCoop(); }, items: [] });
+function startJoin(code) { friends.start(); lobbyMsg = 'SEEKING YOUR PARTNER…'; coop.join(code); refreshLobby(); menus.open('lobby'); }
 function editTurn() {
   const cur = readJson(TURN_KEY);
   const urls = prompt('TURN relay URL (e.g. turn:relay.example.com:443?transport=tcp). Leave empty to turn the relay off.', cur?.urls ?? '');
@@ -527,10 +591,14 @@ function inviteLink() {
 }
 function refreshLobby() {
   const n = coop.net, host = n?.role === 'host', on = coop.connected;
-  const state = on ? `PARTNER CONNECTED · ${Math.round(n.rtt)} MS` : n?.status === 'error' ? (NET_ERRORS[n.error] ?? `ERROR: ${String(n.error).toUpperCase()}`) : lobbyMsg;
+  const who = on ? coop.partner : null, mine = VERSION.split(' ')[0], old = who?.ver && who.ver !== mine;
+  const state = on ? (old ? `DIFFERENT VERSIONS: YOURS ${mine}, THEIRS ${who.ver} · RELOAD THE PAGE ON BOTH SIDES` : `${who ? who.name.toUpperCase() : 'PARTNER'} IS HERE · ${Math.round(n.rtt)} MS`) : n?.status === 'error' ? (NET_ERRORS[n.error] ?? `ERROR: ${String(n.error).toUpperCase()}`) : lobbyMsg;
   lobbyMenu.sub = host && n?.code && n.status !== 'opening' ? `CODE <b style="color:#fff;font-size:1.6em;letter-spacing:.3em">${n.code}</b><br>${state}` : state;
   lobbyMenu.side = host ? pactSide : null;
+  const more = who && isFriendCode(who.id) && !friends.has(who.id) ? [{ label: `Add ${who.name} to Friends`, action: () => { friends.add(who.id, who.name); refreshLobby(); } }] : [];
+  const callable = host && !on && n.status === 'hosting' ? friends.list().filter((f) => f.on && (f.st === 'menu' || f.st === 'solo')).map((f) => ({ label: `Call ${f.name}  <small>${called?.id === f.id ? 'called' : DOING[f.st]}</small>`, action: () => callFriend(f.id) })) : [];
   lobbyMenu.items = host ? [
+    ...callable,
     { label: 'Share Invite Link', action: () => {
       const url = inviteLink();
       if (navigator.share) navigator.share({ title: 'LAST BELL', text: `Join my vigil — code ${n.code}`, url }).catch(() => {});
@@ -538,13 +606,15 @@ function refreshLobby() {
     } },
     { label: 'Difficulty', values: Object.keys(DIFFICULTIES), get: () => lobbyDiff, set: (v) => { lobbyDiff = v; }, format: (v) => DIFFICULTIES[v].name },
     { label: `Weapons  <small>${handsText()}</small>`, action: () => openTable('lobby') },
+    ...more,
     { label: on ? '» Begin the Vigil' : 'Waiting for partner…', disabled: !on, action: () => { if (coop.connected) coop.begin(lobbyDiff, startPacts()); } },
-    { label: 'Leave', action: () => { coop.leave(); menus.open('coop'); } },
+    { label: 'Leave', action: () => { coop.leave(); calling = null; openCoop(); } },
   ] : [
     { label: on ? 'Waiting for the host to begin…' : 'Connecting…', disabled: true, action: () => {} },
     { label: `Weapons  <small>${handsText()}</small>`, action: () => openTable('lobby') },
+    ...more,
     ...(n?.status === 'error' ? [{ label: 'Try Again', action: () => startJoin(n.code) }] : []),
-    { label: 'Leave', action: () => { coop.leave(); menus.open('coop'); } },
+    { label: 'Leave', action: () => { coop.leave(); calling = null; openCoop(); } },
   ];
   const m = lobbyMenu; if (m.items[m.sel]?.disabled || m.sel >= m.items.length) m.sel = Math.max(0, m.items.findIndex((it) => !it.disabled));
   if (menus.active === 'lobby') menus.rerender();
@@ -660,7 +730,7 @@ function saveRun() {
 function refreshPause() {
   const it = pauseMenu.items.find((i) => i.label.startsWith('Save & Quit')), co = coop.active || run.coop;
   it.label = `Save & Quit${co ? '  <small>Solo vigils only</small>' : bell.boss || bell.phase === 'tolling' ? '  <small>You return to before the Bell tolled</small>' : ''}`; it.disabled = !!co;
-  pauseMenu.sub = '';
+  pauseMenu.sub = ''; pauseMenu.items = pauseMenu.items.filter((i) => i.key !== 'ring'); if (ring && !coop.active) pauseMenu.items.splice(1, 0, { key: 'ring', label: `Answer ${ring.f.name}  <small>this vigil will be saved</small>`, action: () => (ring ? answer() : resume()) });
 }
 function saveAndQuit() {
   const ok = saveRun(); if (!ok || !solo()) { pauseMenu.sub = ok ? 'NOTHING TO RETURN TO YET · FINISH THIS FIGHT' : 'COULD NOT SAVE · THIS BROWSER BLOCKS STORAGE'; menus.rerender(); return; }
@@ -1735,8 +1805,10 @@ const coop = makeCoop({
       }
       lobbyMsg = ev === 'left' ? 'YOUR PARTNER LEFT' : 'CONNECTION LOST';
     }
+    if (ev === 'hosting') { lobbyMsg = 'GIVE THE CODE TO YOUR PARTNER'; if (calling) ringFriend(); }
     if (menus.active === 'lobby') refreshLobby();
   },
+  whoAmI: () => ({ id: friends.id, name: loadProfile(localStorage).name, ver: VERSION.split(' ')[0] }),
 });
 
 // ---------- main loop
@@ -1771,6 +1843,8 @@ const loop = makeLoop({
 
     menuFace.set(!menus.active || menus.active === 'viewmodel' || fsm.state === S.PAUSE ? '' : menus.active === 'title' || menus.active === 'gameover' ? 'near' : 'far'); menuFace.tick(dt);
     // overlays first: they can be open while the title still waits for "press any button"
+    if (callUi.open) { if (fsm.state !== S.TITLE) callUi.hide(); else { callUi.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); inp.anyPressed = false; return; } }
+    if (slab.open) { if (slab.update(inp)) openCoop(); inp.anyPressed = false; return; }
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (historyOpen) { if (inp.back || inp.confirm) showHistory(false); else if (inp.nav[0]) { histPage += inp.nav[0]; renderHistory(); } return; }
     if (hall.open) { if (fsm.state !== S.TITLE) hall.hide(); else if (hall.update(dt, inp)) closeHall(); inp.anyPressed = false; return; }
@@ -1901,4 +1975,4 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 window.__SAYO = { deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
-window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;
+window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;
