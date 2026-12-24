@@ -1,5 +1,6 @@
 # Animate a rigged sculpt (sculpt_rig.py) with Paragon clips. The sculpt keeps its own stance: torso, head and pelvis take the source's
 # change from the hero's idle; arms take the source's absolute directions; digitigrade legs are solved by IK to the source's feet;
+# (or, with gait=…, the whole walk is built by sculpt_walk.py);
 # gown, veil and tail are simulated chains. Loops are simulated twice so they close.
 #   python sculpt_anim.py <which> <rigged.blend> <out.glb|-> <clips dir> [film dir] [only=clip,clip]
 import bpy, sys, os, math, importlib.util, json
@@ -11,6 +12,12 @@ def load(n):
 C = load('sculpt_rigs').RIGS[which]; K = load('sculpt_clips').CLIPS[which]; FPS = 30
 bpy.ops.wm.open_mainfile(filepath=src); sc = bpy.context.scene; A = bpy.data.objects['rig']
 rest = {b.name: b.matrix_local.copy() for b in A.data.bones}; order = [b.name for b in A.data.bones]; par = {b.name: b.parent.name if b.parent else None for b in A.data.bones}; tailp = {b.name: b.tail_local.copy() for b in A.data.bones}
+if K.get('rags'):   # the torn cloth round the hips hangs from the pelvis and only leans on the thighs: bound to legs and tail it was a sheet stretched between them
+    o = next(x for x in sc.objects if x.type == 'MESH' and x.name.startswith('rags')); G = {n: o.vertex_groups.get(n) or o.vertex_groups.new(name=n) for n in ('pelvis', 'thigh_l', 'thigh_r')}; top = max(v.co.z for v in o.data.vertices); ease = lambda x: (lambda x: x * x * (3 - 2 * x))(min(1, max(0, x)))
+    for v in o.data.vertices:
+        leg = K['rags'] * ease((top - v.co.z) / .12) * (.45 + .55 * ease(abs(v.co.x) / .07)); left = ease(.5 + v.co.x / .09)
+        for g in o.vertex_groups: g.remove([v.index])
+        for n, w in (('pelvis', 1 - leg), ('thigh_l', leg * left), ('thigh_r', leg * (1 - left))): G[n].add([v.index], w, 'REPLACE')
 RQ = {n: rest[n].to_quaternion() for n in order}; RP = {n: rest[n].translation.copy() for n in order}
 A.animation_data_create()
 for pb in A.pose.bones: pb.rotation_mode = 'QUATERNION'
@@ -124,7 +131,7 @@ def simulate(c, frames, loop, dur):   # frames: list of pose dicts, 30 fps
 info = {}
 for name, c in K['clips'].items():
     if only and name not in only: continue
-    rs, fr = get(c['src']); loop = c.get('loop', False); t0, t1 = c.get('cut', (0, (len(fr) - 1) / FPS)); sp = c.get('speed', 1); fr = fr[int(t0 * FPS):int(round(t1 * FPS)) + 1]
+    rs, fr = get(c.get('src', K['idle'])); loop = c.get('loop', False); t0, t1 = c.get('cut', (0, (len(fr) - 1) / FPS)); sp = c.get('speed', 1); fr = fr[int(t0 * FPS):int(round(t1 * FPS)) + 1]
     dur = (len(fr) - 1) / FPS / sp; n = int(round(dur * FPS)) + 1
     if loop and c.get('close', True):   # close a loop whose ends differ a little
         a, b = fr[0], fr[-1]
@@ -132,7 +139,10 @@ for name, c in K['clips'].items():
             u = i / (len(fr) - 1)
             fr[i] = {k: ((Q().slerp(a[k][0] @ b[k][0].inverted() if (a[k][0] @ b[k][0].inverted()).w >= 0 else -(a[k][0] @ b[k][0].inverted()), u)) @ f[k][0], f[k][1] + (a[k][1] - b[k][1]) * u) for k in f}
     ed = c.get('ease', 0); T = [i / FPS * sp for i in range(n)]; c2 = dict(c); c2['hit'] = [h * sp for h in c.get('hit', [])]
-    frames = [pose(c2, rs, fr, t, loop, dur * sp) for t in T]; frames_out = [None] * n; simulate(c, frames, loop, dur)
+    if 'gait' in c:   # no source clip: a walk built on the planted foot, in the stance of the idle
+        frames = load('sculpt_walk').walk(c['gait'], pose({}, rsI, [I0, I0], 0, False, 1), order, par, rest, [o for o in sc.objects if o.type == 'MESH']); n = len(frames); dur = (n - 1) / FPS
+    else: frames = [pose(c2, rs, fr, t, loop, dur * sp) for t in T]
+    frames_out = [None] * n; simulate(c, frames, loop, dur)
     act = bpy.data.actions.new(name); act['mine'] = 1; act.use_fake_user = True; A.animation_data.action = act; lastq = {}; best = (0, 0); ph = None
     for i, P in enumerate(frames_out):
         for b in order:

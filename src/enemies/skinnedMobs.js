@@ -932,7 +932,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         const loco = (n) => n === run || n === cfg.move.sprint[0], lay = !walk && rate === 0 && xfade && heads && moving && spd < top * 2.2 && m.vy > -1 && m.vy < 1;
         if (!walk) {
           S.lw += ((lay ? 1 : 0) - S.lw) * Math.min(1, dt * 9); if (S.lw < 0.02) S.lw = 0;
-          if (lay && S.fade <= 0 && !loco(S.pclip)) { S.pclip = run; S.pt = 0; S.ploop = true; }
+          if (lay && S.fade <= 0 && !loco(S.pclip)) { S.pclip = run; S.pt = 0; S.ploop = true; S.lw = 0; }   // the legs ease into the walk, they don't jump into it
           if (S.lw > 0 && loco(S.pclip)) { const n = native(T, S.pclip, cfg.move.run[1], sc), x = spd / Math.max(0.05, n), r = Math.max(0.6, Math.min(1.5, Math.sqrt(x))); S.pr = r * dir; warp = Math.min(1.5, x / r); }
           S.warp += (warp - S.warp) * Math.min(1, dt * 10); legs = lay ? Math.min(0.6, Math.max(-0.6, legs)) : 0;
         }
