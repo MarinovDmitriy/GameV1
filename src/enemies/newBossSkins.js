@@ -65,5 +65,5 @@ export const NEW_SKINS = {
   tyrant: { ...base, glb: tyrantGlb, idle: 'u_idle', height: 5.2, rim: [0.25, 0.07, 0.02, 0.2], mats: { scale: { tint: [0.45, 0.4, 0.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'u_idle', run: ['u_walk', 5], sprint: ['u_walk', 5] },
     moves: { tailScythe: ['q_t0', 'q_t1', 'q_t1', 'q_t1'], leapSlam: 'u_ko', cleave: ['q_c0', 'q_c1', 'q_c2'], swipe: 'q_sw', crescents: ['q_r0', 'q_r1', 'q_r2'], bloodWheel: { c: 'u_roar', h: [0.7, 1.4], out: 'u_pain' }, shockwave: 'u_pain', turn: { c: 'u_roar', h: [0.7, 1.4], out: 'u_ko' } },
-    impacts: { q_t0: 1.2, q_t1: 0.805, q_c0: 0.95, q_c1: 0.53, q_c2: 0.53, q_r0: 0.65, q_r1: 0.42, q_r2: 0.42, q_sw: 0.75 }, die: ['u_die'], hit: 'u_hit' },
+    impacts: { q_t0: 1.2, q_t1: 0.805, q_c0: 0.95, q_c1: 0.53, q_c2: 0.53, q_r0: 0.65, q_r1: 0.42, q_r2: 0.42, q_sw: 0.75, u_ko: 0.73 }, die: ['u_die'], hit: 'u_hit' },
 };

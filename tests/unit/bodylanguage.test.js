@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CH, MANNER, IN, windUp, diveEta, newBody, resetBody, drive, bodyMatrices, RT } from '../../src/enemies/bodyLanguage.js';
+import { CH, MANNER, IN, swing, windUp, diveEta, newBody, resetBody, drive, bodyMatrices, RT } from '../../src/enemies/bodyLanguage.js';
 import { MOBS } from '../../src/data/enemies.js';
 import { BOSS_CFG } from '../../src/enemies/bossAI.js';
 
@@ -38,4 +38,11 @@ test('a hanging body lags behind its flight, swings on after the stop and never 
 test('diveEta: the claws close when the dive arrives, a dive past you closes at its usual moment, none stays open', () => {
   for (const d of [4, 7, 10]) { let last = 9; for (let t = 0; t < 0.6; t += 1 / 60) { const e = diveEta(d - 19 * t, 0, t, 19, 1.3), real = Math.max(0, (d - 1.3) / 19 - t); if (t <= 0.5) assert.ok(Math.abs(e - real) < 1e-6, `${d} m at ${t}`); assert.ok(e <= last); last = e; if (e === 0) break; } }   // 0 = they have closed, for good
   assert.ok(Math.abs(diveEta(7, 5, 0.1, 19, 1.3) - 0.22) < 1e-9); assert.equal(diveEta(30, 0, 0.51, 19, 1.3), 0); assert.ok(diveEta(-6, 0, 0.1, 19, 1.3) > 0);
+});
+test('swing: coils deeper and deeper, pulls back once more, is through at the blow, comes back slowly and never jumps', () => {
+  for (const wu of [0.42, 0.75, 1.35, 3]) {
+    let p = 0, low = 0; for (let u = wu; u > 0; u -= 0.005) { const w = swing(u, wu); assert.ok(Math.abs(w - p) < 0.2, `${wu} ${u}`); p = w; low = Math.min(low, w); }
+    assert.ok(low < -1 && swing(wu * 0.6, wu) > low + 0.2); assert.equal(swing(0, wu), 1);
+    for (let u = 0; u > -3; u -= 0.01) assert.ok(Math.abs(swing(u - 0.01, wu) - swing(u, wu)) < 0.05); assert.ok(Math.abs(swing(-2.5, wu)) < 0.01);
+  }
 });

@@ -53,18 +53,30 @@ for (const k in MANNER) MANNER[k] = { ...D, ...MANNER[k] };
 export const DEFAULT = { ...D };
 
 /** Which part of a swing to show `left` seconds before the blow. i = the moment of the blow in the clip, wind = the time there is for the
- *  wind-up. The last stretch always runs at full speed (a blow must be fast), the time left over goes into the cocked pose before it. */
+ *  wind-up. The last stretch runs at the speed `quick`, the time left over goes into the cocked pose before it: in fast, then it goes on
+ *  deepening to the very end, it never stands still. */
 export function windUp(left, i, wind, quick = 1.15) {
   if (left <= 0) return i - left;
   if (i >= wind) return Math.max(0, i - left);
   const f = Math.min(i, 0.3), tf = Math.min(wind * 0.8, f / quick);   // clip seconds of the blow itself, and how long they take
   if (left <= tf) return i - left * f / tf;
-  const k = 1 - (left - tf) / Math.max(1e-3, wind - tf);   // 0 → 1 over the wind-up: in at once, then held
-  return (i - f) * (1 - (1 - Math.min(1, Math.max(0, k))) ** 2);
+  const k = Math.min(1, Math.max(0, 1 - (left - tf) / Math.max(1e-3, wind - tf)));   // 0 → 1 over the wind-up
+  return (i - f) * (0.62 * (1 - (1 - k) ** 2.4) + 0.38 * k);
+}
+/** The body in a blow, `u` seconds before it (negative: after), wu = length of the wind-up: 0 rest, about -0.8 coiled (deeper and deeper), -1.15 the
+ *  last pull back, 1 at the blow, a little past it, then a slow heavy way back. */
+export function swing(u, wu) {
+  if (u > wu) return 0;
+  if (u > 0) {
+    const r = Math.min(0.17, wu * 0.28), p = Math.min(0.26, wu * 0.36), v = Math.max(u, r), k = 1 - v / wu, back = 0.58 * sm(k / 0.42) + 0.25 * k + 0.35 * sm((r + p - v) / p);
+    if (u >= r) return -back; const q = 1 - u / r; return -back + (1 + back) * q * q;
+  }
+  const x = -u; if (x < 0.18) return 1 + 0.16 * Math.sin(x / 0.18 * Math.PI);
+  return x < 2.4 ? Math.exp((0.18 - x) * 2.7) * Math.cos((x - 0.18) * 2.4) : 0;
 }
 
 /** Body memory of one creature. */
-export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, w: 0, wo: 0, wl: 0, pp: 0, pv: 0, qp: 0, qv: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
+export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, w: 0, wo: 0, wl: 0, ho: 0, tl: 0, pp: 0, pv: 0, qp: 0, qv: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
 export function resetBody(B) { for (const k in B) if (typeof B[k] === 'number') B[k] = 0; B.ch.fill(0); B.tw = 0.3 + Math.random() * 2; B.sp = 1 + Math.random() * 3; B.tilt = Math.random() < 0.5 ? -1 : 1; B.t = Math.random() * 100; }
 
 /** Seconds until a diver reaches you: ahead / side = you from where it is, along and across its flight, t since it took off. Somebody else's dive (you are
@@ -84,8 +96,8 @@ const rnd = () => Math.random() * 2 - 1, clamp = (v, a, b) => (v < a ? a : v > b
 /** What drive() is told about this frame; one shared object, so nothing is allocated.
  *  left: seconds to the blow (negative after it, NaN: no blow) · wu: length of the wind-up · ph: phase of the steps · mv: 0 stands … 1 moves
  *  vf / vs: speed forward / to its left, 1 = its normal speed · legs: where the legs point from the chest · look / lookP: where you are from it
- *  mad: 0, or 1 in the second phase · flash: hit flash · amp: fades everything out with distance · swell: bloater 0…1 */
-export const IN = { left: NaN, wu: 1, ph: 0, mv: 0, vf: 0, vs: 0, legs: 0, look: 0, lookP: 0, mad: 0, flash: 0, amp: 1, swell: 0, turn: 0 };
+ *  hold: 0, or how far a long cast has come, 0 … 1 · mad: 0, or 1 in the second phase · flash: hit flash · amp: fades everything out with distance · swell: bloater 0…1 */
+export const IN = { left: NaN, wu: 1, hold: 0, ph: 0, mv: 0, vf: 0, vs: 0, legs: 0, look: 0, lookP: 0, mad: 0, flash: 0, amp: 1, swell: 0, turn: 0 };
 export function drive(B, M, o, dt) {
   const c = B.ch, t = (B.t += dt), mad = o.mad, k = (r) => 1 - Math.exp(-r * dt), big = M.hurt < 0.5 ? 0.6 : 1;
   B.mv += (o.mv - B.mv) * k(7); B.vf += (o.vf - B.vf) * k(5); B.vs += (o.vs - B.vs) * k(5); B.legs = o.legs;
@@ -103,20 +115,16 @@ export function drive(B, M, o, dt) {
   B.fl = o.flash;
   const h = Math.min(dt, 0.04), K = 150 * big, F = 13 * big;
   B.cpv += (-K * B.cp - F * B.cpv) * h; B.cp = clamp(B.cp + B.cpv * h, -0.6, 0.6); B.crv += (-K * B.cr - F * B.crv) * h; B.cr = clamp(B.cr + B.crv * h, -0.5, 0.5); B.cyv += (-K * B.cy - F * B.cyv) * h; B.cy = clamp(B.cy + B.cyv * h, -0.6, 0.6);
-  // the blow: cocked back at once, trembling, then thrown forward; the body goes on after it and swings back
-  let w = 0, back = 0;
-  if (o.left === o.left) {
-    const u = o.left;
-    if (u > 0) { back = sm((1 - u / o.wu) / 0.5); const r = u < 0.13 ? 1 - u / 0.13 : 0; w = -back * (1 - r * r) + r * r; } else w = u > -1.2 ? Math.exp(u * 3.6) * Math.cos(u * 4.4) : 0;
-  }
+  // the blow (swing): it coils the whole time, weight going from foot to foot, trembles harder and harder, jerks back once more and lets go
+  let w = o.left === o.left ? swing(o.left, o.wu) : 0; B.ho += (o.hold - B.ho) * k(o.hold > B.ho ? 6 : 9); B.tl += (B.tilt - B.tl) * k(3); const ho = B.ho;
   const src = o.left === o.left ? o.left : -9; if (src > B.wl + 0.05 || (src === -9 && B.wl !== -9)) B.wo = B.w - w; B.wl = src; B.wo *= Math.exp(-9 * dt); w = B.w = w + B.wo;   // a move that ends, or the next blow of a series: the swing dies away, it is not cut off
-  const cock = Math.max(0, -w), hit = Math.max(0, w), ws = w * M.wind * (1 + mad * 0.3), tr = back * 0.02 * Math.sin(t * 53), mv = B.mv, sn = Math.sin(o.ph), cs = Math.cos(o.ph), br = Math.sin(t * (1.5 + mad * 2.2) + B.tilt), still = 1 - mv, sh1 = still * Math.sin(t * 0.57), sh2 = still * Math.sin(t * 0.39 + 1.3);
+  const cock = Math.max(0, -w), hit = Math.max(0, w), ws = w * M.wind * (1 + mad * 0.3), back = Math.min(1, cock), tr = back * (0.006 + 0.02 * back * back) * Math.sin(t * 53) + 0.03 * back * Math.sin(t * 6.4), mv = B.mv, sn = Math.sin(o.ph), cs = Math.cos(o.ph), br = Math.sin(t * (1.5 + mad * 2.2) + B.tilt), still = 1 - mv, sh1 = still * Math.sin(t * 0.57), sh2 = still * Math.sin(t * 0.39 + 1.3);
   const thrash = mad * Math.min(1, 1.6 * Math.max(0, Math.sin(t * 1.9) * Math.sin(t * 0.83 + 1))), rock = mad * (0.6 + 0.4 * still), a = o.amp;   // second phase: fits of shaking the head like a dog, the body rocks, the arms claw at nothing
   const n1 = Math.sin(t * 9.7) + 0.7 * Math.sin(t * 15.1 + 2), n2 = Math.sin(t * 11.3 + 1) + 0.7 * Math.sin(t * 17.9), sh = (M.shiver + mad * 0.006 + o.swell * 0.05) * Math.sin(t * 61);
   // chest
   c[CP] = M.hunch + M.lean * mv * (1 + mad * 0.8) + mad * (0.12 + 0.05 * Math.sin(t * 2.7)) + B.cp + ws + tr + M.breath * br * (0.5 + 0.5 * still) + 0.35 * M.sway * mv * Math.cos(2 * o.ph);
-  c[CY] = B.cy + M.twist * mv * cs * (1 + mad * 0.5) - B.legs * 0.72 + 0.35 * ws * B.tilt + 0.09 * sh2;
-  c[CR] = B.cr + M.sway * mv * sn * (1 + mad * 0.5) + sh + 0.06 * sh1 + rock * 0.09 * Math.sin(t * 3.1 + 0.8 * Math.sin(t * 1.3));
+  c[CY] = B.cy + M.twist * mv * cs * (1 + mad * 0.5) - B.legs * 0.72 + 0.35 * ws * B.tl + 0.06 * back * Math.sin(t * 2.1 + 1) + 0.09 * sh2;
+  c[CR] = B.cr + M.sway * mv * sn * (1 + mad * 0.5) + sh + 0.07 * back * Math.sin(t * 2.9) + 0.06 * sh1 + rock * 0.09 * Math.sin(t * 3.1 + 0.8 * Math.sin(t * 1.3));
   // head
   const lp = clamp(o.lookP - c[CP] * 0.55, -0.6, 0.75), ly = clamp(o.look, -1.1, 1.1); B.lk += (ly - B.lk) * k(6); B.lp += (lp - B.lp) * k(6);
   const sniff = still * Math.max(0, Math.sin(t * 0.61 + B.tilt * 2)) ** 6;   // stands: lifts the muzzle and draws in your smell
@@ -127,6 +135,11 @@ export function drive(B, M, o, dt) {
   const cl = mad * 0.16 * (o.left === o.left ? 0.35 : 1), fa = M.flail * mv * (1 + mad * 0.5), up = M.arm * (hit * 0.5 - cock), sg = B.cpv * 0.02;
   c[LP] = fa * (0.45 * sn + 0.3 * n1) + up - sg - cl * (1 + 0.7 * n1); c[LY] = fa * 0.2 * n2; c[LR] = Math.abs(fa) * (0.35 + 0.22 * n2) + cock * M.arm * 0.4;
   c[RP] = fa * (-0.45 * sn + 0.3 * n2) + up - sg - cl * (1 + 0.7 * n2); c[RY] = -fa * 0.2 * n1; c[RR] = -Math.abs(fa) * (0.35 + 0.22 * n1) - cock * M.arm * 0.4;
+  if (ho > 0.01) {   // a long cast: it breathes with the whole trunk, sways, the head sinks back, the arms climb, everything shakes harder toward the end
+    const g = ho * (M.wind + 0.12) * 3.6, s1 = Math.sin(t * 2.3), s2 = Math.sin(t * 1.55 + 1), s3 = ho * ho * 0.016 * Math.sin(t * 47);
+    c[CP] += g * (-0.09 + 0.09 * s1) + s3; c[CR] += g * 0.1 * s2; c[CY] += g * 0.08 * Math.sin(t * 1.1); c[HP] -= g * (0.2 * ho + 0.08 * s1) - 2 * s3; c[HR] += g * 0.16 * Math.sin(t * 1.9 + 2);
+    c[LP] -= g * (0.12 + 0.13 * Math.sin(t * 2.3 - 0.9)); c[RP] -= g * (0.12 + 0.13 * Math.sin(t * 2.3 - 1.4)); c[LR] += g * 0.1 * (1 + s2); c[RR] -= g * 0.1 * (1 + s2);
+  }
   // the whole body
   const drop = Math.max(0, sn);
   c[RT.pitch] = M.rear * (hit * 0.7 - cock) + M.float * 0.16 * B.vf + thrash * 0.05 * (1 - M.plant) * Math.sin(t * 13); c[RT.roll] = M.limp * 0.5 * mv * drop - M.float * 0.13 * B.vs + (M.float ? M.float * 0.03 * Math.sin(t * 0.9) : 0) + rock * 0.03 * (1 - M.plant) * Math.sin(t * 2.3);

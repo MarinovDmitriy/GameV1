@@ -97,7 +97,7 @@ const EXT = /hand|weapon|axe|scythe|head$|tail.*\d|foot|jaw|leg_fore_2|^bone_win
 /** Fight: the moment the body strikes (extremity speed relative to the pelvis peaks) against the moment the blow lands. */
 window.__strikes = (type, o) => {
   window.__spawn(type, o); const m = L.m, T = TYPE(), S = sk._st[m.i]; if (!T) return null;
-  const ids = T.baked.sk.bones.map((b, i) => (EXT.test(b.name) && !NOT.test(b.name) ? i : -1)).filter((i) => i >= 0), sp = [], tm = [], jumps = [], trace = []; let prev = null, pc = '';
+  const ids = T.baked.sk.bones.map((b, i) => (EXT.test(b.name) && !NOT.test(b.name) ? i : -1)).filter((i) => i >= 0), sp = [], tm = [], tr = [], old = [], jumps = [], trace = []; let prev = null, pc = '';
   for (let i = 0; i < 20; i++) step();
   L.ev.length = 0; if (o.boss) { if (o.move === 'turn') { L.b.phase = 1; m.gate = m.maxHp; m.hp = m.maxHp * 0.4; } else { L.b.move = o.move; L.b.mt = 0; L.b.mv = {}; } } else m.cd = 0;
   const H = m.height, N = Math.round((o.sec ?? 4) / DT);
@@ -108,6 +108,7 @@ window.__strikes = (type, o) => {
       const top = []; for (const j of ids) top.push(Math.hypot(b[j * 3] - prev[j * 3], b[j * 3 + 1] - prev[j * 3 + 1], b[j * 3 + 2] - prev[j * 3 + 2]) / DT / H);
       top.sort((x, y) => y - x); v = (top[0] + (top[1] ?? 0)) / 2; if (S.clip !== pc) jumps.push([+(L.t).toFixed(2), +v.toFixed(1), pc + '>' + S.clip, ids.map((j) => [T.baked.sk.bones[j].name, Math.hypot(b[j * 3] - prev[j * 3], b[j * 3 + 1] - prev[j * 3 + 1], b[j * 3 + 2] - prev[j * 3 + 2]) / DT / H]).sort((x, y) => y[1] - x[1])[0].join(' ').slice(0, 28)]);
     }
+    old.push(b); { const a = old[Math.max(0, old.length - 1 - Math.round(0.24 / DT))]; let far = 0, f2 = 0; if (a && b) for (const j of ids) { const d = Math.hypot(b[j * 3] - a[j * 3], b[j * 3 + 1] - a[j * 3 + 1], b[j * 3 + 2] - a[j * 3 + 2]) / H; if (d > far) { f2 = far; far = d; } else if (d > f2) f2 = d; } tr.push((far + f2) / 2); }
     if (window.__trace) trace.push([+L.t.toFixed(3), S.clip, +S.t.toFixed(3), S.pclip, +S.pt.toFixed(3), +S.fade.toFixed(2), +S.lw.toFixed(2), +S.legs.toFixed(2), +v.toFixed(1), L.b?.move ?? '-', +(L.b?.mt ?? 0).toFixed(2)].join(' '));
     prev = b; pc = S.clip; sp.push(v); tm.push(L.t); if (o.boss && !L.b.move && !(L.b.turn > 0) && i > 30) break; if (!m.active) break;
   }
@@ -119,7 +120,9 @@ window.__strikes = (type, o) => {
   }
   if (!hits.length) for (const t of ev) if (!hits.length || t - hits[hits.length - 1] > 0.25) hits.push(t);
   const lim = o.boss ? 0.3 : 0.36, off = hits.filter((h) => h < tm[tm.length - 1]).map((h) => { let bi = -1; for (let i = 0; i < sp.length; i++) if (Math.abs(tm[i] - h) < lim && (bi < 0 || sp[i] > sp[bi])) bi = i; if (bi < 0) return null; let near = Infinity; for (const t of ev) if (Math.abs(t - h) < Math.abs(near)) near = t - h; return [+(tm[bi] - h).toFixed(3), +sp[bi].toFixed(2), near === Infinity ? null : +near.toFixed(2)]; });
-  return { jumps, trace, off, top: Math.max(...sp), pop: Math.max(0, ...jumps.map((j) => j[1])), hits: hits.length, dur: tm.length * DT };
+  // how alive the wind-up is: share of its time in which nothing gets further than 0.045 heights in a quarter of a second (trembling on the spot does not count); and how long the blow itself is to be seen (faster than a third of its peak)
+  const wind = hits.slice(0, 1).map((h) => { const w = tr.filter((_, i) => tm[i] > Math.max(t00 + 0.1, h - 1.5) && tm[i] < h - 0.12), pk = Math.max(...sp.filter((_, i) => Math.abs(tm[i] - h) < 0.2)); let a = tm.findIndex((t) => t >= h), b = a; while (a > 0 && sp[a - 1] > pk / 3) a--; while (b < sp.length - 1 && sp[b + 1] > pk / 3) b++; return w.length ? [w.filter((v) => v < 0.045).length / w.length, w.reduce((x, y) => x + y, 0) / w.length, (b - a) * DT] : null; })[0];
+  return { wind, trace, jumps, off, top: Math.max(...sp), pop: Math.max(0, ...jumps.map((j) => j[1])), hits: hits.length, dur: tm.length * DT };
 };
 window.__shot = (view = {}) => {
   const m = L.m, h = view.h ?? m.height ?? 2, d = (view.d ?? 2.1) * h, a = (view.a ?? 0.75) + (view.rel === false ? 0 : m.yaw); L.cx ??= m.x; if (!view.still || L.cy === undefined) { L.cx = m.x; L.cy = view.y ?? m.y; L.cz = m.z; }
@@ -158,3 +161,5 @@ window.__speeds = (type, clip) => {
   for (let f = 0; f + 1 < c.n; f++) { const o = at(f + 1, pel).sub(at(f, pel)); const v = ids.map((b) => at(f + 1, b).sub(at(f, b)).sub(o).length()).sort((a, b) => b - a); out.push(+(((v[0] + v[1]) / 2) * 30 / T.cfg.bakeH).toFixed(1)); }
   return { imp: c.imp, v: out };
 };
+/** Where every bone of a rig is (heights, facing +z) in one frame of a clip, for writing clips in forge.js. */
+window.__pose = (type, clip, t, rx) => { const T = sk._types[type], c = T.baked.clips[clip], { W, tex, sk: s } = T.baked, d = tex.image.data, M = new THREE.Matrix4(), v = new THREE.Vector3(), H = T.cfg.bakeH; if (!c) return Object.keys(T.baked.clips); const f = Math.min(c.n - 1, Math.round(t * 30)); return s.bones.map((b, i) => { M.fromArray(d, ((c.row + f) * W + i * 4) * 4); const j = tex.image.height - 1; v.fromArray(d, (j * W + i * 4) * 4).applyMatrix4(M); return [b.name, +(v.x / H).toFixed(2), +(v.y / H).toFixed(2), +(v.z / H).toFixed(2), b.parent?.name]; }).filter((r) => new RegExp(rx).test(r[0])); };

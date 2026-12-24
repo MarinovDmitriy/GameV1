@@ -8,6 +8,7 @@
 //   EVAL='js' before any mode: change __SK (configs) or __MANNER on the page
 //   CLIP=a,b … speeds boss_choir                                      speed of the hands, weapon, head in every frame of a clip
 //   DIST=5,9 … eye ^type$                                              the moments around the damage from the player's eye
+//   CLIP=a T=0.5 BONES=arm … pose boss_choir                          where the bones are in one frame of a clip (for forge.js)
 //   … info [regex]                                                     bones and clips of every rig
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ if (mode === 'rigs') for (const r of await page.evaluate(() => window.__rigs()))
 if (mode === 'limbs') for (const r of await page.evaluate((r) => window.__limbs(r), rx)) row(...r);
 if (mode === 'jr') for (const r of await page.evaluate((r) => window.__jr(r), rx)) row(...r);
 if (mode === 'strides') for (const r of await page.evaluate(() => window.__strides())) if (only.test(r[0])) row(...r);
+if (mode === 'pose') for (const r of await page.evaluate(([t, c, f, b]) => window.__pose(t, c, f, b), [rx, process.env.CLIP, +(process.env.T ?? 0), process.env.BONES ?? '.'])) row(...[r].flat());
 if (mode === 'speeds') for (const cl of process.env.CLIP.split(',')) { const r = await page.evaluate(([t, c]) => window.__speeds(t, c), [rx, cl]); if (r) row(cl.padEnd(10), 'blow at', r.imp.toFixed(2), ' per 1/30 s:', r.v.join(' ')); }
 if (mode === 'soles') for (const [i, q] of (await page.evaluate(([t, c]) => window.__soles(t, c), [rx, process.env.CLIP])).entries()) row(String(i).padStart(3), ...q.map((v) => v.map((x) => f(x, 3)).join('')));
 if (process.env.WAY) await page.evaluate((w) => { window.__way = w; }, process.env.WAY);
@@ -46,7 +48,7 @@ if (mode === 'walk') {
 }
 if (mode === 'strikes') {
   row('creature       move            hits   pop  top   offset of the visual strike from the planned blow, s (speed, heights/s; nearest hazard from it)');
-  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), ...(r.trace.length ? [r.trace.join('\n'), '\n'] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
+  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), ...(r.trace.length ? [r.trace.join('\n'), '\n'] : []), ...(process.env.WIND ? [r.wind ? `still ${(r.wind[0] * 100).toFixed(0).padStart(3)}% mean ${r.wind[1].toFixed(2)} blow ${r.wind[2].toFixed(2)}s ` : 'no wind-up'.padEnd(34)] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
   if (only.test('wraith')) await page.evaluate(() => { window.__eye = 1; });
   const REACH = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 };
   for (const t of mobs) for (let s = 1; s <= +(process.env.N ?? 3); s++) line(t, '#' + s, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { dist: REACH[t] ?? 1.6, seed: s * 7, sec: 2.6 }]));
