@@ -110,7 +110,7 @@ window.__strikes = (type, o) => {
     }
     old.push(b); { const a = old[Math.max(0, old.length - 1 - Math.round(0.24 / DT))]; let far = 0, f2 = 0; if (a && b) for (const j of ids) { const d = Math.hypot(b[j * 3] - a[j * 3], b[j * 3 + 1] - a[j * 3 + 1], b[j * 3 + 2] - a[j * 3 + 2]) / H; if (d > far) { f2 = far; far = d; } else if (d > f2) f2 = d; } tr.push((far + f2) / 2); }
     if (window.__trace) trace.push([+L.t.toFixed(3), S.clip, +S.t.toFixed(3), S.pclip, +S.pt.toFixed(3), +S.fade.toFixed(2), +S.lw.toFixed(2), +S.legs.toFixed(2), +v.toFixed(1), L.b?.move ?? '-', +(L.b?.mt ?? 0).toFixed(2)].join(' '));
-    if (i && S.clip !== pc) cut.push(i); prev = b; pc = S.clip; sp.push(v); tm.push(L.t); if (o.boss && !L.b.move && !(L.b.turn > 0) && i > 30) break; if (!m.active) break;
+    if (i && S.clip !== pc) cut.push(i); prev = b; pc = S.clip; sp.push(v); tm.push(L.t); if (o.boss && !L.b.move && !(L.b.turn > 0) && i > (o.move === 'turn' ? 175 : 30)) break; if (!m.active) break;
   }
   // when the body should strike: mobs at the end of the wind-up; bosses at the beats bossPose.js knows; without a table the blows themselves (closer than 0.25 s = one)
   const ev = [...L.ev].map((e) => e[0]).sort((a, b) => a - b), t00 = tm[0] - DT, r = o.phase === 2 ? 1 : 0; let hits = [];

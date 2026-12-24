@@ -8,7 +8,7 @@
 //   R, L, RB, LB, RC, LC [out, up, reach, elbow, wrist] an arm: out = degrees from straight ahead to its own side, up = degrees above the horizon (over 90 = behind the head),
 //                                                 both in the frame of the chest; reach 0…1; elbow = turned outwards / up; wrist = bent in
 //   FR, FL [left, up, forward, toe] a foot against its place in the idle, toe + = down
-//   G [left, up, forward] a gust in the cloth      T [turn, curl] the tail: + = to its left, + = up; runs down the tail as a whip      W [spread, beat] the wings
+//   G [left, up, forward] a gust in the cloth      T [turn, curl] the tail: + = to its left, + = up; runs down the tail as a whip      W [fold, beat] the wings: fold −110 = spread wide, −250 = shut round him in front, + = folded behind; beat − = up
 import { NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
@@ -90,9 +90,10 @@ const st = new Map(); function swing(t, p, pAt) {   // one frame of the cloth an
   for (const o of roots) {
     const D1 = DYN[kind(o.name)], seg = +(o.name.match(/\d+$/)?.[0] ?? 1), tq = wq(o.parent).multiply(rest[o.parent.name].q.clone().invert().multiply(rest[o.name].q)); if (/^gown/.test(o.name)) tq.slerp(rest[o.name].q, 0.45); else if (/^tail/.test(o.name)) tq.slerp(rest[o.name].q, 0.25);
     const head = wp(o), v0 = tipOf(o).clone().sub(rest[o.name].p), len = v0.length(), d0 = v0.clone().applyQuaternion(tq.clone().multiply(rest[o.name].q.clone().invert())).normalize(), dir = d0.clone(), ph = [...o.name.replace(/\d+$/, '')].reduce((a, c) => a + c.charCodeAt(0), 0) * 1.7, w = 2 * Math.PI * t / D1.per + ph - seg * 0.9;
-    if (/^tail/.test(o.name)) { const [y, u] = pAt(Math.max(0, t - 0.03 * seg)).T; dir.applyAxisAngle(UP, y * RAD * 0.36); dir.applyAxisAngle(new V().crossVectors(UP, dir).normalize(), -u * RAD * 0.3); }
+    if (/^tail/.test(o.name)) { /* the axis is square to the way the body faces: one taken from the tail itself flips when it hangs straight down */ const [y, u] = pAt(Math.max(0, t - 0.03 * seg)).T; dir.applyAxisAngle(UP, y * RAD * 0.36); dir.applyAxisAngle(new V(-1, 0, 0).applyAxisAngle(UP, (y * 0.36 + p.H[1]) * RAD), -u * RAD * 0.3); }
     const wind = D1.wind * 0.6, gu = spec.gust ?? 1; dir.add(new V(Math.sin(w) * wind + gu * p.G[0] * (0.5 + 0.3 * seg), gu * p.G[1] * (0.4 + 0.3 * seg), 0.6 * Math.cos(w * 0.8) * wind + gu * p.G[2] * (0.5 + 0.3 * seg))).normalize();
-    const tg = head.clone().addScaledVector(dir, len); let s = st.get(o); if (!s) st.set(o, s = [tg.clone(), tg.clone()]);
+    const tg = head.clone().addScaledVector(dir, len); let s = st.get(o); if (!s) st.set(o, s = [tg.clone(), tg.clone(), head.clone()]);
+    if (D1.carry) { const mv = head.clone().sub(s[2]).multiplyScalar(D1.carry); s[0].add(mv); s[1].add(mv); } s[2] = head;   // links shorter than the way the body goes in a frame would be overtaken and flip
     for (let r = 0; r < 2; r++) { const nx = s[0].clone().add(s[0].clone().sub(s[1]).multiplyScalar(D1.damp)).add(tg.clone().sub(s[0]).multiplyScalar(D1.k)).sub(head).normalize().multiplyScalar(len).add(head); s[1] = s[0]; s[0] = nx; }
     const a = s[0].clone().sub(head).normalize(), an = a.angleTo(dir), lim = (D1.lim ?? 60) * RAD; if (an > lim) s[0] = head.clone().addScaledVector(dir.clone().lerp(a, lim / an).normalize(), len);
     if (s[0].y < (spec.floor ?? 0.012)) s[0].y = spec.floor ?? 0.012; setW(o, new Q().setFromUnitVectors(d0, s[0].clone().sub(head).normalize()).multiply(tq));

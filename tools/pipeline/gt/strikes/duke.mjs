@@ -1,5 +1,6 @@
 // The Drummer Duke: fists. Drums = a hammer blow into the floor at his right, then at his left; cleave = wide raking claws, the last one two-handed from above;
 // crossCut = both arms scissor through each other, then rip open again; stomp = the knee to the chest; leap = he comes down on both fists.
+import { rage } from './lib.mjs';
 const drum = (sd, from, h) => {   // sd −1 = to his right
   const A = sd < 0 ? 'R' : 'L', B = sd < 0 ? 'L' : 'R', F = 'F' + A;
   return { hit: h, from, keys: [
@@ -14,6 +15,17 @@ const drum = (sd, from, h) => {   // sd −1 = to his right
 export default {
   base: 'g_idle', drop: ['g_a', 'g_b', 'g_c', 'g_d', 'g_cast'],
   clips: {
+    // the turn: he digs his claws under his own breastplate and tears it open, heave after heave
+    d_tn: rage([
+      [0.35, { P: [0, -0.02, -0.06], H: [-6, 10, 0], S: [-16, 14, -6], N: [-8, 14, 8], R: [70, -10, 0.85, 15], L: [60, 10, 0.8, 25], FR: [0, 0, -0.12, 10] }],
+      [0.75, { P: [0, -0.09, 0], H: [12, 0, 0], S: [34, 0, 0], N: [30, 0, 0], R: [-30, -20, 0.44, 45, 50], L: [-30, -8, 0.44, 45, 50], FR: [0, 0, -0.12, 10] }],
+      [1.15, { P: [0.02, -0.05, -0.02], H: [2, 8, 4], S: [2, 16, 10], N: [-10, 0, 12], R: [-16, -14, 0.5, 65, 50], L: [-30, -10, 0.45, 45, 50] }],
+      [1.32, { P: [0, -0.11, 0.01], H: [14, 0, 0], S: [40, 0, 0], N: [34, 0, 0], R: [-32, -20, 0.44, 45, 50], L: [-32, -8, 0.44, 45, 50] }],
+      [1.7, { P: [-0.02, -0.04, -0.02], H: [0, -8, -4], S: [-6, -18, -12], N: [-14, 0, -14], R: [-26, -14, 0.46, 50, 50], L: [-8, -8, 0.54, 75, 50] }],
+      [1.88, { P: [0, -0.13, 0.01], H: [16, 0, 0], S: [44, 0, 0], N: [38, 0, 0], R: [-34, -20, 0.44, 45, 55], L: [-34, -8, 0.44, 45, 55] }]],
+      { P: [0, -0.19, 0], H: [22, 0, 0], S: [58, 0, 0], N: [46, 0, 0], R: [-38, -26, 0.44, 50, 60], L: [-38, -14, 0.44, 50, 60], FR: [0, 0, -0.12, 10] },
+      { P: [0, -0.02, 0.05], H: [-4, 0, 0], S: [-8, 0, 0], N: [-10, 0, 0], R: [44, 4, 0.95, 40, 10], L: [44, 10, 0.95, 40, 10], FR: [-0.03, 0, 0.12, 0] },
+      { P: [0, 0.0, 0.05], H: [-10, 0, 0], S: [-34, 0, 0], N: [-34, 0, 0], R: [112, -6, 0.97, 20, 30], L: [112, 0, 0.97, 20, 30], FR: [-0.03, 0, 0.12, 0] }, { late: 0.03 }),
     d_dr0: drum(-1, null, 0.95), d_dr1: drum(1, ['d_dr0', 1.2], 0.6), d_dr2: drum(-1, ['d_dr1', 0.85], 0.6),
     // the right claw rakes across from far behind, he steps into it
     d_cl0: { hit: 0.95, shake: [0.35, 0.82, 1.2], keys: [
