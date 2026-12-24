@@ -74,7 +74,8 @@ export function cage(h = 2.4, r = 0.8, hanging = true, chain = 6, skel = true) {
 // Bronze bell (lathe) with crown + clapper; broken = shard pieces of the rim
 export function bell(r = 1.4, broken = false) {
   const prof = [[0.05, 1.95], [0.5, 1.9], [0.62, 1.6], [0.62, 1.1], [0.75, 0.6], [0.95, 0.22], [1.04, 0.05], [1.0, 0], [0.9, 0.12], [0.7, 0.5], [0.55, 1.05], [0.52, 1.6], [0.0, 1.8]].map(([x, y]) => [x * r, y * r]);
-  if (!broken) return { bronze: parts([[lathe(prof, 20)], [T(0.22 * r, 0.06 * r, 5, 10), M(0, 2.0 * r, 0)], [S(0.18 * r, 8, 6), M(0.2 * r, 0.25 * r, 0)]]) };
+  if (!broken) return { bronze: parts([[lathe(prof, 20)], [T(0.22 * r, 0.06 * r, 5, 10), M(0, 2.0 * r, 0)], [S(0.17 * r, 8, 6), M(0.2 * r, 0.25 * r, 0, 0, 1, 1.25, 1)], [C(0.035 * r, 0.065 * r, 1.6 * r, 6), M(0.1 * r, 1.02 * r, 0, 0, 1, 1, 1, 0, 0.125)]]) };   // the clapper hangs on a rod
+  // (without it a fallen bell had a ball floating in its mouth)
   const out = [];
   out.push([new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 14, 0, Math.PI * 1.15), M(0, 0, 0, 0, 1, 1, 1, Math.PI / 2 - 0.2, 0)]);
   return { bronze: parts(out) };

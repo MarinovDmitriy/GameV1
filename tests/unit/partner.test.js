@@ -42,7 +42,8 @@ test('shots kick, cuts sweep, jumps tuck, the dead fall and the raised get up', 
   run(p, 0, 1.2, { dead: true }); assert.equal(p.state.dead, 1); run(p, 0, 1.4); assert.equal(p.state.dead, 0);
 });
 test('pose packet carries the animation, and a packet from an older build still reads', () => {
-  const o = { x: 1, y: 2, z: 3, yaw: 1, pitch: 0.5, hpK: 1, alive: true, firing: true, onGround: false, dashing: true, sande: true, weapon: 'katana', act: 258, cast: 3 }, b = encodePose(o), d = decodePose(b);
-  assert.deepEqual([d.onGround, d.dashing, d.sande, d.weapon, d.act, d.cast, d.firing], [false, true, true, 'katana', 2, 3, true]);
+  const o = { x: 1, y: 2, z: 3, yaw: 1, pitch: 0.5, hpK: 1, alive: true, firing: true, onGround: false, dashing: true, sande: true, weapon: 'katana', act: 258, cast: 3, look: true }, b = encodePose(o), d = decodePose(b);
+  assert.deepEqual([d.onGround, d.dashing, d.sande, d.weapon, d.act, d.cast, d.firing, d.look], [false, true, true, 'katana', 2, 3, true, true]);
+  assert.equal(decodePose(encodePose({ ...o, look: false })).look, false);
   const old = decodePose(b.slice(0, 23)); assert.deepEqual([old.x, old.alive, old.onGround, old.weapon], [1, true, true, undefined]);
 });

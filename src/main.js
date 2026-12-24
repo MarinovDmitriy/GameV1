@@ -205,7 +205,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
-const riteProps = makeRiteProps(scene), avatar = makeAvatar(scene), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene)), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
@@ -1684,7 +1684,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0, look: vm.looking }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
