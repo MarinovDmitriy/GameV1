@@ -46,7 +46,8 @@ export const NEW_SKINS = {
   // A horned lord in plate and rags who fights in measure (Greystone)
   duke: { ...base, glb: dukeGlb, idle: 'g_idle', height: 5.4, rim: [0.22, 0.03, 0.05, 0.22], mats: { plate: { tint: [0.42, 0.4, 0.42], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'g_idle', run: ['g_walk', 5], sprint: ['g_walk', 5] },
-    moves: { drums: ['g_a', 'g_b', 'g_c', 'g_d'], cleave: ['g_a', 'g_b', 'g_c'], leapSlam: 'g_e', crossCut: ['g_a', 'g_b', 'g_c', 'g_d'], stomp: 'g_e', crescents: ['g_b', 'g_d', 'g_a'], thorns: 'g_e', turn: { c: 'g_q', h: [0.4, 1.0], out: 'g_e' } },
+    moves: { drums: ['d_dr0', 'd_dr1', 'd_dr2', 'd_dr1'], cleave: ['d_cl0', 'd_cl1', 'd_cl2'], leapSlam: 'd_leap', crossCut: ['d_x0', 'd_x1', 'd_x0'], stomp: 'd_st', crescents: ['d_cl0', 'd_cl1', 'd_x1'], thorns: 'd_st', turn: { c: 'g_q', h: [0.4, 1.0], out: 'g_e' } },
+    impacts: { d_dr0: 0.95, d_dr1: 0.6, d_dr2: 0.6, d_cl0: 0.95, d_cl1: 0.53, d_cl2: 0.53, d_x0: 0.9, d_x1: 0.56, d_st: 1, d_leap: 1.5 },
     die: ['g_die'], hit: 'g_hit' },
   // A hill of thorns with a second pair of arms at the belly (Crunch)
   clutch: { ...base, glb: clutchGlb, idle: 'c_idle', height: 5.4, rim: [0.1, 0.15, 0.03, 0.2], mats: { chitin: { tint: [0.45, 0.47, 0.42], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
