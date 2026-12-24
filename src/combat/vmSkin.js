@@ -9,10 +9,9 @@ const ART = { monastery, ossuary, cathedral, cloister, hangedwood, foundry, thro
 export function reliefTexture(k) {
   if (TEX[k] || typeof document === 'undefined') return TEX[k] ?? null; const t = new THREE.TextureLoader().load(assetUrl(ART[k])); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (TEX[k] = t);
 }
-/** uTime runs the living coats; uKill is raised by a kill and dies away. */
-export const SKIN = { time: { value: 0 }, kill: { value: 0 } };
-export function tickSkins(dt) { SKIN.time.value += dt; SKIN.kill.value *= Math.exp(-1.6 * dt); }
-export function feedSkin(k = 0.35) { SKIN.kill.value = Math.min(1, SKIN.kill.value + k); }
+import { SKIN, tickSkins, feedSkin } from './vmTime.js';
+import { grow } from './vmGrowth.js';
+export { SKIN, tickSkins, feedSkin };
 
 const KEEP = new Set(['goldText', 'ember']);   // the engravings VICTORIA and SAYONARA are never painted over
 const GLOW = new Set(['holy', 'coal', 'amber', 'ruby', 'storm', 'flame', 'eye']), SOFT = new Set(['glass', 'petal', 'lily', 'silk']);   // GLOW: driven by the gun's own animation, left alone
@@ -41,13 +40,14 @@ export function skinned(m, s, blade) {
         vec3 q = ${blade ? 'vec3(vNP.x, vNP.z, -vNP.y)' : 'vNP'}, dx = dFdx(q), dy = dFdy(q), fn = normalize(cross(dx, dy) + 1e-9), w = pow(abs(fn), vec3(7.0)); w /= w.x + w.y + w.z;
         float sx = fn.x > 0.0 ? -1.0 : 1.0, sz = fn.z > 0.0 ? 1.0 : -1.0, sy = fn.y > 0.0 ? 1.0 : -1.0;
         vec4 k = skSide(vec2(q.z * sx, q.y) * uSkS, vec3(0.0, 0.0, sx), vec3(0.0, 1.0, 0.0)) * w.x + skSide(vec2(q.x, -q.z * sy) * uSkS + 0.37, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -sy)) * w.y + skSide(vec2(q.x * sz, q.y) * uSkS + 0.61, vec3(sz, 0.0, 0.0), vec3(0.0, 1.0, 0.0)) * w.z;
-        skGrad = ${blade ? 'vec3(k.x, -k.z, k.y)' : 'k.xyz'} * uSkP.z * mix(uSkSoft, 1.0, smoothstep(0.2, 0.6, metalnessFactor)); float h = k.w, up = smoothstep(uSkP.y - 0.07, uSkP.y + 0.07, h), dn = 1.0 - smoothstep(uSkP.x - 0.06, uSkP.x + 0.06, h);
+        skGrad = ${blade ? 'vec3(k.x, -k.z, k.y)' : 'k.xyz'} * uSkP.z * mix(uSkSoft, 1.0, smoothstep(0.2, 0.6, metalnessFactor)); float far = smoothstep(0.006, 0.03, max(length(dx), length(dy)) * uSkS); skGrad *= 1.0 - 0.85 * far; float h = k.w, up = smoothstep(uSkP.y - 0.07, uSkP.y + 0.07, h), dn = 1.0 - smoothstep(uSkP.x - 0.06, uSkP.x + 0.06, h);
         float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), det = mix(1.0, clamp(lum * 5.0 + 0.25, 0.3, 1.5), uSkP.w), hollow = mix(1.0, 0.35 + 0.65 * smoothstep(0.0, 0.5, h), min(1.0, uSkP.z));
         float st = length(k.xyz), ink = mix(1.0, (1.0 - 0.72 * smoothstep(0.1, 1.15, st)) * (0.5 + 0.75 * smoothstep(uSkP.y - 0.1, 0.95, h) * up + 0.55 * (1.0 - up)), uSkInk), hard = smoothstep(0.2, 0.6, metalnessFactor), cov = uSkL.w * mix(uSkSoft, 1.0, hard); vec3 coat = mix(mix(uSkA, uSkLo, dn), uSkB, up); diffuseColor.rgb = mix(diffuseColor.rgb, coat * det * hollow * ink, cov);
-        metalnessFactor = mix(metalnessFactor, mix(uSkMR.x, uSkMR.z, up) * (1.0 - dn * 0.6), cov); roughnessFactor = clamp(mix(roughnessFactor, mix(uSkMR.y, uSkMR.w, up) + (roughnessFactor - 0.4) * 0.35, cov), 0.07, 1.0);
+        metalnessFactor = mix(metalnessFactor, mix(uSkMR.x, uSkMR.z, up) * (1.0 - dn * 0.6), cov); roughnessFactor = clamp(mix(roughnessFactor, mix(uSkMR.y, uSkMR.w, up) + (roughnessFactor - 0.4) * 0.35 + 0.22 * far, cov), 0.07, 1.0);
         ${live ? `// a living coat: light crawls through the hollows, a kill floods them
         float along = -q.z, crawl = pow(0.5 + 0.5 * sin(along * 13.0 + q.y * 9.0 - uSkTime * uSkL.y * 3.0 + h * 5.0), 5.0), beat = 0.75 + 0.25 * sin(uSkTime * 2.1) * sin(uSkTime * 0.83);
-        skGlow = uSkG * dn * (uSkL.z + uSkL.x * crawl * beat + 1.6 * uSkKill * smoothstep(0.0, 1.0, crawl + uSkKill));` : 'skGlow = uSkG * dn * uSkL.z;'}
+        float along0 = -q.z + q.y * 0.6, lip = smoothstep(0.12, 0.75, st) * (0.25 + 0.75 * dn), seam = lip * (0.4 + 0.6 * (0.5 + 0.5 * sin(along0 * 7.0 + h * 6.0)));
+        skGlow = uSkG * seam * (uSkL.z + uSkL.x * crawl * beat + 1.6 * uSkKill * smoothstep(0.0, 1.0, crawl + uSkKill));` : 'skGlow = uSkG * dn * uSkL.z;'}
       }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (uSkP.z > 0.0) { vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float det2 = dot(sX, r1) * faceDirection, sc = length(sX) / (length(dFdx(vNP)) + 1e-7);
@@ -57,6 +57,7 @@ export function skinned(m, s, blade) {
   c.customProgramCacheKey = () => key + m.customProgramCacheKey.call(m); return c;
 }
 /** Puts the coat s over everything under root; null takes it off. The bare material is remembered on the mesh. */
-export function dress(root, s, blade = false) {
+export function dress(root, s, blade = false, gun = s?.gun) {
+  grow(root, gun, s, blade);
   root.traverse((o) => { if (!o.isMesh || Array.isArray(o.material) || o.userData.noSkin) return; const bare = o.userData.bare ?? (o.userData.bare = o.material); if (!bare.isMeshPhysicalMaterial || !o.geometry.attributes.aP) return; o.material = s ? skinned(bare, s, blade) : bare; });
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { glbTemplate } from '../combat/vmGlb.js';
 import { WEAPONS } from '../data/weapons.js';
 import { dress, tickSkins, reliefTexture } from '../combat/vmSkin.js';
+import { loadGrowthKit } from '../combat/vmGrowth.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
 import { assetUrl } from '../core/assets.js';
@@ -43,7 +44,7 @@ export function makeShowcase() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(0.4, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
     halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: tone, transparent: true, opacity: 0, depthWrite: false, fog: false })); halo.scale.set(3.6, 2.3, 1); halo.position.set(0, 1.0, -0.7); scene.add(halo);
     const sc = document.createElement('canvas'); sc.width = sc.height = 64; const sx = sc.getContext('2d'), sr = sx.createRadialGradient(32, 32, 6, 32, 32, 32); sr.addColorStop(0, 'rgba(0,0,0,1)'); sr.addColorStop(0.55, 'rgba(0,0,0,.8)'); sr.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = sr; sx.fillRect(0, 0, 64, 64); shadeM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }); shadeG = new THREE.PlaneGeometry(2.5, 1.7); shadeG.rotateX(-Math.PI / 2);
-    for (const id of CASKETS) if (id !== 'iron') reliefTexture(id);
+    for (const id of CASKETS) if (id !== 'iron') reliefTexture(id); loadGrowthKit();
   }
   function hang(id) {   // a gun lies along -z, a blade stands on +y: both are laid level, about a metre and a half long
     if (made[id]) return made[id]; const tpl = glbTemplate(id); if (!tpl) return null;
@@ -58,7 +59,7 @@ export function makeShowcase() {
   const api = {
     scene, camera,
     /** What hangs before the wall: a weapon id (and the coat on it) or null. from: it rises out of the open box, spinning. */
-    show(id, from = false, skin = null) { want = id; coat = SKINS[skin] ?? null; if (id === curId && !from) { if (cur) dress(cur, coat, WEAPONS[id].slot === 2); return; } drop(); showT = 0; rise = from ? 1 : 0; spin = from ? -2.6 : 0.5; spinV = from ? 5.2 : 0; tilt = tiltV = 0; zoomTo = 1; },
+    show(id, from = false, skin = null) { want = id; coat = SKINS[skin] ?? null; if (id === curId && !from) { if (cur) dress(cur, coat, WEAPONS[id].slot === 2, id); return; } drop(); showT = 0; rise = from ? 1 : 0; spin = from ? -2.6 : 0.5; spinV = from ? 5.2 : 0; tilt = tiltV = 0; zoomTo = 1; },
     /** The row of boxes, standing at number i. */
     row(on, i = atTo, jump = false) { if (!built) build(); if (on && !row) jump = true; row = on; atTo = i; if (jump) at = i; chalkTo.setHex(CHALK[on ? CASKETS[i] : 'iron']); if (!on) { openT = -1; } },
     /** Opens the box you stand at (sec long). shut() closes it. */
@@ -81,13 +82,13 @@ export function makeShowcase() {
       at += (atTo - at) * (1 - Math.exp(-7 * dt)); if (Math.abs(atTo - at) < 0.001) at = atTo; tense += (tenseTo - tense) * (1 - Math.exp(-5 * dt)); W.uK.value = tense; chalk.lerp(chalkTo, 1 - Math.exp(-4 * dt));
       const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
       CASKETS.forEach((id, i) => { const seen = row && Math.abs(i - at) < 1.7; let b = boxes[id]; if (seen && !b) { b = boxes[id] = makeCasket(id); if (b) { b.group.position.set(i * STEP, 0, 0); scene.add(b.group); const q = new THREE.Mesh(shadeG, shadeM); q.position.y = 0.006; b.group.add(q); } } if (!b) return; b.group.visible = seen; if (!seen) return; b.update(dt); const mine = i === Math.round(atTo); if (mine && openT >= 0 && b.k !== openT) b.open(openT); else if ((!mine || openT < 0) && b.k > 0) b.open(0); b.group.rotation.y = -0.32 + 0.05 * Math.sin(t * 0.4 + i) + (i - at) * 0.25; });
-      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; dress(o, coat, WEAPONS[want].slot === 2); rack.add(o); showT = 0; } }
+      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; dress(o, coat, WEAPONS[want].slot === 2, want); rack.add(o); showT = 0; } }
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
       halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; W.uC.value.set(cx, 1.15); wall.position.x = Math.round(cx / 9) * 9; key.position.x = cx - 2.6; key.target.position.x = cx; dust.position.x = cx;
       const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.03 + (i % 7) * 0.012); if (y > 3) y = 0; p.setY(i, y); } p.needsUpdate = true;
       zoom += (zoomTo - zoom) * (1 - Math.exp(-8 * dt)); const tall = aspect < 1, D = (tall ? 5.4 : row && !cur ? 3.7 : near ? 3.5 : 4.3), sh = tense * tense * 0.012; camera.aspect = aspect; camera.zoom = zoom; camera.position.set(cx + Math.sin(t * 0.21) * 0.06 + Math.sin(t * 41) * sh, (row && !cur ? 1.3 : 1.35) + Math.sin(t * 53) * sh, D); camera.lookAt(cx, tall ? 0.95 : row && !cur ? 0.55 : 1.0, 0);
-      camera.setViewOffset(1000, 1000, -side * 500, lift * 1000, 1000, 1000); camera.updateProjectionMatrix();
+      camera.setViewOffset(1000 * aspect, 1000, -side * 500 * aspect, lift * 1000, 1000 * aspect, 1000); camera.updateProjectionMatrix();
     },
     clear() { if (!built) return; drop(); want = null; row = false; openT = -1; tense = tenseTo = 0; side = lift = 0; near = false; for (const id in boxes) { boxes[id]?.open(0); if (boxes[id]) boxes[id].group.visible = false; } },
   };

@@ -257,7 +257,7 @@ export function makeViewmodelLayer() {
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur || cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId)); }
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur || cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); }
   function startInspect(id) {
     inspected.add(id);
     st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles

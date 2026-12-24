@@ -393,3 +393,10 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - `ui/reelUi.js`: бирки на проволоке мимо костяного крюка. Только transform, экран не читаем. Редкие бирки запечатаны до показа.
 - Скины: `progression/skins.js` (список, шансы, гарантии), `combat/vmSkin.js` (триплан по рельефу, `dress`, `reliefTexture`, `feedSkin`), `vm.skins(fn)`/`vm.redress()`. Рельефы `tools/skins/relief.mjs` + `pack.py`, картинки `tools/skins/thumbs.mjs` + `thumbs.py` → `t_<place>.webp` (столбцы bare/a/b/c/g/x). После правки цвета скина картинки переснять.
 - Грабли: `showcase` создаётся раньше `wallet`, поэтому `vm.skins` висит после `loadWallet`; рельеф грузится лениво, без прогрева первый ствол карты чёрный.
+
+## v0.34.0 «gilded» — 16 золочёных скинов
+- На стволе растут предметы: `combat/vmGrowth.js` (рецепты wax/bone/eyes/ice/root/forge/nails/faces), место ищется лучом по модели `at(t, angle)`: t 0 затвор … 1 дуло, угол 0 верх, ±90 бока, 180 низ. Один материал на всё, часы общие в `vmTime.js`. Скульптуры `assets/skins/kit.glb` из `tools/skins/growkit.py`.
+- Параметры каждого скина в `GILDED` (`progression/skins.js`). У дула от первого лица почти ничего не видно, поэтому главное ставить на t 0.05..0.35, угол −20..−65.
+- Рельеф гаснет там, где ложится мельче пикселя (`far` в `vmSkin.js`), иначе рябит.
+- Картинки только золота: `node tools/skins/thumbs.mjs <папка> all g`, потом `thumbs.py`.
+- `setViewOffset` зала берёт ширину с учётом пропорций: в 0.33.0 всё в зале было сплющено.
