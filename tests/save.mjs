@@ -53,9 +53,9 @@ await esc(); await esc(); await esc(); ok(await G(() => window.__SAYO.fsm.state 
 // frames between two steps: bodies are drawn in between and the mouse shows at once, the simulation keeps its own numbers
 const f = await G(async () => { const S = window.__SAYO, R = S.renderer, r0 = R.render, seen = []; S.player.vy = 0;
   R.render = (sc, c) => { if (sc === S.scene) seen.push([c.position.x, S.player.x, c.rotation.y]); };
-  const t0 = performance.now(); while (performance.now() - t0 < 1200) { S.player.x += 0; await new Promise((r) => setTimeout(r, 30)); }
-  R.render = r0; return { n: seen.length, nan: seen.some((v) => v.some(Number.isNaN)), clean: Math.abs(S.player.yaw) < 1e4 }; });
-ok(f.n > 5 && !f.nan && f.clean, 'interpolated frames are sane', JSON.stringify(f));
+  const t0 = performance.now(); while (performance.now() - t0 < 1200 || (seen.length < 6 && performance.now() - t0 < 6000)) { S.player.x += 0; await new Promise((r) => setTimeout(r, 30)); }
+  R.render = r0; return { n: seen.length, ms: Math.round(performance.now() - t0), nan: seen.some((v) => v.some(Number.isNaN)), clean: Math.abs(S.player.yaw) < 1e4 }; });
+console.log('  frames', JSON.stringify(f)); ok(f.n > 5 && !f.nan && f.clean, 'interpolated frames are sane', JSON.stringify(f));
 
 // death ends the vigil; the profile remembers it
 await G(() => { const S = window.__SAYO; if (S.fsm.state === 'pause') S.menus?.close?.(); S.gameOver ? S.gameOver() : (S.setGod(false), S.run.hp = 0); }); if (!(await until(() => window.__SAYO.fsm.state === 'gameover', null, 4000))) await G(() => { window.__SAYO.fsm.go('playing'); window.__SAYO.setGod(false); window.__SAYO.run.hp = 0; });

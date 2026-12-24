@@ -69,7 +69,18 @@ export function spawnBoss(ctx, index, x, z) {
 const angTo = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
 const clampArena = (b, ctx, p) => { const H = ctx.half - 4; p.x = Math.max(-H, Math.min(H, p.x)); p.z = Math.max(-H, Math.min(H, p.z)); };
 
-export function tickBoss(b, dt, ctx) {
+// No boss walks, floats, flies, leaps or strikes through stone. Whatever moved it this step, the last word belongs to the walls (only the Wyrm under the floor is free).
+export const wallR = (m) => Math.min(m.radius * 0.95, 2.2);
+function barrier(b, ctx) {
+  const { m, cfg } = b; if (!ctx.world) return;
+  if (cfg.loco === 'wyrm') { if (!m.hidden && m.y > ground(ctx, m.x, m.z) - 1) hold(ctx, m, 1.6); return; }
+  if (cfg.loco === 'heads') { const c = { x: b.cx, y: m.y, z: b.cz, height: 1 }; hold(ctx, c, 1); b.cx = c.x; b.cz = c.z; for (const e of b.parts) if (e.active && e.state !== 'dead') hold(ctx, e, wallR(e)); }
+  hold(ctx, m, wallR(m));
+}
+function hold(ctx, e, r) { const p = { x: e.x, y: e.y, z: e.z }; resolve(ctx.world, p, r, Math.max(2, (e.height ?? 2) * 0.8)); if (Number.isFinite(p.x + p.z)) { e.x = p.x; e.z = p.z; } }
+
+export function tickBoss(b, dt, ctx) { const r = think(b, dt, ctx); if (r === 'alive') barrier(b, ctx); return r; }
+function think(b, dt, ctx) {
   const { m, cfg } = b, P = ctx.player, h = ctx.hazards;
   if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
   b.t += dt;
@@ -133,8 +144,10 @@ function locomote(b, ctx, dt, nx, nz, dist) {
     vx = Math.sin(b.hd) * cfg.speed * 0.75; vz = Math.cos(b.hd) * cfg.speed * 0.75;
   }
   if (cfg.loco === 'heads') { b.cx += (nx * radial - nz * strafe) * cfg.speed * dt; b.cz += (nz * radial + nx * strafe) * cfg.speed * dt; const p = { x: b.cx, z: b.cz }; clampArena(b, ctx, p); b.cx = p.x; b.cz = p.z; return; }
-  const p = { x: m.x + vx * dt, y: m.y, z: m.z + vz * dt };
-  if (cfg.loco === 'walk' || cfg.loco === 'wyrm') resolve(ctx.world, p, Math.min(m.radius, 1.6), 2);
+  if (b.around > 0 && cfg.loco !== 'wyrm') { b.around -= dt; vx = -nz * b.side * cfg.speed + nx * cfg.speed * 0.25; vz = nx * b.side * cfg.speed + nz * cfg.speed * 0.25; }   // a pillar in the way: go round it
+  const p = { x: m.x + vx * dt, y: m.y, z: m.z + vz * dt }, fx = p.x, fz = p.z;
+  resolve(ctx.world, p, cfg.loco === 'wyrm' ? 1.6 : wallR(m), Math.max(2, m.height * 0.8));
+  if (cfg.loco !== 'wyrm' && Math.hypot(p.x - fx, p.z - fz) > Math.hypot(vx, vz) * dt * 0.5) { if (!(b.around > 0)) { const s = (p.x - fx) * -nz + (p.z - fz) * nx; b.side = b.around != null && ctx.rng.next() < 0.3 ? -(b.side ?? 1) : s < 0 ? -1 : 1; } b.around = 0.7; }
   clampArena(b, ctx, p);
   if (cfg.loco === 'wyrm' && Math.hypot(p.x - m.x, p.z - m.z) < cfg.speed * 0.3 * dt) { b.side = -(b.side ?? 1); b.hd += b.side * 3 * dt; }   // nose against a wall: turn away
   if (b.n > 1 && cfg.loco !== 'heads') for (const o of ctx.others?.(b) ?? []) { const ox = p.x - o.m.x, oz = p.z - o.m.z, D = Math.hypot(ox, oz) || 0.01, R = (m.radius + o.m.radius) * 1.35 + 0.6; if (D < R) { const k = Math.min(R - D, 5 * dt) / D; p.x += ox * k; p.z += oz * k; } }   // shoulder to shoulder, not inside each other
@@ -185,7 +198,8 @@ function dash(b, ctx, dt, mv, speed) {   // straight dash toward mv.tx,mv.tz (us
   const { m } = b, dx = mv.tx - m.x, dz = mv.tz - m.z, d = Math.hypot(dx, dz);
   if (d < 0.5) return true;
   const s = Math.min(d, speed * dt), p = { x: m.x + dx / d * s, y: m.y, z: m.z + dz / d * s };
-  clampArena(b, ctx, p); m.x = p.x; m.z = p.z; m.y += ((mv.ty ?? ground(ctx, m.x, m.z)) - m.y) * Math.min(1, dt * 8);
+  resolve(ctx.world, p, wallR(m), 2); clampArena(b, ctx, p); const got = Math.hypot(p.x - m.x, p.z - m.z); m.x = p.x; m.z = p.z; if (got < s * 0.3 && (mv.jam = (mv.jam ?? 0) + dt) > 0.15) { mv.jam = 0; return true; }   // it ran into stone: the rush ends there
+  m.y += ((mv.ty ?? ground(ctx, m.x, m.z)) - m.y) * Math.min(1, dt * 8);
   ctx.fx?.emit(m.x, m.y + 1.5, m.z, 0, 0, 0, 1.2, 0xffffff, 0.2, { a: 0.4 });
   return false;
 }
@@ -407,7 +421,7 @@ const MOVES = {
     if (t < 0.01 && !mv['v' + mv.i]) { mv['v' + mv.i] = 1; m.hidden = true; m.invuln = true; ctx.fx?.puff(m.x, m.y, m.z, m.height, 0x0a0a14); }
     if (t > 0.6 && !mv['a' + mv.i]) {
       mv['a' + mv.i] = 1; const back = Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + Math.PI;   // behind the player's view
-      m.x = P.x + Math.sin(back) * 3.2; m.z = P.z + Math.cos(back) * 3.2; m.y = ground(ctx, m.x, m.z); m.hidden = false; m.invuln = false;
+      m.x = P.x + Math.sin(back) * 3.2; m.z = P.z + Math.cos(back) * 3.2; m.y = P.y ?? 0; hold(ctx, m, wallR(m)); m.y = groundAt(ctx.world, m.x, m.z, 0.5, (P.y ?? 0) + 1); m.hidden = false; m.invuln = false;
       addRing(h, m.x, m.y, m.z, 5.2, 0.85, m.dmg * 1.4);
     }
     if (t > 1.7) { mv.i++; if (mv.i >= reps) return true; }
