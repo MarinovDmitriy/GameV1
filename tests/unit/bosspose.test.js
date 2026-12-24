@@ -33,8 +33,16 @@ test('the legs are told only shortly before the clip of a move changes', () => {
   assert.equal(bossPose(['a', 'b'], 'cleave', h - 0.1, false, clips).more, false);
   assert.equal(bossPose(['a', 'b'], 'cleave', h + 0.05, false, clips).more, true);
   assert.equal(bossPose(['a', 'b'], 'cleave', h + (n - 1) * beat + 0.05, false, clips).more, false);
-  const spec = { c: 'long', h: [0.4, 1.2], out: 'a' }, R = MOVE_RELEASE.requiem[0];   // the release takes over 0.5 s before R
-  assert.equal(bossPose(spec, 'requiem', R - 1, false, clips).more, false);
-  assert.equal(bossPose(spec, 'requiem', R - 0.6, false, clips).more, true);
+  const spec = { c: 'long', h: [0.4, 1.2], out: 'a' }, R = MOVE_RELEASE.requiem[0];   // the release winds up over the last 1.125 s
+  assert.equal(bossPose(spec, 'requiem', R - 2, false, clips).more, false);
+  assert.equal(bossPose(spec, 'requiem', R - 1.2, false, clips).more, true);
   assert.equal(bossPose(spec, 'requiem', R - 0.4, false, clips).more, false);
+});
+test('the wind-up never stands still: pose or clip moves on in every tenth of a second, and the old pose is gone before the blow', () => {
+  const quickClip = { k: { dur: 1.2, imp: 0.18 }, m: { dur: 2, imp: 0.9 } };
+  for (const c of ['k', 'm']) for (const mv of ['swipe', 'stomp', 'bellDrop', 'leapSlam']) {
+    const R = MOVE_HIT[mv]; let f0 = 1, t0 = 0;
+    for (let mt = 0.1; mt < R; mt += 0.1) { const p = bossPose(c, mv, mt, false, quickClip), f = p.fade; assert.ok(f <= f0 + 1e-9 && p.t >= t0); assert.ok(f0 - f > 0.004 || p.t - t0 > 0.004, `${mv} ${c} at ${mt}`); f0 = f; t0 = p.t; }
+    assert.ok(bossPose(c, mv, R - 0.05, false, quickClip).fade < 0.02);
+  }
 });

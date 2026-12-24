@@ -21,6 +21,7 @@ export const NEW_SKINS = {
   // A mourner in black crepe, face behind the veil, a crystal circling at her left that blazes when she strikes (Fey)
   widow: { ...base, glb: widowGlb, idle: 'm_idle', height: 5.4, rim: [0.1, 0.05, 0.2, 0.25], mats: { crepe: { tint: [0.9, 0.8, 1] }, veil: { tint: [0.9, 0.8, 1] } }, stride: false,
     move: { idle: 'm_idle', run: ['m_glide', 3.6], sprint: ['m_glide', 3.6] },
+    impacts: { m_a: 0.13, m_b: 0.09 },
     moves: { dirge: ['m_a', 'm_b', 'm_e'], orbs: 'm_cast', gravebloom: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, voidWell: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, crescents: ['m_b', 'm_a', 'm_e'], bloodCage: 'm_rmb', thorns: 'm_e', turn: { c: 'm_wail', h: [0.2, 2.4], out: 'm_r' } },
     die: ['m_die'], hit: 'm_hit' },
   // A flayed saint with three pairs of arms and a skull for a face, sweeping the floor with his skirts (Phase)
@@ -61,6 +62,7 @@ export const NEW_SKINS = {
   // A dragon's hunch in bone plate and chains, two tails (Grux)
   tyrant: { ...base, glb: tyrantGlb, idle: 'u_idle', height: 5.2, rim: [0.25, 0.07, 0.02, 0.2], mats: { scale: { tint: [0.45, 0.4, 0.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'u_idle', run: ['u_walk', 5], sprint: ['u_walk', 5] },
+    impacts: { u_ko: 0.73 },
     moves: { tailScythe: ['u_a', 'u_b', 'u_c', 'u_b'], leapSlam: 'u_ko', cleave: ['u_a', 'u_b', 'u_c'], swipe: 'u_c', crescents: ['u_b', 'u_a', 'u_c'], bloodWheel: { c: 'u_roar', h: [0.8, 1.6], out: 'u_pain' }, shockwave: 'u_pain', turn: { c: 'u_roar', h: [0.8, 1.8], out: 'u_ko' } },
     die: ['u_die'], hit: 'u_hit' },
 };
