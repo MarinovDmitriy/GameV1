@@ -9,11 +9,12 @@
 import { GORE, GORE_HEAD, GORE_MAP, GORE_ROUGH, GORE_METAL } from './gore.js';
 import * as THREE from 'three';
 import { bossPose } from './bossPose.js';
+import { CH, IN, MANNER, DEFAULT, POSE_W, RT, bodyMatrices, drive, newBody, resetBody, windUp } from './bodyLanguage.js';
 import { gltfLoader } from '../core/gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetBuffer, assetUrl } from '../core/assets.js';
 import { GFX } from '../core/gfx.js';
-import { MAX_MOBS } from './mobs.js';
+import { AI, MAX_MOBS } from './mobs.js';
 import { groundAt } from '../world/collision.js';
 import { ANIM } from './mobRender.js';
 import mutantGlb from '../assets/mobs/mutant.glb';
@@ -48,68 +49,68 @@ import m3o from '../assets/mobs/mutant_s3_orm.webp';
 const FPS = 30;
 const MUTANT_SKINS = [[m1d1, m1d2, m1n1, m1n2, m1o], [m2d1, m2d2, m2n1, m2n2, m2o], [m3d1, m3d2, m3n1, m3n2, m3o]];
 // type → model. height: target standing height (m) at scale 1. yaw: model forward correction (rad).
-// move: [clip, native ground speed m/s] by speed band. atk: attack clips + impact fraction. die: death clips.
+// move: [clip, native ground speed m/s] by speed band. atk: attack clips; the frame that hits is found by the bake (impacts: { clip: share of its length } overrides it). die: death clips.
 // Types sharing a glb share one bake (normalised to bakeH); height/girth then scale the instance, tint/rim/veins restyle it,
 // and each type drives its own clip set (different Paragon heroes) so the horde never reads as one rig copy-pasted.
-const MUTANT = { glb: mutantGlb, lod: mutantLod, skins: MUTANT_SKINS, bakeH: 1.75, yaw: 0, idle: 'idle' };
+const MUTANT = { glb: mutantGlb, lod: mutantLod, skins: MUTANT_SKINS, bakeH: 1.75, yaw: 0, idle: 'idle', fly: 0.8 };
 export const SKINNED = {
   ghoul: { ...MUTANT, height: 1.75, girth: 1, tint: [1, 1, 1], rim: null, veins: 0.7, pat: 1, veinC: [0.75, 0.06, 0.05],
-    move: { idle: 'idle', run: ['run', 3.6], sprint: ['sprint', 6.5] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.42, die: ['dieA', 'dieB', 'dieC', 'dieD'], hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 3.6], sprint: ['sprint', 6.5] }, atk: ['atkA', 'atkB', 'atkC'], die: ['dieA', 'dieB', 'dieC', 'dieD'], hit: 'hit' },
   // juggernaut: a hulking war-brute in hide and iron with a great axe, charred skin cracked with molten veins; overhead and
   // diagonal axe slams (own Maya clip set)
   juggernaut: { glb: orkGlb, lod: orkLod, bakeH: 1, yaw: 0, idle: 'idle', height: 3.2, girth: 1.1, veins: 0.7, rim: [0.45, 0.06, 0.04, 0.18], pat: 2, veinC: [0.95, 0.22, 0.05],
     variants: [[1, 1, 1], [0.8, 0.74, 0.72]],
     mats: { lambert1: { tint: [0.55, 0.47, 0.45] }, lambert2: { tint: [0.6, 0.55, 0.52] } },
-    move: { idle: 'idle', run: ['run', 2.1], sprint: ['run', 2.1] }, atk: ['atkB', 'atkC'], impacts: { atkB: 0.63, atkC: 0.68 }, impact: 0.65, die: ['die'], dieSkip: { die: 1.6 }, hit: 'wound' },
+    move: { idle: 'idle', run: ['run', 2.1], sprint: ['run', 2.1] }, atk: ['atkB', 'atkC'], die: ['die'], dieSkip: { die: 1.6 }, dieRate: 1.35, hit: 'wound' },
   // flayed ("Nailbound"): a skinned penitent with planks nailed through its back; jogs in, flails with both arms and
   // goes into a frenzied sprint once it is half dead (Grux clips, retargeted)
-  flayed: { glb: flayedGlb, lod: flayedLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.35, girth: 1.05, veins: 0.85, rim: [0.5, 0.08, 0.05, 0.16], pat: 3, veinC: [0.7, 0.04, 0.05],
+  flayed: { fly: 0.7, glb: flayedGlb, lod: flayedLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.35, girth: 1.05, veins: 0.85, rim: [0.5, 0.08, 0.05, 0.16], pat: 3, veinC: [0.7, 0.04, 0.05],
     variants: [[1, 1, 1], [0.82, 0.74, 0.72]],
     mats: { m_body: { tint: [0.85, 0.72, 0.7] }, m_plank: { tint: [0.6, 0.52, 0.46] } },
-    move: { idle: 'idle', run: ['run', 4.3], sprint: ['sprint', 7.7] }, atk: ['atkA', 'atkB', 'atkC'], impacts: { atkA: 0.25, atkB: 0.22, atkC: 0.3 }, impact: 0.25, die: ['dieA', 'dieB'], hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 4.3], sprint: ['sprint', 7.7] }, atk: ['atkA', 'atkB', 'atkC'], die: ['dieA', 'dieB'], hit: 'hit' },
   // bloater: a swollen grey-violet corpse laced with blood veins; waddles (Riktor), swells up during its windup, always bursts
-  bloater: { ...MUTANT, height: 2.1, girth: 1.95, tint: [0.42, 0.34, 0.38], rim: [0.5, 0.1, 0.05, 0.15], veins: 1.0, swell: 0.32, pat: 9, veinC: [0.85, 0.28, 0.06],
-    move: { idle: 'b_idle', run: ['b_run', 2.6], sprint: ['b_run', 2.6] }, atk: ['b_idle'], impact: 0.9, die: [], hit: 'b_hit', minRate: 0.25 },
+  bloater: { ...MUTANT, height: 2.1, girth: 1.5, tint: [0.42, 0.34, 0.38], rim: [0.5, 0.1, 0.05, 0.15], veins: 1.0, swell: 0.14, belly: { y: 0.3, z: 0, r: 0.24, out: 0.13 }, pat: 9, veinC: [0.85, 0.28, 0.06],
+    move: { idle: 'b_idle', run: ['b_run', 2.6], sprint: ['b_run', 2.6] }, atk: ['b_idle'], die: [], hit: 'b_hit', cad: [0.95, 1.6, 0.3], warp: [0.3, 1.5] },
   // champion: flayed-red brawler, fast boxing combos and an uppercut (Crunch)
   champion: { ...MUTANT, height: 2.3, girth: 1.08, tint: [0.5, 0.33, 0.31], rim: [0.45, 0.05, 0.06, 0.15], veins: 1.0, pat: 3, veinC: [0.55, 0.02, 0.09],
-    move: { idle: 'c_idle', run: ['c_run', 4.0], sprint: ['c_sprint', 7.0] }, atk: ['c_atkA', 'c_atkB', 'c_atkC', 'c_atkD'], impact: 0.45, die: ['c_die', 'c_dieB', 'c_dieC'], hit: 'c_hit' },
+    move: { idle: 'c_idle', run: ['c_run', 4.0], sprint: ['c_sprint', 7.0] }, atk: ['c_atkA', 'c_atkB', 'c_atkC', 'c_atkD'], die: ['c_die', 'c_dieB', 'c_dieC'], hit: 'c_hit' },
   // imp: the goblin re-skinned into a soot-black hell-imp with ember veins — skirmisher: frenzied stabs, slash, pounce (Bento Goblin)
-  imp: { glb: goblinGlb, lod: goblinLod, bakeH: 1, yaw: 0, idle: 'idle', height: 1.09, girth: 1.05, veins: 0.9, rim: [0.5, 0.06, 0.04, 0.15], pat: 4, veinC: [0.85, 0.06, 0.04],
+  imp: { fly: 1, glb: goblinGlb, lod: goblinLod, bakeH: 1, yaw: 0, idle: 'idle', height: 1.09, girth: 1.05, veins: 0.9, rim: [0.5, 0.06, 0.04, 0.15], pat: 4, veinC: [0.85, 0.06, 0.04],
     variants: [[1, 1, 1], [0.8, 0.72, 0.72]],
     mats: { Body: { tint: [0.3, 0.16, 0.15] }, Neck: { tint: [0.3, 0.16, 0.15] }, Helmet: { tint: [0.32, 0.28, 0.28] },
       Gauntlet: { tint: [0.34, 0.3, 0.3] }, Spear: { tint: [0.4, 0.36, 0.36] }, LipRim: { tint: [0.35, 0.12, 0.1] }, Mouth: { tint: [0.6, 0.15, 0.12] } },
-    move: { idle: 'idle', run: ['run', 3.2], sprint: ['sprint', 5.5] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.4, die: ['dieA', 'dieB'], hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 3.2], sprint: ['run', 3.2] }, cad: [0.8, 2.6, 0.75], warp: [0.6, 1.7], atk: ['atkA', 'atkB', 'atkC'], die: ['dieA', 'dieB'], dieSkip: { dieA: 0.8, dieB: 0.7 }, dieRate: 1.25, hit: 'hit' },
   // shieldbearer: the knight in blackened, blood-rusted plate — slow guard-walk, raises its blade guard while blocking (Bento Knight)
   shieldbearer: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.5, girth: 1.12, veins: 0.8, rim: [0.4, 0.42, 0.48, 0.15], pat: 5, veinC: [0.2, 0.2, 0.24],
     variants: [[1, 1, 1], [0.85, 0.8, 0.8]],
     mats: { Body: { tint: [0.36, 0.33, 0.33] }, Helmet: { tint: [0.3, 0.27, 0.27] }, Gauntlet: { tint: [0.34, 0.31, 0.31] }, Longsword: { tint: [0.55, 0.5, 0.5] } },
-    move: { idle: 'idle', run: ['run', 1.6], sprint: ['sprint', 4.2] }, atk: ['atkA', 'atkB', 'atkC'], impact: 0.45, die: ['dieA', 'dieB'], hit: 'hit', block: 'block' },
+    move: { idle: 'idle', run: ['run', 1.6], sprint: ['run', 1.6] }, atk: ['atkA', 'atkB', 'atkC'], die: ['dieA', 'dieB'], hit: 'hit', block: 'block' },
   // warden: the same plate rig blown up into a 4.6 m tarnished-gold executioner — planted guard, heavy overhead / rising cut / lunge
   warden: { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle', height: 4.6, girth: 1.3, veins: 0.6, rim: [0.5, 0.45, 0.35, 0.15], pat: 6, veinC: [0.5, 0.32, 0.08],
     variants: [[1, 1, 1], [0.85, 0.8, 0.75]],
     mats: { Body: { tint: [0.42, 0.32, 0.18] }, Helmet: { tint: [0.38, 0.28, 0.15] }, Gauntlet: { tint: [0.3, 0.24, 0.15] }, Longsword: { tint: [0.5, 0.42, 0.32] } },
-    move: { idle: 'w_idle', run: ['w_run', 3.3], sprint: ['w_run', 3.3] }, atk: ['w_atkA', 'w_atkB', 'w_atkC'], impact: 0.5, die: ['dieA', 'dieB'], hit: 'w_hit' },
+    move: { idle: 'w_idle', run: ['w_run', 3.3], sprint: ['w_run', 3.3] }, atk: ['w_atkA', 'w_atkB', 'w_atkC'], die: ['dieA', 'dieB'], hit: 'w_hit' },
   // acolyte: the witch as a gaunt black-robed blood-caster gliding over the floor; channels the beam with both hands (Bento Witch)
   acolyte: { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.25, girth: 1, veins: 0.9, rim: [0.5, 0.05, 0.06, 0.18], outline: 0x9a0f1c, pat: 7, veinC: [0.85, 0.06, 0.04],
     variants: [[1, 1, 1], [0.8, 0.75, 0.8]],
     mats: { Body: { tint: [0.24, 0.2, 0.22] }, Helmet: { tint: [0.5, 0.42, 0.4] }, Gauntlet: { tint: [0.3, 0.25, 0.25] }, Staff: { tint: [0.35, 0.28, 0.26] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.5, 0.1, 0.1] } },
-    move: { idle: 'idle', run: ['run', 2.0], sprint: ['sprint', 4.0] }, atk: ['bi_ring', 'p_throw'], impacts: { bi_ring: 0.85, p_throw: 0.42 }, impact: 0.55, die: ['dieA', 'dieB', 'dieC'], hit: 'hit' },   // arm overhead, then thrust as the beam fires
+    move: { idle: 'v_idle', run: ['run', 2.0], sprint: ['sprint', 4.0] }, atk: ['bi_ring', 'p_throw'], die: ['dieA', 'dieB', 'dieC'], dieRate: 1.6, hit: 'hit' },   // arm overhead, then thrust as the beam fires
   // priest: a hooded plague necromancer with a scythe-staff (own clip set; walk = FengMao legs + its own staff arm)
   priest: { glb: necroGlb, lod: necroLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.4, girth: 1.0, veins: 1.0, rim: [0.45, 0.08, 0.1, 0.18], pat: 10, veinC: [0.55, 0.02, 0.09],
     variants: [[1, 1, 1], [0.85, 0.82, 0.78]],
     mats: { phong1: { tint: [0.3, 0.26, 0.24], rough: 0.85, metal: 0 }, phong3: { tint: [0.75, 0.62, 0.42], rough: 0.4, metal: 0.6 } },
     hold: { from: 'roar', t: 0, clips: ['idle', 'cast'], bones: /^(scythe_\d|transform1|Necromancer_RightHand(Thumb|Index|Middle|Ring|Pinky)\d)$/ },   // those clips let the scythe hover behind the head
-    move: { idle: 'idle', run: ['run', 2.0], sprint: ['run', 2.0] }, atk: ['atkA', 'cast'], impacts: { atkA: 0.86, cast: 0.45 }, impact: 0.5, die: ['die'], dieSkip: { die: 2.3 }, hit: 'hit' },
+    move: { idle: 'idle', run: ['run', 2.0], sprint: ['run', 2.0] }, atk: ['atkA', 'cast'], die: ['die'], dieSkip: { die: 2.3 }, hit: 'hit' },
   // wraith: a drowned-bride ghost in ash-grey with a pale blood rim; stalks, then dives. Always floats → dies as mist (no death clip)
   wraith: { glb: ghostGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 2.2, girth: 1, veins: 0.55, rim: [0.55, 0.55, 0.62, 0.3], pat: 8, veinC: [0.34, 0.35, 0.4],
     variants: [[1, 1, 1], [0.8, 0.8, 0.9]],
     mats: { Body: { tint: [0.34, 0.31, 0.36] }, Dress: { tint: [0.16, 0.14, 0.17] }, Hair: { tint: [0.1, 0.09, 0.1] } }, yOff: -0.45,
-    move: { idle: 'idle', run: ['run', 3.0], sprint: ['run', 6.0] }, atk: ['atkB', 'atkC', 'cast'], impacts: { atkB: 0.27, atkC: 0.33, cast: 0.3 }, impact: 0.3, die: [], hit: 'hit', stride: false },
+    move: { idle: 'idle', run: ['run', 3.0], sprint: ['run', 6.0] }, atk: ['atkB', 'atkC', 'cast'], impacts: { atkB: 0.27, atkC: 0.33, cast: 0.3 }, die: [], hit: 'hit', stride: false },
 };
 // seconds into each boss move at which its hazard lands (bossAI MOVES): the clip's impact frame is put there
 // Bosses (bossAI masters, m.boss && !m.part). moves: boss move → clip (played once from the move's start). H = BOSS_CFG height × 1.25.
-const KNIGHT = { glb: knightGlb, lod: knightLod, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle' };
+const KNIGHT = { glb: knightGlb, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, bakeH: 1, yaw: 0, idle: 'idle' };
 export const SKINNED_BOSS = {
   // The Iron Penitent: a 10 m masked colossus in riveted iron with a cleaver (own clip set): overhead slam, screaming
   // chest-laser, leaping stomp
@@ -171,34 +172,57 @@ export const SKINNED_BOSS = {
   ...NEW_SKINS,
 };
 for (const id in SKINNED_BOSS) { SKINNED_BOSS[id].boss = true; SKINNED_BOSS[id].outline = 0xff1626; }   // the line shows in the second phase only
-const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, FADE = 0.16, BURST_T = 0.42, G = 22;
+const CORPSE_HOLD = 0.6, CORPSE_SINK = 0.9, BURST_T = 0.42, G = 22;
 const BLOOD = 0x8a0710, BLOOD_HI = 0xd01822;
 
 const VERT_HEAD = `
 uniform sampler2D uBones; uniform float uNow; attribute vec3 restPos; attribute vec3 anat; varying vec3 vAn;
 attribute vec4 skinIndex; attribute vec4 skinWeight;
-attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iRim;
+attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iRim; attribute vec4 grp; uniform highp sampler2D uPose; uniform float uH; uniform vec3 uLeg[6]; 
 varying vec4 vFx; varying vec4 vRimC; varying vec3 vObj; varying float vH;
 mat4 bAt(float row, int b) { int x = b * 4, y = int(row);
   return mat4(texelFetch(uBones, ivec2(x, y), 0), texelFetch(uBones, ivec2(x + 1, y), 0), texelFetch(uBones, ivec2(x + 2, y), 0), texelFetch(uBones, ivec2(x + 3, y), 0)); }
 mat4 mixM(mat4 a, mat4 b, float t) { return mat4(mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)); }
+// iA.w = cross-fade of the body + 2 × (cross-fade of the legs in 1/64): the legs may run while the body still strikes
+float fadeW = 0.0;
 mat4 boneM(int b) {
   mat4 a = mixM(bAt(iA.x, b), bAt(iA.y, b), iA.z);
-  if (iA.w > 0.002) a = mixM(a, mixM(bAt(iB.x, b), bAt(iB.y, b), iB.z), iA.w);
+  if (fadeW > 0.002) {   // between poses that face apart the plain mean would shrivel the limbs: the axes get their length back
+    mat4 c = mixM(bAt(iB.x, b), bAt(iB.y, b), iB.z), m = mixM(a, c, fadeW);
+    vec4 j = texelFetch(uBones, ivec2(b * 4, textureSize(uBones, 0).y - 1), 0); vec3 p = (m * j).xyz;
+    for (int i = 0; i < 3; i++) m[i].xyz *= min(2.0, mix(length(a[i].xyz), length(c[i].xyz), fadeW) / max(1e-6, length(m[i].xyz)));
+    m[3].xyz += p - (m * j).xyz; a = m;   // about the joint, which stays
+  }
   return a;
 }
+// body language (bodyLanguage.js): grp = (matrix a, matrix b, share of b, legs). iC.w: length of the stride, iC.z: row of the pose texture + 1
+vec3 poseAt(int g, int row, vec4 p) { if (g < 1) return p.xyz; int x = (g - 1) * 3; return vec3(dot(texelFetch(uPose, ivec2(x, row), 0), p), dot(texelFetch(uPose, ivec2(x + 1, row), 0), p), dot(texelFetch(uPose, ivec2(x + 2, row), 0), p)); }
+mat4 gSK;
+vec3 bodyV(vec4 p) {
+  if (p.w > 0.5 && iC.w > 0.0) {   // longer or shorter steps: every limb of the leg is moved by where its axis is, so it keeps its thickness
+    int part = int(grp.x * 0.1 + 0.05);
+    if (part > 0) {
+      int o = part % 2 == 1 ? 0 : 3; vec3 q = uLeg[o + 2];
+      if (part < 5) { vec3 a = uLeg[part < 3 ? o : o + 1], d = uLeg[part < 3 ? o + 1 : o + 2] - a; q = a + d * clamp(dot(position - a, d) / dot(d, d), 0.0, 1.0); }
+      float z = (gSK * vec4(q, 1.0)).z; p.z += (iC.w - 1.0) * grp.w * z;
+    } else p.z *= mix(1.0, iC.w, grp.w);
+  }
+  if (iC.z < 0.5) return p.xyz;
+  int row = int(iC.z - 0.5), a = int(grp.x + 0.5) % 10, b = int(grp.y + 0.5); vec3 v = poseAt(a, row, p); return grp.z > 0.004 ? mix(v, poseAt(b, row, p), grp.z) : v;
+}
 mat4 skinM() {
-  return skinWeight.x * boneM(int(skinIndex.x)) + skinWeight.y * boneM(int(skinIndex.y))
+  float lf = floor(iA.w * 0.5); fadeW = mix(iA.w - lf * 2.0, lf / 64.0, grp.w);
+  return gSK = skinWeight.x * boneM(int(skinIndex.x)) + skinWeight.y * boneM(int(skinIndex.y))
        + skinWeight.z * boneM(int(skinIndex.z)) + skinWeight.w * boneM(int(skinIndex.w));
 }
 `;
 // A thin line around the silhouette, the same width on screen at any distance (cfg.outline): back faces of the body pushed out in screen space.
-const outlineMat = (baked, color) => new THREE.ShaderMaterial({
-  side: THREE.BackSide, uniforms: { uBones: { value: baked.tex }, uNow: { value: 0 }, uC: { value: new THREE.Color(color) } },
+const outlineMat = (baked, color, pose) => new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: { uBones: { value: baked.tex }, uPose: { value: pose }, uH: { value: 1 }, uLeg: { value: baked.rig.leg }, uNow: { value: 0 }, uC: { value: new THREE.Color(color) } },
   vertexShader: VERT_HEAD + `
 void main() {
-  mat4 SK = skinM(); vec4 p = projectionMatrix * modelViewMatrix * instanceMatrix * vec4((SK * vec4(position, 1.0)).xyz, 1.0);
-  vec2 n = (projectionMatrix * modelViewMatrix * instanceMatrix * vec4(normalize(mat3(SK) * normal), 0.0)).xy, k = vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.0);
+  mat4 SK = skinM(); vec4 p = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(bodyV(vec4((SK * vec4(position, 1.0)).xyz, 1.0)), 1.0);
+  vec2 n = (projectionMatrix * modelViewMatrix * instanceMatrix * vec4(normalize(bodyV(vec4(mat3(SK) * normal, 0.0))), 0.0)).xy, k = vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.0);
   p.xy += normalize(n / k + 1e-5) * k * 0.0055 * p.w; gl_Position = iB.w > 0.0 || iC.y > 0.02 ? vec4(0.0, 0.0, 9.0, 1.0) : p;   // none while it rises or falls apart
 }`,
   fragmentShader: 'uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0);\n#include <colorspace_fragment>\n}',
@@ -356,6 +380,79 @@ function mergeSubs(subs) {
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; });
   return geos.length > 1 ? mergeGeometries(geos, true) : geos[0];
 }
+// what a creature strikes with
+const FOOT = /foot|ankle/i, NOFOOT = /toe|ball|end|twist|ik|index|finger|thumb|pinky|middle|ring/i;
+export const EXT = /hand|weapon|axe|scythe|head$|tail.*\d|foot|jaw|leg_fore_2|^bone_wing.*(14|06)$|s\.?[lr]\.?00[23]|bone\.?005\.?[lr]|tailbone\.?030|crystal|ball-root/i, NOEXT = /ik|twist|end$|thumb|finger|index|middle|ring|pinky|toga|chain|colchuga/i;
+// The parts body language can move: joints (chest, neck, shoulders) and, for every bone, [matrix a, matrix b, share of b, how much it is a leg].
+// Matrices: 0 none, 1 chest, 2 head, 3 left arm, 4 right arm, 5 belly. Names: UE, Maya / HumanIK, Biped and the odd ones (cfg.rig).
+function rigOf(sk, cfg) {
+  const B = sk.bones, idx = (b) => B.indexOf(b), find = (re) => B.find((b) => re.test(b.name)) ?? null, r = cfg.rig ?? {};
+  const pelvis = find(/pelvis|hips/i), neck = find(r.neck ?? /neck/i) ?? find(/head$/i), chain = [];
+  if (!r.neck) for (let b = neck?.parent; b?.isBone && b !== pelvis && !/pelvis|hips|^root$/i.test(b.name); b = b.parent) chain.unshift(b);
+  const chest = chain[0] ?? null;
+  const arms = B.filter((b) => /^upperarm_[lr]$|(Left|Right)Arm$|-UpperArm$|^Arm1[LR]$|^Arm_[LR]$/.test(b.name)), left = (b) => /_l$|Left|-L-|1L$|_L$/.test(b.name);
+  const armL = arms.find(left) ?? null, armR = arms.find((b) => !left(b)) ?? null, grp = B.map(() => [0, 0, 0, 0]), all = (b, f) => b?.traverse((o) => { const j = idx(o); if (j >= 0) f(grp[j], o, j); });
+  if (pelvis) for (const k of pelvis.children) if (!chain.includes(k)) all(k, (g, o) => { g[3] = /tail|wing/i.test(o.name) ? 0 : /leg|thigh|calf|foot|ball|toe/i.test(o.name) ? 1 : 0.8; });
+  const soles = B.filter((b) => (cfg.feet ? cfg.feet.test(b.name) : FOOT.test(b.name) && !NOFOOT.test(b.name))).slice(0, 2);
+  for (const b of B) if (/^ik_foot|FootIK|^Foot\.?[LR]$|KneeIK/i.test(b.name)) grp[idx(b)][3] = 1;
+  if (pelvis) grp[idx(pelvis)][3] = 0.5;
+  all(chest, (g) => { g[0] = 1; g[3] = 0; });
+  if (neck) { const base = chest ? 1 : 0; all(neck, (g) => { g[0] = 2; g[1] = 0; g[2] = 0; g[3] = 0; }); if (!r.neck && !/head$/i.test(neck.name)) Object.assign(grp[idx(neck)], [base, 2, 0.6, 0]); }
+  for (const [b, k] of [[armL, 3], [armR, 4]]) if (b) { all(b, (g) => { g[0] = k; }); if (b.parent !== chest && idx(b.parent) >= 0 && /clav|shoulder/i.test(b.parent.name)) Object.assign(grp[idx(b.parent)], [1, k, 0.3, 0]); }
+  // limbs of the legs: g[4] = 1 / 2 thigh, 3 / 4 shin, 5 / 6 foot (left / right); leg = where the hip, knee and ankle of either side rest
+  const leg = [], at = (b) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[idx(b)]).invert());
+  for (let i = 0; i < 2; i++) {
+    let f = soles[i], shin = f?.parent, thigh = shin?.parent; 
+    if (f && !/thigh|leg|calf|knee|shin/i.test(shin?.name ?? '')) {   // a foot of its own beside the leg (IK rigs): the leg is the one that rests nearest to it
+      const near = (l) => { const p = f && at(f); return l.sort((a, b) => Math.abs(at(a).x - p.x) - Math.abs(at(b).x - p.x))[0]; };
+      thigh = near(pelvis ? pelvis.children.filter((b) => /thigh|leg/i.test(b.name) && b.children.length) : []); shin = thigh?.children.find((b) => idx(b) >= 0); if (!thigh || !shin) f = null;
+    }
+    if (!f || idx(thigh) < 0) { leg.push(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()); continue; }
+    all(thigh, (g) => { g[4] = i + 1; g[3] = 1; }); all(shin, (g) => { g[4] = i + 3; }); all(f, (g) => { g[4] = i + 5; g[3] = 1; }); leg.push(at(thigh), at(shin), at(f));
+  }
+  for (const g of grp) g[4] ??= 0; if (pelvis && grp.some((g) => g[4])) grp[idx(pelvis)][3] = 0;
+  return { leg, joint: [chest, neck, armL, armR].map((b) => (b ? idx(b) : -1)), grp, chest: !!chest };
+}
+// Puts a baked clip on the ground and reads how it walks, all from the soles. In place, a planted sole moves back at exactly the ground speed the
+// clip was made for = stride (units of the baked model / s, median over the frames of contact). What is left of slipping (sideways, uneven speed)
+// goes into the body instead of the foot: the whole pose is shifted per frame so that the planted sole moves straight and evenly. Vertically the
+// lowest sole stands on the floor; fly = how much of a run's airtime is kept (heavy ones never leave the ground).
+// cyc = steps of the left foot in the clip, p0 = when the first one ends (0…1 of a step).
+function gaitOf(c, name, { data, W, feet, piv, nb, H, fly, loop, bones }) {
+  c.cyc = 1; c.p0 = 0; if (c.n < 4) return;
+  if (loop) {   // frames held at the ends of a loop: a hitch in every round
+    const same = (a, b) => { for (let k = (c.row + a) * W * 4, q = (c.row + b) * W * 4, e = k + nb * 16; k < e; k++, q++) if (Math.abs(data[k] - data[q]) > 2e-4 * H) return false; return true; };
+    while (c.n > 8 && same(c.n - 2, c.n - 1)) c.n--; while (c.n > 8 && same(0, 1)) { c.row++; c.n--; } c.dur = Math.min(c.dur, (c.n - 1) / FPS);
+  }
+  if (!feet.length) return;
+  const m = new THREE.Matrix4(), v = new THREE.Vector3(), N = c.n, tr = feet.map(({ j, p }) => { const o = new Float32Array(N * 3); for (let f = 0; f < N; f++) { v.copy(p).applyMatrix4(m.fromArray(data, ((c.row + f) * W + j * 4) * 4)); o[f * 3] = v.x; o[f * 3 + 1] = v.y; o[f * 3 + 2] = v.z; } return o; });
+  const low = Array.from({ length: N }, (_, f) => Math.min(...tr.map((q) => q[f * 3 + 1]))), pc = (a, k) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * k))];
+  // a foot that swings through the floor is lifted over it by itself (the shin follows half the way): the body must not hop for it
+  const lift = (base, st = 0) => {
+    for (const b of new Set(feet.map((q) => q.b))) {
+      const mine = tr.filter((_, i) => feet[i].b === b), up = new Float32Array(N); let any = false; for (let f = 0; f < N; f++) { const g = f < N - 1 ? f : 0, d = base - Math.min(...mine.map((q) => q[f * 3 + 1])) + (st ? 0.035 * H * Math.min(1, Math.max(0, (mine[0][g * 3 + 5] - mine[0][g * 3 + 2]) / st)) : 0); if (d > 0.004 * H) { up[f] = Math.min(0.14 * H, d + 0.012 * H); any = true; } } if (!any) continue;
+      soft(up, loop); const own = []; b.traverse((o) => own.push([bones.indexOf(o), 1])); if (b.parent?.isBone) own.push([bones.indexOf(b.parent), 0.5]);
+      for (let f = 0; f < N; f++) { for (const [j, k] of own) if (j >= 0) data[((c.row + f) * W + j * 4) * 4 + 13] += up[f] * k; for (const q of mine) q[f * 3 + 1] += up[f]; }
+    }
+    for (let f = 0; f < N; f++) low[f] = Math.min(...tr.map((q) => q[f * 3 + 1]));
+  };
+  const sx = new Float32Array(N), sy = new Float32Array(N), sz = new Float32Array(N), walk = loop && !/idle|hover|glide/i.test(name), soft = (a, wrap) => { const b = a.slice(), e = N - 1; for (let f = 0; f < N; f++) { const l = f ? f - 1 : wrap ? e - 1 : 0, r = f < e ? f + 1 : wrap ? 1 : e; a[f] = (b[l] + 2 * b[f] + b[r]) / 4; } };
+  let base = pc(low, 0.25); if (loop && !walk) lift(base);
+  if (walk) {
+    const at = []; for (let f = 0; f + 1 < N; f++) { let b = null; for (const q of tr) { const dz = q[f * 3 + 5] - q[f * 3 + 2], h = (q[f * 3 + 1] + q[f * 3 + 4]) / 2; if (dz < 0 && (!b || h < b[0])) b = [h, dz, q[f * 3 + 3] - q[f * 3]]; } at.push(b); }
+    const hs = at.filter(Boolean).map((b) => b[0]); if (!hs.length) return; base = pc(hs, 0.2); lift(base, pc(at.filter(Boolean).map((b) => -b[1]), 0.5)); const on = at.map((b) => (b && b[0] < base + 0.05 * H ? b : null)), st = pc(on.filter(Boolean).map((b) => -b[1]), 0.5), lim = 0.6 * st; c.stride = st * FPS;
+    for (const [s, k, w] of [[sx, 2, 0], [sz, 1, st]]) {
+      const d = new Float32Array(N); for (let f = 0; f + 1 < N; f++) d[f] = on[f] ? Math.min(lim, Math.max(-lim, -on[f][k] - w)) : 0; d[N - 1] = d[0];
+      let sum = 0; for (let f = 0; f + 1 < N; f++) sum += d[f]; let a = 0, mean = 0; for (let f = 0; f < N; f++) { s[f] = a; mean += a / N; a += d[f] - sum / (N - 1); } let top = 0; for (let f = 0; f < N; f++) { s[f] -= mean; top = Math.max(top, Math.abs(s[f])); } const room = (name[0] === 'b' ? 0.15 : 0.09) * H; if (top > room) for (let f = 0; f < N; f++) s[f] *= room / top;
+    }
+    const q = tr[0]; let lo = Infinity, hi = -Infinity; for (let f = 0; f < N; f++) { lo = Math.min(lo, q[f * 3 + 2]); hi = Math.max(hi, q[f * 3 + 2]); }   // a step = the foot passes from the front to the back
+    let n = 0, first = -1, front = false; for (let f = 0; f < N * 2; f++) { const k = (q[(f % (N - 1)) * 3 + 2] - lo) / (hi - lo || 1); if (k > 0.7) front = true; else if (front && k < 0.3) { front = false; if (f >= N - 1) { n++; if (first < 0) first = f - N + 1; } } }
+    c.cyc = Math.max(1, n); c.p0 = Math.max(0, first) / (N - 1) * c.cyc;
+  }
+  if (!/die/i.test(name) && Math.abs(base) < 0.15 * H) for (let f = 0; f < N; f++) { const up = low[f] - base; sy[f] = -base - (up < 0 ? up : loop ? up * (1 - (walk ? fly : 0)) : 0); }
+  soft(sy, loop); if (walk) { soft(sx, true); soft(sz, true); }
+  for (let f = 0; f < N; f++) { for (let b = 0; b < nb; b++) { const o = ((c.row + f) * W + b * 4) * 4; data[o + 12] += sx[f]; data[o + 13] += sy[f]; data[o + 14] += sz[f]; } for (let k = 0; k < 4; k++) { const o = (c.row + f) * 12 + k * 3; piv[o] += sx[f]; piv[o + 1] += sy[f]; piv[o + 2] += sz[f]; } }
+}
 /** Bake every clip of a parsed glTF into one RGBA float texture. Returns { tex, clips: {name: {row, n, dur}}, bones, norm }. */
 function bake(gltf, cfg) {
   const root = gltf.scene;
@@ -382,7 +479,8 @@ function bake(gltf, cfg) {
   const pelvB = sk.bones.find((b) => /pelvis|hips/i.test(b.name) && !/twist/i.test(b.name)) ?? null;
   let rootB = pelvB ?? sk.bones[0]; while (rootB.parent?.isBone) rootB = rootB.parent;
   const hasRoot = rootB !== pelvB;
-  const footB = sk.bones.filter((b) => /foot|ankle/i.test(b.name) && !/toe|ball|end|twist|ik|index|finger|thumb|pinky|middle|ring/i.test(b.name));
+  const footB = sk.bones.filter((b) => (cfg.feet ? cfg.feet.test(b.name) : FOOT.test(b.name) && !NOFOOT.test(b.name)));
+  const rig = rigOf(sk, cfg), ext = sk.bones.map((b, i) => (EXT.test(b.name) && !NOEXT.test(b.name) ? i : -1)).filter((i) => i >= 0);
   const LOOP = /idle|walk|run|sprint|jog|hover|shuffle/i;
   const clips = {}; let rows = 0;
   // only what is played: rigs carry spare clips, and every baked frame costs texture memory. A bake may be shared by all the
@@ -393,9 +491,11 @@ function bake(gltf, cfg) {
   }
   const anims = globalThis.__allClips ? gltf.animations : gltf.animations.filter((a) => used.has(a.name));
   for (const a of anims) { const n = Math.max(2, Math.ceil(a.duration * FPS) + 1); clips[a.name] = { row: rows, n, dur: a.duration, stride: 0 }; rows += n; }
-  const W = nb * 4, data = new Float32Array(W * rows * 4);
+  for (const a of rig.leg) a.applyMatrix4(new THREE.Matrix4().copy(mesh.bindMatrix).invert());
+  rig.ref = [pelvB, sk.bones[rig.joint[1]]].map((b) => (b ? new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert()).applyMatrix4(norm) : new THREE.Vector3()));
+  const W = nb * 4, data = new Float32Array(W * (rows + 1) * 4), piv = new Float32Array(rows * 12);   // piv: the joints the body language turns about, per frame
   const pre = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld).multiply(mesh.bindMatrixInverse);
-  const m = new THREE.Matrix4(), wp = new THREE.Vector3();
+  const m = new THREE.Matrix4(), wp = new THREE.Vector3(), v3 = new THREE.Vector3(); let bp0 = null;
   // cfg.hold = { from, t, clips, bones }: in those clips keep the weapon bones + fingers in the hand pose of clip `from`
   let held = null;
   if (cfg.hold) {
@@ -406,30 +506,28 @@ function bake(gltf, cfg) {
   }
   for (const a of anims) {
     const c = clips[a.name], act = mixer.clipAction(a); act.play();
-    const rp = [], pp = [], fp = [], bpos = [];
+    const rp = [], pp = [], bpos = [];
     for (let f = 0; f < c.n; f++) {
       // never sample exactly at `duration`: a repeating action wraps that to t=0, so the last row of a death clip
       // was the standing first pose and corpses popped back up for their hold + dissolve
       mixer.setTime(Math.min(a.duration - 1e-4, f / FPS)); if (held?.clips.includes(a.name)) held.apply(); root.updateMatrixWorld(true); sk.update();
       rp.push(rootB.getWorldPosition(wp).applyMatrix4(norm).clone());
       if (pelvB) pp.push(pelvB.getWorldPosition(wp).applyMatrix4(norm).clone());
-      fp.push(footB.map((b) => b.getWorldPosition(wp).applyMatrix4(norm).clone()));
-      const bp = new Float32Array(nb * 3); for (let b = 0; b < nb; b++) { sk.bones[b].getWorldPosition(wp).applyMatrix4(norm); bp[b * 3] = wp.x; bp[b * 3 + 1] = wp.y; bp[b * 3 + 2] = wp.z; } bpos.push(bp);
+      const bp = new Float32Array(nb * 3); for (let b = 0; b < nb; b++) { sk.bones[b].getWorldPosition(wp).applyMatrix4(norm); bp[b * 3] = wp.x; bp[b * 3 + 1] = wp.y; bp[b * 3 + 2] = wp.z; } bpos.push(bp); bp0 ??= bp;
       for (let b = 0; b < nb; b++) {
         m.fromArray(sk.boneMatrices, b * 16); tmpM.multiplyMatrices(pre, m).multiply(mesh.bindMatrix);
         data.set(tmpM.elements, ((c.row + f) * W + b * 4) * 4);
       }
     }
     act.stop();
-    // impact frame: where the fastest ~10% of the bones peak (a blade / claw / fist at contact, a body at landing),
-    // searched over the middle of the clip — boss moves align this frame with the moment their hazard detonates
+    // impact frame: where the hands / weapon / head / tail move fastest against the pelvis (a blade, claw or fist at contact), searched over
+    // the middle of the clip; mob attacks and boss moves put this frame on the moment their blow lands
     if (c.n > 4) {
-      let best = -1, bf = Math.round(c.n * 0.45); const sp = new Float32Array(nb), top = Math.max(1, Math.round(nb * 0.1));
-      for (let f = Math.floor(c.n * 0.12); f < Math.ceil(c.n * 0.88) - 1; f++) {
-        const A = bpos[f], B2 = bpos[f + 1];
-        for (let b = 0; b < nb; b++) sp[b] = Math.hypot(B2[b * 3] - A[b * 3], B2[b * 3 + 1] - A[b * 3 + 1], B2[b * 3 + 2] - A[b * 3 + 2]);
-        const v = Array.from(sp).sort((x, y) => y - x).slice(0, top).reduce((x, y) => x + y, 0);
-        if (v > best) { best = v; bf = f + 1; }
+      let best = -1, bf = Math.round(c.n * 0.45); const E = ext.length ? ext : sk.bones.map((_, b) => b), pb = Math.max(0, pelvB ? sk.bones.indexOf(pelvB) : 0) * 3;
+      for (let f = Math.floor(c.n * 0.1); f < Math.ceil(c.n * 0.9) - 1; f++) {
+        const A = bpos[f], Q = bpos[f + 1]; let v1 = 0, v2 = 0;
+        for (const b of E) { const v = Math.hypot(...[0, 1, 2].map((k) => Q[b * 3 + k] - A[b * 3 + k] - Q[pb + k] + A[pb + k])); if (v > v1) { v2 = v1; v1 = v; } else if (v > v2) v2 = v; }
+        if (v1 + v2 > best) { best = v1 + v2; bf = f + 0.5; }
       }
       c.imp = bf / FPS;
     }
@@ -442,26 +540,13 @@ function bake(gltf, cfg) {
       if (Math.hypot(nx, nz) > 0.05 * cfg.bakeH) for (let f = 0; f < c.n; f++) { sx[f] = -nx * f / last; sz[f] = -nz * f / last; }
     }
     for (let f = 0; f < c.n; f++) {
+      for (let k = 0; k < 4; k++) { const j = rig.joint[k], o = (c.row + f) * 12 + k * 3; if (j >= 0) { piv[o] = bpos[f][j * 3] + sx[f]; piv[o + 1] = bpos[f][j * 3 + 1]; piv[o + 2] = bpos[f][j * 3 + 2] + sz[f]; } }
       if (sx[f] === 0 && sz[f] === 0) continue;
       for (let b = 0; b < nb; b++) { const o = ((c.row + f) * W + b * 4) * 4; data[o + 12] += sx[f]; data[o + 14] += sz[f]; }
     }
-    // stride: how fast the planted foot slides backwards in the in-place clip = the ground speed the clip was authored
-    // for (bakeH units / s). The game scales playback to the mob's real speed with it → no moonwalking / ice-skating.
-    // Signed along the facing (+Z): a planted foot moves at exactly -v; each sample is weighted by how close that foot is
-    // to its lowest point, so swing frames and sideways shuffles don't count.
-    if (footB.length >= 2 && last > 2) {
-      let sw = 0, sv = 0;
-      for (let j = 0; j < footB.length; j++) {
-        let minY = Infinity; for (const fs of fp) minY = Math.min(minY, fs[j].y);
-        for (let f = 0; f < last; f++) {
-          const a0 = fp[f][j], a1 = fp[f + 1][j], h = ((a0.y + a1.y) / 2 - minY) / (0.025 * cfg.bakeH), w = Math.exp(-h * h);
-          sw += w; sv += w * -((a1.z + sz[f + 1]) - (a0.z + sz[f])) * FPS;
-        }
-      }
-      if (sw > 1) c.stride = Math.max(0, sv / sw);
-    }
   }
-  const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAFormat, THREE.FloatType);
+  for (let b = 0; b < nb; b++) { m.fromArray(data, b * 16).invert(); v3.fromArray(bp0, b * 3).applyMatrix4(m); data.set([v3.x, v3.y, v3.z, 1], (rows * W + b * 4) * 4); }   // last row: where each joint rests
+  const tex = new THREE.DataTexture(data, W, rows + 1, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
   // one geometry for all primitives (multi-material glTF → groups), only the attributes the shader reads
   addRestPos(subs, norm);
@@ -471,15 +556,17 @@ function bake(gltf, cfg) {
   // raw vertex space → baked rest space: with glTF skins the bind pose already lives in world space (joint * inverse bind = 1),
   // so the mesh node's own transform (0.01 scale / axis swap in several packs) must not be applied again
   const restM = new THREE.Matrix4().multiplyMatrices(norm, mesh.bindMatrix);
-  // feet in mesh-local bind space (for the in-world foot-slip check, tools/shot-skinned.mjs)
-  const feet = footB.map((b) => {   // the vertex bound hardest to that foot bone, in the space the bone texture skins from
-    const j = sk.bones.indexOf(b), si = geo0.attributes.skinIndex, swt = geo0.attributes.skinWeight, ps = geo0.attributes.position;
-    let best = -1, bw = 0;
-    for (let i = 0; i < si.count; i++) for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === j && swt.getComponent(i, c) > bw) { bw = swt.getComponent(i, c); best = i; }
-    return { j, p: best < 0 ? new THREE.Vector3() : new THREE.Vector3().fromBufferAttribute(ps, best) };
-  });
+  // the soles: for every foot the lowest vertex of its front half and of its back half, in the space the bone texture skins from
+  const feet = [], ps = geo0.attributes.position, rs = geo0.attributes.restPos, si = geo0.attributes.skinIndex, sw = geo0.attributes.skinWeight;
+  for (const b of footB) {
+    const own = new Set(); b.traverse((o) => { const j = sk.bones.indexOf(o); if (j >= 0) own.add(j); }); const V = [];
+    for (let i = 0; i < ps.count; i++) { let j = -1, w = 0.5; for (let q = 0; q < 4; q++) if (sw.getComponent(i, q) > w) { w = sw.getComponent(i, q); j = si.getComponent(i, q); } if (own.has(j)) V.push([i, j, rs.getY(i), rs.getZ(i)]); }
+    if (!V.length) continue; const lo = Math.min(...V.map((v) => v[2])), z = V.filter((v) => v[2] < lo + 0.03 * cfg.bakeH).map((v) => v[3]), mid = (Math.min(...z) + Math.max(...z)) / 2;
+    for (const half of [V.filter((v) => v[3] >= mid), V.filter((v) => v[3] < mid)]) { const v = half.sort((p, q) => p[2] - q[2])[0] ?? V.sort((p, q) => p[2] - q[2])[0]; feet.push({ j: v[1], b, p: new THREE.Vector3().fromBufferAttribute(ps, v[0]) }); }
+  }
+  for (const a of anims) gaitOf(clips[a.name], a.name, { data, W, bones: sk.bones, feet: cfg.stride === false ? [] : feet, piv, nb, H: cfg.bakeH, fly: /^b_/.test(a.name) ? 0.2 : cfg.fly ?? 0.15, loop: LOOP.test(a.name) });
   const grips = bakeGrips(gltf, cfg, mixer, root, sk, mesh, norm, pre, restM);
-  return { tex, clips, mesh, geo, mats, bones: nb, restM, norm, sk, bindInv: mesh.bindMatrixInverse.clone(), feet, W, grips };
+  return { tex, clips, mesh, geo, mats, bones: nb, restM, norm, sk, bindInv: mesh.bindMatrixInverse.clone(), feet, W, grips, rig, piv };
 }
 // Where a closed fist actually holds a handle, per hand: sampled in a gripping frame of the clip the type fights with,
 // from the finger joints (knuckle line = handle axis, the hollow between palm and curled first phalanges = its centre),
@@ -515,6 +602,26 @@ function bakeGrips(gltf, cfg, mixer, root, sk, mesh, norm, pre, restM) {
   return out;
 }
 
+// The vertex attribute grp (see VERT_HEAD) out of the skin weights. cfg.belly: { y, z, r, out } (parts of the height): pushes the front of the
+// trunk out into a paunch and hands it to matrix 5.
+function groupsOf(geo, baked, cfg) {
+  if (geo.attributes.grp && !cfg.belly) return geo;
+  const G = baked.rig.grp, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, n = si.count, out = new Float32Array(n * 4), w = [0, 0, 0, 0, 0, 0], B = cfg.belly, H = cfg.bakeH;
+  const P = geo.attributes.position, R = geo.attributes.restPos, v = new THREE.Vector3(), inv = new THREE.Matrix3().setFromMatrix4(baked.restM).invert(), np = B ? new Float32Array(P.array) : null, an = geo.attributes.anat, by = B ? baked.rig.ref[0].y + (baked.rig.ref[1].y - baked.rig.ref[0].y) * B.y : 0;
+  for (let i = 0; i < n; i++) {
+    w.fill(0); let leg = 0, tot = 0, lb = 0, lw = 0;
+    for (let k = 0; k < 4; k++) { const x = sw.getComponent(i, k), g = G[si.getComponent(i, k)]; if (!(x > 0) || !g) continue; w[g[0]] += x * (1 - g[2]); w[g[1]] += x * g[2]; leg += x * g[3]; tot += x; if (x > lw) { lw = x; lb = g[4]; } }
+    let a = 0, b = 0; for (let k = 1; k < 5; k++) if (w[k] > w[a]) a = k; b = a ? 0 : 1; for (let k = 0; k < 5; k++) if (k !== a && w[k] > w[b]) b = k;
+    out[i * 4] = a + 10 * lb; out[i * 4 + 1] = b; out[i * 4 + 2] = w[b] / Math.max(1e-6, w[a] + w[b]); out[i * 4 + 3] = leg / Math.max(1e-6, tot);
+    if (B && w[3] + w[4] + w[2] < 0.3) {   // out of the front of the trunk, sagging
+      const y = (R.getY(i) - by) / (B.r * H), x = R.getX(i) / (B.r * 1.15 * H), z = R.getZ(i) / H - B.z, q = Math.max(0, 1 - y * y * (y > 0 ? 0.8 : 2.2) - x * x * 0.6) * Math.min(1, Math.max(0, (z + 0.07) / 0.08));
+      if (q > 0) { const f = q * (1.7 - 0.7 * q); v.set(R.getX(i) / H * 1.5, -0.1 * B.out - Math.max(0, y) * 0.03, B.out).multiplyScalar(f * H); R.setXYZ(i, R.getX(i) + v.x, R.getY(i) + v.y, R.getZ(i) + v.z); v.applyMatrix3(inv); np[i * 3] += v.x; np[i * 3 + 1] += v.y; np[i * 3 + 2] += v.z; out[i * 4] = (w[1] > 0.5 ? 1 : 0) + 10 * lb; out[i * 4 + 1] = 5; out[i * 4 + 2] = Math.min(1, f * 1.1); }
+    }
+  }
+  if (B) { geo.setAttribute('position', new THREE.BufferAttribute(np, 3)); geo.computeVertexNormals(); }
+  geo.setAttribute('grp', new THREE.BufferAttribute(out, 4)); return geo;
+}
+
 const TEX = new Map();
 function loadTex(u, srgb) {
   if (TEX.has(u)) return TEX.get(u);
@@ -527,12 +634,15 @@ export function makeSkinnedMobs(scene, fx = null) {
   const uNow = { value: 0 };
   const CAP = MAX_MOBS + 160;
   const loader = gltfLoader();
-  const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, pclip: '', pt: 0, fade: 0, atk: 0, dead: false, last: '', tail: 0 }));
+  const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, loop: true, pclip: '', pt: 0, ploop: true, pr: 1, fade: 0, ft: 0.16, atk: 0, dead: false, last: '', tail: 0, px: null, pz: null, vx: 0, vz: 0, spd: 0, back: false, warp: 1, lw: 0, lk: 1, ph: 0, sw: 0, legs: 0, at: 0, rate: 1, dbg: null, em: null, bmove: null, bmt: 0, bk: 0, sprint: false, body: newBody() }));
+  // body language: a row of five matrices per creature near the camera, bosses always
+  const ROWS = [24, 64, 160][Math.min(2, GFX.mobDetail ?? 1)] + 40, poseA = new Float32Array(ROWS * POSE_W * 4), poseTex = new THREE.DataTexture(poseA, POSE_W, ROWS, THREE.RGBAFormat, THREE.FloatType);
+  poseTex.minFilter = poseTex.magFilter = THREE.NearestFilter; poseTex.needsUpdate = true; let rowN = 0; const PV = new Float32Array(12);
   const corpses = [];
 
   function patch(mat, cfg, type, baked, tint, veins, key) {
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
+      sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow; sh.uniforms.uPose = { value: poseTex }; sh.uniforms.uH = { value: cfg.bakeH * 1.05 }; sh.uniforms.uLeg = { value: baked.rig.leg };
       sh.uniforms.uCloth = { value: mat.name.startsWith('D_robe') ? 1 : 0 };   // sewn-on robes: soft edge light, dark lining
       sh.uniforms.uTint = { value: new THREE.Vector3(...tint) }; sh.uniforms.uVeins = { value: veins };
       let gore = cfg.boss ? GORE[type.slice(5)] : null; if (gore && !(GFX.surface ?? 1)) { gore = gore.slice(); gore[2] = 0; }   // plain graphics: no wounds, they are the costly part
@@ -540,8 +650,8 @@ export function makeSkinnedMobs(scene, fx = null) {
       sh.uniforms.uBoss = { value: cfg.boss ? Math.min(cfg.edge ?? 1, 0.5 + (gore?.[4] ?? 1) / 2) : 0 };   // edge 0.5…1: how much light the outline of the body gets
       sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
-        .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
-        .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = iC.z;');
+        .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(bodyV(vec4(mat3(SK) * vec3(normal), 0.0)));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
+        .replace('#include <begin_vertex>', 'vec3 transformed = bodyV(vec4((SK * vec4(position, 1.0)).xyz, 1.0));\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = uH;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uCloth; uniform float uVeins; uniform float uBoss; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD + GORE_HEAD)
         .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;' + GORE_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + GORE_ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + GORE_METAL)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -577,13 +687,13 @@ export function makeSkinnedMobs(scene, fx = null) {
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.visible = false;
       scene.add(im);
       let line = null;
-      if (cfg.outline) { const o = outlineMat(baked, cfg.outline); line = new THREE.InstancedMesh(g, Array.isArray(mat) ? mat.map((m) => m && o) : o, CAP); line.instanceMatrix = im.instanceMatrix; line.frustumCulled = false; line.count = 0; line.visible = false; scene.add(line); }
+      if (cfg.outline) { const o = outlineMat(baked, cfg.outline, poseTex); line = new THREE.InstancedMesh(g, Array.isArray(mat) ? mat.map((m) => m && o) : o, CAP); line.instanceMatrix = im.instanceMatrix; line.frustumCulled = false; line.count = 0; line.visible = false; scene.add(line); }
       return { im, at, n: 0, line };
     };
     // far LOD shares the bone texture; its materials are the main ones, matched by glTF material name
     // per-type rigid props on single bones (mobDetails.js): extra draw groups + materials after the model's own
     const D = buildDetails(type, baked, cfg.bakeH), nBase = cfg.skins ? 1 : baked.mats.length;
-    const geoT = D ? appendDetails(baked.geo, D, nBase) : baked.geo;
+    const geoT = groupsOf(D ? appendDetails(baked.geo, D, nBase) : cfg.belly ? baked.geo.clone() : baked.geo, baked, cfg);
     const withD = (mat, key) => {
       if (!D) return mat;
       const arr = Array.isArray(mat) ? mat.slice() : [mat];
@@ -595,8 +705,9 @@ export function makeSkinnedMobs(scene, fx = null) {
       const set = inst(geoT, mat);
       if (lods[type]) {
         const L = lods[type];
-        const lm = Array.isArray(mat) ? L.names.map((n) => { const i = baked.mats.findIndex((m) => m.name === n); return i >= 0 ? mat[i] : null; }) : mat;
-        set.lod = inst(L.geo, lm);
+        // shield, sword, horns and robes stay on far away: without them it would be another creature
+        const lm = Array.isArray(mat) ? L.names.map((n) => { const i = baked.mats.findIndex((m) => m.name === n); return i >= 0 ? mat[i] : null; }) : mat, nL = Array.isArray(lm) ? lm.length : 1;
+        set.lod = inst(groupsOf(D ? appendDetails(L.geo, D, nL) : cfg.belly ? L.geo.clone() : L.geo, baked, cfg), D ? [...(Array.isArray(lm) ? lm : [lm]), ...mat.slice(-D.mats.length)] : lm);
       }
       return set;
     };
@@ -670,26 +781,64 @@ export function makeSkinnedMobs(scene, fx = null) {
   const RA = [0, 0, 0], RB = [0, 0, 0];
   let camX = 0, camZ = 0, lodD2 = 400;
   let emitS = null;   // set by the mob loop: where emit() records the instance transform for debugFeet
-  function emit(T, skin, x, y, z, yaw, sc, A, B, C, rim) {
+  function emit(T, skin, x, y, z, yaw, sc, A, B, C, rim, pitch = 0, roll = 0) {
     let set = T.sets[skin % T.sets.length];
     if (set.lod && (x - camX) ** 2 + (z - camZ) ** 2 > lodD2 * sc * sc) set = set.lod;
     if (set.n >= CAP) return;
     const i = set.n++, at = set.at, k = sc * T.cfg.height / T.cfg.bakeH, gk = k * (T.cfg.girth ?? 1);
-    if (emitS) { emitS.em = [x, y, z, yaw, k, gk]; emitS.ra = [A[0], A[1], A[2], A[3]]; emitS = null; }
-    q.setFromEuler(eu.set(0, yaw, 0, 'YXZ')); m4.compose(p.set(x, y, z), q, s.set(gk, k, gk)); set.im.setMatrixAt(i, m4);
+    if (emitS) { emitS.dbg?.(x, y, z, yaw, k, gk, A, B, C, pitch, roll); emitS = null; }
+    q.setFromEuler(eu.set(pitch, yaw, roll, 'YXZ')); m4.compose(p.set(x, y, z), q, s.set(gk, k, gk)); set.im.setMatrixAt(i, m4);
     at.iA.setXYZW(i, A[0], A[1], A[2], A[3]); at.iB.setXYZW(i, B[0], B[1], B[2], B[3]); at.iC.setXYZW(i, C[0], C[1], C[2], C[3]);
     at.iRim.setXYZW(i, rim[0], rim[1], rim[2], rim[3]);
   }
   const A4 = [0, 0, 0, 0], B4 = [0, 0, 0, 0], C4 = [0, 0, 0, 0], R4 = [0, 0, 0, 0];
 
-  // ground speed (m/s) a locomotion clip was authored for at this instance's size: measured stride × world scale
-  // (girth widens x/z too); the config number is only a fallback for rigs without usable feet (floaters, spiders)
+  // ground speed (m/s) a locomotion clip was made for at this instance's size: measured stride × world scale (girth widens x/z too); the
+  // config number is only a fallback for rigs without usable feet (floaters, spiders)
   function native(T, clip, cfgSpd, sc) {
     const c = T.baked.clips[clip], k = sc * T.cfg.height / T.cfg.bakeH * (T.cfg.girth ?? 1);
     return T.cfg.stride !== false && c?.stride > 0.02 ? c.stride * k : cfgSpd * sc;
   }
-  const clampR = (r, cfg) => Math.min(2.0, Math.max(cfg?.minRate ?? 0.5, r));
-  function setClip(S, name) { if (S.clip === name) return; S.pclip = S.clip; S.pt = S.t; S.clip = name; S.t = 0; S.fade = S.pclip ? 1 : 0; }
+  function setClip(S, name, loop = true, ft = 0.16) {
+    if (S.clip === name) { S.loop = loop; return; }
+    if (S.fade <= 0.5 || !S.pclip) { S.pclip = S.clip; S.pt = S.t; S.ploop = S.loop; S.pr = S.rate ?? 1; S.fade = S.pclip ? 1 : 0; }   // cut short while the last fade had hardly begun: go on from what is on the screen
+    S.clip = name; S.t = 0; S.loop = loop; S.ft = ft; S.lk = 1;
+  }
+  const again = (S) => { S.pclip = S.clip; S.pt = S.t; S.ploop = false; S.pr = 1; S.fade = 1; };   // the same clip starts over
+  // Locomotion at speed v: how fast the clip runs and how long its steps are, together exactly the ground speed. cad = [slowest, fastest rate,
+  // share of the rate in a mismatch]. Returns the rate and leaves the stride in S.warp.
+  function gait(S, T, sc, v, dt) {
+    const { cfg, baked } = T, [r, rs] = cfg.move.run, [q, qs] = cfg.move.sprint, nr = native(T, r, rs, sc), ns = q === r ? Infinity : native(T, q, qs, sc);
+    const mid = Math.sqrt(nr * ns); S.sprint = v > (S.sprint ? mid * 0.88 : mid); const nm = S.sprint ? q : r, n = S.sprint ? ns : nr, c = baked.clips[nm], [lo, hi, k] = cfg.cad ?? [0.72, 1.5, 0.5];
+    if (S.clip !== nm) {
+      const o = baked.clips[S.clip], was = S.clip === r || S.clip === q, from = was ? S.t / o.dur * o.cyc - o.p0 : S.lw > 0.5 && baked.clips[S.pclip] ? S.pt / baked.clips[S.pclip].dur * baked.clips[S.pclip].cyc - baked.clips[S.pclip].p0 : null, lw = was ? 0 : S.lw;
+      setClip(S, nm, true, was ? 0.22 : cfg.fade ?? 0.18); S.t = from == null ? Math.random() * c.dur : (from + c.p0) / c.cyc * c.dur; S.lk = 1 - lw; S.lw = 0;   // the next gait goes on in the same step
+    }
+    const x = v / Math.max(0.05, n), [w0, w1] = cfg.warp ?? [0.5, 1.5]; if (cfg.stride === false || !(c.stride > 0.02)) { S.warp = 1; return Math.min(1.6, Math.max(0.6, x)); }
+    let rate = Math.min(hi, Math.max(lo, x ** k)); const w = Math.min(w1, Math.max(w0, x / rate)); rate = x / w; S.warp += (w - S.warp) * Math.min(1, dt * 10); return rate;
+  }
+
+  // for the tools only: what the vertex shader does with a point of a bone, on the CPU
+  const typeOf = (m) => (m.boss && (!m.part || m.bossId === 'choir') ? types['boss_' + m.bossId] : types[m.type]);
+  const record = (S) => (x, y, z, yaw, k, gk, A, B, C, pitch, roll) => { S.em = [x, y, z, yaw, k, gk, [...A], [...B], [...C], pitch, roll]; };
+  function drawn(S, T, j, pt, g, v) {
+    const { W, tex } = T.baked, d = tex.image.data, M = new THREE.Matrix4(), [x, y, z, yaw, k, gk, A, B, C, pitch, roll] = S.em, at = (r) => pt.clone().applyMatrix4(M.fromArray(d, (r * W + j * 4) * 4)), lf = Math.floor(A[3] / 2), fd = (A[3] - lf * 2) * (1 - g[3]) + lf / 64 * g[3];
+    v.copy(at(A[0]).lerp(at(A[1]), A[2])); if (fd > 0.002) v.lerp(at(B[0]).lerp(at(B[1]), B[2]), fd); if (C[3] > 0) {
+      let az = v.z; if (g[4]) {
+        const L = T.baked.rig.leg, h = g[4] % 2 ? 0 : 3, q = L[h + 2].clone(); if (g[4] < 5) { const a = L[g[4] < 3 ? h : h + 1], e = L[g[4] < 3 ? h + 1 : h + 2].clone().sub(a); q.copy(a).addScaledVector(e, Math.min(1, Math.max(0, pt.clone().sub(a).dot(e) / e.lengthSq()))); }
+        const aa = (r) => q.clone().applyMatrix4(M.fromArray(d, (r * W + j * 4) * 4)).z; az = aa(A[0]) * (1 - A[2]) + aa(A[1]) * A[2]; if (fd > 0.002) az += (aa(B[0]) * (1 - B[2]) + aa(B[1]) * B[2] - az) * fd;
+      }
+      v.z += (C[3] - 1) * g[3] * az;
+    }
+    if (C[2] > 0.5) { const o = (C[2] - 1) * POSE_W * 4, tf = (q) => (q ? new THREE.Vector3(...[0, 4, 8].map((r) => { const e = o + (q - 1) * 12 + r; return poseA[e] * v.x + poseA[e + 1] * v.y + poseA[e + 2] * v.z + poseA[e + 3]; })) : v.clone()); v.copy(tf(g[0]).lerp(tf(g[1]), g[2])); }
+    v.x *= gk; v.y *= k; v.z *= gk; v.applyEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')); v.x += x; v.y += y; v.z += z; return v;
+  }
+  // body language of one creature: a row of the pose texture for it (0: none left, or too far to see)
+  function bodyRow(T, B, M, o, dt) {
+    if (rowN >= ROWS) return 0; const { piv } = T.baked, H = T.cfg.bakeH, a = A4[0] * 12, b = A4[1] * 12, f = A4[2], c = B4[0] * 12, w = A4[3] - Math.floor(A4[3] / 2) * 2;
+    for (let i = 0; i < 12; i++) { PV[i] = piv[a + i] + (piv[b + i] - piv[a + i]) * f; if (w > 0) PV[i] += (piv[c + i] - PV[i]) * w; }
+    bodyMatrices(o ? drive(B, M, o, dt) : B.ch, PV, H, poseA, rowN * POSE_W * 4); return ++rowN;
+  }
 
   return {
     bosses: [],   // bossAI states of the live bosses (main sets it each frame)
@@ -701,31 +850,31 @@ export function makeSkinnedMobs(scene, fx = null) {
       for (const type of [...asked.keys()]) if (type.startsWith('boss_') && !ids.includes(type.slice(5)) && !corpses.some((c) => c.type === type)) drop(type);
     },
     has: (type) => !!types[type], _corpses: corpses, _types: types, _st: st,
-    // world positions of a live mob's feet this frame (debug: measure foot slip), or null while cross-fading
-    debugFeet(m) {
-      const S = st[m.i], T = m.boss && !m.part ? types['boss_' + m.bossId] : types[m.type];
-      if (!T || !S.em || !S.ra || S.ra[3] > 0) return null;
-      const d = T.baked.tex.image.data, W = T.baked.W, [x, y, z, yaw, k, gk] = S.em, [r0, r1, fr] = S.ra;
-      const M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4(), v = new THREE.Vector3(), cy = Math.cos(yaw), sy = Math.sin(yaw);
-      return T.baked.feet.map(({ j, p }) => {
-        M0.fromArray(d, (r0 * W + j * 4) * 4); M1.fromArray(d, (r1 * W + j * 4) * 4);
-        const a = v.copy(p).applyMatrix4(M0).clone(), b = v.copy(p).applyMatrix4(M1);
-        a.lerp(b, fr); a.x *= gk; a.y *= k; a.z *= gk;
-        return [x + a.x * cy + a.z * sy, y + a.y, z - a.x * sy + a.z * cy];
-      });
+    /** World positions of all joints of a live mob this frame, cross-fade and body language included (tools/anim-lab.mjs), xyz per bone. */
+    debugBones(m) {
+      const S = st[m.i], T = typeOf(m); S.dbg ??= record(S); if (!T || !S.em) return null;
+      const { sk, mesh, rig } = T.baked, n = sk.bones.length, out = new Float32Array(n * 3), M = new THREE.Matrix4(), v = new THREE.Vector3(), bi = new THREE.Matrix4().copy(mesh.bindMatrix).invert();
+      const J = T.baked.joints ??= sk.boneInverses.map((b) => new THREE.Vector3().setFromMatrixPosition(M.copy(b).invert()).applyMatrix4(bi));
+      for (let j = 0; j < n; j++) { drawn(S, T, j, J[j], rig.grp[j], v); out[j * 3] = v.x; out[j * 3 + 1] = v.y; out[j * 3 + 2] = v.z; }
+      return out;
     },
+    /** World positions of a live mob's soles this frame (foot slip), or null while cross-fading. */
+    debugFeet(m) { const S = st[m.i], T = typeOf(m); S.dbg ??= record(S); return !T || !S.em || S.em[6][3] > 0 ? null : T.baked.feet.map(({ j, p }) => { const v = drawn(S, T, j, p, T.baked.rig.grp[j], new THREE.Vector3()); return [v.x, v.y, v.z]; }); },
     update(dt, mobs, world = null, cam = null) {
-      if (cam) { camX = cam.x; camZ = cam.z; }
+      if (cam) { camX = cam.x; camZ = cam.z; } const camY = cam?.y ?? 1.6;
       const det = GFX.mobDetail ?? 1; lodD2 = det >= 2 ? 34 * 34 : det >= 1 ? 22 * 22 : 13 * 13;
+      const bodyR = det >= 2 ? 40 : det >= 1 ? 26 : 15; rowN = 0;
       time += dt; uNow.value = time;
       for (const k in types) for (const set of types[k].sets) { set.n = 0; if (set.lod) set.lod.n = 0; }
-      const xfade = (GFX.mobDetail ?? 1) > 0;
       for (const m of mobs.list) {
         if (!m.active) continue;
         const isBoss = m.boss && (!m.part || m.bossId === 'choir'), T = isBoss ? types['boss_' + m.bossId] : m.custom ? null : types[m.type]; if (!T) continue;
         const B = isBoss ? this.bosses.find((x) => x.m === m || x.parts.includes(m)) ?? null : null;
-        const { cfg, baked } = T, S = st[m.i], an = ANIM[m.type] ?? ANIM.ghoul, seed = (m.i * 0.6180339) % 1;
-        if (m.state === 'dead') {
+        const { cfg, baked } = T, S = st[m.i], an = ANIM[m.type] ?? ANIM.ghoul, seed = (m.i * 0.6180339) % 1, sc = isBoss ? 1 : m.scale ?? 1;
+        const camD = Math.hypot(m.x - camX, m.z - camZ), near = isBoss || camD < bodyR, xfade = det > 0 || near;
+        // a bloater that is shot dead goes on standing: it fills up during the short fuse of mobs.js, then bursts
+        const fuse = cfg.swell && m.state === 'dead' && !S.dead && !m.burst && S.sw < 0.93 && m.dieT > 0.06;
+        if (m.state === 'dead' && !fuse) {
           if (!S.dead) {
             S.dead = true;
             // died in the air (launched / knocked up / leaping) → no death clip mid-flight: burst into blood mist
@@ -736,110 +885,123 @@ export function makeSkinnedMobs(scene, fx = null) {
               fx.sparks(m.x, cy, m.z, BLOOD_HI, 14, 6); fx.sparks(m.x, cy + h * 0.2, m.z, BLOOD, 10, 3.5);
               fx.puff(m.x, cy, m.z, h * 0.8, BLOOD);
             }
-            corpses.push({ type: isBoss ? 'boss_' + m.bossId : m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw, sc: isBoss ? 1 : m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)] ?? cfg.move.idle, from: S.clip, ft: S.t,
-              rim: (m.elite || m.thief) ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
+            corpses.push({ type: isBoss ? 'boss_' + m.bossId : m.type, skin: m.variant ?? 0, x: m.x, y: m.y, z: m.z, yaw: m.yaw + S.legs, sc: isBoss ? 1 : m.scale, t: 0, clip: cfg.die[Math.floor(Math.random() * cfg.die.length)] ?? cfg.move.idle, from: S.clip, ft: S.t, fl: S.loop,
+              ch: near ? S.body.ch.slice() : null, hx: Math.random() - 0.3, hz: Math.random() * 2 - 1, wp: S.warp, rim: (m.elite || m.thief) ? (m.eliteColor ?? 0xffffff) : null, burst: air, vx: m.vx ?? 0, vy: m.vy ?? 0, vz: m.vz ?? 0, gy });
             if (corpses.length > 160) corpses.shift();
           }
           continue;
         }
-        if (S.dead) { S.dead = false; S.clip = ''; S.pclip = ''; S.last = ''; S.tail = 0; S.px = S.pz = null; S.spd = 0; }
+        if (S.dead || S.px == null) { S.dead = false; S.clip = ''; S.pclip = ''; S.last = ''; S.tail = 0; S.px = null; S.vx = S.vz = S.spd = S.fade = S.lw = S.sw = 0; S.legs = 0; S.warp = 1; S.back = S.sprint = false; S.bmove = null; resetBody(S.body); }
         if (m.hidden) continue;
-        // speed from real displacement too: bosses are moved by position, not velocity
-        const mdx = S.px == null ? 0 : m.x - S.px, mdz = S.pz == null ? 0 : m.z - S.pz; S.px = m.x; S.pz = m.z;
-        const dsp = dt > 1e-4 && Math.hypot(mdx, mdz) < 3 ? Math.hypot(mdx, mdz) / dt : 0;
-        S.spd = (S.spd ?? 0) + (dsp - (S.spd ?? 0)) * Math.min(1, dt * 10);
-        const spd = Math.max(Math.hypot(m.vx ?? 0, m.vz ?? 0), S.spd);
-        let rate = 1, loop = true, spawnK = 0, y = m.y + (cfg.yOff ?? 0);
-        let bossK = 1;
+        // the ground it really covers: slows, haste, pushes, bosses moved by position and mirrored mobs of a co-op game are all in there
+        const mdx = S.px == null ? 0 : m.x - S.px, mdz = S.px == null ? 0 : m.z - S.pz; S.px = m.x; S.pz = m.z;
+        if (dt > 1e-4 && mdx * mdx + mdz * mdz < 9) { const k = Math.min(1, dt * 12); S.vx += (mdx / dt - S.vx) * k; S.vz += (mdz / dt - S.vz) * k; }
+        const spd = S.spd = Math.hypot(S.vx, S.vz), top = Math.max(0.5, isBoss ? B?.cfg?.speed ?? cfg.move.run[1] : an.speed), sy = Math.sin(m.yaw), cy = Math.cos(m.yaw), vf = S.vx * sy + S.vz * cy, vs = S.vx * cy - S.vz * sy;
+        // the legs go where it goes, the chest and the head stay with you (bodyLanguage.js); more than sideways = steps backwards
+        let legs = 0, dir = 1; const heads = baked.rig.chest && cfg.stride !== false, moving = spd > Math.min(0.14 * top, 0.6);
+        if (heads && moving) { legs = Math.atan2(vs, vf); const a = Math.abs(legs); S.back = S.back ? a > 1.35 : a > 2.0; if (S.back) { legs -= Math.PI * Math.sign(legs || 1); dir = -1; } legs = Math.min(1.25, Math.max(-1.25, legs)); }
+        let rate = 1, spawnK = 0, y = m.y + (cfg.yOff ?? 0), bossK = 1, warp = 1, walk = false, left = NaN, wu = 1;
+        const calm = cfg.fade ?? 0.18, run = cfg.move.run[0];
         if (isBoss && B) {
           if (B.intro > 0) bossK = 1 - (B.intro / 1.6) * 0.6;
-          const mv = B.turn > 0 && cfg.moves.turn ? 'turn' : B.move, mt = mv === 'turn' ? 2.6 - B.turn : B.mt;
-          if (mv && cfg.moves[mv]) {
-            const P = bossPose(cfg.moves[mv], mv, mt, B.phase === 2, baked.clips, cfg.impacts), fresh = S.bmove !== mv || S.bmt > mt;
-            if (P.done) setClip(S, cfg.move.idle);   // the swing is over, the effect still lasts: stand ready, don't freeze in the last frame
-            else { if (fresh || S.bk !== P.k) S.clip === P.clip ? (S.pclip = S.clip, S.pt = S.t, S.fade = 1) : 0; setClip(S, P.clip); S.t = P.t; rate = 0; loop = false; }
-            S.bmove = mv; S.bmt = mt; S.bk = P.k;
-          } else {
-            S.bmove = null;
-            const nr = native(T, cfg.move.run[0], cfg.move.run[1], bossK);
-            if (spd / Math.max(0.1, nr) < 0.15) setClip(S, cfg.move.idle); else { setClip(S, cfg.move.run[0]); rate = clampR(spd / nr, cfg); }
-          }
+          const mv = B.turn > 0 && cfg.moves.turn ? 'turn' : B.move, mt = mv === 'turn' ? 2.6 - B.turn : B.mt, P = mv && cfg.moves[mv] ? bossPose(cfg.moves[mv], mv, mt, B.phase === 2, baked.clips, cfg.impacts) : null;
+          if (P) { left = P.left; wu = P.wu; }
+          if (P && !P.done) {
+            const fresh = S.bmove !== mv || S.bmt > mt; if ((fresh || S.bk !== P.k) && S.clip === P.clip) again(S); setClip(S, P.clip, false, P.k ? 0.15 : 0.22); S.t = P.t; rate = 0; S.bk = P.k;
+          } else if (moving) { rate = gait(S, T, bossK, spd, dt) * dir; walk = true; } else setClip(S, cfg.move.idle, true, 0.34);   // the swing is over, the effect may still last: stand ready, don't freeze in the last frame
+          S.bmove = P ? mv : null; S.bmt = mt;
+        } else if (fuse) { setClip(S, cfg.move.idle, true, 0.1);
         } else if (m.state === 'windup' || m.state === 'recover' || S.tail > 0) {
-          // swing at the clip's own speed: windup starts late enough that the impact frame lands on the sim's hit,
-          // then the follow-through plays out (up to ~1.1 s, faster if longer) even after the sim is moving again
-          if (m.state === 'windup' && S.last !== 'windup') { S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length; S.tail = 0; }
-          setClip(S, cfg.atk[S.atk % cfg.atk.length]);
-          const c = baked.clips[S.clip], imp = c.dur * (cfg.impacts?.[S.clip] ?? cfg.impact), wu = Math.max(0.05, an.windup);
-          const slow = Math.min(1, imp / wu);   // short clips stretch to fill the windup
-          if (m.state === 'windup') { S.t = Math.max(0, imp - wu * slow) + m.t * slow; S.tail = 0; rate = 0; }
+          // the wind-up comes at once and is held, the last stretch runs at full speed and hits on the sim's hit; then the follow-through
+          // plays out (up to ~1.1 s, faster if longer) even after the sim is moving again
+          if (m.state === 'windup' && S.last !== 'windup') { const was = S.atk; S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length; S.tail = 0; if (S.clip === cfg.atk[was] && S.atk === was && cfg.atk[was] !== cfg.move.idle) again(S); }
+          const name = cfg.atk[S.atk % cfg.atk.length], c = baked.clips[name], imp = cfg.impacts?.[name] ? c.dur * cfg.impacts[name] : c.imp; wu = AI[m.type]?.windup ?? an.windup;
+          setClip(S, name, false, Math.min(calm, wu * 0.4));
+          if (m.state === 'windup') { left = Math.max(1e-3, wu - m.t); S.t = windUp(left, imp, wu, cfg.quick); S.tail = 0; S.at = 0; }
           else {
             const rest = c.dur - imp, k = Math.max(1, rest / 1.1);
-            if (m.state === 'recover') { S.t = imp + m.t * k; S.tail = 1; }
-            else { S.t += dt * k; if (S.t >= c.dur - 0.02 || (spd > 1.5 && S.t > imp + 0.55 * rest)) S.tail = 0; }
-            rate = 0;
+            if (m.state === 'recover') { S.at = m.t; S.tail = 1; } else S.at += dt;
+            S.t = imp + S.at * k; left = -S.at; if (S.t >= c.dur - 0.02 || (m.state !== 'recover' && spd > 1.5 && S.at * k > 0.55 * rest)) S.tail = 0;
           }
-          loop = false;
-          if (S.tail === 0 && m.state === 'move') setClip(S, spd / Math.max(0.1, an.speed) < 0.12 ? cfg.move.idle : cfg.move.run[0]);
-        } else {
-          const ws = spd / Math.max(0.1, an.speed);
-          if (m.state === 'spawn') { setClip(S, cfg.move.idle); spawnK = Math.min(1, Math.max(0, m.spawnT / 0.6)); y -= 0.25 * spawnK; }
-          else if (cfg.block && (m.blockT ?? 0) > 0.05) setClip(S, cfg.block);
-          else if (ws < 0.12) setClip(S, cfg.move.idle);
-          else {
-            const sc = m.scale ?? 1, nr = native(T, cfg.move.run[0], cfg.move.run[1], sc);
-            const ns = cfg.move.sprint[0] === cfg.move.run[0] ? Infinity : native(T, cfg.move.sprint[0], cfg.move.sprint[1], sc);
-            // hysteresis so a mob hovering around the threshold doesn't flicker between gaits
-            const toSprint = S.clip === cfg.move.sprint[0] ? (nr + ns) / 2 * 0.85 : (nr + ns) / 2;
-            if (spd > toSprint) { setClip(S, cfg.move.sprint[0]); rate = clampR(spd / ns, cfg); }
-            else { setClip(S, cfg.move.run[0]); rate = clampR(spd / nr, cfg); }
-          }
+          rate = 0;
+          if (S.tail === 0 && m.state === 'move') { if (moving) { rate = gait(S, T, sc, spd, dt) * dir; walk = true; } else setClip(S, cfg.move.idle, true, calm * 1.4); }
+        } else if (m.state === 'spawn') { setClip(S, cfg.move.idle); spawnK = Math.min(1, Math.max(0, m.spawnT / 0.6)); y -= 0.25 * spawnK; }
+        else if (cfg.block && (m.blockT ?? 0) > 0.05) setClip(S, cfg.block, true, 0.12);
+        else if (moving) { rate = gait(S, T, sc, spd, dt) * dir; walk = true; } else setClip(S, cfg.move.idle, true, calm * 1.4);
+        // strikes while it moves: the legs go on walking under the blow
+        const loco = (n) => n === run || n === cfg.move.sprint[0], lay = !walk && rate === 0 && xfade && heads && moving && spd < top * 2.2 && m.vy > -1 && m.vy < 1;
+        if (!walk) {
+          S.lw += ((lay ? 1 : 0) - S.lw) * Math.min(1, dt * 9); if (S.lw < 0.02) S.lw = 0;
+          if (lay && S.fade <= 0 && !loco(S.pclip)) { S.pclip = run; S.pt = 0; S.ploop = true; }
+          if (S.lw > 0 && loco(S.pclip)) { const n = native(T, S.pclip, cfg.move.run[1], sc), x = spd / Math.max(0.05, n), r = Math.max(0.6, Math.min(1.5, Math.sqrt(x))); S.pr = r * dir; warp = Math.min(1.5, x / r); }
+          S.warp += (warp - S.warp) * Math.min(1, dt * 10); legs = lay ? Math.min(0.6, Math.max(-0.6, legs)) : 0;
         }
-        let swK = 1;
-        if (cfg.swell && m.state === 'windup') { const k = Math.min(1, m.t / Math.max(0.1, an.windup)); swK = 1 + cfg.swell * k * k * (0.85 + 0.15 * Math.sin(time * 30)); }
-        S.last = m.state;
-        S.t += dt * rate; S.pt += dt; S.fade = xfade ? Math.max(0, S.fade - dt / FADE) : 0;
-        rowsOf(baked, S.clip, S.t, loop, RA, 0);
-        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = S.fade > 0 ? S.fade : 0;
-        if (S.fade > 0) { rowsOf(baked, S.pclip, S.pt, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
+        S.legs += (legs - S.legs) * Math.min(1, dt * 9);
+        if (cfg.swell) S.sw = fuse ? Math.min(1, S.sw + dt * 2.6) : m.state === 'windup' ? Math.min(1, m.t / wu) ** 1.4 : Math.max(0, S.sw - dt * 3);
+        const swK = cfg.swell ? 1 + cfg.swell * S.sw * S.sw : 1;
+        S.last = m.state; S.rate = rate;
+        S.t += dt * rate; S.pt += dt * S.pr; S.fade = xfade ? Math.max(0, S.fade - dt / S.ft) : 0;
+        rowsOf(baked, S.clip, S.t, S.loop, RA, 0);
+        const fd = S.fade * S.fade * (3 - 2 * S.fade), lf = walk ? fd * S.lk : Math.max(fd, loco(S.pclip) ? S.lw : 0);
+        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = fd + 2 * Math.round(lf * 64);
+        if (A4[3] > 0 && S.pclip) { rowsOf(baked, S.pclip, S.pt, S.ploop, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { A4[3] = 0; B4[0] = B4[1] = A4[0]; B4[2] = 0; }
         B4[3] = 0;
-        C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = cfg.bakeH * 1.05; C4[3] = seed;
+        // body language
+        const M = MANNER[isBoss ? m.bossId : m.type] ?? DEFAULT, Y = S.body, c = baked.clips[S.clip]; let row = 0, pitch = 0, roll = 0;
+        if (near && (isBoss || rowN < ROWS - 40)) {
+          const top1 = 1.4 * top, dx = camX - m.x, dz = camZ - m.z; IN.left = left; IN.wu = wu; IN.mv = Math.min(1, spd / (0.6 * top)); IN.vf = Math.max(-1.4, Math.min(1.4, vf / top1)); IN.vs = Math.max(-1.4, Math.min(1.4, vs / top1)); IN.legs = S.legs;
+          if (walk) S.ph = 6.2831853 * (S.t / c.dur * c.cyc - c.p0); IN.ph = S.ph;
+          IN.look = Math.atan2(dx * cy - dz * sy, dx * sy + dz * cy); IN.lookP = Math.atan2(m.y + cfg.height * sc * 0.9 - camY, Math.max(1, camD)); if (Math.abs(IN.look) > 1.9) IN.look = IN.lookP = 0;
+          IN.mad = isBoss && B?.phase === 2 ? 1 : m.frenzy ? 0.8 : 0; IN.flash = m.hitFlash ?? 0; IN.amp = isBoss ? 1 : Math.min(1, (bodyR - camD) / (bodyR * 0.3)); IN.swell = S.sw;
+          row = bodyRow(T, Y, M, IN, dt); if (row) { const q = cfg.height * sc; pitch = Y.ch[RT.pitch]; roll = Y.ch[RT.roll]; y += Y.ch[RT.dy] * q; }
+        } else S.body.legs = S.legs;
+        C4[0] = Math.min(1, m.hitFlash ?? 0); C4[1] = spawnK; C4[2] = row; C4[3] = S.warp;
         if (m.elite || m.thief) { rimC.set(m.eliteColor ?? 0xffffff); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.4 + 0.4 * Math.sin(time * 6 + seed * 10); }
         else if (isBoss && B?.phase === 2) { R4[0] = 1; R4[1] = 0.12; R4[2] = 0.1; R4[3] = 0.32 + 0.14 * Math.sin(time * 5); }
         else if (cfg.rim) { R4[0] = cfg.rim[0]; R4[1] = cfg.rim[1]; R4[2] = cfg.rim[2]; R4[3] = cfg.rim[3]; }
         else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.5; }
-        let ey = y, eyaw = m.yaw;
+        if (S.sw > 0.05) { R4[0] = 1; R4[1] = 0.2; R4[2] = 0.05; R4[3] = 0.3 + 2.6 * S.sw * (0.6 + 0.4 * Math.sin(time * 40)); C4[0] = Math.max(C4[0], S.sw * S.sw * 0.7 * (0.5 + 0.5 * Math.sin(time * 40))); }   // lit from the inside
         emitS = S;
-        emit(T, m.variant ?? 0, m.x, ey, m.z, eyaw, (isBoss ? 1 : m.scale) * swK * bossK, A4, B4, C4, R4);
+        emit(T, m.variant ?? 0, m.x, y, m.z, m.yaw + S.legs, sc * swK * bossK, A4, B4, C4, R4, pitch, roll);
       }
       // corpses: death clip (cross-faded from what it was doing) → hold → sink + ember dissolve
       for (let k = corpses.length - 1; k >= 0; k--) {
         const o = corpses[k], T = types[o.type]; o.t += dt; if (!T) { corpses.splice(k, 1); continue; }
+        let row = 0, pitch = 0, roll = 0; const lim = o.type.startsWith('boss_') ? ROWS : ROWS - 40;
         if (o.burst) {   // frozen in its last pose, keeps flying, shreds away in ~0.4 s
           if (o.t >= BURST_T) { corpses.splice(k, 1); continue; }
           o.vy -= G * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
           if (o.y < o.gy) { o.y = o.gy; o.vy = 0; o.vx *= 0.5; o.vz *= 0.5; }
-          rowsOf(T.baked, o.from || T.cfg.move.idle, o.ft, true, RA, 0);
+          rowsOf(T.baked, o.from || T.cfg.move.idle, o.ft, o.fl, RA, 0);
           A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = 0; B4[0] = B4[1] = A4[0]; B4[2] = 0;
           B4[3] = Math.max(1e-4, 0.25 + 0.75 * o.t / BURST_T);
-          C4[0] = Math.max(0, 1 - o.t * 8); C4[1] = 0; C4[2] = T.cfg.bakeH * 1.05; C4[3] = 0;
+          if (o.ch && rowN < lim) row = bodyRow(T, o, null, null, 0);
+          C4[0] = Math.max(0, 1 - o.t * 8); C4[1] = 0; C4[2] = row; C4[3] = o.wp;
           R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.3;
           emit(T, o.skin, o.x, o.y, o.z, o.yaw, o.sc, A4, B4, C4, R4);
           continue;
         }
         // grounded death: settle onto the floor if it died a bit above it
         if (o.y > o.gy) { o.vy -= G * dt; o.y = Math.max(o.gy, o.y + o.vy * dt); }
-        const c = T.baked.clips[o.clip], skip = T.cfg.dieSkip?.[o.clip] ?? 0, dur = c.dur - skip, end = dur + CORPSE_HOLD + CORPSE_SINK;
+        const c = T.baked.clips[o.clip], skip = T.cfg.dieSkip?.[o.clip] ?? 0, dr = T.cfg.dieRate ?? 1, dur = (c.dur - skip) / dr, end = dur + CORPSE_HOLD + CORPSE_SINK;
         if (o.t >= end) { corpses.splice(k, 1); continue; }
-        rowsOf(T.baked, o.clip, o.t + skip, false, RA, 0);
-        const fade = Math.max(0, 1 - o.t / FADE);
-        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = fade;
-        if (fade > 0 && o.from) { rowsOf(T.baked, o.from, o.ft, true, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
+        rowsOf(T.baked, o.clip, o.t * dr + skip, false, RA, 0);
+        const fade = Math.max(0, 1 - o.t / 0.24);
+        A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = fade > 0 && o.from ? fade + 2 * Math.round(fade * 64) : 0;
+        if (A4[3] > 0) { rowsOf(T.baked, o.from, o.ft, o.fl, RB, 0); B4[0] = RB[0]; B4[1] = RB[1]; B4[2] = RB[2]; } else { B4[0] = B4[1] = A4[0]; B4[2] = 0; }
+        if (o.ch) {   // what the body was doing dies down; the head stays where it fell, the limbs jerk a few more times
+          const q = Math.exp(-dt * 5), j = Math.exp(-o.t * 1.6) * Math.max(0, Math.sin(o.t * 5.3 + o.hz * 3)) * 0.22, H = o.ch; for (let i = 0; i < CH; i++) H[i] *= q; H[15] = 1;
+          const e = Math.min(1, o.t * 3) * (1 - q); H[3] += e * o.hx * 0.5; H[4] += e * o.hz * 0.6; H[5] += e * o.hz * 0.5; H[6] += e * j * 9 * Math.sin(o.t * 31); H[9] += e * j * 9 * Math.sin(o.t * 27 + 1); H[2] += e * j * 3 * Math.sin(o.t * 23);
+          pitch = H[RT.pitch]; roll = H[RT.roll]; if (rowN < lim) row = bodyRow(T, o, null, null, 0);
+        }
+        o.wp += (1 - o.wp) * Math.min(1, dt * 8);
         const sinkK = Math.max(0, (o.t - dur - CORPSE_HOLD) / CORPSE_SINK);
         B4[3] = Math.max(1e-4, sinkK);   // dissolve
-        C4[0] = Math.max(0, 1 - o.t * 6); C4[1] = 0; C4[2] = T.cfg.bakeH * 1.05; C4[3] = 0;
+        C4[0] = Math.max(0, 1 - o.t * 6); C4[1] = 0; C4[2] = row; C4[3] = o.wp;
         if (o.rim != null) { rimC.set(o.rim); R4[0] = rimC.r; R4[1] = rimC.g; R4[2] = rimC.b; R4[3] = 1.2 * (1 - sinkK); } else { R4[0] = COOL.r; R4[1] = COOL.g; R4[2] = COOL.b; R4[3] = 0.4; }
-        emit(T, o.skin, o.x, o.y - 0.35 * sinkK * o.sc, o.z, o.yaw, o.sc, A4, B4, C4, R4);
+        emit(T, o.skin, o.x, o.y - 0.35 * sinkK * o.sc, o.z, o.yaw, o.sc, A4, B4, C4, R4, pitch, roll);
       }
+      if (rowN) poseTex.needsUpdate = true;
       const red = this.bosses?.some((b) => b.phase === 2);
       for (const k in types) for (const set of types[k].sets.flatMap((t) => (t.lod ? [t, t.lod] : [t]))) {
         const im = set.im; im.count = set.n; im.visible = set.n > 0; if (set.line) { set.line.count = set.n; set.line.visible = set.n > 0 && (!types[k].cfg.boss || red); }
