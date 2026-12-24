@@ -54,8 +54,8 @@ export const NEW_SKINS = {
   // A hill of thorns with a second pair of arms at the belly (Crunch)
   clutch: { ...base, glb: clutchGlb, idle: 'c_idle', height: 5.4, rim: [0.1, 0.15, 0.03, 0.2], mats: { chitin: { tint: [0.45, 0.47, 0.42], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'c_idle', run: ['c_walk', 5], sprint: ['c_walk', 5] },
-    moves: { grasp: { c: 'c_start', h: [0.8, 1.6], out: 'c_up' }, swipe: 'c_hook', stomp: 'c_gut', leapSlam: 'c_dash', shockwave: 'c_gut', voidWell: { c: 'c_start', h: [0.8, 1.6], out: 'c_hook' }, thorns: 'c_gut', turn: { c: 'c_start', h: [0.8, 1.6], out: 'c_up' } },
-    die: ['c_die'], hit: 'c_hit' },
+    moves: { grasp: { c: 'k_gr', h: [0.8, 1.5], i: 2 }, swipe: 'c_hook', stomp: 'k_st', leapSlam: 'c_dash', shockwave: 'k_sw', voidWell: { c: 'k_gr', h: [0.8, 1.5], i: 2 }, thorns: 'k_st', turn: { c: 'k_gr', h: [0.8, 1.5], out: 'c_up' } },
+    impacts: { k_st: 1, k_sw: 0.9 }, die: ['c_die'], hit: 'c_hit' },
   // A grey hunter in a red-lined coat with a long gun (Revenant)
   hunter: { ...base, glb: hunterGlb, idle: 'r_idle', height: 4.5, rim: [0.16, 0.18, 0.28, 0.22], mats: { ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'r_idle', run: ['r_walk', 5], sprint: ['r_walk', 5] },
