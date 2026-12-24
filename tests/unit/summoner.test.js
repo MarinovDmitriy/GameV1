@@ -23,7 +23,7 @@ test('eyes: nothing without a card, caps hold, the oath trades your guns for the
   r.stats.cursed_shepherd = 1; assert.ok(Math.abs(hit() / own - 0.6) < 1e-9); assert.ok(Math.abs(minionStats(r).dmg / eye - 2.2) < 1e-9); assert.equal(minionStats(r).max, MINION.base + 2);
 });
 test('Weeping Bolts: neighbours take 60%, the far ones nothing', () => {
-  const run = makeRun('requiem', 1), mobs = makeMobs(), at = [[0, 5], [2, 5], [9, 5]].map(([x, z]) => { const m = mobs.spawn('ghoul', x, z, run, makeRng(2)); m.state = 'move'; m.hp = m.maxHp = 1e5; m.x = m.tx = x; m.z = m.tz = z; m.y = m.ty = 0; m.tyaw = 0; return m; }); mobs.remoteTick(0, {});
+  const run = makeRun('requiem', 1), mobs = makeMobs(), at = [[0, 5], [2, 5], [9, 5]].map(([x, z]) => { const m = mobs.spawn('ghoul', x, z, run, makeRng(2)); m.state = 'move'; m.arm = 0; m.hp = m.maxHp = 1e5; m.x = m.tx = x; m.z = m.tz = z; m.y = m.ty = 0; m.tyaw = 0; return m; }); mobs.remoteTick(0, {});
   const ctx = { run, rng: makeRng(1), mobs, onKill() {} }, lost = () => at.map((m) => m.maxHp - m.hp);
   seeker(ctx, { x: 0, y: 0, z: 0, height: 1 }, 100, 0); assert.deepEqual(lost().slice(1), [0, 0]); const one = lost()[0]; assert.ok(one > 0);
   seeker(ctx, { x: 0, y: 0, z: 0, height: 1 }, 100, 0, 3); const l = lost(); assert.ok(Math.abs(l[1] / (l[0] - one) - 0.6) < 0.01, `${l}`); assert.equal(l[2], 0);
@@ -33,7 +33,7 @@ test('blood-eye cards are a side dish: rarer than others until you take one', ()
   const a = share(0), b = share(0.8); assert.ok(a > 0.08 && a < 0.2, `newcomer ${a}`); assert.ok(b > a * 1.8 && b < 0.42, `${a} → ${b}`);
 });
 test('the mark: what an eye strikes takes more from your gun, not from the eyes, and not in its next life', () => {
-  const run = makeRun('requiem', 1), mobs = makeMobs(), m = mobs.spawn('ghoul', 0, 5, run, makeRng(2)); m.state = 'move'; m.hp = m.maxHp = 1e5; Object.assign(m, { x: 0, tx: 0, z: 5, tz: 5, y: 0, ty: 0, tyaw: 0 }); mobs.remoteTick(0, {});
+  const run = makeRun('requiem', 1), mobs = makeMobs(), m = mobs.spawn('ghoul', 0, 5, run, makeRng(2)); m.state = 'move'; m.arm = 0; m.hp = m.maxHp = 1e5; Object.assign(m, { x: 0, tx: 0, z: 5, tz: 5, y: 0, ty: 0, tyaw: 0 }); mobs.remoteTick(0, {});
   const ctx = { run, rng: makeRng(1), mobs, onKill() {} }, lost = (f) => { const h = m.hp; f(); return h - m.hp; }, gun = () => damageMob(ctx, m, 100, {});
   assert.equal(lost(gun), 100); assert.equal(lost(() => seeker(ctx, { x: 0, y: 0, z: 0, height: 1 }, 10, 0, 0, { mark: 0.2, t: 4 })), 10);
   assert.ok(Math.abs(lost(gun) - 120) < 1e-6); assert.equal(lost(() => seeker(ctx, { x: 0, y: 0, z: 0, height: 1 }, 10, 0, 0, { mark: 0.2, t: 4 })), 10); m.gen++; assert.equal(lost(gun), 100); m.gen--; run.t += 5; assert.equal(lost(gun), 100);
@@ -43,7 +43,7 @@ test('balance: eyes alone win nothing, a few eye cards in a gun build pay for th
   const build = (lv, wid, seq, n) => { const r = makeRun('requiem', 1); r.level = lv; r.loadout[3] = wid; r.slot = 3; for (let i = 0; i < n; i++) { const c = CARDS.find((k) => k.id === seq[i % seq.length]); if (c.cap && (r.stats[c.stat] ?? 0) >= c.cap) continue; applyCard(r.stats, r.stacks, { id: c.id, rarity: 'white', value: avg(c), card: c }); updateCovenants(r); } return r; };
   const gun = (r, w) => { const cc = Math.min(1, 0.05 + (r.stats.critChance ?? 0)); return hitDamage(r, w, (magSize(r, w) - 1) / 2, { next: () => 0.999999 }).dmg * (1 + cc * (1 + (r.stats.critDmg ?? 0))) / fireInterval(r, w) * (minionStats(r).on ? 1 + minionStats(r).mark : 1); };
   const eyes = (r) => { const M = minionStats(r); return M.on ? M.max * M.dmg / M.cd : 0; };
-  const G = ['slot3', 'sin', 'litany', 'eye', 'slot3', 'guillotine'], S = ['mask', 'cruelgaze', 'longwatch', 'brood', 'unblinking', 'weeping'], MIX = ['slot3', 'sin', 'longwatch', 'litany', 'cruelgaze', 'eye', 'slot3', 'brood', 'guillotine'];
+  const G = ['slot1', 'sin', 'litany', 'eye', 'slot1', 'guillotine'], S = ['mask', 'cruelgaze', 'longwatch', 'brood', 'unblinking', 'weeping'], MIX = ['slot1', 'sin', 'longwatch', 'litany', 'cruelgaze', 'eye', 'slot1', 'brood', 'guillotine'];
   for (const [lv, n, id] of [[10, 12, 'rifle'], [20, 20, 'skullmg'], [30, 28, 'skullmg']]) {
     const w = WEAPONS[id], g = gun(build(lv, id, G, n), w), s = build(lv, id, S, n), m = build(lv, id, MIX, n), alone = eyes(s) / g, pure = (eyes(s) + gun(s, w)) / g, mix = (eyes(m) + gun(m, w)) / g;
     if (process.env.BALANCE) console.log(`lv ${lv} · ${n} picks · eyes alone ${alone.toFixed(2)} · all-in ${pure.toFixed(2)} · mixed ${mix.toFixed(2)}`);

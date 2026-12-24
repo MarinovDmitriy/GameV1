@@ -90,6 +90,7 @@ import { PORTAL, makePortalRender } from './world/portal.js';
 import { plainHazard, makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
 import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
+import { armorNow } from './combat/armor.js';
 import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
 import { BOSSES } from './data/bosses.js'; import { NEW_BODY } from './enemies/newBosses.js';
 import { bossForIndex } from './enemies/bossAI.js';
@@ -103,7 +104,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.29.4 — flayed';
+const VERSION = '0.30.0 — the hide';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -644,7 +645,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
-const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => (id !== 'slot3' || run.loadout[3]) && ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
+const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
 // Play-style bias: the bigger the blade share of your damage, the more blade cards show up.
 function styleBias() {
   const b = run.dmgBySlot ?? {}, tot = (b[1] ?? 0) + (b[2] ?? 0) + (b[3] ?? 0);
@@ -701,6 +702,10 @@ const combatFx = {
     player.fovKick = Math.max(player.fovKick, 3);
   },
   slash(hit) { if (hit) hud.hitmarker(false); },
+  bare(m) {   // the last of the hide is gone
+    const y = (m.y ?? 0) + (m.height ?? 1.7) * 0.6; fx.blood(m.x, y, m.z, m.boss ? 40 : 12, 0, 1, 0);
+    fx.ring(m.x, (m.y ?? 0) + 0.12, m.z, 0.4, 0xc8663a, 0.4, m.boss ? 7 : 2.6); if (m.boss) { hud.banner('FLAYED TO THE BONE', 'NOTHING BETWEEN YOU AND THE MEAT', 2); rig.shake = Math.max(rig.shake, 0.5); }
+  },
   damage(m, dmg, crit, dot) {
     hud.damage(m, dmg, crit); if (dot) return; hud.hitmarker(false);
     // v0.15 blood: a spray out of the far side of the body, away from the shooter; amount by damage share, crit = more
@@ -1606,7 +1611,11 @@ const coop = makeCoop({
   remoteXp: (v) => { if (v > 0 && v < 1e6) addXp(run, v); },
   spawnChestNet: ({ id, x, y, z, yaw }) => { const c = reliq.spawn(x, y, z, yaw); c.netId = id; },
   ringFromRemote: () => { if (!run.wager && bell.phase === 'ready') ringBell(bell, bellCtx); },
-  applyBell: (b) => { Object.assign(bell, b); },
+  applyBell: ({ hides, ...b }) => {
+    Object.assign(bell, b); if (!Array.isArray(hides)) return;
+    for (const [i, torn, flay] of hides) { const m = mobs.list[i]; if (!m?.active || !m.boss) continue; m.torn = Math.max(m.torn ?? 0, +torn || 0); m.flay = Math.max(m.flay ?? 0, +flay || 0); }   // what the partner has torn off counts here too
+  },
+  bare: (m) => combatFx.bare(m),
   clientBoss: (d) => { const b = shadowBoss(mobs, d); b.mountain = d.mountain ?? 0; b.grand = !!d.grand; b.m.dr = d.dr ?? 0; b.k = d.k ?? 0; b.n = d.n ?? 1; if (b.k) bell.pack.push(b); else { bell.boss = b; bell.pack = []; } bossArrives(b); },
   packMove: (i, move, phase) => { const b = bell.pack.find((x) => x.m.i === i); if (b) { b.move = move; b.mt = 0; b.phase = phase; } },
   netRite: (r) => { const R = run.rite; if (r && R && R.id === r.id) r.zones.forEach((z, i) => { if (R.zones[i]) Object.assign(R.zones[i], z); }), R.n = r.n; else { run.rite = r; if (r) announceRite(r); } },
@@ -1768,7 +1777,7 @@ function draw(dt) {
       boss: (() => { const b = bell.boss; if (!b) { packTop = 0; return null; } const m = b.m, all = bossesOf(bell), n = b.n ?? 1, call = MOVE_CALL[all.find((o) => MOVE_CALL[o.move])?.move];
         let hp = 0, top = 0; for (const o of all) { hp += Math.max(0, o.m.hp) + (o.m.shield ?? 0); top += o.m.maxHp + (o.m.shieldMax ?? 0); }
         packTop = Math.max(packTop, top);   // a pack shares ONE bar: everything they had when they came against everything the living have left
-        return { name: n > 1 ? PACK_NAMES[n] ?? 'The Host of the Bell' : b.def.name, call: call ?? '', dr: m.dr ?? 0, sub: `${n > 1 ? `${all.length} OF ${n} STAND · ` : ''}${b.phase === 2 && n === 1 ? 'SECOND PHASE · ' : ''}STAGE ${run.stage + 1}${n === 1 && m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: hp / packTop, red: all.every((o) => o.phase === 2), solo: n === 1 }; })(),      bell: bell.phase === 'ready' ? { x: bell.x, y: bell.y, z: bell.z, dist: Math.hypot(bell.x - player.x, bell.z - player.z) } : null,
+        return { name: n > 1 ? PACK_NAMES[n] ?? 'The Host of the Bell' : b.def.name, call: call ?? '', dr: m.dr ?? 0, hide: (() => { let a = 0, t = 0; for (const o of all) { a += Math.max(0, armorNow(o.m)); t += o.m.arm ?? 0; } return t > 0 ? { k: a / t, a: a / all.length } : null; })(), sub: `${n > 1 ? `${all.length} OF ${n} STAND · ` : ''}${b.phase === 2 && n === 1 ? 'SECOND PHASE · ' : ''}STAGE ${run.stage + 1}${n === 1 && m.affix ? ' · ' + (AFFIXES[m.affix]?.name ?? '').toUpperCase() : ''}`, k: hp / packTop, red: all.every((o) => o.phase === 2), solo: n === 1 }; })(),      bell: bell.phase === 'ready' ? { x: bell.x, y: bell.y, z: bell.z, dist: Math.hypot(bell.x - player.x, bell.z - player.z) } : null,
       toll: bell.phase === 'idle' && !bell.boss && bellWait(bell, bellCtx) < 45 ? `THE BELL WAKES IN ${fmtClock(bellWait(bell, bellCtx))}` : '',
       road: { n: LOCATIONS.length, at: locIndex }, resist: bell.phase === 'ready' && !run.wager ? { k: bellArmour(bell, bellCtx), next: bellArmourNext(bell, bellCtx), auto: Math.max(0, bellWait(bell, bellCtx)), clock: fmtClock, n: bellCtx.packAt(bell.here) } : null,
       cold: run.rite?.id === 'cloister' ? run.rite.cold ?? 0 : 0,

@@ -6,9 +6,8 @@ const v = (w, b, p, g) => Object.fromEntries([[W, w], [B, b], [P, p], [G, g]].fi
 
 export const CARDS = [
   // --- core stats ---
-  { id: 'slot1',    name: 'Slot I Damage',      stat: 'slotDmg1', v: v(.05, .10, .15, .30), stack: 'add', fmt: '+{p} damage to Slot I' },
-  { id: 'slot2',    name: 'Slot II Damage',     stat: 'slotDmg2', v: v(.05, .10, .15, .30), stack: 'add', fmt: '+{p} damage to Slot II' },
-  { id: 'slot3',    name: 'Slot III Damage',    stat: 'slotDmg3', v: v(.05, .10, .15, .30), stack: 'add', fmt: '+{p} damage to Slot III' },
+  { id: 'slot1',    name: 'Gunpowder Psalm',     stat: 'slotDmg1', v: v(.05, .10, .15, .30), stack: 'add', fmt: '+{p} damage with every firearm' },
+  { id: 'slot2',    name: 'Whetted Bone',     stat: 'slotDmg2', v: v(.05, .10, .15, .30), stack: 'add', fmt: '+{p} damage with blades' },
   { id: 'hourglass',name: 'Hourglass',          stat: 'cdr',      v: v(.02, .05, .07, .10), stack: 'mul', cap: .70, fmt: '-{p} skill cooldowns' },
   { id: 'phantom',  name: 'Phantom Step',       stat: 'dashCharges', v: v(null, null, 1, null), stack: 'add', capStacks: 2, fmt: '+1 Dash charge' },
   { id: 'vitality', name: 'Vitality',           stat: 'flatHp',   v: v(10, 20, 35, 60),     stack: 'add', fmt: '+{n} base HP' },
@@ -70,9 +69,16 @@ export const CARDS = [
   { id: 'tithe',    name: 'Crimson Tithe',      stat: 'waveBarrier', v: v(2, 4, 6, 10),      stack: 'add', fmt: 'Vampiric Wave grants {n} barrier per foe struck' },
   { id: 'guardchange', name: 'Changing of the Guard', stat: 'swapDmg', v: v(.12, .22, .35, .7), stack: 'add', fmt: '+{p} damage for 3 s after switching weapon' },
   { id: 'ninth',    name: 'Ninth Bell',         stat: 'ninth',    v: v(null, 2.5, 4, 8),     stack: 'add', fmt: 'Every 9th hit calls lightning: {p} damage in 3.5 m' },
-  { id: 'hoard',    name: "Magpie's Hoard",     stat: 'hoard',    v: v(.01, .015, .02, .04), stack: 'add', fmt: '+{p} damage for every weapon you own' },
   { id: 'waxseal',  name: 'Wax Seal',           stat: 'sealCards', v: v(null, null, 1, 2),   stack: 'add', cap: 2, fmt: 'Level-ups offer {n} more card(s) to choose from' },
   { id: 'secondtoll', name: 'Second Toll',      stat: 'revives',  v: v(null, null, null, 1), stack: 'add', capStacks: 2, fmt: 'Death is refused once: rise with 50% HP' },
+  // --- v0.30: the hide. Everything down here wears armour; these are the ways to take it off
+  { id: 'coffinnail', name: 'Coffin Nails',     stat: 'tear',     v: v(.5, 1, 1.6, 3),      stack: 'add', cap: 10, fmt: 'Every hit tears {n} armor off, for good' },
+  { id: 'firstcut', name: 'The First Cut',      stat: 'flay',     v: v(.05, .08, .12, .20), stack: 'add', cap: .6, fmt: 'Your first hit on a foe flays {p} of its armor. Once per foe' },
+  { id: 'judas',    name: "Judas' Needle",      stat: 'pen',      v: v(.05, .09, .14, .22), stack: 'add', cap: .6, fmt: 'Your hits ignore {p} of armor' },
+  { id: 'leper',    name: "Leper's Kiss",       stat: 'rot',      v: v(2, 4, 6, 12),        stack: 'add', cap: 40, fmt: 'Bleeding and burning foes rot: -{n} armor a second' },
+  { id: 'bonesaw',  name: 'Bone Saw',           stat: 'critTear', v: v(null, .5, .8, 1.5),  stack: 'add', cap: 4, fmt: 'Critical hits tear {p} more armor' },
+  { id: 'dirge',    name: 'Dirge of Rust',      stat: 'waveTear', v: v(.08, .12, .18, .30), stack: 'add', cap: .6, fmt: 'Vampiric Wave eats {p} of the armor of all it touches' },
+  { id: 'carcass',  name: 'Open Carcass',       stat: 'bareDmg',  v: v(.08, .15, .22, .40), stack: 'add', fmt: '+{p} damage to foes with no armor left' },
   // Summoner style (support): a few blood-eyes that mark foes for your own weapons. ANY of these cards opens one eye by itself every 5 s, up to the limit
   { id: 'mask',     name: 'Wailing Mask',       stat: 'ghostChance', style: 'summon', v: v(.04, .06, .09, .15), stack: 'add', cap: .5, fmt: '{p} chance on kill to raise a blood-eye (2 at once, 6 at most). Foes it strikes take 6% more from you' },
   { id: 'brood',    name: "Widow's Brood",      stat: 'minionMax',  style: 'summon', v: v(null, 1, 1, 2),     stack: 'add', cap: 4, fmt: '+{n} blood-eyes at once (6 at most)' },
@@ -99,6 +105,7 @@ export const CURSED = [
   { id: 'gesture', name: 'Gesture of the Drowned', fmt: 'Relic cooldown -40%. Your relic fires itself the moment it is ready.' },
   { id: 'eclipse', name: 'Eclipse Eye',      fmt: 'The Bell comes 45% sooner (stacks). Bosses +40% HP per Eye.' },
   { id: 'shepherd', name: "Shepherd's Oath", style: 'summon', fmt: 'Blood-eyes deal +120% damage and 2 more follow you, past the limit. Your own weapons deal 40% less.' },
+  { id: 'naked',   name: 'Skinless Saint',   fmt: 'No hide stops you: your hits ignore ALL armor. You have no skin either: +35% damage taken.' },
   { id: 'famine',  name: "Famine's Feast",   fmt: 'Three random cards right now, at least one Purple. x0.75 experience.' },
   { id: 'duel',    name: "Duellist's Oath",  fmt: '+60% damage. You can no longer switch weapons by hand.' },
 ];

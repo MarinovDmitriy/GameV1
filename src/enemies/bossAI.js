@@ -4,8 +4,9 @@
 // Every attack is telegraphed through hazards.js.
 // Phase 2 (PHASE2): at half health the boss stops, untouchable, and gathers blood (`turn` s), bursts, then opens with its signature move.
 // After that: faster, harder, most moves double up, attacks chain, `rage` moves join the bag, walkers leave burning blood behind.
+import { bossArmor, hideLeft, strip, armorNow } from '../combat/armor.js';
 import { BOSSES } from '../data/bosses.js';
-import { BELL } from '../data/balance.js';
+import { BELL, ARMOR } from '../data/balance.js';
 import { omenK } from '../progression/omens.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve } from '../world/collision.js';
@@ -36,7 +37,13 @@ const WYRM_SEGMENTS = 9, SEG_GAP = 2.4, SCALE = 1.25;   // SCALE = BOSS_SCALE in
 export const HEAVY = new Set(['requiem', 'canon', 'halo', 'harmony', 'chainWell', 'voidWell', 'bellDrop', 'furnace', 'umbral', 'thorns', 'lanceMarch', 'bloodCage', 'bloodWheel', ...NEW_HEAVY]);
 export const PHASE2 = { at: 0.5, turn: 2.6, dmg: 1.2, packDmg: 1.08, speed: 1.3, cd: 0.52, chain: 0.4, blood: 1.3 };
 const CD = [1.5, 1.1];   // rest between attacks: base + random
-export const BOSS_FORT = { minT: 50, cap: 0.05 };   // bucket 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s
+// Fortitude: a bucket of 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s however hard you hit.
+// The hide holds it shut: with all armour torn off it refills (1 + bare) times faster. A boss of a pack is melted sooner, there are others behind it.
+export const BOSS_FORT = { minT: { vigil: 75, requiem: 160, damnation: 235 }, cap: 0.05, bare: 0.6, pack: { 1: 1, 2: 0.7, 4: 0.55, 6: 0.48, 8: 0.42 } };
+export function refillFort(m, dt, run, n = 1) {
+  const cap = m.fortCap = m.maxHp * BOSS_FORT.cap, per = m.maxHp / ((BOSS_FORT.minT[run.difficulty] ?? 160) * (BOSS_FORT.pack[n] ?? 0.42)) * (1 + BOSS_FORT.bare * (1 - hideLeft(m))) * dt;
+  m.fort = Math.min(cap, (m.fort ?? cap) + per); m.fort2 = Math.min(cap * 0.6, (m.fort2 ?? cap * 0.6) + per * 0.5);
+}
 
 // Every Bell boss is tougher than the one before it: a Grand boss (×2 HP) used to be followed by a weaker ordinary one.
 export const BOSS_STEP = 1.12;
@@ -50,7 +57,7 @@ export function spawnBoss(ctx, index, x, z) {
   const maxHp = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(lvl) * loopMul * 1.4 ** (ctx.eclipse ?? 0) * (ctx.hpMul ?? 1);
   const y = groundAt(ctx.world, x, z, cfg.radius, 30);
   const m = mobs.spawnCustom({ boss: true, bossId: def.id, x, y, z, maxHp, dmg: 26 * mobDmgMul(lvl) * omenK(run, 'bossDmg') * (1 + 0.25 * def.loop), radius: cfg.radius * SCALE, height: cfg.height * SCALE,
-    cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true });
+    cost: 600 * (1 + def.loop), speed: cfg.speed, invuln: true, arm: bossArmor(run) });
   const b = { def, cfg, m, parts: [], t: 0, cd: 2.2, move: null, mt: 0, mv: {}, phase: 1, intro: 1.6, cx: x, cz: z, trail: [], darkT: 0, glaiveOut: false, last: '' };
   if (def.id === 'choir') for (let i = 1; i < 3; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'choir', linkTo: m, maxHp: 1, hp: 1, radius: cfg.radius * SCALE, height: cfg.height * SCALE, x, y, z, headIndex: i, variant: i }));
   if (def.id === 'wyrm') for (let i = 0; i < WYRM_SEGMENTS; i++) b.parts.push(mobs.spawnCustom({ boss: true, part: true, bossId: 'wyrm', linkTo: m, maxHp: 1, hp: 1, radius: 1.15 * SCALE, height: 2.3 * SCALE, x, y, z, segIndex: i }));
@@ -67,9 +74,7 @@ export function tickBoss(b, dt, ctx) {
   if (m.state === 'dead' || !m.active) { for (const p of b.parts) if (p.active && p.state !== 'dead') ctx.mobs.kill(p); return 'dead'; }
   b.t += dt;
   if (b.intro > 0) { b.intro -= dt; if (b.intro <= 0) m.invuln = false; if (cfg.loco === 'wyrm') { emerge(b, ctx, dt); syncParts(b, ctx, dt); return 'alive'; } }
-  // fortitude: a leaky bucket that bounds how fast a boss can be melted (see absorb) — a fight lasts ≥ ~BOSS_FORT.minT s
-  m.fortCap = m.maxHp * BOSS_FORT.cap; m.fort = Math.min(m.fortCap, (m.fort ?? m.fortCap) + (m.maxHp / BOSS_FORT.minT) * dt);
-  m.fort2 = Math.min(m.fortCap * 0.6, (m.fort2 ?? m.fortCap * 0.6) + (m.maxHp / BOSS_FORT.minT) * 0.5 * dt);
+  refillFort(m, dt, ctx.run, b.n);
   if (b.phase === 1) { m.gate = m.maxHp * PHASE2.at; if (m.hp <= m.gate + 1e-6) turnRed(b, ctx, h); }
   if (b.turn > 0) {   // gathering blood: stands still and cannot be hurt
     if ((b.turn -= dt) <= 0) { m.invuln = false; if (!(b.n > 1)) addShock(h, m.x, ground(ctx, m.x, m.z), m.z, 30, 13, m.dmg * 0.8, { color: 0xff1c2c }); }
@@ -108,6 +113,7 @@ export function tickBoss(b, dt, ctx) {
 
 // Half health: whatever it was doing stops, it gathers blood, and the second phase begins.
 function turnRed(b, ctx, h) {
+  strip(b.m, Math.max(0, armorNow(b.m)) * ARMOR.phase2);   // the hide splits as it turns
   const { m, cfg } = b, pack = b.n > 1;
   b.phase = 2; m.gate = null; m.hp = Math.max(m.hp, 1); b.turn = PHASE2.turn; m.invuln = true; m.hidden = false; b.glaiveOut = false;
   b.move = null; b.mv = {}; b.mt = 0; b.bag = null; b.cd = 0.5; b.next = cfg.sig; m.vx = m.vz = 0;

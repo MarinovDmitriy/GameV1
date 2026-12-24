@@ -147,6 +147,7 @@ const CSS = `
 #hud .boss .bb{position:relative;height:16px;border-radius:2px;background:linear-gradient(180deg,#0b0405,#1d0709 60%,#0b0405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #000,0 0 0 2px #c79a4e,0 0 0 3px #000,0 4px 12px #000;overflow:hidden}
 #hud .boss .bb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ff5a60 0%,#c01424 30%,#7a0612 70%,#3a0207);transition:width .08s;overflow:hidden}
 #hud .boss .bb i:after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,200,190,.25) 45%,transparent 60%) 0 0/220% 100%;animation:hsheen 4s linear infinite}
+#hud .boss .hd{position:relative;height:5px;margin:0 0 4px;background:#0a0506;box-shadow:0 0 0 1px #000}#hud .boss .hd i{position:absolute;left:0;top:0;bottom:0;transition:width .25s;background:repeating-linear-gradient(105deg,#d8c9ae 0 9px,#8d7a60 9px 11px,#1a0f0a 11px 13px);box-shadow:0 0 5px rgba(216,201,174,.35)}
 #hud .boss .bb u{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f3d6c8,#a88070);opacity:.5;transition:width .7s ease-out .25s}
 #hud .boss .bb b{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#e0c080;box-shadow:0 0 6px #ffd27a}
 #hud .bell{position:absolute;left:0;top:0;will-change:transform;font:600 10px/1.3 ${SERIF};letter-spacing:.2em;color:#e8c78a;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
@@ -212,7 +213,7 @@ export function makeHud(root) {
     <div class="tube"></div><div class="ward"><div class="b"></div></div></div></div>
   <div class="dock"><div class="slots">${[1, 2, 3].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II', 'III'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
   <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk" id="sk-${k}"><div class="lbl">${SKILL[k] ?? '✦'}</div><div class="cdv"></div><div class="ring"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
-  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><svg class="th" viewBox="0 0 660 44" preserveAspectRatio="none"><path/></svg><div class="spire l"></div><div class="bb"><u></u><i></i><b></b></div><div class="dr">${'<s></s>'.repeat(9)}</div><div class="spire r"></div></div><div class="call"></div></div><div class="resist"><div class="r1"></div><div class="rp"><i></i><i></i><i></i><i></i></div><div class="r2"></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
+  <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><svg class="th" viewBox="0 0 660 44" preserveAspectRatio="none"><path/></svg><div class="spire l"></div><div class="hd"><i></i></div><div class="bb"><u></u><i></i><b></b></div><div class="dr">${'<s></s>'.repeat(9)}</div><div class="spire r"></div></div><div class="call"></div></div><div class="resist"><div class="r1"></div><div class="rp"><i></i><i></i><i></i><i></i></div><div class="r2"></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
   <div class="dbg"></div>`;
   root.appendChild(el);
@@ -224,7 +225,7 @@ export function makeHud(root) {
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   { let d = 'M0 30'; for (let i = 0, x = 0; x < 660; i++) { const w = 12 + (i * 7) % 13, h = 6 + (i * 11) % 9; d += `L${x + w * 0.35} ${14 - h}L${x + w} 13`; x += w; } d += 'L660 30'; for (let i = 0, x = 660; x > 0; i++) { const w = 14 + (i * 5) % 15, h = 4 + (i * 13) % 8; d += `L${x - w * 0.6} ${33 + h}L${Math.max(0, x - w)} 31`; x -= w; } $('.boss .th path').setAttribute('d', d + 'Z'); }
   el.querySelectorAll('.boss .dr s').forEach((e, i) => { e.style.left = `${4 + i * 11.4}%`; e.style.animationDelay = `${-(i * 1.27) % 3.4}s`; e.style.height = `${11 + (i * 7) % 13}px`; });
-  const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u');
+  const bossEl = $('.boss'), bossName = $('.boss .bn'), bossSub = $('.boss .bs'), bossBar = $('.boss .bb i'), bossLag = $('.boss .bb u'), bossHide = $('.boss .hd i');
   const bellEl = $('.bell'), bellD = $('.bell .bd'), tollEl = $('.toll'), banEl = $('.banner'), ban1 = $('.banner .b1'), ban2 = $('.banner .b2');
   const resEl = $('.resist'), res1 = $('.resist .r1'), res2 = $('.resist .r2'), resP = [...el.querySelectorAll('.resist .rp i')], callEl = $('.boss .call'); let roadN = 0, roadAt = -1, resK = '', hpT = '', wT = '', bossT = '', callT = '';
   let banT = 0, lastBoss = '', cineT = 0, storyT = 0, storyAge = 0, lastModal = false;
@@ -303,10 +304,10 @@ export function makeHud(root) {
       // boss bar (replaces the elite bar while a boss lives)
       if (g.boss) {
         if (g.boss.name !== lastBoss) { bossName.textContent = g.boss.name.toUpperCase(); lastBoss = g.boss.name; }
-        const bt = `${g.boss.dr ? `<em>RESISTS ${Math.round(g.boss.dr * 100)}%</em> · ` : ''}${g.boss.sub}`; if (bt !== bossT) bossSub.innerHTML = bossT = bt;
+        const bt = `${g.boss.dr ? `<em>RESISTS ${Math.round(g.boss.dr * 100)}%</em> · ` : ''}${g.boss.hide ? (g.boss.hide.a > 0.5 ? `ARMOR ${Math.round(g.boss.hide.a)} · ` : '<em>FLAYED</em> · ') : ''}${g.boss.sub}`; if (bt !== bossT) bossSub.innerHTML = bossT = bt;
         if (g.boss.call !== callT) { callT = g.boss.call; if (callT) callEl.textContent = callT; callEl.classList.toggle('on', !!callT); }
         cls(bossEl, 'red', !!g.boss.red); cls(bossEl, 'many', !g.boss.solo); cls(bossEl, 'on', true); cls(el, 'bossed', true); if (storyT > 0.01) storyT = 0.01;
-        const w = `${(Math.max(0, g.boss.k) * 100).toFixed(1)}%`; sty(bossBar, 'width', w); sty(bossLag, 'width', w);
+        const w = `${(Math.max(0, g.boss.k) * 100).toFixed(1)}%`; sty(bossBar, 'width', w); sty(bossLag, 'width', w); sty(bossHide, 'width', `${((g.boss.hide?.k ?? 0) * 100).toFixed(1)}%`);
       } else { cls(bossEl, 'on', false); cls(el, 'bossed', false); lastBoss = ''; }
       // Bell marker: on screen → over the Bell; off screen → clamped to the edge
       if (g.bell) {

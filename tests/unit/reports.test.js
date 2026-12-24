@@ -1,4 +1,5 @@
 // Player reports: each test is one thing somebody ran into.
+import { armorMul, bossArmor } from '../../src/combat/armor.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMobs } from '../../src/enemies/mobs.js';
@@ -22,8 +23,8 @@ test('a mob in a dead boss\'s slot takes full damage', () => {
   const mobs = makeMobs(), run = makeRun('requiem', 1), rng = makeRng(1), player = { x: 0, y: 0, z: 0, vx: 0, vz: 0 };
   const ctx = { run, rng, player, world, mobs, hazards: makeHazards(), half: 60, spawnMob() {} };
   const b = spawnBoss(ctx, 0, 10, 10); tickBoss(b, 1 / 60, ctx); assert.ok(b.m.fort > 0);
-  absorb(b.m, 1e12); const slot = b.m.i; mobs.release(b.m);
-  const m = mobs.spawn('ghoul', 5, 5, run, rng, {}); assert.equal(m.i, slot); assert.equal(absorb(m, 1000), 1000);
+  assert.ok(b.m.arm > 0); absorb(b.m, 1e12); const slot = b.m.i; mobs.release(b.m);
+  const m = mobs.spawn('ghoul', 5, 5, run, rng, {}); assert.equal(m.i, slot); m.arm = 0; assert.equal(absorb(m, 1000), 1000);
   mobs.release(m); assert.equal(mobs.spawnCustom({ maxHp: 10 }).fort, undefined);
 });
 test('each Bell boss has more HP than the last, also right after a Grand one', () => {
@@ -45,7 +46,7 @@ test('no elite is tougher than an ordinary boss of the same level, even shielded
   for (const type of Object.keys(MOBS)) for (const [tier, k] of [[1, ELITES.t1.hp], [2, ELITES.t2.hp]]) for (const id of Object.keys(AFFIXES)) {
     const mobs = makeMobs(), m = mobs.spawn(type, 0, 0, run, rng, { elite: tier, hpMul: k }); m.state = 'move'; m.yaw = 0; m.affix = id;
     const shield = id === 'stormbound' ? m.maxHp * 0.5 : 0; m.warded = 1;
-    const through = absorb(m, 1000, { x: 0, z: 5 }), need = (m.maxHp + shield) * 1000 / through, boss = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(20);
+    const through = absorb(m, 1000, { x: 0, z: 5 }), need = (m.maxHp + shield) * 1000 / through, boss = BELL.bossHpBase * BELL.bossHpMul * mobHpMul(20) / armorMul(bossArmor(run));
     assert.ok(need <= boss * 1.4, `${id} ${m.type} T${tier}: ${(need / boss).toFixed(2)} bosses`);
   }
 });

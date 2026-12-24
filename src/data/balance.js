@@ -18,6 +18,11 @@ export const DIRECTOR = { creditK: 10, creditPerC: 0.4, minSpawnRadius: 18, maxS
 export const ELITES = { t1: { hp: 4, dmg: 2, cost: 6, chance: 0.3 }, t2: { hp: 18, dmg: 6, cost: 36, chance: 0.3, fromStage: 5 } };
 // No elite outlives a boss: HP stops at this share of an ordinary Bell boss, and an elite's tower shield lets more through.
 export const ELITE_CAP = 0.45, GUARD = { normal: 0.1, elite: 0.4 };
+// Armour (src/combat/armor.js): 100 lets half a blow in. `floor`: how far below zero a flayed body can be torn; `phase2`: share of what is left that bursts off when a boss turns
+export const ARMOR = {
+  mob: { imp: 0, ghoul: 12, acolyte: 8, bloater: 0, juggernaut: 60, wraith: 0, shieldbearer: 45, warden: 70, flayed: 35, priest: 15, gazer: 20, weeper: 10, champion: 30 },
+  elite: 25, boss: 60, perLevel: 0.035, cap: 120, bossCap: 160, diff: { vigil: 0.45, requiem: 1, damnation: 1.6 }, floor: -25, flayCap: 0.6, penCap: 1, phase2: 0.4,
+};
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 420, gap: 110 };   // elites +1%; never two random ones within `gap` s (a third of that under The Gilded Hour / Avarice); none for 7 min → next kill drops one
 export const SPIN_TABLES = {

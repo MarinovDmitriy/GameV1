@@ -1,5 +1,6 @@
 // Generates СПРАВОЧНИК.md (Russian player/designer reference) from the live game data, so numbers can never drift.
 // Run: node tools/make-codex.mjs
+import { BOSS_FORT } from '../src/enemies/bossAI.js';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { WEAPONS, START_LOADOUT, TIER_POOL, MAG_RAMP, MELEE } from '../src/data/weapons.js';
 import { CARDS, CURSED } from '../src/data/cards.js';
@@ -125,6 +126,9 @@ w('## 12. Баланс: как растёт угроза');
 w(`- Угроза = (1 + ${B.SCALING.timeK} × сложность × минуты) × ${B.SCALING.stageMul}^(убитые боссы).`, `- Каждые ${B.SCALING.levelPerCoeff} угрозы дают врагам уровень: +${pct(B.SCALING.mobHpPerLevel)} HP, +${pct(B.SCALING.mobDmgPerLevel)} урона.`,
   `- Твой уровень даёт только +${pct(B.SCALING.playerDmgPerLevel)} урона и +${pct(B.SCALING.playerHpPerLevel)} HP. Остальное должны дать карты, оружие и реликвии.`,
   `- Опыт до 2-го уровня ${xpToNext(1)}, каждый следующий дороже на ${pct(B.XP.growth - 1)}. Броня: урон × 100 / (100 + броня).`, `- Врагов на карте одновременно не больше ${MAX_ALIVE}.`);
+w('### Броня врагов', `- Проходит урон × 100 / (100 + броня). Содранная ниже нуля (до ${B.ARMOR.floor}) броня пускает чуть больше полного урона.`, `- Растёт на ${pct(B.ARMOR.perLevel)} за уровень врагов; элита +${B.ARMOR.elite}. Во второй фазе с босса лопается ${pct(B.ARMOR.phase2)} того, что осталось.`,
+  `- Босс не тает мгновенно: его «стойкость» выпускает HP не быстрее чем примерно за 50 с на Vigil, 107 с на Requiem, 157 с на Damnation; с голого босса уходит в ${1 + BOSS_FORT.bare} раза быстрее. Поэтому срывать броню важнее, чем копить урон.`);
+head('Кто', ...Object.values(B.DIFFICULTIES).map((d) => d.name)); row('**Босс**', ...Object.keys(B.DIFFICULTIES).map((d) => Math.round(B.ARMOR.boss * B.ARMOR.diff[d]))); for (const k in B.ARMOR.mob) if (B.ARMOR.mob[k]) row(MOBS[k].name, ...Object.keys(B.DIFFICULTIES).map((d) => Math.round(B.ARMOR.mob[k] * B.ARMOR.diff[d]))); out.push('');
 w('Пример: во сколько раз враги сильнее (HP / урон), если убивать босса каждые 6 минут:');
 const mins = [0, 5, 10, 20, 30]; head('Сложность', ...mins.map((m) => `${m} мин`));
 for (const d of Object.values(B.DIFFICULTIES)) row(`**${d.name}** (×${d.D})`, ...mins.map((m) => { const l = mobLevel(coeff(m * 60, Math.floor(m / 6), d.D)); return `×${mobHpMul(l).toFixed(1)} / ×${mobDmgMul(l).toFixed(1)}`; })); out.push('');

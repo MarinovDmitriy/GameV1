@@ -4,6 +4,7 @@
 //  Rimebound  — hits slow you 50% for 1.5 s; on death a frost burst ring detonates after 0.9 s
 //  Blighted   — (tier 2) its hits halve your healing for 4 s
 //  Hallowed   — (tier 2) nearby monsters take 50% less damage while it lives
+import { armorNow, armorMul } from '../combat/armor.js';
 import { AFFIXES } from '../data/enemies.js';
 import { guardMul } from './mobs.js';
 
@@ -22,10 +23,11 @@ export function assignAffix(m, tier, rng) {
 
 // Called by damageMob before HP is touched. Returns the damage that reaches HP.
 // src: attacker position {x, z} (omit for DoTs): a shieldbearer's tower shield blocks most damage from its front arc.
-export function absorb(m, dmg, src) {
+export function absorb(m, dmg, src, pen = 0) {
   // a raised shield and a Hallowed ward do not multiply: the stronger one counts
   dmg *= Math.min(src ? guardMul(m, src.x, src.z) : 1, m.warded > 0 ? 0.5 : 1);
   if (m.dr) dmg *= 1 - m.dr;   // Bell armour: rung before its time
+  if (m.arm > 0) dmg *= armorMul(armorNow(m, pen));
   if (m.shield > 0) { const a = Math.min(m.shield, dmg); m.shield -= a; dmg -= a; m.shieldT = 0; }
   if (m.fort != null) {   // boss fortitude (bossAI): bucket → 15% of the overflow through a second, slower bucket → 2% of the rest
     const full = Math.min(dmg, m.fort); m.fort -= full;

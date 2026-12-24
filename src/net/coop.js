@@ -1,6 +1,8 @@
 // Online co-op session: host-authoritative replication on top of net.js.
 // Host runs the director, enemies, bosses, the Bell and hazards; it streams a 20 Hz binary snapshot plus reliable events.
 // Each side owns its own player (movement, HP, cards, loadout); the client reports damage it deals, the host decides kills.
+import { bossesOf } from '../world/bell.js';
+import { strip } from '../combat/armor.js';
 import { makeNet, normCode } from './net.js';
 import { encodeSnap, decodeSnap, encodePose, decodePose, PK_SNAP, PK_POSE } from './snapshot.js';
 import { mirrorHazard } from '../enemies/hazards.js';
@@ -10,7 +12,8 @@ import { MOVE_NAMES, BOSS_CFG, PHASE2, bossForIndex } from '../enemies/bossAI.js
 export const TURN_KEY = 'lastbell.turn';
 export const COOP_CREDIT_MUL = 1.5, COOP_BOSS_HP = 2, COOP_MOB_HP = 1.5;   // two players: bosses ×2 HP, every mob ×1.5
 const SPAWN_KEYS = ['i', 'gen', 'type', 'x', 'y', 'z', 'yaw', 'maxHp', 'radius', 'height', 'scale', 'variant', 'accent', 'tint', 'cost', 'dmg',
-  'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax', 'thief'];
+  'elite', 'affix', 'eliteColor', 'custom', 'boss', 'part', 'bossId', 'headIndex', 'segIndex', 'speed', 'shieldMax', 'thief', 'arm'];
+const clamp01 = (v, top) => (v > 0 ? Math.min(top, v) : 0);   // numbers off the wire
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v);
 // Hazards travel as plain data: functions (onBoom, getOrigin, getHome) are dropped and rebuilt from tags on the client.
 
@@ -66,11 +69,14 @@ export function makeCoop(G) {
         if ((bellAcc += 0.05) >= 0.5) { bellAcc = 0; sendBell(); }
       } else if (stOut.size || dmgOut.size) {
         if (stOut.size) { net.send('st', [...stOut].map(([i, a]) => [i, ...a.map(r2)])); stOut.clear(); }
-        net.send('d', [...dmgOut].map(([i, [gen, d]]) => [i, gen, Math.round(d * 10) / 10])); dmgOut.clear();
+        net.send('d', [...dmgOut].map(([i, [gen, d, tear, flay, pen]]) => [i, gen, Math.round(d * 10) / 10, r2(tear), r2(flay), r2(pen)])); dmgOut.clear();
       }
     },
     // client: report a hit on an enemy (combatCtx.remoteHit)
-    remoteHit(m, dmg) { const e = dmgOut.get(m.i); if (e && e[0] === m.gen) e[1] += dmg; else dmgOut.set(m.i, [m.gen, dmg]); },
+    remoteHit(m, dmg, hide = {}) {
+      let e = dmgOut.get(m.i); if (!e || e[0] !== m.gen) dmgOut.set(m.i, e = [m.gen, 0, 0, 0, 0]);
+      e[1] += dmg; e[2] += hide.tear ?? 0; e[3] = Math.max(e[3], hide.flay ?? 0); e[4] = Math.max(e[4], hide.pen ?? 0);   // damage as it left the barrel + what it does to the hide
+    },
     remoteStatus(m, dx, dz, root) { stOut.set(m.i, [m.gen, dx, dz, root]); },
     // host: a kill made by the host player (after world effects)
     hostKilled(m) { co.send('k', killMsg(m, 'h')); },
@@ -107,7 +113,7 @@ export function makeCoop(G) {
     }
   }
   function sendBell() {
-    const b = G.bell; net.send('bell', { phase: b.phase, x: r2(b.x), y: r2(b.y), z: r2(b.z), t: r2(b.t), holdT: r2(b.holdT), bossIndex: b.bossIndex, toll: r2(b.toll), rung: b.rung, here: b.here, grand: b.grand });
+    const b = G.bell; net.send('bell', { phase: b.phase, x: r2(b.x), y: r2(b.y), z: r2(b.z), t: r2(b.t), holdT: r2(b.holdT), bossIndex: b.bossIndex, toll: r2(b.toll), rung: b.rung, here: b.here, grand: b.grand, hides: bossesOf(b).map((o) => [o.m.i, r2(o.m.torn ?? 0), r2(o.m.flay ?? 0)]) });
   }
 
   // ---------- receiving
@@ -131,11 +137,12 @@ export function makeCoop(G) {
     // host side
     on('d', (list) => {
       if (!co.isHost) return;
-      for (const [i, gen, dmg] of list) {
+      for (const [i, gen, dmg, tear, flay, pen] of list) {
         let m = G.mobs.list[i]; if (!m || m.gen !== gen) continue;
         if (m.linkTo) m = m.linkTo;
         if (!m.active || m.state === 'dead' || m.invuln || !(dmg > 0)) continue;
-        const d = absorb(m, dmg, remote); m.hp -= d; m.hitFlash = 1; G.run.lastCombat = G.run.t;
+        if (strip(m, clamp01(tear, 1e4), clamp01(flay, 1))) G.bare?.(m);
+        const d = absorb(m, dmg, remote, clamp01(pen, 1)); m.hp -= d; m.hitFlash = 1; G.run.lastCombat = G.run.t;
         if (m.hp <= 0) { G.mobs.kill(m); G.sharedKill(m); n.send('k', killMsg(m, 'c')); }
       }
     });

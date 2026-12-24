@@ -13,6 +13,7 @@
 import { omenK } from '../progression/omens.js';
 import { BELL, ELITE_CAP, GUARD } from '../data/balance.js';
 import { sidestep } from './steer.js';
+import { NO_ARMOR, mobArmor, bossArmor, armorMul } from '../combat/armor.js';
 import { MOBS } from '../data/enemies.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { groundAt, resolve, rayBlocked } from '../world/collision.js';
@@ -36,7 +37,7 @@ export const AI = {
 };
 const BREATH = { r: 1.35, v: 5 };   // m, m/s: room made around a player who has just dashed
 // Boss fortitude (bossAI) must not survive in the pool: a ghoul reusing a dead boss's slot would take 2% damage forever
-const NO_FORT = { gate: null, fort: undefined, fort2: undefined, fortCap: undefined, dr: 0 };
+const NO_FORT = { gate: null, fort: undefined, fort2: undefined, fortCap: undefined, dr: 0, ...NO_ARMOR };
 export const HEIGHT = { ghoul: 1.7, acolyte: 2.4, juggernaut: 3.2, warden: 4.6, imp: 1.09, bloater: 2.1, wraith: 2.2, shieldbearer: 2.5, priest: 2.4, champion: 2.3, flayed: 2.35, gazer: 1.16, weeper: 1.24 };
 const FLASK = 0x9dff3a;
 
@@ -55,7 +56,7 @@ export const NO_STATUS = { burnT: 0, burnN: 0, burnPer: 0, burnR: 0, burnW: null
 function tickStatus(m, dt, ctx) {
   if (m.brandT > 0 && (m.brandT -= dt) <= 0) m.brand = 0;
   if (!(m.burnT > 0)) return false;
-  m.burnT -= dt; ctx.damageMob(m, m.burnN * m.burnPer * dt, { dot: true, weapon: m.burnW });
+  m.burnT -= dt; ctx.damageMob(m, m.burnN * m.burnPer * dt, { dot: true, dt, weapon: m.burnW });
   if (m.burnT <= 0) m.burnN = 0;
   return true;
 }
@@ -82,7 +83,8 @@ export function makeMobs() {
         aimX: 0, aimY: 0, aimZ: 0, strafe: rng.next() < 0.5 ? 1 : -1, bleed: 0, bleedDps: 0, bomb: 0,
         custom: false, linkTo: null, hidden: false, invuln: false, part: false, affix: null, shield: 0, shieldMax: 0, flee: false, thief: false, ...NO_FORT, ...NO_STATUS,
       });
-      if (opts.elite) m.maxHp = Math.min(m.maxHp, BELL.bossHpBase * BELL.bossHpMul * ELITE_CAP * mobHpMul(lvl) * (run.mobHpK ?? 1));
+      m.arm = mobArmor(run, type, !!opts.elite);
+      if (opts.elite) m.maxHp = Math.min(m.maxHp, BELL.bossHpBase * BELL.bossHpMul * ELITE_CAP * mobHpMul(lvl) * (run.mobHpK ?? 1) * armorMul(m.arm) / armorMul(bossArmor(run)));
       m.hp = m.maxHp; m.gen = ++api.gen; api.alive++;
       m.diving = false; m.frenzy = false; m.burst = false; m.phT = rng.range(0, 2); m.blockT = 0; m.bastion = false; m.hp0 = m.hp;
       if (type === 'shieldbearer' && opts.elite) { m.bastion = true; m.variant = 3; }   // elite form: Bastion (bash + shockwave)
@@ -137,7 +139,7 @@ export function makeMobs() {
         if (!m.active) continue;
         m.hitFlash = Math.max(0, m.hitFlash - dt * 6); m.netAge = (m.netAge ?? 0) + dt;
         if (m.state === 'dead') { m.dieT -= dt; if (m.dieT <= 0) api.release(m); continue; }
-        if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); }
+        if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true, dt }); }
         tickStatus(m, dt, ctx);
         const ox = m.x, oz = m.z;
         if (Math.hypot(m.tx - m.x, m.tz - m.z) > 6) { m.x = m.tx; m.y = m.ty; m.z = m.tz; }
@@ -165,7 +167,7 @@ export function makeMobs() {
           if (m.dieT <= 0) api.release(m);
           continue;
         }
-        if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true }); if (m.state === 'dead') continue; }
+        if (m.bleed > 0) { m.bleed -= dt; ctx.damageMob(m, m.bleedDps * dt, { dot: true, dt }); if (m.state === 'dead') continue; }
         if (tickStatus(m, dt, ctx) && m.state === 'dead') continue;
         if (m.custom) continue;   // boss / boss part: moved by bossAI
         const P = ctx.targetFor ? ctx.targetFor(m) : player;   // co-op: nearest living player

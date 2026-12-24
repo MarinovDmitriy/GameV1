@@ -55,15 +55,19 @@ const CSS = `
 @media (max-height:520px){#cards h2{font-size:22px}#cards .sub{margin:0 0 30px;font-size:8px}#cards .card{min-height:0;padding:0 11px}#cards .card .rar{margin-top:17px;padding-block:1px;font-size:9px}#cards .card .pips{margin-top:3px}
 #cards .card .med{width:38px;height:38px;margin:4px 0 3px}#cards .card .ico{font-size:25px}#cards .card .name{font-size:14px}#cards .card .desc{font-size:12.5px;line-height:1.16;margin-top:4px}#cards .card .foot{padding:5px 0 13px;gap:3px}#cards .card .cov{font-size:8px}
 #cards .rr{margin-top:34px;padding:5px 18px;font-size:10px}#cards .hint{display:none}#cards .card.sel{transform:translateY(-4px) scale(1.04)}}
-#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:0}#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
+#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:0}#inv .c .pic,#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
 @keyframes cdDrop{from{opacity:0;transform:translateY(-16px);letter-spacing:.3em}}
 @keyframes cdBob{50%{transform:translateY(-4px) scale(1.06)}}
 @keyframes cdPick{to{transform:translateY(-30px) scale(1.15);opacity:0;filter:brightness(2)}}
 `;
-export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: 'Ⅰ', slotDmg2: 'Ⅱ', slotDmg3: 'Ⅲ', cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', magPct: '⦿', critChance: '◎',
+const PIC = (d) => `<svg class="pic" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: '⁍', slotDmg2: PIC('M25 5 11 19M11 19l-4-4M11 19l4 4M9 21l-4 5M25 5l-2 8'),
+  tear: PIC('M9 5h14l-2 4H11zM13 9l3 18 3-18M6 15l3 2M26 15l-3 2M7 22l3-1M25 22l-3-1'), flay: PIC('M5 9c7-5 15-5 22 0-3 6-2 12 1 17-8-3-16-3-24 0 3-5 4-11 1-17zM22 5 10 28'), pen: PIC('M16 3l3 13-3 13-3-13zM5 11h6M5 21h6M27 11h-6M27 21h-6'),
+  rot: PIC('M16 4c8 0 11 5 11 10 0 4-2 6-4 7v5H9v-5c-2-1-4-3-4-7C5 9 8 4 16 4zM11 14l3 3m0-3-3 3M18 14l3 3m0-3-3 3M13 26v3M19 26v3M16 20v2'), critTear: PIC('M4 12h20l4 4v2H4zM6 18l2 5 2-5 2 5 2-5 2 5 2-5 2 5 2-5M4 12V8h6v4'),
+  waveTear: PIC('M16 5c-5 6-5 9 0 12s5 7 0 11M8 8c-4 5-4 8 0 10s4 5 0 8M24 8c-4 5-4 8 0 10s4 5 0 8'), bareDmg: PIC('M16 4v24M16 9c-6-3-10 0-10 3M16 9c6-3 10 0 10 3M16 15c-5-2-9 0-9 3M16 15c5-2 9 0 9 3M16 21c-4-2-7 0-7 3M16 21c4-2 7 0 7 3'), cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', magPct: '⦿', critChance: '◎',
   critDmg: '✠', dmgPct: '✶', leech: '♆', armor: '⛨', regen: '✚', movePct: '➶', magnet: '◈', xpPct: '✧', healOnKill: '☠', lowHpDmg: '⚸',
   dmgVsHealthy: '⚔', dmgClose: '⌖', bleedChance: '✟', chainChance: 'ϟ', killBlast: '✹', bombChance: '✦', barrierOnKill: '⬡', block: '⛉',
-  burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', hoard: '❖', sealCards: '✉', revives: '☥',
+  burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', sealCards: '✉', revives: '☥',
   meleeMove: '➳', meleeLeech: '⚔', meleeDashCdr: '↯', meleeReach: '⟲', finisherDmg: '⚒', meleeGuard: '⛉', sandeTime: '⧖', waveRadius: '◌', waveEcho: '⟳', dmgBoss: '♛',
   spearChance: '↟', execute: '⚖', mantle: '☗', critHeal: '☽', predator: '⋙', killPool: '☄', bands: '⚭', relicCdr: '⧗', killCdr: '♱', daggers: '†', ghostChance: '◉', eliteNoCd: '∞',
   stillHeal: '❦', oocMove: '➹', extraJumps: '⇡', killMaxHp: '⚱', overheal: '⛊', burstHeart: '❥', hitBlast: '✺', luck: '☘', minionMax: '⁘', minionDmg: '◬', minionRate: '⁜', minionMark: '☉', minionBlast: '❂', minionWard: '⊛', healMul: '⚲' };

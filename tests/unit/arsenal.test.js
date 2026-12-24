@@ -3,6 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { makeRng } from '../../src/core/rng.js';
 import { makeMobs, NO_STATUS } from '../../src/enemies/mobs.js';
 import { makeRun, tickRun, maxHp, hurt, heal, passives, fireInterval, magSize, critChance, moveBonus, addXp, targetMul, hitDamage } from '../../src/progression/run.js';
+import { armorNow } from '../../src/combat/armor.js';
 import { makeCombat, tickCombat, damageMob, IMPLEMENTED_CARDS, shove } from '../../src/combat/combat.js';
 import { makeSkills, castWave, waveCooldown, sandeCooldown, sandeDuration, tickSkills } from '../../src/combat/skills.js';
 import { CARDS, CURSED } from '../../src/data/cards.js';
@@ -19,7 +20,7 @@ import { makeWorld } from '../../src/world/collision.js';
 const rngK = (k) => { const r = makeRng(5); return { ...r, next: () => k, range: (a, b) => a + (b - a) * k, pick: (a) => a[Math.floor(k * a.length)], int: (a) => a, weighted: r.weighted }; };
 function scene(weapon, at = [[0, -6]], { hp = 1e6, next = 0.99 } = {}) {
   const run = makeRun('requiem', 1), mobs = makeMobs(), rng = rngK(next), later = [];
-  const list = at.map(([x, z]) => { const m = mobs.spawn('ghoul', x, z, run, makeRng(2), {}); m.state = 'move'; m.maxHp = m.hp = hp; m.y = 0; m.tx = m.x; m.ty = 0; m.tz = m.z; m.tyaw = 0; return m; });
+  const list = at.map(([x, z]) => { const m = mobs.spawn('ghoul', x, z, run, makeRng(2), {}); m.state = 'move'; m.arm = 0; m.maxHp = m.hp = hp; m.y = 0; m.tx = m.x; m.ty = 0; m.tz = m.z; m.tyaw = 0; return m; });
   mobs.remoteTick(0, {});   // builds the neighbour grid
   if (weapon) { const w = WEAPONS[weapon]; run.loadout[w.slot] = weapon; run.slot = w.slot; }
   const kills = [], pools = [], ghosts = [];
@@ -97,9 +98,12 @@ const dealt = (s) => s.list.reduce((a, m) => a + m.maxHp - m.hp, 0);
 // probe(n) → number that must strictly grow from 0 to 1 copy and (unless `flat`) from 1 to 2 copies
 const dmg = (id, o) => (n) => dealt(hitWith(n, id, o));
 const stat = (f, sign = 1) => (id) => (n) => { const run = makeRun('requiem', 1); if (n) give(run, id, null, n); return sign * f(run); };
+const arm = (s) => { s.list[0].arm = 100; }, hide = (id, o = {}) => (n) => -armorNow(hitWith(n, id, { pre: arm, ...o }).list[0]);
 const cb2 = (at, hp) => ({ at, hp });
 const PROBE = {
-  slot1: dmg('slot1'), slot2: dmg('slot2', { w: 'katana', at: [[0, -2]], t: 0.3 }), slot3: dmg('slot3', { w: 'rifle' }), sin: dmg('sin'),
+  slot1: dmg('slot1'), slot2: dmg('slot2', { w: 'katana', at: [[0, -2]], t: 0.3 }), coffinnail: hide('coffinnail'), firstcut: hide('firstcut'), judas: dmg('judas', { pre: arm }), bonesaw: hide('bonesaw', { next: 0.01, pre: (s) => { arm(s); s.run.stats.tear = 1; } }),
+  leper: (n) => { const s = scene('sayo'); arm(s); if (n) give(s.run, 'leper', null, n); damageMob(s.ctx, s.list[0], 1, { dot: true, dt: 1 }); return s.list[0].torn; }, dirge: (n) => { const s = scene(null, [[0, -6]]); arm(s); if (n) give(s.run, 'dirge', null, n); castWave({ run: s.run, player: { x: 0, y: 0, z: 0 }, mobs: s.mobs, damageMob: (m, d, o) => damageMob(s.ctx, m, d, o) }, 1); return s.list[0].torn; },
+  carcass: dmg('carcass', { pre: (s) => { arm(s); s.list[0].torn = 999; } }), sin: dmg('sin'),
   headsman: dmg('headsman'), closeq: dmg('closeq'), sanctified: dmg('sanctified', { pre: (s) => { s.list[0].boss = true; } }), rites: dmg('rites', { pre: (s) => { s.run.hp = 5; } }),
   guillotine: dmg('guillotine', { next: 0.01 }), eye: stat((r) => critChance(r))('eye'), hourglass: stat((r) => waveCooldown(r) + sandeCooldown(r), -1)('hourglass'),
   vitality: stat(maxHp)('vitality'), ironvigil: stat(maxHp)('ironvigil'), litany: stat((r) => fireInterval(r, WEAPONS.sayo), -1)('litany'), chamber: stat((r) => magSize(r, WEAPONS.sayo))('chamber'),
@@ -134,7 +138,7 @@ const PROBE = {
   riposte: (n) => hitWith(n, 'riposte', { w: 'katana', at: [[0, -2]], hp: 1, t: 0.4 }).ctx.refund ?? 0,
   cleave: (n) => { let k = 0; for (let d = 2; d < 9; d += 0.1) { if (hitWith(n, 'cleave', { w: 'katana', at: [[0, -d]], t: 0.3 }).lost() > 0) k = d; } return k; },
   rite: dmg('rite', { w: 'katana', at: [[0, -2]], t: 1.6 }), guard: (n) => { const s = hitWith(n, 'guard', { w: 'katana', at: [[0, -2]], t: 0.3 }); return -hurt(s.run, 50, rngK(0.99)); },
-  momentum: dmg('momentum', { pre: (s) => { s.run.dashBuffT = 9; } }), guardchange: dmg('guardchange', { pre: (s) => { s.run.swapT = 9; } }), hoard: dmg('hoard'),
+  momentum: dmg('momentum', { pre: (s) => { s.run.dashBuffT = 9; } }), guardchange: dmg('guardchange', { pre: (s) => { s.run.swapT = 9; } }),
   cinderbrand: (n) => { const s = hitWith(n, 'cinderbrand', { next: 0.01 }); return s.list[0].burnN + (n > 1 ? 1 : 0); },
   shackle: (n) => hitWith(n, 'shackle', { next: 0.01 }).list[0].rootT + (n > 1 ? 1 : 0), ninth: dmg('ninth', { t: 2.6 }),
   brood: stat((r) => minionStats(r).max)('brood'), cruelgaze: stat((r) => minionStats(r).dmg)('cruelgaze'), unblinking: stat((r) => minionStats(r).cd, -1)('unblinking'), longwatch: stat((r) => minionStats(r).mark)('longwatch'),

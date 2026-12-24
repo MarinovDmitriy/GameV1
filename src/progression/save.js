@@ -31,6 +31,8 @@ export function unpackRun(r) {
     run.owned[s] = (run.owned[s] ?? []).filter((id) => WEAPONS[id]?.slot === s);
     if (WEAPONS[run.loadout[s]]?.slot !== s) run.loadout[s] = run.owned[s][0] ?? null;
   }
+  if (run.stats?.slotDmg3) { run.stats.slotDmg1 = (run.stats.slotDmg1 ?? 0) + run.stats.slotDmg3; delete run.stats.slotDmg3; }   // two hands now: firearms and blades
+  if (run.stats) delete run.stats.hoard;
   const base = makeRun(r.difficulty);
   for (const s of [1, 2]) if (!run.loadout[s]) { run.loadout[s] = base.loadout[s]; run.owned[s] = [base.loadout[s]]; }
   if (!run.loadout[run.slot]) run.slot = 1;

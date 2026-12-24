@@ -9,6 +9,7 @@ import { rayMob } from '../enemies/mobs.js';
 import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
 import { absorb } from '../enemies/affixes.js';
+import { strip, penOf, tearOf } from './armor.js';
 
 const DEG = Math.PI / 180;
 
@@ -536,8 +537,11 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   const { run, rng } = ctx;
   if (m.brandT > 0 && m.brand > 0) dmg *= 1 + m.brand * m.brandPer;   // Penance brands: everything hurts more
   if (m.markT > run.t && m.markG === m.gen && !opts.minion) dmg *= 1 + m.mark;   // struck by a blood-eye: open to you
-  const raw = dmg;
-  dmg = absorb(m, dmg, opts.dot ? null : ctx.eye);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
+  const raw = dmg, st = run.stats, hand = !opts.dot && !opts.minion && (opts.proc ?? 0) > 0, pen = penOf(run, opts.weapon);
+  // the hide: the first cut opens it once and for all, then every bullet, burning wound and wave tears a little more off
+  const flay = hand ? st.flay ?? 0 : 0, tear = opts.dot ? (st.rot ?? 0) * (opts.dt ?? 0) : hand ? tearOf(run, opts.weapon) * opts.proc * (opts.crit ? 1 + (st.critTear ?? 0) : 1) + (opts.wave && st.waveTear ? st.waveTear * (m.arm ?? 0) : 0) : 0;
+  if (strip(m, tear, flay)) ctx.fx?.bare?.(m);
+  dmg = absorb(m, dmg, opts.dot ? null : ctx.eye, pen);   // Stormbound shield, Hallowed ward, shieldbearer guard (vs the attacker)
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (opts.weapon) run.dmgBySlot[opts.weapon.slot] = (run.dmgBySlot[opts.weapon.slot] ?? 0) + dmg;
   if (m.boss && run.bossDmg) { const id = opts.weapon?.id ?? run.loadout[run.slot]; run.bossDmg[id] = (run.bossDmg[id] ?? 0) + Math.max(0, dmg + Math.min(0, m.hp)); }   // temper: whose kill is it
@@ -569,7 +573,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   let executed = false;
   if (m.elite && s.execute && m.hp / m.maxHp < s.execute) { m.hp = 0; executed = true; }
   // co-op client: the host owns enemy HP. Report the hit; the host answers with a kill event (→ killProcs).
-  if (ctx.remoteHit) { ctx.remoteHit(m, executed ? 1e12 : raw); if (m.hp <= 0) m.hp = 1e-3; return; }
+  if (ctx.remoteHit) { ctx.remoteHit(m, executed ? 1e12 : raw, { tear, flay, pen }); if (m.hp <= 0) m.hp = 1e-3; return; }
   if (m.hp <= 0) { ctx.mobs.kill(m); killProcs(ctx, m, opts); }
 }
 
@@ -644,12 +648,13 @@ function chain(ctx, from, dmg) {
 
 export const IMPLEMENTED_CARDS = new Set([
   'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook', 'shepherd',
-  'slot1', 'slot2', 'slot3', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
+  'slot1', 'slot2', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
   'lantern', 'charm', 'boneward', 'saintward', 'feather',   // removed from the pool: moss (stand still), whip (out of combat)
   'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
   'hymn', 'frozen', 'echo', 'sanctified', 'spear', 'writ', 'daggers', 'mask', 'unholy',
   'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst', 'razor', 'skyfall', 'momentum', 'dancer', 'bloodedge', 'riposte', 'cleave', 'rite', 'guard',
-  'cinderbrand', 'shackle', 'tithe', 'guardchange', 'ninth', 'secondtoll', 'hoard', 'waxseal',   // v0.16
+  'cinderbrand', 'shackle', 'tithe', 'guardchange', 'ninth', 'secondtoll', 'waxseal',   // v0.16
+  'coffinnail', 'firstcut', 'judas', 'leper', 'carcass', 'dirge', 'bonesaw', 'naked',   // v0.30: the hide
   'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture', 'famine', 'duel',   // cursed
 ]);

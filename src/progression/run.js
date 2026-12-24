@@ -1,4 +1,5 @@
 // Run state + all player-side combat math (pure, unit-tested).
+import { isBare } from '../combat/armor.js';
 import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
 import { START_LOADOUT, MAG_RAMP, MELEE } from '../data/weapons.js';
@@ -58,12 +59,11 @@ export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (r
 // Damage for one hit (before enemy-specific conditionals). rampIndex = shots already fired in this magazine.
 export function hitDamage(run, w, rampIndex, rng, sure = false) {   // sure: a guaranteed crit
   const s = run.stats;
-  let d = w.dmg * playerDmgMul(run.level) * (1 + (s['slotDmg' + w.slot] ?? 0)) * (1 + (s.dmgPct ?? 0));
+  let d = w.dmg * playerDmgMul(run.level) * (1 + (s[w.slot === 2 ? 'slotDmg2' : 'slotDmg1'] ?? 0)) * (1 + (s.dmgPct ?? 0));
   d *= 1 + MAG_RAMP.perShot * rampIndex;
   if (run.buff.opus > 0) d *= 1.4;
   if (run.t < (run.dashBuffT ?? -1)) d *= 1 + (s.dashDmg ?? 0);
   if (s.swapDmg && run.t < (run.swapT ?? -1)) d *= 1 + s.swapDmg;   // Changing of the Guard
-  if (s.hoard) d *= 1 + s.hoard * ((run.owned?.[1]?.length ?? 0) + (run.owned?.[2]?.length ?? 0) + (run.owned?.[3]?.length ?? 0));   // Magpie's Hoard
   d *= omenK(run, 'dmg');
   { const low = omenSum(run, 'low'); if (low) d *= 1 + low * Math.max(0, 1 - run.hp / maxHp(run)); }   // Martyr's Fever
   if (s.cursed_shepherd) d *= 0.6 ** s.cursed_shepherd;   // Shepherd's Oath: the eyes fight, you do not
@@ -80,6 +80,7 @@ export function targetMul(run, mob, dist) {
   const s = run.stats; let m = 1;
   if (mob.hp >= mob.maxHp * 0.9) m *= 1 + (s.dmgVsHealthy ?? 0);
   if (dist <= 10) m *= 1 + (s.dmgClose ?? 0);
+  if (s.bareDmg && isBare(mob.linkTo ?? mob)) m *= 1 + s.bareDmg;   // Open Carcass
   if (mob.boss || mob.type === 'warden') m *= 1 + (s.dmgBoss ?? 0);
   return m;
 }
@@ -89,7 +90,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   if (invulnerable || raw <= 0) return 0;
   const s = run.stats;
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
-  let d = raw * omenK(run, 'hurt') * 100 / (100 + (s.armor ?? 0) + (s.minionWard ?? 0) * (run.eyesUp ?? 0));   // Last Look: every blood-eye beside you is a plate
+  let d = raw * omenK(run, 'hurt') * 1.35 ** (s.cursed_naked ?? 0) * 100 / (100 + (s.armor ?? 0) + (s.minionWard ?? 0) * (run.eyesUp ?? 0));   // Last Look: every blood-eye beside you is a plate
   if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;

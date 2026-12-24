@@ -52,7 +52,7 @@ test('boss HP scales with mob level and loops; parts share the master HP pool', 
   const b1 = spawnBoss(S.ctx, BOSSES.length, 10, 0);   // loop 1 → bishop again, harder
   assert.equal(b1.def.id, 'bishop'); assert.equal(b1.def.loop, 1);
   assert.ok(b1.m.maxHp > b0.m.maxHp * 3);
-  const choir = spawnBoss(S.ctx, 5, -10, 0); choir.intro = 0; choir.m.invuln = false;
+  const choir = spawnBoss(S.ctx, 5, -10, 0); choir.intro = 0; choir.m.invuln = false; choir.m.arm = 0;
   const head2 = choir.parts[1], before = choir.m.hp;
   damageMob({ run: S.run, rng: S.rng, mobs: S.mobs, onKill() {} }, head2, 500);
   assert.equal(choir.m.hp, before - 500);
@@ -134,10 +134,10 @@ test('boss fortitude: a one-shot only takes the bucket + 15% overflow, and a bos
   damageMob(dctx, b.m, M);
   assert.ok(M - b.m.hp < M * 0.1, `one-shot took ${((M - b.m.hp) / M * 100).toFixed(1)}%`);
   let t = 0; b.m.hp = M; b.m.fort = b.m.fortCap;
-  while (b.m.hp > 0 && t < 120) { tickBoss(b, 0.1, S.ctx); damageMob(dctx, b.m, M * 0.5); t += 0.1; }
-  assert.ok(t > 18, `melted in ${t.toFixed(1)} s`);
+  while (b.m.hp > 0 && t < 400) { tickBoss(b, 0.1, S.ctx); damageMob(dctx, b.m, M * 0.5); t += 0.1; }
+  assert.ok(t > 40 && t < 140, `melted in ${t.toFixed(1)} s`);
   // a modest build (2% maxHp/s) is untouched by the cap
-  const b2 = spawnBoss(S.ctx, 3, 0, 0); b2.intro = 0; b2.m.invuln = false; tickBoss(b2, 0.1, S.ctx);
+  const b2 = spawnBoss(S.ctx, 3, 0, 0); b2.m.arm = 0; b2.intro = 0; b2.m.invuln = false; tickBoss(b2, 0.1, S.ctx);
   const h0 = b2.m.hp; for (let i = 0; i < 10; i++) { tickBoss(b2, 0.1, S.ctx); damageMob(dctx, b2.m, b2.m.maxHp * 0.002); }
   assert.ok(Math.abs(h0 - b2.m.hp - b2.m.maxHp * 0.02) < b2.m.maxHp * 1e-6);
 });

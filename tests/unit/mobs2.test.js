@@ -26,7 +26,7 @@ function setup(world = open, seed = 1) {
 
 test('shieldbearer: frontal hits are blocked, flank/rear hits land', () => {
   const S = setup(), m = S.mobs.spawn('shieldbearer', 0, 0, S.run, S.rng);
-  m.yaw = 0; m.state = 'move';   // facing +z
+  m.yaw = 0; m.state = 'move'; m.arm = 0;   // facing +z
   assert.ok(guardMul(m, 0, 10) < 0.2, 'front');
   assert.ok(m.blockT > 0, 'block flash');
   assert.equal(guardMul(m, 0, -10), 1, 'rear');

@@ -16,6 +16,8 @@ export const COVENANTS = {
     tiers: [{ give: { movePct: .10, cdr: .08 }, text: '+10% move speed, −8% skill cooldowns' }, { give: { sandeTime: 2, extraJumps: 1 }, text: '+2 s Sandevistan, +1 mid-air jump' }] },
   eye:    { name: 'Covenant of the Eye', color: '#ffd77a', icon: '◎', cards: ['eye', 'guillotine', 'headsman', 'writ', 'sanctified', 'closeq', 'catseye', 'sin', 'rites', 'rosary', 'daggers'],
     tiers: [{ give: { critChance: .08 }, text: '+8% crit chance' }, { give: { critDmg: .5, dmgBoss: .25 }, text: '+50% crit damage, +25% damage to bosses' }] },
+  rust:   { name: 'Covenant of Rust',   color: '#c8663a', icon: '⟁', cards: ['coffinnail', 'firstcut', 'judas', 'leper', 'bonesaw', 'dirge', 'carcass'],
+    tiers: [{ give: { tear: 1 }, text: 'every hit tears 1 more armor off' }, { give: { pen: .15, bareDmg: .20 }, text: 'ignore 15% of armor, +20% damage to foes with none left' }] },
   brood:  { name: 'Covenant of the Brood', color: '#ff5a8a', icon: '◉', cards: ['mask', 'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook'],
     tiers: [{ give: { minionMark: .1 }, text: 'foes struck by blood-eyes take 10% more damage from you' }, { give: { minionDmg: .4, minionBlast: 1.5 }, text: '+40% blood-eye damage, bolts burst 1.5 m wider' }] },
 };
