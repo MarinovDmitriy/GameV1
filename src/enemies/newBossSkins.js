@@ -31,7 +31,8 @@ export const NEW_SKINS = {
   // The old count in a floor-length coat (Yin): the coat's tails are simulated, bats leave from under it
   count: { ...base, glb: countGlb, idle: 'y_idle', height: 4.9, rim: [0.3, 0.05, 0.06, 0.25], mats: { coat: { tint: [0.6, 0.55, 0.55] }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'y_idle', run: ['y_walk', 5], sprint: ['y_walk', 5] },
-    moves: { swarm: ['y_ea', 'y_b', 'y_c'], teleportStrike: 'y_r', crescents: ['y_a', 'y_b', 'y_d'], gravebloom: { c: 'y_q', h: [0.2, 1.2], out: 'y_rmb' }, crossCut: ['y_a', 'y_b', 'y_c', 'y_d'], bloodCage: { c: 'y_q', h: [0.2, 1.2], out: 'y_r' }, umbral: ['y_rmb', 'y_ea'], turn: { c: 'y_q', h: [0.2, 1.2], out: 'y_r' } },
+    moves: { swarm: ['v_sw0', 'v_sw1', 'v_sw2'], teleportStrike: 'y_r', crescents: ['v_c0', 'v_c1', 'v_c2'], gravebloom: { c: 'v_gb', h: [1.2, 1.68], i: 2.4 }, crossCut: ['v_x0', 'v_x1', 'v_x2'], bloodCage: { c: 'v_cage', h: [1.15, 2.2], i: 3.4 }, umbral: ['v_x0', 'v_sw1'], turn: { c: 'v_cage', h: [1.15, 2.2], out: 'y_r' } },
+    impacts: { v_sw0: 0.8, v_sw1: 1.05, v_sw2: 1.05, v_c0: 0.65, v_c1: 0.42, v_c2: 0.42, v_x0: 0.9, v_x1: 0.56, v_x2: 0.56 },
     die: ['y_die'], hit: 'y_hit' },
   // Black muscle under a ring of horns (Terra)
   horn: { ...base, glb: hornGlb, idle: 't_idle', height: 5.8, rim: [0.32, 0.14, 0.03, 0.25], mats: { hide: { tint: [1.6, 1.45, 1.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
