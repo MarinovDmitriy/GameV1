@@ -94,7 +94,7 @@ export function buildHangedWood(kit, H) {
     const x = rng.range(-H + 6, H - 6), z = rng.range(-H + 6, H - 6);
     if (Math.hypot(x, z) < 26 || !kit.free(x, z, 5)) continue;
     const big = rng.next() < 0.55, s = rng.range(0.8, 1.15);
-    oaks[big ? 0 : 1].push(M(x, ground(x, z) - 0.15, z, rng.next() * 6.28, s));
+    oaks[big ? 0 : 1].push(M(x, ground(x, z) - 0.15 - (big ? 1.15 * s : 0), z, rng.next() * 6.28, s));
     kit.cyl(x, z, 1.2 * s, ground(x, z) + 9); kit.occupy(x, z, 5);
   }
   const tint = { tint: 0x9a8a78, emissive: [0x1a120a, 0.35] };

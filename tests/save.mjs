@@ -13,7 +13,8 @@ const boot = async () => { await p.waitForFunction(() => window.__SAYO?.loop.fps
 const esc = async () => { await p.keyboard.down('Escape'); await wait(350); await p.keyboard.up('Escape'); await wait(350); };
 const enter = async () => { await p.keyboard.down('Enter'); await wait(350); await p.keyboard.up('Enter'); await wait(350); };
 const item = (menu, re) => G(([m, r]) => { const e = [...document.querySelectorAll(`#menu-${m} .item`)].find((x) => new RegExp(r).test(x.textContent)); e?.click(); return !!e; }, [menu, re]);
-const shot = async (n) => { await G(() => { window.__SAYO.renderer.render = window.__draw; }); await wait(1500); await p.screenshot({ path: `tests/out/${n}.png` }); await G(() => { window.__SAYO.renderer.render = () => {}; }); };
+const shot = async (n) => { await G(() => { const R = window.__SAYO.renderer, g = R.getContext(), px = new Uint8Array(4); R.render = (...q) => { window.__draw.apply(R, q); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; }); await wait(1500);   // wait for every frame: unsynced, the page queues dozens of them and the software GPU chews on them for half a minute
+  await p.screenshot({ path: `tests/out/${n}.png` }); await G(() => { window.__SAYO.renderer.render = () => {}; }); };
 const snap = () => G(() => { const S = window.__SAYO, r = S.run; return { loc: r.loc, seed: S.locSeed, lvl: r.level, stage: r.stage, t: Math.floor(r.t), picks: r.picks, stats: r.stats, owned: r.owned, load: r.loadout, relic: r.relic, kills: r.kills, vow: r.vow, x: Math.round(S.player.x), z: Math.round(S.player.z), chests: S.reliq?.list.length }; });
 
 await p.goto('file://' + resolve('docs/index.html')); await boot();

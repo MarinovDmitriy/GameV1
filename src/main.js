@@ -107,7 +107,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.31.6 — they are watching';
+const VERSION = '0.31.7 — the table is set';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -1461,7 +1461,7 @@ function summonBoss(index) {
   bell.x = player.x - Math.sin(player.yaw) * 14; bell.z = player.z - Math.cos(player.yaw) * 14;
   const H = arena.world.half - 6; bell.x = Math.max(-H, Math.min(H, bell.x)); bell.z = Math.max(-H, Math.min(H, bell.z));
   bell.y = bellCtx.groundY(bell.x, bell.z); bell.phase = 'ready';
-  bell.t = BELL.autoRingAfter * 2; bell.trial = true;   // called from Trials: does not raise the bar for the real ones
+  bell.t = BELL.autoRingAfter * 2; bell.trial = index != null; bell.back = keep;   // one named boss is practice (alone, does not count); "the next boss" is the real Bell of this place, pack and all
   ringBell(bell, bellCtx);
 }
 // Dash/landing cards: Razor Wake cuts what the dash passes through, Skyfall slams on a hard landing, Momentum buffs after a dash.

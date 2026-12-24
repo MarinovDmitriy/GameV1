@@ -91,6 +91,11 @@ await G(() => { window.__padOn = true; });
 await fresh(); await G(() => window.__SAYO.summonBoss(2)); await wait(300); await G(() => window.__SAYO.summonBoss(3)); await wait(1500);
 check((await G(() => [window.__SAYO.bell.boss?.def.id, window.__SAYO.rewards.length, window.__SAYO.run.stage].join())) === 'bellwarden,0,0', 'trials re-summon: no reward, no stage');
 
+// 7b. Vika's report: after one practice boss every later Bell of the last place called a single boss, and practice kills opened the portal early
+await fresh(); await G(() => { const S = window.__SAYO; S.gotoLoc(7, 5); S.summonBoss(2); }); await wait(300); const here0 = await G(() => window.__SAYO.bell.here); await killBoss(); await until(() => !window.__SAYO.bell.boss, 6000);
+check((await G(() => { const B = window.__SAYO.bell; return [B.here, !!B.trial].join(); })) === `${here0},false`, 'a practice boss neither counts nor sticks'); 
+await G(() => { const S = window.__SAYO; S.rewards.length = 0; S.run.pendingLevels = 0; S.summonBoss(null); }); await wait(400); check((await G(() => window.__SAYO.bell.pack.length)) === 1, 'the first Bell of the last place calls two'); await G(() => { window.__SAYO.bell.here = 2; window.__SAYO.summonBoss(null); }); await wait(400); check((await G(() => window.__SAYO.bell.pack.length)) === 5, 'the third calls six');
+
 // 8. v0.18 systems in the running game: the summoner's own eyes, the Press of Flesh, a union, a stolen crown, every omen
 const take = (id, rarity, n = 1) => G(([id, rarity, n]) => { const S = window.__SAYO, c = S.CARDS.find((k) => k.id === id); for (let i = 0; i < n; i++) S.takeCard({ id, name: c.name, rarity, value: c.v[rarity], card: c }); }, [id, rarity, n]);
 await fresh(); await take('mask', 'blue'); check(await until(() => window.__SAYO.ghosts.length > 0, 9000), 'a summoner opens an eye by himself');

@@ -20,7 +20,8 @@ export function tickBell(b, dt, ctx) {
   else if (b.phase === 'tolling') {
     b.holdT = Math.max(0, b.holdT - dt); thinPack(b, (x) => ctx.onDown?.(x, b.pack.length + 1));
     if (b.boss?.m && fallen(b.boss)) {
-      const boss = b.boss; b.boss = null; b.phase = 'idle'; b.t = 0; b.bossIndex += b.called ?? 1; b.holdT = 0; b.here++; b.grand = false;
+      const boss = b.boss; b.boss = null; b.phase = 'idle'; b.t = 0; b.holdT = 0; b.grand = false;
+      if (b.trial) { b.trial = false; b.bossIndex = b.back ?? b.bossIndex; } else { b.bossIndex += b.called ?? 1; b.here++; }   // one called for practice does not count, and the next Bell is a real one again
       ctx.onClear?.(boss);
     }
   }
@@ -52,7 +53,7 @@ export function ringBell(b, ctx) {
   b.phase = 'tolling'; b.t = 0; b.rung++; b.toll = 2.5;
   b.holdT = BELL.holdout * bellWaitMul(ctx);
   const a = ctx.rng.next() * Math.PI * 2;
-  b.grand = b.here + 1 === (ctx.grandAt ?? 0);   // the location's Grand boss: its death opens the portal onward
+  b.grand = !b.trial && b.here + 1 === (ctx.grandAt ?? 0);   // the location's Grand boss: its death opens the portal onward
   const n = b.called = b.trial ? 1 : ctx.packAt?.(b.here) ?? 1; b.pack = [];
   for (let k = 0; k < n; k++) {
     const s = a + (k / n) * Math.PI * 2, x = ctx.spawnBoss(b.bossIndex + k, b.x + Math.sin(s) * (9 + n), b.z + Math.cos(s) * (9 + n), b.grand, k, n); if (x?.m) x.m.dr = armour;

@@ -450,7 +450,7 @@ export function buildMonastery(kit, H) {
     for (const [t, gs] of byTex) kit.mesh(join(gs), glassMat(t.isTexture ? t : mapOf(t)), null, 'glass');
     for (const [w, cs] of clereShafts) { const g = quad(cs, [[w.uv[0], 1], [w.uv[1], 1], [w.uv[1], 0], [w.uv[0], 0]]); pools.has(w.tex) ? pools.get(w.tex).push(g) : pools.set(w.tex, [g]); }
     for (const [t, gs] of pools) { const o = kit.mesh(join(gs), kit.track(new THREE.MeshBasicMaterial({ map: mapOf(t), color: 0xa08cc0, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), null, 'lightpool'); o.renderOrder = 2; }
-    stamp(kit, 'oakBare', [M(hx + 1.5, hillY(hx + 1.5, hz) - 0.2, hz, 0.9, 1.05)], { tint: 0x9a8a88, emissive: [0x181220, 0.4] });
+    stamp(kit, 'oakBare', [M(hx + 1.5, hillY(hx + 1.5, hz) - 1.4, hz, 0.9, 1.05)], { tint: 0x9a8a88, emissive: [0x181220, 0.4] });
   };
   kit.cyl(hx + 1.5, hz, 0.85, 14);
 

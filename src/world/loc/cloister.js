@@ -277,7 +277,8 @@ export function buildCloister(kit, H) {
   // ------------------------------------------------------------------ the four quarters
   const drift = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
   const oaks = [[], []], angels = [], tablets = [], graves = [P.grave(0), P.grave(1), P.grave(2, 0.8)], bench = { stone: parts([[new THREE.BoxGeometry(3, 0.25, 0.8), M(0, 0.55, 0)], [new THREE.BoxGeometry(0.4, 0.45, 0.7), M(-1.1, 0.22, 0)], [new THREE.BoxGeometry(0.4, 0.45, 0.7), M(1.1, 0.22, 0)]]) };
-  const oak = (x, z, big, s) => { const y = ground(x, z); kit.add(mats.snow, drift, M(x, y - 0.25, z, rng.next() * 6, 1.45 * s, 0.5, 1.35 * s)); oaks[big ? 0 : 1].push(M(x, y - 0.25, z, rng.next() * 6.283, s)); kit.cyl(x, z, 1.15 * s, y + 9); kit.occupy(x, z, 4); };
+  const OAK_SINK = 1.15;   // the scan of the bare oak stands on one thin tap root, its real root plate is a metre higher
+  const oak = (x, z, big, s) => { const y = ground(x, z); kit.add(mats.snow, drift, M(x, y - 0.25, z, rng.next() * 6, 1.45 * s, 0.5, 1.35 * s)); oaks[big ? 0 : 1].push(M(x, y - 0.25 - (big ? OAK_SINK * s : 0), z, rng.next() * 6.283, s)); kit.cyl(x, z, 1.15 * s, y + 9); kit.occupy(x, z, 4); };
   const cands = (x, z, r, n) => { for (let k = 0; k < n; k++) { const a = rng.next() * 6.283, d = r * (0.6 + 0.4 * rng.next()), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.abs(kit.surface(px, pz) - ground(px, pz)) < 0.3) kit.candleSpots.push([px, null, pz]); } };
   // NE — the churchyard: stones climbing a hill to a grieving angel
   angels.push([38, -38, Math.atan2(-1, 1), 1.25]);
