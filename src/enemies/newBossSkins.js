@@ -38,8 +38,8 @@ export const NEW_SKINS = {
   // Black muscle under a ring of horns (Terra)
   horn: { ...base, glb: hornGlb, idle: 't_idle', height: 5.8, rim: [0.32, 0.14, 0.03, 0.25], mats: { hide: { tint: [1.6, 1.45, 1.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 't_idle', run: ['t_walk', 5], sprint: ['t_walk', 5] },
-    moves: { crescentFan: ['t_a', 't_b', 't_c', 't_d'], leapSlam: 't_q', cleave: ['t_a', 't_b', 't_c'], stomp: 't_ri', shockwave: 't_e', thorns: 't_ri', bloodWheel: { c: 't_ri', h: [0.9, 1.3], out: 't_q' }, turn: { c: 't_ri', h: [0.8, 1.3], out: 't_q' } },
-    die: ['t_die'], hit: 't_hit' },
+    moves: { crescentFan: ['h_f0', 'h_f1'], leapSlam: 't_q', cleave: ['t_a', 't_b', 't_c'], stomp: 't_ri', shockwave: 'h_sw', thorns: 't_ri', bloodWheel: { c: 't_ri', h: [0.9, 1.3], out: 't_q' }, turn: { c: 't_ri', h: [0.8, 1.3], out: 't_q' } },
+    impacts: { h_f0: 1.15, h_f1: 0.735, h_sw: 0.9 }, die: ['t_die'], hit: 't_hit' },
   // A flayed angel, wings and tail alive (Aurora)
   wing: { ...base, glb: wingGlb, idle: 'a_idle', height: 5.6, rim: [0.4, 0.08, 0.03, 0.25], mats: { flesh: { tint: [0.75, 0.6, 0.58], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'a_idle', run: ['a_walk', 5], sprint: ['a_walk', 5] },
