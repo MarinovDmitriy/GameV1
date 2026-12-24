@@ -161,3 +161,5 @@ window.__speeds = (type, clip) => {
   for (let f = 0; f + 1 < c.n; f++) { const o = at(f + 1, pel).sub(at(f, pel)); const v = ids.map((b) => at(f + 1, b).sub(at(f, b)).sub(o).length()).sort((a, b) => b - a); out.push(+(((v[0] + v[1]) / 2) * 30 / T.cfg.bakeH).toFixed(1)); }
   return { imp: c.imp, v: out };
 };
+/** Where every bone of a rig is (heights, facing +z) in one frame of a clip, for writing clips in forge.js. */
+window.__pose = (type, clip, t, rx) => { const T = sk._types[type], c = T.baked.clips[clip], { W, tex, sk: s } = T.baked, d = tex.image.data, M = new THREE.Matrix4(), v = new THREE.Vector3(), H = T.cfg.bakeH; if (!c) return Object.keys(T.baked.clips); const f = Math.min(c.n - 1, Math.round(t * 30)); return s.bones.map((b, i) => { M.fromArray(d, ((c.row + f) * W + i * 4) * 4); const j = tex.image.height - 1; v.fromArray(d, (j * W + i * 4) * 4).applyMatrix4(M); return [b.name, +(v.x / H).toFixed(2), +(v.y / H).toFixed(2), +(v.z / H).toFixed(2), b.parent?.name]; }).filter((r) => new RegExp(rx).test(r[0])); };

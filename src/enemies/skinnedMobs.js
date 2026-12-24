@@ -9,6 +9,7 @@
 import { GORE, GORE_HEAD, GORE_MAP, GORE_ROUGH, GORE_METAL } from './gore.js';
 import * as THREE from 'three';
 import { bossPose } from './bossPose.js';
+import { FORGE, forger } from './forge.js';
 import { CH, IN, MANNER, DEFAULT, POSE_W, RT, bodyMatrices, drive, heave, diveEta, newBody, resetBody, windUp } from './bodyLanguage.js';
 import { gltfLoader } from '../core/gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -92,7 +93,7 @@ export const SKINNED = {
     mats: { Body: { tint: [0.42, 0.32, 0.18] }, Helmet: { tint: [0.38, 0.28, 0.15] }, Gauntlet: { tint: [0.3, 0.24, 0.15] }, Longsword: { tint: [0.5, 0.42, 0.32] } },
     move: { idle: 'w_idle', run: ['w_run', 3.3], sprint: ['w_run', 3.3] }, atk: ['w_slam', 'w_smash', 'w_leap'], impacts: { w_slam: 1 / 2.1, w_smash: 1 / 2.1, w_leap: 1 / 2.1 }, die: ['dieA', 'dieB'], hit: 'w_hit' },
   // acolyte: the witch as a gaunt black-robed blood-caster gliding over the floor; channels the beam with both hands (Bento Witch)
-  acolyte: { glb: witchGlb, lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.25, girth: 1, veins: 0.9, rim: [0.5, 0.05, 0.06, 0.18], outline: 0x9a0f1c, pat: 7, veinC: [0.85, 0.06, 0.04],
+  acolyte: { glb: witchGlb, forge: 'witch', lod: witchLod, bakeH: 1, yaw: 0, idle: 'idle', height: 2.25, girth: 1, veins: 0.9, rim: [0.5, 0.05, 0.06, 0.18], outline: 0x9a0f1c, pat: 7, veinC: [0.85, 0.06, 0.04],
     variants: [[1, 1, 1], [0.8, 0.75, 0.8]],
     mats: { Body: { tint: [0.24, 0.2, 0.22] }, Helmet: { tint: [0.5, 0.42, 0.4] }, Gauntlet: { tint: [0.3, 0.25, 0.25] }, Staff: { tint: [0.35, 0.28, 0.26] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.5, 0.1, 0.1] } },
@@ -112,7 +113,7 @@ export const SKINNED = {
 };
 // seconds into each boss move at which its hazard lands (bossAI MOVES): the clip's impact frame is put there
 // Bosses (bossAI masters, m.boss && !m.part). moves: boss move → clip (played once from the move's start). H = BOSS_CFG height × 1.25.
-const KNIGHT = { glb: knightGlb, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, bakeH: 1, yaw: 0, idle: 'idle' };
+const KNIGHT = { glb: knightGlb, bakeH: 1, yaw: 0, idle: 'idle' }, WITCH = { glb: witchGlb, forge: 'witch', bakeH: 1, yaw: 0, idle: 'idle' };
 export const SKINNED_BOSS = {
   // The Iron Penitent: a 10 m masked colossus in riveted iron with a cleaver (own clip set): overhead slam, screaming
   // chest-laser, leaping stomp
@@ -153,12 +154,12 @@ export const SKINNED_BOSS = {
     mats: { Body: { tint: [0.86, 0.8, 0.72] }, Helmet: { tint: [0.5, 0.08, 0.08] }, Gauntlet: { tint: [0.7, 0.55, 0.3] }, Staff: { tint: [0.75, 0.6, 0.3] },
       LipRim: { tint: [0.35, 0.05, 0.05] }, Mouth: { tint: [0.3, 0.02, 0.02] } }, stride: false,
     move: { idle: 'c_idle', run: ['c_idle', 3], sprint: ['c_idle', 3] }, impacts: { c_sing: 0.03 },
-    moves: { crossBeams: 'c_castA', harmony: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' }, orbs: 'c_castB', canon: ['c_castB', 'c_castA'], requiem: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' }, lanceMarch: ['c_castB', 'c_castA'], thorns: 'c_castB', turn: { c: 'c_prep', h: [0.4, 1.7], out: 'c_sing' } }, die: ['dieC'], hit: 'hit' },
+    moves: { crossBeams: 'w_cross', harmony: { c: 'w_pray', h: [1.0, 2.0], out: 'w_fall' }, orbs: 'w_spit', canon: ['w_tollA', 'w_tollB'], requiem: { c: 'w_weep', h: [1.0, 1.6], out: 'w_scream' }, lanceMarch: 'w_judge', thorns: 'w_raise', turn: { c: 'w_weep', h: [1.0, 1.6], out: 'w_scream' } }, die: ['dieC'], hit: 'hit' },
   // Mother of Moths: the winged reaper rig gone dusty ash-ivory and brown, hovering high (Serath clips)
-  moths: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 5.0, girth: 1.05, veins: 0.6, rim: [0.75, 0.6, 0.4, 0.25], variants: [[1, 1, 1]], pat: 3, veinC: [0.55, 0.4, 0.2],
+  moths: { glb: reaperGlb, forge: 'reaper', bakeH: 1, yaw: 0, idle: 'idle', height: 5.0, girth: 1.05, veins: 0.6, rim: [0.75, 0.6, 0.4, 0.25], variants: [[1, 1, 1]], pat: 3, veinC: [0.55, 0.4, 0.2],
     mats: { Material: { tint: [0.92, 0.82, 0.66] } }, stride: false,
-    impacts: { cast: 0.05 }, move: { idle: 'hover', run: ['hover', 5], sprint: ['hover', 5] },
-    moves: { mothSwarm: 'flap', darkPatches: 'cast', dive: 'dive', spiral: { c: 'flap', h: [0.2, 1.5] }, canon: ['atkB', 'atkA'], bloodCage: 'atkC', lanceMarch: ['flap', 'atkB'], turn: { c: 'flap', h: [0.2, 1.7], out: 'atkB' } }, die: ['die'], hit: 'hit' },
+    move: { idle: 'hover', run: ['hover', 5], sprint: ['hover', 5] },
+    moves: { mothSwarm: 'r_burst', darkPatches: 'r_sow', dive: 'r_plunge', spiral: 'r_spiral', canon: ['atkB', 'atkA'], bloodCage: 'atkC', lanceMarch: ['flap', 'atkB'], turn: { c: 'r_pass', h: [1.0, 2.1], out: 'r_clap' } }, die: ['die'], hit: 'hit' },
   // The Iron Stalker: blackened clockwork scorpion, brass-lit joints. Six-leg tripod walk + sting / scythes / leap / roar
   // (all authored procedurally with IK in tools/blender/stalker_anim.py; stride measured there: 2.5 model-m/s at bakeH)
   stalker: { glb: stalkerGlb, bakeH: 1, yaw: Math.PI, idle: 'idle', height: 7, girth: 1, veins: 0.4, rim: [0.9, 0.5, 0.18, 0.3], variants: [[1, 1, 1]], pat: 6, veinC: [0.9, 0.45, 0.1],
@@ -166,10 +167,10 @@ export const SKINNED_BOSS = {
     move: { idle: 'idle', run: ['walk', 4.0], sprint: ['walk', 4.0] }, moves: { tailSting: 'sting', swipe: 'claw', leapSlam: 'leap', glaiveDash: 'charge', shockwave: ['roar'], mortar: 'roar', cleave: ['claw', 'sting'], crescents: ['sting', 'claw'], bloodWheel: 'roar', turn: 'roar' },
     die: ['die'], hit: 'hit', feet: /^(LegBone1L003|LegBone2L003|Leg3L003|RegBone1031R|RegBone2003R|RegBone3R)$/ },
   // Herald of the Last Bell: the winged scythe-reaper, hovering on beating wings (Serath clips retargeted onto its rig)
-  herald: { glb: reaperGlb, bakeH: 1, yaw: 0, idle: 'idle', height: 6.5, girth: 1, veins: 0.9, rim: [0.7, 0.12, 0.08, 0.25], variants: [[1, 1, 1]], pat: 8, veinC: [0.85, 0.06, 0.04],
+  herald: { glb: reaperGlb, forge: 'reaper', bakeH: 1, yaw: 0, idle: 'idle', height: 6.5, girth: 1, veins: 0.9, rim: [0.7, 0.12, 0.08, 0.25], variants: [[1, 1, 1]], pat: 8, veinC: [0.85, 0.06, 0.04],
     mats: { Material: { tint: [0.55, 0.45, 0.45] } }, stride: false,
-    impacts: { cast: 0.05, f_mb: 0.15, f_ult2: 0.03 }, move: { idle: 'hover', run: ['hover', 4], sprint: ['hover', 4] },
-    moves: { holyBeams: 'cast', bloodCage: 'f_cast', thorns: 'f_mb', bloodWheel: { c: 'f_slow', h: [0.3, 0.5], out: 'f_a' }, lanceMarch: ['f_slow', 'f_mb'], eyeLaser: { c: 'cast', h: [0.4, 0.8] }, shockwave: ['f_mb', 'f_c'], boomerang: 'f_ma', flasks: ['f_b', 'f_c'], leapSlam: 'dive', teleportStrike: ['f_c', 'f_ma'], stomp: 'land', mothSwarm: 'flap', requiem: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' }, bellDrop: ['f_slow', 'f_a', 'f_d'], canon: ['f_a', 'f_d'], voidWell: { c: 'f_slow', h: [0.3, 0.5], out: 'f_mb' }, cleave: ['f_a', 'f_b', 'f_d'], turn: { c: 'cast', h: [0.4, 0.8], out: 'f_ult2' } }, 
+    impacts: { f_mb: 0.15 }, move: { idle: 'hover', run: ['hover', 4], sprint: ['hover', 4] },
+    moves: { holyBeams: 'r_cross', bloodCage: 'f_cast', thorns: 'f_mb', bloodWheel: { c: 'f_slow', h: [0.3, 0.5], out: 'f_a' }, lanceMarch: ['f_slow', 'f_mb'], eyeLaser: { c: 'r_stare', h: [1.0, 1.8] }, shockwave: ['f_mb', 'f_c'], boomerang: 'f_ma', flasks: ['f_b', 'f_c'], leapSlam: 'r_meteor', teleportStrike: ['f_c', 'f_ma'], stomp: 'land', mothSwarm: 'r_burst', requiem: { c: 'r_pass', h: [1.0, 2.1], out: 'r_clap' }, bellDrop: ['f_slow', 'f_a', 'f_d'], canon: ['f_a', 'f_d'], voidWell: { c: 'f_slow', h: [0.3, 0.5], out: 'f_mb' }, cleave: ['f_a', 'f_b', 'f_d'], turn: { c: 'r_pass', h: [1.0, 2.1], out: 'r_clap' } }, 
     die: ['die'], hit: 'hit' },
   ...NEW_SKINS,
 };
@@ -512,9 +513,10 @@ function bake(gltf, cfg) {
   // types on the same rig, so the list is theirs together
   const used = new Set();
   for (const c of [...Object.values(SKINNED), ...Object.values(SKINNED_BOSS), cfg]) if (c.glb === cfg.glb) {
-    for (const n of [c.idle, c.gripClip, c.block, c.hit, c.hold?.from, ...(c.die ?? []), ...(c.atk ?? []), ...Object.values(c.move).flat(), ...Object.values(c.moves ?? {}).flatMap((x) => (typeof x === 'object' && !Array.isArray(x) ? [x.c, x.out] : x))]) used.add(n);
+    for (const n of [c.boss && !c.hold ? null : c.idle, c.gripClip, c.block, c.hit, c.hold?.from, ...(c.die ?? []), ...(c.atk ?? []), ...Object.values(c.move).flat(), ...Object.values(c.moves ?? {}).flatMap((x) => (typeof x === 'object' && !Array.isArray(x) ? [x.c, x.out] : x))]) used.add(n);
   }
-  const anims = globalThis.__allClips ? gltf.animations : gltf.animations.filter((a) => used.has(a.name));
+  const anims = globalThis.__allClips ? [...gltf.animations] : gltf.animations.filter((a) => used.has(a.name));
+  for (const n in FORGE[cfg.forge]) if (used.has(n) || globalThis.__allClips) { const s = FORGE[cfg.forge][n], base = gltf.animations.find((a) => a.name === s.from); anims.push({ name: n, duration: s.dur, spec: s, base }); }   // clips written in code
   for (const a of anims) { const n = Math.max(2, Math.ceil(a.duration * FPS) + 1); clips[a.name] = { row: rows, n, dur: a.duration, stride: 0 }; rows += n; }
   for (const a of rig.leg) a.applyMatrix4(new THREE.Matrix4().copy(mesh.bindMatrix).invert());
   rig.ref = [pelvB, sk.bones[rig.joint[1]]].map((b) => (b ? new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(b)]).invert()).applyMatrix4(norm) : new THREE.Vector3()));
@@ -530,12 +532,12 @@ function bake(gltf, cfg) {
     held = { clips: cfg.hold.clips, apply() { for (const [o, p, q] of keep) { o.position.copy(p); o.quaternion.copy(q); } } };
   }
   for (const a of anims) {
-    const c = clips[a.name], act = mixer.clipAction(a); act.play();
+    const c = clips[a.name], act = mixer.clipAction(a.base ?? a), bend = a.spec ? forger(a.spec, cfg.forge, sk.bones, norm) : null; act.play();
     const rp = [], pp = [], bpos = [];
     for (let f = 0; f < c.n; f++) {
       // never sample exactly at `duration`: a repeating action wraps that to t=0, so the last row of a death clip
       // was the standing first pose and corpses popped back up for their hold + dissolve
-      mixer.setTime(Math.min(a.duration - 1e-4, f / FPS)); if (held?.clips.includes(a.name)) held.apply(); root.updateMatrixWorld(true); sk.update();
+      if (bend) { bend.undo(); mixer.setTime(((a.spec.at ?? 0) + f / FPS * (a.spec.rate ?? 1)) % (a.base.duration - 1e-3)); root.updateMatrixWorld(true); bend.bend(f / FPS); } else mixer.setTime(Math.min(a.duration - 1e-4, f / FPS)); if (held?.clips.includes(a.name)) held.apply(); root.updateMatrixWorld(true); sk.update();
       rp.push(rootB.getWorldPosition(wp).applyMatrix4(norm).clone());
       if (pelvB) pp.push(pelvB.getWorldPosition(wp).applyMatrix4(norm).clone());
       const bp = new Float32Array(nb * 3); for (let b = 0; b < nb; b++) { sk.bones[b].getWorldPosition(wp).applyMatrix4(norm); bp[b * 3] = wp.x; bp[b * 3 + 1] = wp.y; bp[b * 3 + 2] = wp.z; } bpos.push(bp); bp0 ??= bp;
@@ -544,7 +546,7 @@ function bake(gltf, cfg) {
         data.set(tmpM.elements, ((c.row + f) * W + b * 4) * 4);
       }
     }
-    act.stop();
+    bend?.undo(); act.stop();
     // impact frame: where the hands / weapon / head / tail move fastest against the pelvis (a blade, claw or fist at contact), searched over
     // the middle of the clip; mob attacks and boss moves put this frame on the moment their blow lands
     if (c.n > 4) {
@@ -554,7 +556,7 @@ function bake(gltf, cfg) {
         for (const b of E) { const v = Math.hypot(...[0, 1, 2].map((k) => Q[b * 3 + k] - A[b * 3 + k] - Q[pb + k] + A[pb + k])); if (v > v1) { v2 = v1; v1 = v; } else if (v > v2) v2 = v; }
         if (v1 + v2 > best) { best = v1 + v2; bf = f + 0.5; }
       }
-      c.imp = bf / FPS;
+      c.imp = a.spec?.imp ?? bf / FPS;
     }
     // per-frame horizontal shift (a pure translation: added to every bone matrix's translation column)
     const last = c.n - 1, sx = new Float32Array(c.n), sz = new Float32Array(c.n);
