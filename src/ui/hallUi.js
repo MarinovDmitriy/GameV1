@@ -3,8 +3,10 @@
 import { WEAPONS, TRAIT } from '../data/weapons.js';
 import { SKINS, PLACES, RARITY, TIERS, COFFIN, skinsIn, skinOdds, openCoffin, openTen, wornOn } from '../progression/skins.js';
 import { caseCost, caseOdds, openGunCase } from '../progression/wallet.js';
+import { WARDROBE, GRADE, GRADES, CLOTH, openWardrobe, clothOdds } from '../progression/wardrobe.js';
+import { faceCss } from './hudSkins.js';
 import { CASKETS } from './caskets.js';
-import { thumbCss, warmThumbs } from './thumbs.js';
+import { thumbCss, coatCss, warmThumbs } from './thumbs.js';
 import { makeReel, tagHtml } from './reelUi.js';
 import { TIER_C, TIER_N } from './tableUi.js';
 import { SERIF, BOOK, GORE } from './fonts.js';
@@ -32,12 +34,15 @@ const CSS = `
 #hall .fl{position:relative;aspect-ratio:1/.88;transform-style:preserve-3d;transform:rotateY(180deg) translateY(-60vh);opacity:0;transition:transform .5s cubic-bezier(.3,.9,.4,1.05),opacity .2s;cursor:pointer}#hall .fl.d{transform:rotateY(180deg);opacity:1}#hall .fl.u{transform:none;opacity:1}
 #hall .fl>div{position:absolute;inset:0;backface-visibility:hidden}#hall .fl>.bk{transform:rotateY(180deg)}#hall .fl .dup{position:absolute;left:0;right:0;top:19%;text-align:center;font:700 11px/1 ${SERIF};letter-spacing:.08em;color:#d8b46a}
 #hall .fl.u.hot{animation:hlHot 1.4s ease-in-out infinite}@keyframes hlHot{50%{transform:translateY(-6px) scale(1.05)}}
+#hall .pg{position:absolute;left:50%;top:40%;width:min(86vw,96vh);aspect-ratio:320/150;transform:translate(-50%,-50%) rotate(-1.2deg);box-shadow:0 26px 70px #000,0 0 0 1px #2c2a26;animation:pgIn .55s cubic-bezier(.2,1.2,.4,1)}@keyframes pgIn{from{opacity:0;transform:translate(-50%,-30%) rotate(3deg) scale(.7)}}
 #hall .grab{position:absolute;inset:0;cursor:grab}
 @media (orientation:portrait){#hall .ten{grid-template-columns:repeat(2,1fr);width:min(82vw,calc(66vh*2/5/.88));gap:7px}#hall .btns .b{width:43vw;min-width:0;box-sizing:border-box;padding:9px 4px;letter-spacing:.05em}#hall .in+.hd .b{width:auto;padding:9px 18px}#hall .nm{font-size:8.4vw}#reelname{--rb:calc(8vh + 128px)}#reelname .n{font-size:9.5vw}#hall .ar{top:30%;width:44px}#hall h2{font-size:26px}#hall .purse{gap:12px;font-size:15px}}
 `;
 const fmt = (n) => Math.floor(n).toLocaleString('en').replace(/,/g, ' '), gunTag = (id) => ({ css: thumbCss(id), color: TIER_C[WEAPONS[id].tier], name: WEAPONS[id].name, sub: TIER_N[WEAPONS[id].tier], seal: WEAPONS[id].tier >= 4 });
 const skinTag = (id, open = false) => { const s = SKINS[id], R = RARITY[s.r]; return { css: thumbCss(id), color: R.c, name: s.name, sub: WEAPONS[s.gun].name, seal: !open && TIERS.indexOf(s.r) >= 2 }; };
-const BLURB = { iron: 'Somebody bolted it shut from the outside. Never a gun you already own.', monastery: 'They gave what they had left, and it was not enough.', ossuary: 'Every tenth head, as agreed.', cathedral: 'It is still warm. Do not ask what is lit in there.', cloister: 'He reached for it. You can see how far he got.', hangedwood: 'The tree closed over it. Trees do that with ropes, too.', foundry: 'What you pour in comes out as something else.', throne: 'You were read out already. This is only the paper.', coven: 'They left their faces here. They did not come back for them.' };
+const RANK = { thread: 0, rite: 2, last: 3 }, KIND = { coat: 'Coat', face: 'Interface' }, NAME = (id) => (id === 'iron' ? 'The Iron Box' : id === 'vestry' ? 'The Vestry' : PLACES[id].chest);
+const clothTag = (id, open = false) => { const s = WARDROBE[id], R = GRADE[s.r]; return { css: s.kind === 'coat' ? coatCss(id) : faceCss(s), color: R.c, name: s.name, sub: KIND[s.kind], seal: !open && RANK[s.r] >= 2 }; };
+const BLURB = { vestry: 'Coats for the hunter, and other eyes to read the vigil with. The owners will not be needing them.', iron: 'Somebody bolted it shut from the outside. Never a gun you already own.', monastery: 'They gave what they had left, and it was not enough.', ossuary: 'Every tenth head, as agreed.', cathedral: 'It is still warm. Do not ask what is lit in there.', cloister: 'He reached for it. You can see how far he got.', hangedwood: 'The tree closed over it. Trees do that with ropes, too.', foundry: 'What you pour in comes out as something else.', throne: 'You were read out already. This is only the paper.', coven: 'They left their faces here. They did not come back for them.' };
 
 /** H: { wallet(), guns(), save(), scene, fast(), setFast(v), pick(gun) → makes it the gun of the next vigil, redress() } */
 export function makeHallUi(root, H) {
@@ -46,30 +51,33 @@ export function makeHallUi(root, H) {
   const place = () => CASKETS[at], W = () => H.wallet(), late = () => performance.now() - openedAt > 260;
   const purse = () => `<div class="purse"><span class="s">✦ ${fmt(W().souls)}</span><span class="m">◉ ${fmt(W().coins)}</span></div>`;
   const B = (label, go, o = {}) => ({ label, go, ...o });
-  const wear = (id) => { const w = W(), s = SKINS[id]; if (w.wear[s.gun] === id) delete w.wear[s.gun]; else w.wear[s.gun] = id; H.save(); H.redress(); };
+  const wear = (id) => { const w = W(), c = WARDROBE[id]; if (c) { if (w.dress[c.kind] === id) delete w.dress[c.kind]; else w.dress[c.kind] = id; H.save(); H.redress(); return; } const s = SKINS[id]; if (w.wear[s.gun] === id) delete w.wear[s.gun]; else w.wear[s.gun] = id; H.save(); H.redress(); };
   function view() { V.near = mode === 'look'; V.lift = innerWidth > innerHeight ? (mode === 'browse' ? 0.1 : 0.09) : mode === 'browse' ? 0.2 : 0.16; }
   function set(m) { mode = m; sel = 0; openedAt = performance.now(); view(); render(); }
   function render() {
-    const w = W(), id = place(), iron = id === 'iron'; btns = [];
+    const w = W(), id = place(), iron = id === 'iron', vest = id === 'vestry'; btns = [];
     if (mode === 'browse') {
-      let info = ''; if (iron) { const c = caseCost(w), any = Object.keys(caseOdds(H.guns())).length; btns.push(B(any ? 'Open it' : 'Empty', spinGun, { go1: 1, off: !any || w.souls < c, small: any ? `✦ ${fmt(c)}` : '' })); info = any ? `${Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier && !H.guns().includes(g)).length} weapons left in it` : 'You took everything that was ever buried in it.'; } else {
+      let info = ''; if (iron) { const c = caseCost(w), any = Object.keys(caseOdds(H.guns())).length; btns.push(B(any ? 'Open it' : 'Empty', spinGun, { go1: 1, off: !any || w.souls < c, small: any ? `✦ ${fmt(c)}` : '' })); info = any ? `${Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier && !H.guns().includes(g)).length} weapons left in it` : 'You took everything that was ever buried in it.'; }
+      else if (vest) { btns.push(B('Open it', spinCloth, { go1: 1, off: w.coins < CLOTH.cost, small: `◉ ${CLOTH.cost}` })); info = `${w.ward.length} of ${Object.keys(WARDROBE).length} are yours · the Last Rites within ${CLOTH.pity - (w.wardN ?? 0)}`; } else {
         const L = skinsIn(id), have = L.filter((s) => w.skins.includes(s.id)).length, P = w.luck[id] ?? { g: 0, c: 0 }, O = skinOdds(id); btns.push(B('Open it', spinSkin, { go1: 1, off: w.coins < COFFIN.cost, small: `◉ ${COFFIN.cost}` }), B('Open ten', openMany, { off: w.coins < COFFIN.ten, small: `◉ ${COFFIN.ten}` }));
         info = `${have} of ${L.length} are yours${O.gilded ? ` · a Gilded or better within ${COFFIN.pity.gilded - P.g}` : ''}${O.condemned ? ` · a Condemned within ${COFFIN.pity.condemned - P.c}` : ''}`; }
       btns.push(B('What lies inside', () => set('inside')), B(H.fast() ? 'Short' : 'Full', () => { H.setFast(!H.fast()); render(); }, { small: 'ceremony' }));
-      ui.innerHTML = `<div class="hd"><h2>One More</h2>${purse()}<div class="x" data-x>Leave</div></div><div class="ar l">‹</div><div class="ar r">›</div><div class="foot"><div class="nm">${iron ? 'The Iron Box' : PLACES[id].chest}</div><div class="sb">${BLURB[id]}</div><div class="sb" style="font-style:normal">${info}</div><div class="btns"></div><div class="note">${note}</div><div class="dots">${CASKETS.map((_, i) => `<i data-d="${i}" class="${i === at ? 'on' : ''}"></i>`).join('')}</div></div>`;
+      ui.innerHTML = `<div class="hd"><h2>One More</h2>${purse()}<div class="x" data-x>Leave</div></div><div class="ar l">‹</div><div class="ar r">›</div><div class="foot"><div class="nm">${NAME(id)}</div><div class="sb">${BLURB[id]}</div><div class="sb" style="font-style:normal">${info}</div><div class="btns"></div><div class="note">${note}</div><div class="dots">${CASKETS.map((_, i) => `<i data-d="${i}" class="${i === at ? 'on' : ''}"></i>`).join('')}</div></div>`;
       ui.querySelector('.l').onclick = () => step(-1); ui.querySelector('.r').onclick = () => step(1); ui.querySelectorAll('[data-d]').forEach((n) => { n.onclick = () => go(+n.dataset.d); });
     } else if (mode === 'look') {   // one thing in the light: turn it, come closer
+      if (WARDROBE[last.id]) lookCloth(w); else {
       const s = SKINS[last.id], own = s ? w.skins.includes(s.id) : true, gun = s ? s.gun : last.id, hasGun = H.guns().includes(gun), again = from === 'spin';
       if (s) btns.push(B(!own ? 'Not yours yet' : w.wear[gun] === s.id ? 'Take it off' : 'Wear it', () => { if (own) { wear(s.id); note = w.wear[gun] === s.id ? (hasGun ? 'It is on.' : `It waits for you. You do not own the ${WEAPONS[gun].name} yet.`) : ''; render(); } }, { off: !own, go1: own && w.wear[gun] !== s.id })); else btns.push(B('Take it with you', () => { H.pick(gun); note = `${WEAPONS[gun].name} goes with you.`; render(); }, { go1: 1 }));
       if (again) { const c = s ? COFFIN.cost : caseCost(w), can = s ? w.coins >= c : w.souls >= c && Object.keys(caseOdds(H.guns())).length > 0; btns.push(B('One more', () => (s ? spinSkin() : spinGun()), { off: !can, small: `${s ? '◉' : '✦'} ${fmt(c)}` })); } btns.push(B('Back', leaveLook));
       const R = s ? RARITY[s.r] : null, head = again ? '' : `<div class="sb" style="font-style:normal;letter-spacing:.3em;text-transform:uppercase;color:${s ? R.c : TIER_C[WEAPONS[gun].tier]}">${s ? `${R.n} · ${WEAPONS[gun].name}` : TIER_N[WEAPONS[gun].tier]}</div><div class="nm">${s ? s.name : WEAPONS[gun].name}</div>`;
-      ui.innerHTML = `<div class="hd">${purse()}</div><div class="foot" style="padding-top:12vh;background:linear-gradient(0deg,#050505fa 45%,#050505b0 72%,transparent);pointer-events:none">${head}<div class="note">${note || 'Drag to turn it. Scroll to come closer.'}</div><div class="btns" style="pointer-events:auto"></div></div>`;
+      ui.innerHTML = `<div class="hd">${purse()}</div><div class="foot" style="padding-top:12vh;background:linear-gradient(0deg,#050505fa 45%,#050505b0 72%,transparent);pointer-events:none">${head}<div class="note">${note || 'Drag to turn it. Scroll to come closer.'}</div><div class="btns" style="pointer-events:auto"></div></div>`; }
     } else if (mode === 'inside') {
       btns.push(B('Back', () => { note = ''; set('browse'); })); const sec = (n, c, pct, cells) => `<div class="rl" style="--c:${c}">${n}<b>${pct.toFixed(pct < 10 ? 1 : 0)}%</b></div><div class="gr">${cells}</div>`; let h = '';
-      if (iron) { const O = caseOdds(H.guns()); for (const t of [4, 3, 2, 1]) { const L = Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier === t); h += sec(TIER_N[t], TIER_C[t], O[t] ?? 0, L.map((g) => `<div data-look="${g}" class="${H.guns().includes(g) ? '' : 'no'}">${tagHtml({ ...gunTag(g), seal: false })}</div>`).join('')); } } else { const O = skinOdds(id); for (const r of [...TIERS].reverse()) { const L = skinsIn(id).filter((s) => s.r === r); if (L.length) h += sec(RARITY[r].n, RARITY[r].c, O[r], L.map((s) => `<div data-look="${s.id}" class="${w.skins.includes(s.id) ? '' : 'no'} ${wornOn(w, s.gun) === s.id ? 'w' : ''}">${tagHtml(skinTag(s.id, true))}</div>`).join('')); }
+      if (vest) { for (const r of [...GRADES].reverse()) h += sec(GRADE[r].n, GRADE[r].c, clothOdds()[r], Object.values(WARDROBE).filter((s) => s.r === r).map((s) => `<div data-look="${s.id}" class="${w.ward.includes(s.id) ? '' : 'no'} ${w.dress[s.kind] === s.id ? 'w' : ''}">${tagHtml(clothTag(s.id, true))}</div>`).join('')); h += `<div class="sb" style="text-align:left">Nothing repeats while that grade still holds something new. After that a double gives ◉ ${CLOTH.refund.thread}, ${CLOTH.refund.rite} or ${CLOTH.refund.last} back. A coat is seen by your partner, and on your own sleeves. Nothing here makes you stronger.</div>`; }
+      else if (iron) { const O = caseOdds(H.guns()); for (const t of [4, 3, 2, 1]) { const L = Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier === t); h += sec(TIER_N[t], TIER_C[t], O[t] ?? 0, L.map((g) => `<div data-look="${g}" class="${H.guns().includes(g) ? '' : 'no'}">${tagHtml({ ...gunTag(g), seal: false })}</div>`).join('')); } } else { const O = skinOdds(id); for (const r of [...TIERS].reverse()) { const L = skinsIn(id).filter((s) => s.r === r); if (L.length) h += sec(RARITY[r].n, RARITY[r].c, O[r], L.map((s) => `<div data-look="${s.id}" class="${w.skins.includes(s.id) ? '' : 'no'} ${wornOn(w, s.gun) === s.id ? 'w' : ''}">${tagHtml(skinTag(s.id, true))}</div>`).join('')); }
         h += `<div class="sb" style="text-align:left">A double gives coins back: Stained ${RARITY.stained.refund}, Carved ${RARITY.carved.refund}. Gilded and Condemned never repeat while there is another left. No skin makes you stronger.</div>`; }
-      const LG = iron ? [] : w.log.filter((x) => SKINS[x.id].place === id); if (LG.length) h += `<div class="sb" style="text-align:left;margin-top:14px">What it gave you lately</div><div class="log">${LG.map((x) => `<i style="--c:${RARITY[SKINS[x.id].r].c}" title="${SKINS[x.id].name}"></i>`).join('')}</div>`;
-      ui.innerHTML = `<div class="in">${h}</div><div class="hd" style="background:#080808"><h2>${iron ? 'The Iron Box' : PLACES[id].chest}</h2><div class="btns" style="margin-left:auto"></div></div>`;
+      const LG = iron || vest ? [] : w.log.filter((x) => SKINS[x.id].place === id); if (LG.length) h += `<div class="sb" style="text-align:left;margin-top:14px">What it gave you lately</div><div class="log">${LG.map((x) => `<i style="--c:${RARITY[SKINS[x.id].r].c}" title="${SKINS[x.id].name}"></i>`).join('')}</div>`;
+      ui.innerHTML = `<div class="in">${h}</div><div class="hd" style="background:#080808"><h2>${NAME(id)}</h2><div class="btns" style="margin-left:auto"></div></div>`;
       ui.querySelectorAll('[data-look]').forEach((n) => { n.onclick = () => look(n.dataset.look, 'inside'); });
     } else if (mode === 'ten') {
       if (ten.done) btns.push(B('Ten more', openMany, { go1: 1, off: w.coins < COFFIN.ten, small: `◉ ${COFFIN.ten}` }), B('Back', () => { note = ''; ten = null; V.shut(); set('browse'); })); const sum = ten.L.reduce((n, x) => n + x.refund, 0);
@@ -80,9 +88,9 @@ export function makeHallUi(root, H) {
     const x = ui.querySelector('[data-x]'); if (x) x.onclick = () => { done = true; };
   }
   function press(i) { const b = btns[i]; if (!b) return; if (b.off) { if (mode === 'browse') { note = at ? 'Not enough coins. Bosses carry them.' : 'Not enough souls. Go and make some.'; render(); } return; } b.go(); }
-  function go(i) { at = (i + CASKETS.length) % CASKETS.length; note = ''; sel = 0; V.show(null); V.row(true, at); if (at) warmThumbs([place()]); render(); }
+  function go(i) { at = (i + CASKETS.length) % CASKETS.length; note = ''; sel = 0; V.show(null); V.row(true, at); if (at && place() !== 'vestry') warmThumbs([place()]); render(); }
   const step = (d) => go(at + d);
-  function look(id, back) { last = { id }; from = back; note = ''; V.row(true, at); V.tension(0); const s = SKINS[id]; V.tone(s ? RARITY[s.r].c : TIER_C[WEAPONS[id].tier]); V.show(s ? s.gun : id, false, s ? s.id : null); if (mode === 'ten' && ten) { ten.drawn = false; ten.back = true; } V.shut(); set('look'); }
+  function look(id, back) { last = { id }; from = back; note = ''; V.row(true, at); V.tension(0); const cl = WARDROBE[id], s = SKINS[id]; if (cl) { V.tone(GRADE[cl.r].c); V.show(cl.kind === 'coat' ? id : null); V.shut(); return set('look'); } V.tone(s ? RARITY[s.r].c : TIER_C[WEAPONS[id].tier]); V.show(s ? s.gun : id, false, s ? s.id : null); if (mode === 'ten' && ten) { ten.drawn = false; ten.back = true; } V.shut(); set('look'); }
   function leaveLook() { note = ''; V.show(null); V.tension(0); if (from === 'spin') { reel.hide(); V.shut(); set('browse'); } else set(from); }
   // full: the box opens, then the wire starts to run; the drawings wake up as it slows down
   function start(win, rank, o) {
@@ -98,6 +106,17 @@ export function makeHallUi(root, H) {
   function spinSkin() {
     const p = place(), got = openCoffin(W(), p); if (!got) { note = 'Not enough coins. Bosses carry them.'; reel.hide(); V.show(null); V.shut(); return set('browse'); } const s = SKINS[got.id], R = RARITY[s.r];
     start(skinTag(got.id), TIERS.indexOf(s.r), { id: s.id, gun: s.gun, skin: s.id, filler: filler(p), color: R.c, tones: ['#8c867a'], name: s.name, tier: `${R.n} · ${WEAPONS[s.gun].name}`, text: got.fresh ? (got.pity ? 'It owed you this one.' : '') : `You had it already. ◉ ${got.refund} back.` });
+  }
+  // the wardrobe: a coat hangs in the light on the hunter, an interface is held up as a page
+  function lookCloth(w) {
+    const s = WARDROBE[last.id], R = GRADE[s.r], own = w.ward.includes(s.id), again = from === 'spin', on = w.dress[s.kind] === s.id; btns.push(B(!own ? 'Not yours yet' : on ? 'Take it off' : s.kind === 'coat' ? 'Put it on' : 'Read through it', () => { if (own) { wear(s.id); note = w.dress[s.kind] === s.id ? 'It is on.' : ''; render(); } }, { off: !own, go1: own && !on }));
+    if (again) btns.push(B('One more', spinCloth, { off: w.coins < CLOTH.cost, small: `◉ ${CLOTH.cost}` })); btns.push(B('Back', leaveLook));
+    const page = s.kind === 'face' ? `<div class="pg" style="${faceCss(s)}"></div>` : ''; ui.innerHTML = `${page}<div class="hd">${purse()}</div><div class="foot" style="padding-top:12vh;background:linear-gradient(0deg,#050505fa 45%,#050505b0 72%,transparent);pointer-events:none">${again ? '' : `<div class="sb" style="font-style:normal;letter-spacing:.3em;text-transform:uppercase;color:${R.c}">${R.n} · ${KIND[s.kind]}</div><div class="nm">${s.name}</div>`}<div class="sb">${again ? '' : s.text}</div><div class="note">${note || (s.kind === 'coat' ? 'Drag to turn it. Scroll to come closer.' : '')}</div><div class="btns" style="pointer-events:auto"></div></div>`;
+  }
+  function spinCloth() {
+    const got = openWardrobe(W()); if (!got) { note = 'Not enough coins. Bosses carry them.'; reel.hide(); V.show(null); V.shut(); return set('browse'); } const s = WARDROBE[got.id], R = GRADE[s.r], all = Object.values(WARDROBE);
+    const fill = () => { let r = Math.random() * 100, t = 'thread'; const O = clothOdds(); for (const k in O) if ((r -= O[k]) < 0) { t = k; break; } const L = all.filter((q) => q.r === t); return clothTag(L[Math.floor(Math.random() * L.length)].id); };
+    start(clothTag(got.id), RANK[s.r], { id: s.id, gun: s.kind === 'coat' ? s.id : null, skin: null, filler: fill, color: R.c, tones: ['#8c867a'], name: s.name, tier: `${R.n} · ${KIND[s.kind]}`, text: got.fresh ? (got.pity ? 'It owed you this one.' : s.text) : `You had it already. ◉ ${got.refund} back.` });
   }
   function openMany() { const L = openTen(W(), place()); if (!L) { note = 'Not enough coins. Bosses carry them.'; ten = null; V.shut(); return set('browse'); } H.save(); note = ''; V.show(null); V.shut(); V.row(true, at); V.tone('#8c867a'); V.tension(0.3); V.burst(0.7); L.sort((a, b) => TIERS.indexOf(a.r) - TIERS.indexOf(b.r)); ten = { L, n: 0, down: 0, done: false }; tenT = -0.5; set('ten'); }
   function runTen(dt) {   // they fall one after another, then turn over: the best one last, and it takes its time

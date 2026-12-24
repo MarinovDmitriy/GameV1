@@ -22,7 +22,7 @@ export const BONES = ['hips', ...ORDER];
 // rest: { bone: Vector3 } joint positions in model space
 export function makePartnerPose(rest) {
   const D = {}, P = {}; for (const b of BONES) { D[b] = Q(); P[b] = rest[b].clone(); }
-  const palm = { R: V(), L: V() }, weapon = { p: V(), q: Q() }, len = {}, inv = {}, side = { R: 1, L: -1 };
+  const palm = { R: V(), L: V() }, weapon = { p: V(), q: Q() }, weaponL = { p: V(), q: Q() }, len = {}, inv = {}, side = { R: 1, L: -1 };
   const t1 = V(), t2 = V(), t3 = V(), t4 = V(), dir = V(), pole = V(), q1 = Q(), q2 = Q(), q3 = Q(), foot = { R: V(), L: V() }, hand = { R: V(), L: V() }, hd = { R: V(), L: V() }, hu = { R: V(), L: V() };
   // a limb in its rest shape: inverse frames of both segments, taken around the same bending plane
   const limb = (a, b, c, rp) => { const d1 = rest[b].clone().sub(rest[a]), d2 = rest[c].clone().sub(rest[b]); len[a] = d1.length(); len[b] = d2.length(); inv[a] = frame(Q(), d1, rp).invert(); inv[b] = frame(Q(), d2, rp).invert(); };
@@ -40,9 +40,9 @@ export function makePartnerPose(rest) {
     t1.copy(dir).multiplyScalar(c1).addScaledVector(pole, s1); t2.copy(dir).multiplyScalar(L).addScaledVector(t1, -A).normalize();
     D[a].copy(frame(q1, t1, pole)).multiply(inv[a]); put(b); D[b].copy(frame(q1, t2, pole)).multiply(inv[b]); put(c);
   }
-  const s = { ph: 0, cycles: 0, v: 0, lx: 0, lz: 0, amp: 0, air: 0, dash: 0, land: 0, aim: 0, kick: 0, sw: 9, swDir: 1, cast: 9, blade: 0, heavy: 0, t: 0, dead: 0, wasAir: false, hy: 0 };
+  const s = { ph: 0, cycles: 0, v: 0, lx: 0, lz: 0, amp: 0, air: 0, dash: 0, land: 0, aim: 0, kick: 0, sw: 9, swDir: 1, cast: 9, blade: 0, heavy: 0, dual: 0, odd: 0, kickL: 0, t: 0, dead: 0, wasAir: false, hy: 0 };
 
-  /** i: { dt, dist (moved this frame), lx, lz (local velocity), pitch, ground, dash, dead, kind: 'gun'|'heavy'|'blade', act (attacks since last frame), cast, firing } */
+  /** i: { dt, dist (moved this frame), lx, lz (local velocity), pitch, ground, dash, dead, kind: 'gun'|'heavy'|'blade', act (attacks since last frame), cast, firing, dual (one in each hand) } */
   function step(i) {
     const { dt } = i, e = (r) => 1 - Math.exp(-dt * r), v = dt > 0 ? i.dist / dt : 0; s.t += dt;
     s.v += (v - s.v) * e(12); s.lx += (i.lx - s.lx) * e(12); s.lz += (i.lz - s.lz) * e(12);
@@ -50,9 +50,9 @@ export function makePartnerPose(rest) {
     if (i.ground && !i.dead) { const d = Math.min(RATE_MAX * dt, i.dist / strideFor(V_)); s.ph = (s.ph + d) % 1; s.cycles += d; }
     s.amp += (sm((V_ - 0.25) / 1.6) - s.amp) * e(14); s.air += ((i.ground ? 0 : 1) - s.air) * e(i.ground ? 22 : 12); s.dash += ((i.dash ? 1 : 0) - s.dash) * e(i.dash ? 30 : 9);
     if (i.ground && s.wasAir) s.land = 1; s.wasAir = !i.ground; s.land *= Math.exp(-dt * 7);
-    if (i.act) { if (i.kind === 'blade') { if (s.sw > 0.12) { s.sw = 0; s.swDir = -s.swDir; } } else s.kick = 1; s.aimT = 1.8; }
+    if (i.act) { if (i.kind === 'blade') { if (s.sw > 0.12) { s.sw = 0; s.swDir = -s.swDir; } } else if (i.dual && (s.odd ^= 1)) s.kickL = 1; else s.kick = 1; s.aimT = 1.8; }
     if (i.cast) s.cast = 0; if (i.firing) s.aimT = 1.8; s.aimT = Math.max(0, (s.aimT ?? 0) - dt);
-    s.sw += dt; s.cast += dt; s.kick *= Math.exp(-dt * 13); s.aim += ((s.aimT > 0 ? 1 : 0) - s.aim) * e(12);
+    s.sw += dt; s.cast += dt; s.kick *= Math.exp(-dt * 13); s.kickL *= Math.exp(-dt * 13); s.dual += ((i.dual ? 1 : 0) - s.dual) * e(12); s.aim += ((s.aimT > 0 ? 1 : 0) - s.aim) * e(12);
     s.blade += ((i.kind === 'blade' ? 1 : 0) - s.blade) * e(12); s.heavy += ((i.kind === 'heavy' ? 1 : 0) - s.heavy) * e(12);
     s.dead = clamp(s.dead + (i.dead ? dt / 0.85 : -dt / 1.15), 0, 1);
     const fold = Math.sin(s.dead * Math.PI) * (i.dead ? 0.45 : 1);   // knees buckle on the way down, the body sits up on the way back
@@ -101,6 +101,11 @@ export function makePartnerPose(rest) {
     at(H.R, 0.13, 0.56 - 0.1 * ka, 0.02 + 0.09 * ka); hd.R.copy(aimD).addScaledVector(aimU, 0.55 * ka); hu.R.copy(aimU);
     t1.set(cz.x + 0.27, cz.y - 0.08 + 0.02 * br + 0.05 * run, cz.z - 0.27 - 0.09 * run); H.R.lerp(t1, rd * (1 - hv)); hd.R.lerp(t1.set(-0.05, 0.45 - 0.35 * rd * amp, -0.9), rd * (1 - hv)).normalize();
     H.L.set(cz.x - 0.27, cz.y - 0.27 + Math.abs(run) * 0.1, cz.z - 0.1 + 0.3 * run - 0.05 * amp); hd.L.set(0.15, -0.75 + 0.95 * amp, -0.55); hu.L.set(0.8, 0.35, -0.3);
+    const du = s.dual, kl = s.kickL;
+    if (du * (1 - bl) > 0.01) {   // the second revolver: the same arm, mirrored
+      const k = du * (1 - bl); at(t1, -0.13, 0.56 - 0.1 * kl, 0.02 + 0.09 * kl); t1.lerp(t2.set(cz.x - 0.27, cz.y - 0.08 + 0.02 * br - 0.05 * run, cz.z - 0.27 + 0.09 * run), rd); H.L.lerp(t1, k);
+      t2.copy(aimD).addScaledVector(aimU, 0.55 * kl).lerp(t1.set(0.05, 0.45 - 0.35 * rd * amp, -0.9), rd); hd.L.lerp(t2, k).normalize(); hu.L.lerp(aimU, k).normalize();
+    }
     if (hv > 0.01) {   // long gun: right fist on the grip, left under the barrel
       at(t1, 0.15, 0.3 - 0.07 * ka, -0.1 + 0.03 * ka); H.R.lerp(t1, hv); hd.R.lerp(t2.copy(aimD).addScaledVector(aimU, 0.12 * ka), hv);
       t2.set(-0.42, 0.18, -0.85).normalize(); hd.R.lerp(t2, hv * rd * 0.8).normalize(); H.R.lerp(t1.set(cz.x + 0.16, cz.y - 0.13 + 0.03 * Math.cos(W * 2) * amp, cz.z - 0.24), hv * rd * 0.8);
@@ -108,21 +113,23 @@ export function makePartnerPose(rest) {
     }
     if (bl > 0.01) {   // blade: low guard on the right; a cut travels the whole arc in front of the body
       t1.set(cz.x + 0.27, cz.y - 0.16 + 0.03 * br - 0.04 * run, cz.z - 0.3 - 0.1 * run); H.R.lerp(t1, bl); hd.R.lerp(t2.set(-0.1, -0.35, -0.9), bl).normalize(); hu.R.lerp(t2.set(-0.12, 0.86, -0.5 + 0.55 * amp), bl).normalize();
+      if (du > 0.01) { const k = bl * du; H.L.lerp(t1.set(cz.x - 0.29, cz.y - 0.2 - 0.03 * br + 0.04 * run, cz.z - 0.22 + 0.1 * run), k); hd.L.lerp(t2.set(0.1, -0.35, -0.9), k).normalize(); hu.L.lerp(t2.set(0.16, 0.8, -0.55 + 0.5 * amp), k).normalize(); }
+      const left = du > 0.5 && s.swDir < 0, h = left ? 'L' : 'R', mx = left ? -1 : 1, sd = left ? 1 : s.swDir;   // a pair cuts with one hand, then with the other
       const w = swing * bl; if (s.sw < 0.42) {
-        const k = Math.min(1, w * 2.6), a = arc, til = s.swDir * 0.4; t1.set(Math.sin(a) * 0.52, 0, -Math.cos(a) * 0.52); t1.y = -til * Math.sin(a) * 0.55 + 0.05; t1.applyAxisAngle(X, pit * 0.8); t1.x += cz.x + 0.05; t1.y += hy - 0.08; t1.z += cz.z;
-        H.R.lerp(t1, k); const b = a - s.swDir * 0.35; t2.set(Math.sin(b), -til * Math.sin(b), -Math.cos(b)).applyAxisAngle(X, pit * 0.8); hu.R.lerp(t2, k).normalize(); hd.R.lerp(t2.set(-Math.cos(a) * s.swDir, 0, -Math.sin(a) * s.swDir), k).normalize();
-        H.L.lerp(t1.set(cz.x - 0.33, cz.y - 0.02, cz.z + 0.08), k);
+        const k = Math.min(1, w * 2.6), a = left ? -arc : arc, til = sd * 0.4; t1.set(Math.sin(a) * 0.52, 0, -Math.cos(a) * 0.52); t1.y = -til * Math.sin(a) * 0.55 + 0.05; t1.applyAxisAngle(X, pit * 0.8); t1.x = t1.x * mx + cz.x + 0.05 * mx; t1.y += hy - 0.08; t1.z += cz.z;
+        H[h].lerp(t1, k); const b = a - sd * 0.35; t2.set(Math.sin(b), -til * Math.sin(b), -Math.cos(b)).applyAxisAngle(X, pit * 0.8); t2.x *= mx; hu[h].lerp(t2, k).normalize(); hd[h].lerp(t2.set(-Math.cos(a) * sd * mx, 0, -Math.sin(a) * sd), k).normalize();
+        if (du < 0.5) H.L.lerp(t1.set(cz.x - 0.33, cz.y - 0.02, cz.z + 0.08), k);
       }
     }
     if (s.cast < 0.55) { const k = Math.sin(Math.min(1, s.cast / 0.55) * Math.PI) ** 0.6 * live; at(t1, -0.16, 0.6, 0.12); H.L.lerp(t1, k); hd.L.lerp(t2.copy(aimD).addScaledVector(aimU, 0.7).normalize(), k).normalize(); hu.L.lerp(t2.copy(aimD).negate(), k); }
-    if (air > 0.01) { H.L.lerp(t1.set(cz.x - 0.5, cz.y + 0.08, cz.z - 0.02), air * 0.75 * (1 - hv)); }
-    if (dash > 0.01) H.L.lerp(t1.set(cz.x - 0.36 - dx * 0.2, cz.y - 0.05, cz.z + 0.1 - dz * 0.3), dash * (1 - hv));
+    if (air > 0.01) { H.L.lerp(t1.set(cz.x - 0.5, cz.y + 0.08, cz.z - 0.02), air * 0.75 * (1 - hv) * (1 - du)); }
+    if (dash > 0.01) H.L.lerp(t1.set(cz.x - 0.36 - dx * 0.2, cz.y - 0.05, cz.z + 0.1 - dz * 0.3), dash * (1 - hv) * (1 - du));
     if (live < 1) for (const k of 'RL') { const S = side[k]; H[k].lerp(t1.set(cz.x + S * 0.52, cz.y + (S > 0 ? -0.02 : 0.24), cz.z + 0.06), 1 - live); hd[k].lerp(t2.set(S * 0.8, S > 0 ? -0.5 : 0.5, 0), 1 - live).normalize(); hu[k].lerp(t2.set(0, 0, -1), 1 - live); }
     for (const k of 'RL') {
       const S = side[k]; frame(q2, hd[k], hu[k]); const wr = t4.copy(H[k]).addScaledVector(hd[k], -0.07); pole.set(S * 0.5, -0.75, 0.5);
       ik('uarm' + k, 'farm' + k, 'hand' + k, wr, t3.set(S * 0.55, -0.75, 0.45)); D['hand' + k].copy(q2).multiply(inv['hand' + k]); palm[k].copy(P['hand' + k]).addScaledVector(hd[k], 0.07);
     }
-    weapon.p.copy(palm.R); frame(weapon.q, hd.R, hu.R);
+    weapon.p.copy(palm.R); frame(weapon.q, hd.R, hu.R); weaponL.p.copy(palm.L); frame(weaponL.q, hd.L, hu.L);
 
     // ---- coat: trails behind the run and is pushed by the legs under it
     const flut = Math.sin(s.t * 9 + W) * 0.05 * Math.min(1.4, r) * live, fw = -dz * Math.min(1.6, r) * mv * live;
@@ -135,5 +142,5 @@ export function makePartnerPose(rest) {
     }
     for (const b of ['coatBR', 'coatBL', 'coatFR', 'coatFL', 'coatBR2', 'coatBL2', 'coatFR2', 'coatFL2']) put(b);
   }
-  return { D, P, palm, weapon, state: s, step };
+  return { D, P, palm, weapon, weaponL, state: s, step };
 }

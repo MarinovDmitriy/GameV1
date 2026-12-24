@@ -364,6 +364,8 @@ export function makeViewmodelLayer() {
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return kindOf(); },
     get current() { return pendingId ?? curId; },
+    /** A coat of the wardrobe on the sleeves, or null. */
+    wear(c) { arms.wear(c); },
     /** The hand turns it over to look: key V. */
     inspect() { if (cur && pendingId == null && !(st.insT > -1)) startInspect(curId); },
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */

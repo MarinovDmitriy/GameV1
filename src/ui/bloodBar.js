@@ -4,7 +4,7 @@ const H = 50, TOP = 5, BODY = 23, G = 260;   // css px: canvas height, headroom 
 const edge = (x) => Math.sin(x * 0.071) * 1.5 + Math.sin(x * 0.19 + 2) * 0.8;   // the torn lower lip, fixed in place
 export function makeBloodBar(host) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.className = 'bld'; host.appendChild(c);
-  let W = 0, D = 1, acc = 1, t = 0, hp = 1, shown = 1, lag = 1, slosh = 0, surge = 0, grad = null, dark = null;
+  let W = 0, D = 1, acc = 1, t = 0, hp = 1, shown = 1, lag = 1, slosh = 0, surge = 0, grad = null, dark = null, C = ['#ff3a40', '#d3121f', '#9a0713', '#52030b', '#2a0206'], drip = '#8c0815', drop = '#b30d1a';
   const calm = () => api.calm; let api;
   const drops = [], drips = [0.08, 0.23, 0.37, 0.56, 0.71, 0.9].map((x, i) => ({ x, s: (i * 0.37) % 1, v: 0.12 + (i % 3) * 0.05 }));
   const clots = Array.from({ length: 11 }, (_, i) => ({ x: (i * 0.618) % 1, y: 0.3 + ((i * 0.377) % 1) * 0.6, r: 5 + (i * 7) % 11, v: 0.006 + (i % 4) * 0.004 }));
@@ -12,7 +12,7 @@ export function makeBloodBar(host) {
   function size() {
     const w = hostW, d = Math.min(2, devicePixelRatio || 1); if (!w || (w === W && d === D)) return;
     W = w; D = d; c.width = W * D; c.height = H * D; c.style.width = `${W}px`; c.style.height = `${H}px`;
-    grad = g.createLinearGradient(0, TOP, 0, TOP + BODY); for (const [k, v] of [[0, '#ff3a40'], [0.14, '#d3121f'], [0.45, '#9a0713'], [0.8, '#52030b'], [1, '#2a0206']]) grad.addColorStop(k, v);
+    grad = g.createLinearGradient(0, TOP, 0, TOP + BODY); [0, 0.14, 0.45, 0.8, 1].forEach((k, i) => grad.addColorStop(k, C[i]));
     dark = g.createLinearGradient(0, TOP, 0, TOP + BODY); dark.addColorStop(0, 'rgba(12,1,3,.55)'); dark.addColorStop(1, 'rgba(34,2,6,.8)');
   }
   const surf = (x) => TOP + 2.4 + Math.sin(x * 0.055 + t * 2.1) * (1.1 + slosh * 1.6) + Math.sin(x * 0.13 - t * 3.3) * (0.6 + slosh * 1.5) + Math.sin(x * 0.021 + t * 9) * slosh * 1.6;
@@ -33,7 +33,7 @@ export function makeBloodBar(host) {
     if (lag > shown + 0.004) { g.save(); g.beginPath(); g.rect(x1 - 2, 0, (lag - shown) * full + 4, H); g.clip(); body(lag * full, surf); g.fillStyle = 'rgba(240,196,176,.72)'; g.fill(); g.restore(); }
     if (x1 > 1) {
       // drips under the lip, behind the body
-      g.fillStyle = '#8c0815';
+      g.fillStyle = drip;
       for (const d of drips) {
         const x = d.x * full; if (x > x1 - 6) { d.s = 0; continue; }
         d.s = calm() ? 0.45 : d.s + dt * d.v * (1 + (1 - hp)); const y = low(x) - 2, k = Math.min(1, d.s), L = 1 + k * k * 11, r = 1.2 + k * 1.1;
@@ -60,12 +60,14 @@ export function makeBloodBar(host) {
     g.strokeStyle = 'rgba(12,0,2,.55)'; g.lineWidth = 1.4; for (const q of [0.25, 0.5, 0.75]) { const x = q * full; g.beginPath(); g.moveTo(x + 2, TOP + 6); g.lineTo(x - 2, TOP + BODY - 5); g.stroke(); }
     for (let i = drops.length - 1; i >= 0; i--) {
       const p = drops[i]; p.vy += G * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 1.1; if (p.y > H + 4 || p.a <= 0) { drops.splice(i, 1); continue; }
-      g.globalAlpha = Math.min(1, p.a * 1.6); g.fillStyle = '#b30d1a'; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * (1 + Math.min(1, Math.abs(p.vy) / 160)), 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
+      g.globalAlpha = Math.min(1, p.a * 1.6); g.fillStyle = drop; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * (1 + Math.min(1, Math.abs(p.vy) / 160)), 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
     }
   }
   let still = '';
   return api = {
     calm: false,   // Interface Effects: Still. Redrawn only while something about it changes
+    /** Five colours from the surface down; null: blood. */
+    paint(c) { C = c ?? ['#ff3a40', '#d3121f', '#9a0713', '#52030b', '#2a0206']; drip = c ? c[2] : '#8c0815'; drop = c ? c[1] : '#b30d1a'; W = 0; still = ''; },
     reset() { hp = shown = lag = 1; slosh = surge = 0; drops.length = 0; },
     update(dt, k) {
       k = Math.max(0, Math.min(1, k)); const d = k - hp;

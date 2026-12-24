@@ -11,7 +11,7 @@ import { feather } from './vmCondemned.js';
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const I4 = () => new THREE.Matrix4(), UP = V3(0, 1, 0);
 /** One mesh sculpted by f(G, put), in the material m. */
-function piece(f, m, seed = 3) { const G = new Growth(null, seed), q = {}; f(G, (g, M, o) => G.put(q, g, M ?? I4(), o), q); const mesh = new THREE.Mesh(mergeGeometries(G.parts.get(q)), m); mesh.frustumCulled = false; mesh.userData.noSkin = true; return mesh; }
+export function piece(f, m, seed = 3) { const G = new Growth(null, seed), q = {}; f(G, (g, M, o) => G.put(q, g, M ?? I4(), o), q); const mesh = new THREE.Mesh(mergeGeometries(G.parts.get(q)), m); mesh.frustumCulled = false; mesh.userData.noSkin = true; return mesh; }
 
 // ---- the angel ---------------------------------------------------------------------------------
 const R = 0.030;   // the ball, metres in weapon space

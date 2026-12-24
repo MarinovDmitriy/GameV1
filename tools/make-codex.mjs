@@ -10,6 +10,7 @@ import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
 import { BONDS, temperMul, TEMPER, WAKE, wakeMul } from '../src/progression/bonds.js';
 import { GUN_CASE, COINS, SOULS_PER_COST, gunPrice } from '../src/progression/wallet.js';
+import { WARDROBE, GRADE, GRADES, CLOTH } from '../src/progression/wardrobe.js';
 import { SKINS, RARITY, TIERS, PLACES, COFFIN, skinsIn, skinOdds } from '../src/progression/skins.js';
 import { REEL } from '../src/progression/reliquary.js';
 import { UNIONS, UNION_AT } from '../src/progression/unions.js';
@@ -82,7 +83,9 @@ const live = CARDS.filter((c) => IMPLEMENTED_CARDS.has(c.id));
 { const RU = { stained: 'Крашеный', carved: 'Резной', gilded: 'Золочёный', condemned: 'Смертник' }, live = TIERS.filter((r) => Object.values(SKINS).some((q) => q.r === r));
   w('### Скины и зал One More', `Меню → One More. Железный ящик открывается за души и даёт ствол, которого у тебя ещё нет. У каждой карты свой ящик со скинами: ${COFFIN.cost} монет за раз, ${COFFIN.ten} за десять. Скин ничего не усиливает, только вид. Дубли возвращают монеты, результат сохраняется до анимации, шансы на экране те же, что в коде. Сейчас в ящиках: ${live.map((r) => RU[r]).join(', ')}.`);
   head('Ящик', 'Скинов', ...live.map((r) => RU[r])); for (const [id, q] of Object.entries(PLACES)) row(`**${q.chest}**`, skinsIn(id).length, ...live.map((r) => `${(skinOdds(id)[r] ?? 0).toFixed(1)}%`)); w('');
-  void RARITY; }
+  void RARITY;
+  w('### Ризница: пальто и интерфейсы', `Десятый ящик того же зала, ${CLOTH.cost} монет. Пальто видит напарник (и ты на своих рукавах), интерфейс перекрашивает экран боя: цвета, кровь в полоске, рисунок по углам. Силы не дают. Не позже ${CLOTH.pity}-го открытия выпадает высшая редкость. Пока в редкости есть новое, повторов нет, потом дубль возвращает ${GRADES.map((g) => CLOTH.refund[g]).join(' / ')} монет.`);
+  head('Редкость', 'Шанс', 'Пальто', 'Интерфейсы'); for (const g of GRADES) { const L = (k) => Object.values(WARDROBE).filter((s) => s.r === g && s.kind === k).map((s) => s.name).join(', '); row(`**${GRADE[g].n}**`, `${GRADE[g].w}%`, L('coat'), L('face')); } w(''); }
 w('## 4. Карты навыков');
 w(`Всего ${live.length} обычных и ${CURSED.length} проклятых. Шансы редкости: ${RAR.order.map((r) => `${RN[r]} ${RAR.weights[r]}%`).join(', ')}. После босса и за обет: фиолетовая ${RAR.bossWeights.purple}%, золотая ${RAR.bossWeights.gold}%. Проклятая подменяет одну из карт с шансом ${pct(RAR.cursedChance)}.`,
   'Карта, упёршаяся в свой потолок, больше не выпадает.',

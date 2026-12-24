@@ -1,0 +1,8 @@
+// Pictures of the coats for the strip: node tools/skins/coats.mjs <out dir>; then coats.py packs them (6 across, 2 down, in the order of wardrobe.js)
+import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { wardOf } from '../../src/progression/wardrobe.js';
+const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]); mkdirSync(out, { recursive: true }); const W = 640, H = 300;
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 400)));
+await p.goto('file://' + resolve('docs/index.html')); await p.waitForFunction(() => window.__SAYO?.loop.fps > 0, null, { timeout: 60000 }); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+await p.evaluate(([w, h]) => { const S = window.__SAYO; S.openTable(); S.table.update = () => false; S.showcase.row(false); S.renderer.setPixelRatio(1); S.renderer.setSize(w, h, false); }, [W, H]);
+for (const [i, s] of wardOf('coat').entries()) { const r = await p.evaluate(async ([id, w, h]) => { const S = window.__SAYO, V = S.showcase; V.show(id, true); for (let k = 0; k < 14; k++) { V.update(0.1, w / h); await new Promise((r) => setTimeout(r, 90)); } return V.photo(S.renderer, w, h, 0.42, true); }, [s.id, W, H]); r.forEach((d, k) => writeFileSync(`${out}/${i}_${k}.png`, Buffer.from(d.split(',')[1], 'base64'))); }
+await b.close();

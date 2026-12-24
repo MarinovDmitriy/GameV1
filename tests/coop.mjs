@@ -65,6 +65,9 @@ check([side, rear].every((c) => c.hz > 1 && Math.max(...c.turn.slice(0, 3)) > 0.
 await C.evaluate(() => { window.__SAYO.player.vy = 9; window.__SAYO.player.onGround = false; }); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.air > 0.3), 'the jump shows');
 await C.evaluate(() => { window.__SAYO.input.state.fire = true; window.__SAYO.run.slot = 1; });
 await C.mouse.move(240, 135); await C.mouse.down(); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.kick > 0.05), 'shots kick the partner\'s gun'); await C.mouse.up();
+// what he wears and what is on his gun are seen on the other side
+await C.evaluate(() => { const S = window.__SAYO, w = S.wallet; w.ward.push('c.murder'); w.dress.coat = 'c.murder'; w.skins.push('sayo.c'); w.wear.sayo = 'sayo.c'; });
+check(await until(H, () => window.__SAYO.coop.remote.coat === 'c.murder' && window.__SAYO.coop.remote.skin === 'sayo.c'), "the partner's coat and the skin of the gun arrive");
 await C.evaluate(() => { window.__SAYO.run.slot = 2; }); check(await until(H, () => window.__SAYO.coop.remote.weapon === 'katana'), 'the partner holds the blade');
 await C.mouse.down(); check(await until(H, () => window.__SAYO.avatar.rig.pose.state.sw < 0.3), 'cuts swing'); await C.mouse.up(); await C.evaluate(() => { window.__SAYO.run.slot = 1; window.__SAYO.input.state.fire = false; });
 

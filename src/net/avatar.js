@@ -7,37 +7,56 @@ import { assetBuffer } from '../core/assets.js';
 import { WEAPONS } from '../data/weapons.js';
 import { glbTemplate } from '../combat/vmGlb.js';
 import { makePartnerPose, BONES } from './partnerPose.js';
+import { GRIPS } from '../combat/vmArms.js';
+import { dress } from '../combat/vmSkin.js';
+import { SKINS } from '../progression/skins.js';
+import { WARDROBE } from '../progression/wardrobe.js';
+import { makeAngel, makePair, ready } from '../combat/vmSignature.js';
+import { coatable, markCoat, wornOver, loadGrowthKit } from './coatLook.js';
 import partnerGlb from '../assets/partner.glb';
 
 const HEIGHT = 1.8;
 
+const longGun = (w) => !!GRIPS[w]?.L;   // held with both hands
 // The held weapon in world size: geometry of the viewmodel's GLB with plain materials (the physical ones are for a gun 40 cm from the eye)
 function makeHeld(parent) {
-  const g = new THREE.Group(); parent.add(g); const made = {}; let id = null, cur = null;
+  const g = new THREE.Group(), gl = new THREE.Group(); parent.add(g, gl); const made = {}; let id = null, cur = null, off = null, soul = null; const A = new THREE.Vector3(), B = new THREE.Vector3(), GM = new THREE.Matrix4(), HOV = { p: A, s: 1 };
   const plain = new Map(), matOf = (m) => { let q = plain.get(m); if (!q) plain.set(m, q = new THREE.MeshStandardMaterial({ map: m.map ?? null, color: m.color ?? 0x888888, metalness: Math.min(0.55, m.metalness ?? 0), roughness: Math.max(0.35, m.roughness ?? 0.5), emissive: m.emissive ?? 0, emissiveMap: m.emissiveMap ?? null, emissiveIntensity: Math.min(0.8, m.emissiveIntensity ?? 0) })); return q; };
-  function build(w) {
+  function build(w, skin) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
     if (tpl) {
-      const c = tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); c.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(c); c.scale.multiplyScalar(blade ? 0.92 / Math.max(0.2, b.max.y) : (W.slot === 1 ? 0.3 : 0.62) / Math.max(0.1, -b.min.z)); o.add(c);
+      const c = tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(c); const len = blade ? b.max.y : -b.min.z; c.scale.multiplyScalar(Math.min(1.5, Math.max(0.3, (blade ? 1.22 * len : longGun(w) ? Math.max(0.48, len) : 0.62 * len) / Math.max(0.05, len)))); o.add(c); o.userData.gun = c;   // true to size: a rifle is a rifle
     } else {
       const m = new THREE.MeshStandardMaterial({ color: blade ? 0xb8bcc8 : 0x2a2a30, metalness: 0.5, roughness: 0.4 }), L = blade ? 1 : W.slot === 1 ? 0.3 : 0.7;
       const q = new THREE.Mesh(new THREE.BoxGeometry(blade ? 0.015 : 0.04, blade ? L : 0.06, blade ? 0.05 : L), m); if (blade) q.position.y = L / 2 + 0.05; else q.position.set(0, 0.04, -L / 2 + 0.05); o.add(q);
     }
     return o;
   }
-  return { g, set(w) {
-    if (w === id && !(cur?.userData.stub && glbTemplate(w))) return;
-    id = w; if (cur) g.remove(cur); if (!WEAPONS[w]) { cur = null; return; }
-    if (!made[w] || (made[w].userData.stub && glbTemplate(w))) made[w] = build(w); cur = made[w]; g.add(cur);
-  } };
+  const get = (w, skin, hand) => { const k = `${w}|${skin ?? ''}|${hand}`; if (!made[k] || (made[k].userData.stub && glbTemplate(w))) made[k] = build(w, skin); return made[k]; };
+  function set(w, skin = null) {
+    if (skin && SKINS[skin]?.gun !== w) skin = null; const k = `${w}|${skin ?? ''}`; if (k === id && !(cur?.userData.stub && glbTemplate(w))) return;
+    id = k; if (cur) g.remove(cur); if (off) gl.remove(off); if (soul) { parent.remove(soul.root); soul.faces?.forEach((f) => f.removeFromParent()); } cur = off = soul = null; if (!WEAPONS[w]) return;
+    cur = get(w, skin, 0); g.add(cur); if (GRIPS[w]?.dual) { off = get(w, skin, 1); gl.add(off); }
+  }
+  // the creature of a signature skin, seen from a distance: it sits on the weapon, it does not take off
+  function tick(t, dt, act) {
+    const s = SKINS[id?.split('|')[1]]; if (!s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
+    const env = Object.values(glbTemplate(s.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap;
+    if (!soul) { soul = s.creature === 'angel' ? makeAngel(env, { few: true }) : makePair(env); parent.add(soul.root); soul.faces?.forEach((f, i) => { const h = i ? cur : off; f.rotation.set(-0.22, Math.PI, 0); f.scale.setScalar(0.092); f.position.set(i ? -0.031 : 0.031, 0.134, -0.004); h.userData.gun.add(f); }); }
+    if (act) soul.last = t; const shot = t - (soul.last ?? -9), into = (o, h, x, y, z) => { h.updateMatrix(); const c = h.children[0]; c.updateMatrix(); const q = c.userData.gun ?? c.children[0]; q.updateMatrix(); return o.set(x, y, z).applyMatrix4(q.matrix).applyMatrix4(c.matrix).applyMatrix4(h.matrix); };
+    if (soul.faces) { into(A, gl, 0, -0.022, -0.143); into(B, g, 0, -0.022, -0.143); soul.update(t, dt, A, B, { shot, thick: 1.6 }); return; }
+    g.updateMatrix(); cur.updateMatrix(); const q = cur.userData.gun; q.updateMatrix(); GM.copy(g.matrix).multiply(cur.matrix).multiply(q.matrix); A.set(-1.2, 1.7, -1); soul.update(t, dt, { gun: GM, eye: A, hover: HOV, n: shot < 2 ? 26 : 14, shot });
+  }
+  return { g, gl, set, tick };
 }
 
-export function makeAvatar(scene) {
+/** bare: only the hunter, no marks over the head (the hall dresses one). */
+export function makeAvatar(scene, bare = false) {
   const g = new THREE.Group(); g.visible = false;
   const body = new THREE.Group(); g.add(body);
   const glow = new THREE.MeshBasicMaterial({ color: 0xff3048, transparent: true, opacity: 0.9, depthWrite: false });
-  const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), glow); sigil.position.y = 2.25; g.add(sigil);
+  const sigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), glow); sigil.position.y = 2.25; sigil.visible = !bare; g.add(sigil);
   // over the fallen: a tall dim shaft and a ring on the floor, seen across a nave
   const mark = new THREE.MeshBasicMaterial({ color: 0xa00818, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.3, 5, 10, 1, true), mark); shaft.position.y = 2.5; shaft.visible = false; g.add(shaft);
@@ -45,19 +64,19 @@ export function makeAvatar(scene) {
   // stand-in until the GLB arrives: a dark silhouette of the same size
   const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, HEIGHT, 8), new THREE.MeshStandardMaterial({ color: 0x2a2428, roughness: 0.9 }));
   stub.position.y = HEIGHT / 2; body.add(stub);
-  const held = makeHeld(body), mats = []; let rig = null;
+  const held = makeHeld(body), mats = [], coats = []; let rig = null, coat = null, over = [];
   assetBuffer(partnerGlb).then((buf) => gltfLoader().parse(buf, '', (gltf) => {
-    const s = gltf.scene, bones = {}, rest = {}, q0 = {}; s.updateMatrixWorld(true);
+    const s = gltf.scene, bones = {}, rest = {}, restInv = {}, q0 = {}; s.updateMatrixWorld(true);
     s.traverse((o) => {
       if (o.isBone && BONES.includes(o.name)) bones[o.name] = o;
       if (!o.isMesh) return;
       const m = o.material; m.side = THREE.FrontSide; m.transparent = false; m.metalness = Math.min(m.metalness, 0.4);
       if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0xb0a098); }   // readable in the dark naves
-      mats.push(m); o.frustumCulled = false; o.castShadow = true;
+      if (m.name !== 'glove') markCoat(o); coats.push(coatable(m, m.name !== 'glove')); mats.push(m); o.frustumCulled = false; o.castShadow = true;
     });
-    for (const b of BONES) { rest[b] = bones[b].getWorldPosition(new THREE.Vector3()); q0[b] = bones[b].getWorldQuaternion(new THREE.Quaternion()); }
+    for (const b of BONES) { restInv[b] = bones[b].matrixWorld.clone().invert(); rest[b] = bones[b].getWorldPosition(new THREE.Vector3()); q0[b] = bones[b].getWorldQuaternion(new THREE.Quaternion()); }
     const pq = (b) => (bones[b].parent.isBone ? null : bones[b].parent.getWorldQuaternion(new THREE.Quaternion()));
-    rig = { bones, q0, rest, pose: makePartnerPose(rest), rootQ: pq('hips').invert(), rootM: bones.hips.parent.matrixWorld.clone().invert() };
+    rig = { bones, q0, rest, restInv, pose: makePartnerPose(rest), rootQ: pq('hips').invert(), rootM: bones.hips.parent.matrixWorld.clone().invert() };
     body.remove(stub); body.add(s);
   })).catch((e) => console.warn('partner', e));
   scene.add(g);
@@ -69,12 +88,18 @@ export function makeAvatar(scene) {
       if (b === 'hips') { o.quaternion.copy(rootQ).multiply(qw[b]); o.position.copy(pose.P.hips).applyMatrix4(rootM); }
       else o.quaternion.copy(qi.copy(qw[p.name]).invert()).multiply(qw[b]);
     }
-    held.g.position.copy(pose.weapon.p); held.g.quaternion.copy(pose.weapon.q);
+    held.g.position.copy(pose.weapon.p); held.g.quaternion.copy(pose.weapon.q); held.gl.position.copy(pose.weaponL.p); held.gl.quaternion.copy(pose.weaponL.q);
+  }
+  /** Dresses the hunter in a coat of the wardrobe (null: the old one). */
+  function wear(id) {
+    if (!rig || (coat?.id ?? null) === (id ?? null)) return; const c = WARDROBE[id] ?? null; if (c?.on && !ready()) { loadGrowthKit(); return; }
+    coat = c; for (const f of coats) f(c); for (const o of over) { o.removeFromParent(); o.geometry.dispose(); } over = [];
+    const env = Object.values(glbTemplate('sayo')?.set.mats ?? {}).find((m) => m.envMap)?.envMap ?? null; for (const { bone, mesh } of wornOver(c, env)) { mesh.matrixAutoUpdate = false; mesh.matrix.copy(rig.restInv[bone]); rig.bones[bone].add(mesh); over.push(mesh); }
   }
   const s = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t: 0, alive: null, on: false, n: -1, nx: 0, ny: 0, nz: 0, vx: 0, vz: 0, age: 0, act: null, cast: null, stale: 0 };
   const snap = (P) => Object.assign(s, { x: P.x, y: P.y, z: P.z, nx: P.x, ny: P.y, nz: P.z, vx: 0, vz: 0, age: 0 });
   return {
-    group: g, get rig() { return rig; }, state: s,
+    group: g, wear, get rig() { return rig; }, state: s,
     // 20 poses a second arrive over the network: between them the partner is carried on along their last velocity, then eased
     update(dt, P) {
       if (!P || !P.present) { g.visible = false; s.on = false; return; }
@@ -92,10 +117,10 @@ export function makeAvatar(scene) {
       if (alive) { let dy = P.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += dy * k; s.pitch += (P.pitch - s.pitch) * k; if (P.weapon) s.weapon = P.weapon; }   // a body keeps lying the way it fell
       const mx = s.x - px, mz = s.z - pz, dist = Math.hypot(mx, mz), c = Math.cos(s.yaw), n = Math.sin(s.yaw), id = s.weapon ?? 'sayo', W = WEAPONS[id];
       const act = s.act !== undefined && P.act !== undefined && P.act !== s.act, cast = s.cast !== undefined && P.cast !== undefined && P.cast !== s.cast; s.act = P.act; s.cast = P.cast;
-      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw; held.set(id);
+      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw; held.set(id, P.skin); wear(P.coat);
       if (rig && dt > 0) {
-        rig.pose.step({ dt, dist, lx: (mx * c - mz * n) / dt, lz: (mx * n + mz * c) / dt, pitch: s.pitch, ground: P.onGround !== false, dash: !!P.dashing, dead: !alive, kind: W?.slot === 2 ? 'blade' : W?.slot === 3 ? 'heavy' : 'gun', act, cast, firing: !!P.firing });
-        apply();
+        rig.pose.step({ dt, dist, lx: (mx * c - mz * n) / dt, lz: (mx * n + mz * c) / dt, pitch: s.pitch, ground: P.onGround !== false, dash: !!P.dashing, dead: !alive, kind: W?.slot === 2 ? 'blade' : longGun(id) ? 'heavy' : 'gun', dual: !!GRIPS[id]?.dual, act, cast, firing: !!P.firing });
+        apply(); held.tick(s.t, dt, act);
       }
       // the fall: knees first, then flat on the back; the same way up again
       const d = rig ? rig.pose.state.dead : alive ? 0 : 1, f = alive ? d * d * (3 - 2 * d) : d * d;

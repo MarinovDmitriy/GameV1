@@ -8,6 +8,7 @@
 // HOW TO ADD A WEAPON: author p/f/b/c for each hand in GRIPS (rough is fine), then
 //   NODE_PATH=$(npm root -g) node tools/arms-fingers.mjs <id> && node tools/arms-apply.mjs <id>
 // which seats the hand on the real surface and bakes p, f, b, k; look at it with tools/arms-check.mjs <id>.
+import { coatable } from '../net/coatLook.js';
 import * as THREE from 'three';
 import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
@@ -123,6 +124,7 @@ export function loadArms(onReady) {
 /** Arms rig instance for the viewmodel scene. `attach(cur, id)` binds sockets of a viewmodel; `update()` poses. */
 export function makeArms(scene, env) {
   let rig = null, bones = null, rest = null, sockets = { R: null, L: null };
+  let coat = null; const coats = [];   // the hunter's coat (progression/wardrobe.js) on his own sleeves
   const meshes = [], squeeze = { R: 0, L: 0 };
   const root = new THREE.Group(); root.rotation.y = Math.PI; root.scale.setScalar(ARM_SCALE.gun); scene.add(root);
   root.visible = false;
@@ -140,7 +142,7 @@ export function makeArms(scene, env) {
       if (!o.isSkinnedMesh) return;
       meshes.push(o); o.frustumCulled = false;
       const m = o.material, L = LOOK[m.name] ?? {};
-      o.material = new THREE.MeshPhysicalMaterial({ name: m.name, map: m.map, normalMap: m.normalMap, color: m.color, metalness: 0, roughnessMap: m.roughnessMap, envMap: env, ...L });
+      o.material = new THREE.MeshPhysicalMaterial({ name: m.name, map: m.map, normalMap: m.normalMap, color: m.color, metalness: 0, roughnessMap: m.roughnessMap, envMap: env, ...L }); if (/glove|sleeve/.test(m.name)) { const f = coatable(o.material, false); coats.push(f); f(coat); }
       for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = 4;
     });
     bones = {};
@@ -273,6 +275,7 @@ export function makeArms(scene, env) {
       }
       fresh = false;
     },
+    wear(c) { coat = c; for (const f of coats) f(c); },
     squeeze,   // 0..1 trigger pull per hand
     set visible(v) { root.visible = v && !!(sockets.R || sockets.L); },
     root,

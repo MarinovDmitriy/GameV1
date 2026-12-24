@@ -1,6 +1,8 @@
 // Binary packets for co-op (pure, unit-tested).
 //   SNAP (host → client, 20 Hz): world time, stage, boss animation state and every live enemy (14 B each).
 //   POSE (both ways, 20 Hz): the sender's player.
+import { skinsOf } from '../progression/skins.js';
+import { coatByte, coatOf } from '../progression/wardrobe.js';
 import { WEAPONS } from '../data/weapons.js';
 const WID = Object.keys(WEAPONS);
 export const PK_SNAP = 1, PK_POSE = 2;
@@ -63,16 +65,18 @@ export function decodeSnap(buf) {
 }
 
 // POSE: x y z yaw pitch (f32), hp fraction, flags (alive, firing, on ground, dashing, Sandevistan),
-// then for the partner's animation: weapon, attack counter, skill counter (both wrap at 256). A 23-byte pose from an older build still decodes.
+// then for the partner's animation: weapon, attack counter, skill counter (both wrap at 256); then its skin and the coat. Shorter poses of older builds still decode.
 export function encodePose(p) {
-  const buf = new ArrayBuffer(26), v = new DataView(buf);
+  const buf = new ArrayBuffer(28), v = new DataView(buf);
   v.setUint8(0, PK_POSE); v.setFloat32(1, p.x); v.setFloat32(5, p.y); v.setFloat32(9, p.z); v.setFloat32(13, p.yaw); v.setFloat32(17, p.pitch);
   v.setUint8(21, Math.round(Math.max(0, Math.min(1, p.hpK)) * 255)); v.setUint8(22, (p.alive ? 1 : 0) | (p.firing ? 2 : 0) | (p.onGround !== false ? 4 : 0) | (p.dashing ? 8 : 0) | (p.sande ? 16 : 0));
   v.setUint8(23, WID.indexOf(p.weapon) + 1); v.setUint8(24, (p.act ?? 0) & 255); v.setUint8(25, (p.cast ?? 0) & 255);
+  v.setUint8(26, p.skin ? skinsOf(p.weapon).findIndex((s) => s.id === p.skin) + 1 : 0); v.setUint8(27, coatByte(p.coat));
   return buf;
 }
 export function decodePose(buf) {
   const v = new DataView(buf), f = v.getUint8(22), ext = v.byteLength >= 26;
-  return { x: v.getFloat32(1), y: v.getFloat32(5), z: v.getFloat32(9), yaw: v.getFloat32(13), pitch: v.getFloat32(17), hpK: v.getUint8(21) / 255, alive: !!(f & 1), firing: !!(f & 2),
-    onGround: ext ? !!(f & 4) : true, dashing: !!(f & 8), sande: !!(f & 16), weapon: ext ? WID[v.getUint8(23) - 1] : undefined, act: ext ? v.getUint8(24) : 0, cast: ext ? v.getUint8(25) : 0 };
+  const wp = ext ? WID[v.getUint8(23) - 1] : undefined, more = v.byteLength >= 28;
+  return { skin: more && wp ? skinsOf(wp)[v.getUint8(26) - 1]?.id ?? null : null, coat: more ? coatOf(v.getUint8(27)) : null, x: v.getFloat32(1), y: v.getFloat32(5), z: v.getFloat32(9), yaw: v.getFloat32(13), pitch: v.getFloat32(17), hpK: v.getUint8(21) / 255, alive: !!(f & 1), firing: !!(f & 2),
+    onGround: ext ? !!(f & 4) : true, dashing: !!(f & 8), sande: !!(f & 16), weapon: wp, act: ext ? v.getUint8(24) : 0, cast: ext ? v.getUint8(25) : 0 };
 }

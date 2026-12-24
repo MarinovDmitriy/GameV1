@@ -6,6 +6,7 @@ import { makeHallUi } from './ui/hallUi.js';
 import { feedSkin } from './combat/vmSkin.js';
 import { makeDeathMarks } from './combat/deathMarks.js';
 import { wornOn } from './progression/skins.js';
+import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
@@ -114,7 +115,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.36.0 — she never looks away';
+const VERSION = '0.37.0 — somebody else\'s coat';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -297,7 +298,7 @@ function refreshProfile() {
       f.onchange = async () => { const t = f.files[0] && f.files[0].size < 5e6 ? await f.files[0].text() : ''; if (importAll(localStorage, t)) { walletDirty = false; location.reload(); } else profileMsg('THIS FILE IS NOT A LAST BELL BACKUP · NOTHING CHANGED'); };
       f.click();
     } },
-    { label: eraseArmed ? 'Press again to erase everything' : 'Erase Profile', action: () => { if (!eraseArmed) { eraseArmed = true; profileMsg('PROGRESS, HISTORY AND THE SAVED VIGIL WILL BE LOST · SETTINGS STAY'); return; } eraseAll(localStorage); meta = loadMeta(localStorage); wallet = loadWallet(localStorage, meta); walletDirty = false; profileMsg('ERASED'); } },
+    { label: eraseArmed ? 'Press again to erase everything' : 'Erase Profile', action: () => { if (!eraseArmed) { eraseArmed = true; profileMsg('PROGRESS, HISTORY AND THE SAVED VIGIL WILL BE LOST · SETTINGS STAY'); return; } eraseAll(localStorage); meta = loadMeta(localStorage); wallet = loadWallet(localStorage, meta); walletDirty = false; putOn(); profileMsg('ERASED'); } },
     { label: 'Back', action: () => menus.open('title') },
   ];
 }
@@ -312,7 +313,9 @@ const table = makeTableUi(ui, { scene: showcase, wallet: () => wallet, guns: myG
   choose: (slot, id) => { meta.pick[slot === 1 ? 'gun' : 'blade'] = id; saveMeta(localStorage, meta); },
   worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); } });
 const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, setFast: (v) => { settings.fastReel = v; saveSettings(); },
-  pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => vm.redress() });
+  pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => { vm.redress(); putOn(); } });
+/** What the hunter wears out of the vestry: the interface and the sleeves (the partner gets the coat with every pose). */
+function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); }
 function openHall() { meta = loadMeta(localStorage); menus.close(); hall.show(); }
 function closeHall() { hall.hide(); refreshTitle(); menus.open('title'); }
 let tableBack = 'title';
@@ -456,7 +459,7 @@ const vmCross = document.createElement('div'); vmCross.style.cssText = 'position
 function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdit); vmSub(); vmCross.innerHTML = crosshairSvg(settings.xhStyle, settings.xhColor, settings.xhSize); vmCross.style.display = 'block'; menus.open('viewmodel'); }
 function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
 
-const gfxApply = () => { loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
+const gfxApply = () => { putOn(); loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
 const BOOT_GFX = { ...GFX }, NEEDS_RELOAD = ['antialias', 'texMax', 'texQ', 'surface', 'shade', 'models'];   // these are baked into the page: context, uploaded textures, materials
 const gfxPending = () => NEEDS_RELOAD.some((k) => GFX[k] !== BOOT_GFX[k]);
 const PRESET_TEXT = {
@@ -1676,7 +1679,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: wornOn(wallet, run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
@@ -1893,4 +1896,4 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 window.__SAYO = { deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
-window.__SAYO.avatar = avatar;
+window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;

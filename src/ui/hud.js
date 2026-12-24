@@ -1,6 +1,7 @@
 // HUD v3 "reliquary": runic level sigil + blood vial, kill tally, clock + candles, weapon plaques, skill seals, ornate boss bar,
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { makeBloodBar } from './bloodBar.js';
+import { skinCss, skinArt, corner, ORN_CSS } from './hudSkins.js';
 import { HITMARKS } from '../combat/deathMarks.js';
 import { crosshairSvg } from './crosshair.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
@@ -206,9 +207,9 @@ const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1
 
 export function makeHud(root) {
   loadFonts();
-  const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
+  const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="xh"></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -223,7 +224,11 @@ export function makeHud(root) {
   const $ = (q) => el.querySelector(q);
   const dash = $('#sk-dash'), dcdv = dash.querySelector('.cdv'), pips = dash.querySelector('.pips'), dbg = $('.dbg');
   const blood = makeBloodBar($('.tube')), hpB = $('.ward .b'), hpV = $('.vial .v'), wardV = $('.vial .w'), coldEl = $('.cold'), lvEl = $('.lv b'), xpArc = $('.xparc'), vialEl = $('.vial'), sigW = $('.sigw');
-  let lastLv = -1, lastBeat = '';
+  let lastLv = -1, lastBeat = '', faceOn = null;
+  /** Puts on an interface of the wardrobe (null: the old one). Once per change, never during a fight. */
+  function wear(f) {
+    if ((f?.id ?? null) === faceOn) return; faceOn = f?.id ?? null; s.textContent = (f ? skinCss(CSS, f) : CSS) + ORN_CSS; skinArt(el, f); blood.paint(f?.blood ?? null); const c = f ? corner(f) : ''; $('.orn').innerHTML = f ? `<i>${c}</i><i>${c}</i><i>${c}</i><i>${c}</i>` : '';
+  }
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), cands = $('.diff .cands'), subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   { let d = 'M0 30'; for (let i = 0, x = 0; x < 660; i++) { const w = 12 + (i * 7) % 13, h = 6 + (i * 11) % 9; d += `L${x + w * 0.35} ${14 - h}L${x + w} 13`; x += w; } d += 'L660 30'; for (let i = 0, x = 660; x > 0; i++) { const w = 14 + (i * 5) % 15, h = 4 + (i * 13) % 8; d += `L${x - w * 0.6} ${33 + h}L${Math.max(0, x - w)} 31`; x -= w; } $('.boss .th path').setAttribute('d', d + 'Z'); }
@@ -249,6 +254,7 @@ export function makeHud(root) {
   const byMob = new Map();
   const aimEl = $('.aim'); let lastAim = '', lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
   return {
+    wear,
     showDamage: true,
     show(v) { el.classList.toggle('on', v); },
     setFx(v) { el.classList.toggle('still', !v); blood.calm = !v; },   // Settings → Graphics → Interface Effects
