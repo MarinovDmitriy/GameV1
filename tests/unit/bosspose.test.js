@@ -28,3 +28,13 @@ test('every move of every boss has a time to hit, a release or plays from its st
   const free = new Set(['burrow', 'coil', 'spiral', 'eyeLaser', 'harmony']);
   for (const id in BOSS_CFG) for (const mv of [...BOSS_CFG[id].moves, ...BOSS_CFG[id].rage]) { assert.ok(MOVE_NAMES.includes(mv)); assert.ok(MOVE_HIT[mv] !== undefined || MOVE_RELEASE[mv] || free.has(mv), `${id}.${mv}`); }
 });
+test('the legs are told only shortly before the clip of a move changes', () => {
+  const [beat, n] = MOVE_BEAT.cleave, h = MOVE_HIT.cleave;
+  assert.equal(bossPose(['a', 'b'], 'cleave', h - 0.1, false, clips).more, false);
+  assert.equal(bossPose(['a', 'b'], 'cleave', h + 0.05, false, clips).more, true);
+  assert.equal(bossPose(['a', 'b'], 'cleave', h + (n - 1) * beat + 0.05, false, clips).more, false);
+  const spec = { c: 'long', h: [0.4, 1.2], out: 'a' }, R = MOVE_RELEASE.requiem[0];   // the release takes over 0.5 s before R
+  assert.equal(bossPose(spec, 'requiem', R - 1, false, clips).more, false);
+  assert.equal(bossPose(spec, 'requiem', R - 0.6, false, clips).more, true);
+  assert.equal(bossPose(spec, 'requiem', R - 0.4, false, clips).more, false);
+});

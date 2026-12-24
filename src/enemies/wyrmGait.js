@@ -47,7 +47,7 @@ export function rearing(move, mt, red, turnT = -1) {
   if (k) { P.hit = k - 1; P.age = mt - hits[k - 1]; const d = 1 - ss(0.1, 0.5, P.age); P.up = -0.22 * d; P.back = -0.5 * d; }   // it lies where it struck, then gathers again
   if (k === hits.length) return P;
   const from = k ? hits[k - 1] + 0.12 : 0, T = hits[k] - from, u = mt - from, f = clamp((mt - hits[k] + FALL) / FALL, 0, 1), top = k ? 0.72 : 1;
-  const dip = k ? 0 : ss(0, 0.13 * T, u) * (1 - ss(0.13 * T, 0.32 * T, u)), rise = ss(0.14 * T * (k ? 0 : 1), 0.66 * T, u), hang = ss(0.6 * T, T - FALL, u);
+  const dip = k ? 0 : ss(0, 0.13 * T, u) * (1 - ss(0.13 * T, 0.32 * T, u)), rise = ss(0.14 * T * (k ? 0 : 1), 0.66 * T, u), hang = ss(0.5 * T, T, u);
   P.up = (P.up - 0.1 * dip) * (1 - rise) + top * rise * (1 - f ** 2.2) - 0.22 * ss(0.75, 1, f); P.back = P.back * (1 - rise) + 0.3 * dip + rise * (0.7 + 0.3 * hang) * (1 - f) - 0.5 * f;
   P.gape = rise * (0.45 + 0.55 * hang); if (move === 'crescents') P.side = (k % 2 ? 1 : -1) * rise * (1 - 2 * f);
   return P;

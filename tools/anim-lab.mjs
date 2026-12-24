@@ -2,6 +2,7 @@
 //   NODE_PATH=$(npm root -g) node tools/anim-lab.mjs walk [regex]      table: foot slip, steps/s, playback rate, lowest point of the feet
 //   … strikes [regex]                                                  table: moment of the visual strike against the moment the blow lands
 //   … film [regex]                                                     contact sheets walk / attack / death (bosses: both phases, OUT=dir)
+//   CLIP=a,b … speeds boss_choir                                      speed of the hands, weapon, head in every frame of a clip
 //   … info [regex]                                                     bones and clips of every rig
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,7 @@ if (mode === 'rigs') for (const r of await page.evaluate(() => window.__rigs()))
 if (mode === 'limbs') for (const r of await page.evaluate((r) => window.__limbs(r), rx)) row(...r);
 if (mode === 'jr') for (const r of await page.evaluate((r) => window.__jr(r), rx)) row(...r);
 if (mode === 'strides') for (const r of await page.evaluate(() => window.__strides())) if (only.test(r[0])) row(...r);
+if (mode === 'speeds') for (const cl of process.env.CLIP.split(',')) { const r = await page.evaluate(([t, c]) => window.__speeds(t, c), [rx, cl]); if (r) row(cl.padEnd(10), 'blow at', r.imp.toFixed(2), ' per 1/30 s:', r.v.join(' ')); }
 if (mode === 'soles') for (const [i, q] of (await page.evaluate(([t, c]) => window.__soles(t, c), [rx, process.env.CLIP])).entries()) row(String(i).padStart(3), ...q.map((v) => v.map((x) => f(x, 3)).join('')));
 if (mode === 'walk') {
   row('creature       case   clip        speed   slip%  step/s   rate  footY');
