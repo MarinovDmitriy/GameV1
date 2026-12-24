@@ -279,7 +279,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
-      { const a = g.aim ? `${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.n < 8 ? ' lo' : g.aim?.n >= 24 ? ' hi' : ''); } }   // Victoria: rounds landed in a row
+      { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : ''); } }   // Victoria: rounds landed in a row
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
@@ -361,7 +361,7 @@ export function makeHud(root) {
       if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); lastLabel = g.labelIdx; }
       // a candle for every place on the road: lit once you are done there, the one you stand in burns low. A new circle starts in the dark
       if (g.road && (g.road.n !== roadN || g.road.at !== roadAt)) { if (g.road.n !== roadN) cands.innerHTML = CANDLE.repeat(g.road.n); roadN = g.road.n; roadAt = g.road.at; [...cands.children].forEach((x, i) => { x.classList.toggle('on', i <= roadAt); x.classList.toggle('cur', i === roadAt); }); }
-      txt(subEl, `STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`);   // what the night has grown to, in plain numbers
+      txt(subEl, `${run.tested ? 'TRIAL, NOTHING COUNTS · ' : ''}STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`);   // what the night has grown to, in plain numbers
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker
       hmT = Math.max(0, hmT - dt); sty(hm, 'opacity', hmT > 0 ? 1 : 0);

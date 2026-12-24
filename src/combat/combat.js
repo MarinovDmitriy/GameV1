@@ -1,6 +1,6 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
-import { judge, judgeMul, streakOf, landed, JUDGE } from './judge.js';
+import { judge, newMag, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -71,10 +71,13 @@ function fireOnce(cb, w, ctx) {
   const { run, rng, mobs, world, eye, yaw, pitch } = ctx;
   const d = viewDir(yaw, pitch);
   const ramp = cb.rampIdx;
+  if (w.judge) { if ((run.judgeN = (run.judgeN ?? 0) + 1) > magSize(run, w)) { run.judgeN = 1; newMag(run); } }   // Victoria counts her own magazine: a pause or a swap neither feeds nor empties it
   ctx.fx?.shot?.(w, cb.shotCount);
   if (w.tithe) { run.hp = Math.max(1, run.hp * (1 - w.tithe.cost)); run.titheUp = true; }   // Martyr: the powder is you
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
+    // SAYONARA counts his own drum too; `bye` = this round is the farewell
+    let bye = false, bloom = 0; if (w.duel) { bye = (run.duelN = (run.duelN ?? 0) + 1) >= magSize(run, w); if (bye) { run.duelN = 0; bloom = petalsOf(run); } }
     const knell = w.knell && ramp === magSize(run, w) - 1 ? w.knell : 1;   // SaYo: the last round of the drum
     const J = w.judge ? judgeMul(streakOf(run)) : 1, verdict = w.verdict && cb.shotCount % w.verdict.every === 0 && (!w.judge || streakOf(run) >= JUDGE.verdict);   // Victoria: every Nth round is a golden lance through the whole line
     const sting = w.sting && cb.shotCount % w.sting.every === w.sting.every - 1, sure = !!sting || (knell > 1 && !!w.knellPierce);   // Widowmaker's needle, SaYo's awakened knell
@@ -90,10 +93,12 @@ function fireOnce(cb, w, ctx) {
       }
       hits.sort((a, b) => a[0] - b[0]);
       if (w.judge) judge(run, pd >= 0 ? 1 : landed(eye, dir, hits[0]?.[1] ?? null));
-      const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
+      const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) || (bye && bloom >= DUEL.pierceAt) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
-        const { dmg: dmg0, crit } = hitDamage(run, w, ramp, rng, sure), dmg = dmg0 * J;
+        const head = !!w.duel && isHead(m, eye.y + dir[1] * (t + m.radius * 0.7));
+        const { dmg: dmg0, crit } = hitDamage(run, w, ramp, rng, sure), dmg = dmg0 * J * (w.duel ? (head ? 1 : DUEL.body) * (bye ? farewellMul(bloom) : 1) : 1);
+        if (w.duel && h === 0) { duel(run, head ? 1 : 0); if (head) ctx.fx?.headshot?.(m, bye ? bloom : 0); }
         const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * open * traitMul(w, m, h, run);
         damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         weaponHit(ctx, m, w, dmg, t, dir, cb);
@@ -101,6 +106,7 @@ function fireOnce(cb, w, ctx) {
         if (w.ricochet && h === 0) ricochet(ctx, m, w, ramp);
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
+      if (w.duel && !hits.length && pd < 0) duel(run, -1); if (bye) run.petals = 0;
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
       ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : sting ? 0xffffff : open > 1 ? 0xffe0a0 : w.tracer);
       if (verdict) {
@@ -547,6 +553,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
   m.hp -= dmg; run.damageDealt += dmg; run.lastCombat = run.t; addBurst(run, dmg);
   if (opts.weapon) run.dmgBySlot[opts.weapon.slot] = (run.dmgBySlot[opts.weapon.slot] ?? 0) + dmg;
   if (m.boss && run.bossDmg) { const id = opts.weapon?.id ?? run.loadout[run.slot]; run.bossDmg[id] = (run.bossDmg[id] ?? 0) + Math.max(0, dmg + Math.min(0, m.hp)); }   // temper: whose kill is it
+  if (m.dummy) m.dummy(dmg);   // the Penitent of the Trials: counts, and never runs out
   if (!opts.dot) { m.hitFlash = 1; run.topHit = Math.max(run.topHit, dmg); }
   ctx.fx?.damage?.(m, dmg, !!opts.crit, !!opts.dot);
   const s = run.stats, proc = opts.proc ?? 0;
@@ -581,6 +588,7 @@ export function damageMob(ctx, m, dmg, opts = {}) {
 
 // Everything the killer's own run gets from a kill (stats, on-kill cards), then ctx.onKill for world effects.
 export function killProcs(ctx, m, opts = {}) {
+  if (m.dummy) return;
   const { run, rng } = ctx, s = run.stats;
   { const id = run.loadout[run.slot]; if (id && run.killsByWeapon) run.killsByWeapon[id] = (run.killsByWeapon[id] ?? 0) + 1; }
   run.kills++; run.killsByType[m.type] = (run.killsByType[m.type] ?? 0) + 1;

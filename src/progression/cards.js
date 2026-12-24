@@ -12,13 +12,13 @@ export function rollRarity(rng, { boss = false, luck = 0 } = {}) {
   return best;
 }
 // capStacks = max number of picks; cap = max total value
-const capped = (c, stats, stacks) =>
+export const isFull = (c, stats, stacks) =>
   (c.capStacks != null && (stacks[c.id] ?? 0) >= c.capStacks) || (c.cap != null && (stats[c.stat] ?? 0) >= c.cap - 1e-6);
 // Styles that are a side dish: their cards come up more rarely than the rest until you lean into them
 export const STYLE_WEIGHT = { summon: 0.4 };
 const weigh = (c, bias) => (STYLE_WEIGHT[c.style] ?? 1) + (c.style ? bias?.[c.style] ?? 0 : 0);
 export function rollCard(rng, rarity, stats, stacks, exclude = new Set(), allowed = null, bias = null) {
-  const open = (r, dupes = false) => CARDS.filter((c) => c.v[r] != null && (dupes || !exclude.has(c.id)) && !capped(c, stats, stacks) && (!allowed || allowed.has(c.id)));
+  const open = (r, dupes = false) => CARDS.filter((c) => c.v[r] != null && (dupes || !exclude.has(c.id)) && !isFull(c, stats, stacks) && (!allowed || allowed.has(c.id)));
   // a capped card never comes back: when a rarity has nothing left, the nearest lower one is dealt instead
   let pool = open(rarity); const at = RARITY.order.indexOf(rarity);
   for (let i = at - 1; !pool.length && i >= 0; i--) if ((pool = open(RARITY.order[i])).length) rarity = RARITY.order[i];

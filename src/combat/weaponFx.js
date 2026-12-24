@@ -10,7 +10,7 @@ export function makeWeaponFx({ fx, vm, scene, camera, rig, hud, getPlayer }) {
   // --- beam: two additive tubes stretched from the muzzle to the hit point
   const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); tube.translate(0, 0.5, 0);
   const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const core = new THREE.Mesh(tube, mat(0xfff4d8, 0.95)), halo = new THREE.Mesh(tube, mat(0xffa030, 0.35));
+  const core = new THREE.Mesh(tube, mat(0xd03a14, 0.9)), halo = new THREE.Mesh(tube, mat(0x8a1408, 0.35));
   const beam = new THREE.Group(); beam.add(core, halo); beam.visible = false; beam.frustumCulled = core.frustumCulled = halo.frustumCulled = false; scene.add(beam);
   let beamT = 0, beamLen = 0, beamFocus = 0, beamHit = false, time = 0;
   // --- rings in flight
@@ -52,7 +52,7 @@ export function makeWeaponFx({ fx, vm, scene, camera, rig, hud, getPlayer }) {
         beam.position.copy(a); beam.quaternion.setFromUnitVectors(up, b.normalize()); beam.visible = true;
         const w = 0.012 + 0.03 * beamFocus + 0.004 * Math.sin(time * 60);
         core.scale.set(w, L, w); halo.scale.set(w * 3.2, L, w * 3.2); halo.material.opacity = 0.22 + 0.25 * beamFocus;
-        halo.material.color.setHSL(0.1 - 0.05 * beamFocus, 1, 0.55 + 0.1 * beamFocus);
+        halo.material.color.setHSL(0.03 - 0.03 * beamFocus, 0.95, 0.3 + 0.08 * beamFocus);
         if (beamHit) { fx.emit(x, y, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3, 0.12 + 0.12 * beamFocus, Math.random() < 0.4 ? 0xffffff : 0xffb040, 0.3, { g: -6, a: 0.9 }); }
       } else beam.visible = false;
       for (let i = rings.length - 1; i >= 0; i--) {

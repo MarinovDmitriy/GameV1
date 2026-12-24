@@ -6,13 +6,13 @@ const DEG = Math.PI / 180;
 export const AIM = { coneDeg: 7, maxDist: 45, pull: 5.5, idleK: 0.25 };
 
 // returns the chosen target (or null). Mutates player.yaw/pitch.
-export function aimAssist(player, eye, mobs, world, dt, strength, engaged) {
+export function aimAssist(player, eye, mobs, world, dt, strength, engaged, at = 0.55) {   // at: how high on the body it leads (SAYONARA: to the neck, the head is yours to find)
   if (strength <= 0) return null;
   const fx = -Math.sin(player.yaw) * Math.cos(player.pitch), fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * Math.cos(player.pitch);
   let best = null, bestA = 1e9, bdx = 0, bdy = 0, bdz = 0;
   for (const m of mobs.near(eye.x, eye.z, AIM.maxDist)) {
     if (m.state === 'dead' || m.state === 'spawn') continue;
-    const dx = m.x - eye.x, dy = m.y + m.height * 0.55 - eye.y, dz = m.z - eye.z, L = Math.hypot(dx, dy, dz);
+    const dx = m.x - eye.x, dy = m.y + m.height * at - eye.y, dz = m.z - eye.z, L = Math.hypot(dx, dy, dz);
     if (L > AIM.maxDist || L < 0.5) continue;
     // cone widens for big/near targets so it follows the silhouette, not just the centre point
     const cone = Math.max(AIM.coneDeg * DEG, Math.atan((m.radius + 0.4) / L));

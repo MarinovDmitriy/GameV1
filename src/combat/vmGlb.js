@@ -101,7 +101,7 @@ const SRC = {
   nocturne:   { glb: noctGlb, asset: true, blade: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
   twinkatana: { glb: geminiGlb, asset: true, blade: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
   maul:       { glb: maulGlb, asset: true, blade: true, grade: { default: { cc: 0.5, ccr: 0.1, ei: 2.0, c: 0.55, ms: 0.3, mt: 0x9a9298, mr: 0.7 } } },
-  daggers:    { glb: daggersGlb, asset: true, blade: true, grade: { default: { cc: 0.3, ccr: 0.2, ei: 1.7, c: 0.72, e: 0x000000 } } },
+  daggers:    { glb: daggersGlb, asset: true, blade: true, grade: { default: { cc: 0.15, ccr: 0.45, ei: 0.95, c: 0.42, e: 0x000000 } } },
   shotgun:  { glb: shotGlb, asset: true, grade: { default: { cc: 0.45, ccr: 0.15, ei: 2.2, ws: 0.6, wv: 0.85, ms: 0.12, mt: 0x8a8690, mr: 0.55, c: 1.1 } } },
   // v0.16 arsenal: built by tools/blender/<id>.py
   harpoon: { glb: harpoonGlb, ao: harpoonAo, nrm: harpoonNrm },

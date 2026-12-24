@@ -5,6 +5,7 @@
 //   Cinderhail the embers behind the gills flare on the shot, cool, and draw breath
 //   Hexnail / Carillon  nails and bells: small secondary motion on top of the shared hammer + cylinder code
 // One extra light, one halo sprite and one Points draw are shared by all of them. No per-frame allocations.
+import { dusk } from './dusk.js';
 import * as THREE from 'three';
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -66,7 +67,7 @@ export function makeArsenalAnim(scene) {
   }
   function spawn(at, vel, col, life, pull = 0) {
     const m = mote[nextM]; nextM = (nextM + 1) % NP;
-    m.p.copy(at); m.v.copy(vel); m.c.setHex(col); m.life = life; m.t = 0; m.pull = pull;
+    m.p.copy(at); m.v.copy(vel); dusk(m.c.setHex(col), 0.3); m.life = life; m.t = 0; m.pull = pull;
   }
   const glow = (list, k) => { for (const m of list) m.emissiveIntensity = k; };
 
@@ -163,9 +164,9 @@ export function makeArsenalAnim(scene) {
       }
       // shared glow
       if (hK > 0.01) {
-        g.updateMatrixWorld(true); hAt.getWorldPosition(v); halo.position.copy(v); halo.scale.set(hS, hS, 1); haloMat.color.setHex(hC).multiplyScalar(hK); haloMat.rotation += dt * 0.6; halo.visible = true;
+        g.updateMatrixWorld(true); hAt.getWorldPosition(v); halo.position.copy(v); halo.scale.set(hS, hS, 1); dusk(haloMat.color.setHex(hC).multiplyScalar(hK), 0.25); haloMat.rotation += dt * 0.6; halo.visible = true;
       } else halo.visible = false;
-      light.intensity = lK; if (lK > 0) { light.color.setHex(lC); hAt.getWorldPosition(v); light.position.copy(v).multiplyScalar(0.86); light.position.y += 0.05; }
+      light.intensity = lK * 0.5; if (lK > 0) { light.color.setHex(lC); hAt.getWorldPosition(v); light.position.copy(v).multiplyScalar(0.86); light.position.y += 0.05; }
       let any = false;
       for (let i = 0; i < NP; i++) {
         const m = mote[i]; let k = 0;

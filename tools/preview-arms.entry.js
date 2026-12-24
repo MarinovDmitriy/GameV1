@@ -70,7 +70,7 @@ window.__seed = (id, s, h) => {
 window.__solve = (id, s, opts = {}) => {
   L.equip(id); settle(); const w = wristOf(s); if (!w) return null;
   const { bones, rest, meshes } = window.__VM.arms._dbg, sock = window.__VM.cur.armSockets[s], G = GRIPS[id][s];
-  const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), par = sock.parent;
+  const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld), par = sock.userData.body ?? sock.parent;
   const trigger = opts.trig ? par.localToWorld(new THREE.Vector3(...opts.trig)) : null;
   const r = solveHand({ tris: trisNear(c), meshes, bones, rest, side: s, W: w.matrixWorld.clone(), base: G.c, trigger, opts });
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); r.W.decompose(p, q, sc); par.worldToLocal(p);

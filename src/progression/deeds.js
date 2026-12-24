@@ -36,8 +36,11 @@ function total(m, run, outcome, cause) {
 }
 export function saveMeta(storage, m) { try { storage.setItem(META_KEY, JSON.stringify(m)); } catch { /* storage full / private mode */ } }
 
+/** A vigil touched by the Trials earns nothing: no history, no deeds, no totals. Anything that pays out (coins, souls) must ask here. */
+export const counts = (run) => !run.tested;
 /** Fold a finished run into the lifetime totals; returns the deeds it completed. */
 export function recordRun(m, run, outcome = 'abandoned') {
+  if (!counts(run)) return [];
   total(m, run, outcome, run.lastHitBy);
   m.runs++; m.kills += run.kills; m.bosses += run.bossKills ?? 0; m.elites += run.elites ?? 0; m.vows += run.vowsKept ?? 0;
   m.covenants += Object.values(run.cov ?? {}).filter((t) => t >= 2).length;

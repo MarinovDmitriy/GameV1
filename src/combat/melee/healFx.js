@@ -9,7 +9,7 @@ export function makeHealFx() {
   for (let i = 0; i < 14; i++) {
     const d = document.createElement('div');
     d.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;opacity:0;'
-      + 'background:radial-gradient(circle,#fff 0 18%,#ff4058 40%,rgba(160,0,24,0) 72%);box-shadow:0 0 12px 4px rgba(255,30,60,.55);mix-blend-mode:screen';
+      + 'background:radial-gradient(circle,#b01024 0 22%,#7a0616 46%,rgba(90,0,14,0) 72%);box-shadow:0 0 8px 2px rgba(120,6,20,.5);mix-blend-mode:screen';
     layer.appendChild(d); pool.push(d);
   }
   let next = 0, lastT = 0, pulseT = 0;
@@ -39,7 +39,7 @@ export function makeHealFx() {
       }
       if (bar && now - pulseT > 160) {
         pulseT = now;
-        bar.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2.2) drop-shadow(0 0 6px #ff3050)' }, { filter: 'brightness(1)' }], { duration: 380, delay: 480 });
+        bar.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }], { duration: 380, delay: 480 });
       }
     },
   };

@@ -2,6 +2,7 @@
 // Five instanced meshes (five draw calls at most), everything animated in the shaders from one age value per instance.
 // Colours are premultiplied: p.z ("body") moves a shape from pure light (0) to solid matter (1), so blood is dark and fire glows.
 import * as THREE from 'three';
+import { dusk } from './dusk.js';
 
 // Noise comes from one small baked texture (r: three octaves, g: one): a fetch costs a phone a tenth of what hashing in the shader does.
 const NOISE = `
@@ -37,26 +38,26 @@ const FS = {
     float t = fb(vec3(q.xy * 2.2, vP.y * 40.0 + k * 1.4)) , top = (0.35 + t * 0.95) * (1.0 - k * k * 0.75);
     float fine = fb(vec3(q.xy * 6.0, vU.y * 3.0 - k * 6.0 + vP.y * 9.0));
     float al = smoothstep(top, top - 0.28, vU.y) * smoothstep(0.18, 0.55, fine + (1.0 - vU.y) * 0.45) * (1.0 - smoothstep(0.6, 1.0, k));
-    float edge = smoothstep(0.3, 0.0, abs(vU.y - top + 0.14)); float bd = smoothstep(0.5, 0.9, vP.z); vec3 c = vC * mix(0.3 + fine * 0.9, 0.05 + fine * fine * 0.85, bd) + vC * edge * mix(0.9, 0.35, bd) + mix(vC, vec3(1.0, 0.85, 0.7), 0.5 * (1.0 - bd)) * pow(1.0 - vU.y, 6.0) * (1.0 - k) * mix(0.9, 0.4, bd);
+    float edge = smoothstep(0.3, 0.0, abs(vU.y - top + 0.14)); float bd = smoothstep(0.5, 0.9, vP.z); vec3 c = vC * mix(0.3 + fine * 0.9, 0.05 + fine * fine * 0.85, bd) + vC * edge * mix(0.9, 0.35, bd) + vC * 0.8 * pow(1.0 - vU.y, 6.0) * (1.0 - k) * mix(0.9, 0.4, bd);
     put(c, al * 0.95); }`,
   // a shell that boils, then tears open
   ball: `${FS_HEAD} void main(){ float k = vP.x; vec3 V = normalize(cameraPosition - vW); float f = 1.0 - abs(dot(normalize(vN2), V));
     float n = fb(vO * 3.0 + vP.y * 31.0 - vec3(0.0, k * 2.0, 0.0)); float cut = smoothstep(k * 1.25 - 0.25, k * 1.25, n + 0.12);
     float hot = smoothstep(0.25, 0.0, abs(n + 0.12 - k * 1.25)); float al = cut * (vP.w > 0.5 ? pow(f, 1.8) : 0.55 + 0.45 * f) * (1.0 - smoothstep(0.7, 1.0, k));
-    vec3 c = vC * (0.35 + n) + mix(vC, vec3(1.0, 0.9, 0.75), 0.6) * (hot * 1.1 + pow(1.0 - k, 6.0) * 0.8); put(c, al); }`,
+    vec3 c = vC * (0.35 + n) + vC * (hot * 1.5 + pow(1.0 - k, 6.0) * 0.4); put(c, al); }`,
   // u: along the swing, v: across it. w: 0 claws, 1 blade, 2 thrown crescent
   arc: `${FS_HEAD} void main(){ float k = vP.x, u = vU.x, v = vU.y, head = min(1.0, k * 2.6), tail = clamp((k - 0.25) * 1.5, 0.0, 1.0);
     float along = smoothstep(tail - 0.02, tail + 0.25, u) * smoothstep(head, head - 0.05, u); float thin = sin(clamp(u, 0.0, 1.0) * 3.1416); float m;
     if (vP.w < 0.5) { float w = 0.09 * thin + 0.01, g = 0.0; for (int i = 0; i < 3; i++) { float c0 = 0.2 + float(i) * 0.3 + (ns(vec3(u * 7.0, float(i) * 5.0, vP.y * 20.0)) - 0.5) * 0.05; g = max(g, smoothstep(w, w * 0.25, abs(v - c0))); } m = g; }
     else { float e = smoothstep(1.0, 0.94, v) * smoothstep(1.0 - 0.9 * thin, 1.0, v + 0.05); m = e * (0.65 + 0.5 * fb(vec3(u * 9.0, v * 3.0, vP.y * 17.0))); m = max(m, smoothstep(0.05 * thin + 0.004, 0.0, abs(v - 0.93))); }
     float a = m * along * (1.0 - smoothstep(0.6, 1.0, k)); float lead = smoothstep(0.22, 0.0, head - u);
-    put(vC * (0.7 + 0.6 * m) + vec3(1.0, 0.92, 0.85) * (lead * 0.9 + pow(m, 5.0) * 0.45) * (1.0 - k), a); }`,
+    put(vC * (0.7 + 0.6 * m) + vC * (lead * 1.3 + pow(m, 5.0) * 0.6) * (1.0 - k), a); }`,
   // w: 0 blood, 1 star (crit / parry / muzzle), 2 smoke ring
   splash: `${FS_HEAD} void main(){ vec2 p = vU * 2.0 - 1.0; float k = vP.x, r = length(p), a = atan(p.y, p.x), g = 1.0 - pow(1.0 - k, 3.0); float al; vec3 c;
     if (vP.w < 0.5) { float en = ns(vec3(cos(a) * 1.6, sin(a) * 1.6, vP.y * 50.0)), sp = ns(vec3(cos(a) * 9.0, sin(a) * 9.0, vP.y * 80.0)); float R = (0.13 + en * 0.3 + sp * sp * sp * en * 2.1) * (0.4 + 0.65 * g); al = smoothstep(R, R - 0.07, r);
       float dn = ns(vec3(p * 9.0, vP.y * 50.0)); al = max(al, smoothstep(0.72, 0.8, dn) * smoothstep(R + 0.35, R, r) * step(0.12, g)); al *= smoothstep(k * 1.2 - 0.35, k * 1.2, ns(vec3(p * 5.0, 3.0)) + 0.1); c = vC * (0.18 + 0.75 * ns(vec3(p * 6.0, vP.y * 9.0))) + vC * 0.35 * smoothstep(0.1, 0.0, abs(r - R + 0.06)); }
     else if (vP.w < 1.5) { float j1 = ns(vec3(cos(a) * 3.1, sin(a) * 3.1, vP.y * 60.0)), j2 = ns(vec3(cos(a) * 11.0, sin(a) * 11.0, vP.y * 90.0)); float R = (0.1 + pow(j1, 2.0) * 0.5 + pow(j2, 5.0) * 1.3) * (0.55 + 0.6 * g) * (1.0 - k * 0.55);   // torn burst: splinters of any length, never a cross
-      al = smoothstep(R, R * 0.3, r) * (1.0 - k); c = mix(vC, vec3(1.0, 0.93, 0.82), smoothstep(0.3, 0.0, r) * (1.0 - k)) * 1.4; }
+      al = smoothstep(R, R * 0.3, r) * (1.0 - k); c = vC * (1.4 + smoothstep(0.3, 0.0, r) * (1.0 - k)); }
     else { float R = 0.25 + 0.7 * g; al = smoothstep(0.16, 0.0, abs(r - R)) * (1.0 - k) * (0.5 + 0.7 * ns(vec3(p * 5.0, vP.y * 30.0))); c = vC; }
     put(c, al); }`,
   // broken floor with light in the seams; w: 1 = pool of blood instead
@@ -82,7 +83,7 @@ export function makeImpacts(scene, scale = () => 1) {
   };
   def('crack', flat, VS, 40, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); def('wall', wallGeo, VS, 24); def('ball', new THREE.IcosahedronGeometry(1, 4), BALL_VS, 24);
   def('arc', arcGeo, VS, 64); def('splash', new THREE.PlaneGeometry(2, 2), SPLASH_VS, 72);
-  function add(id, o) { const K = kinds[id], cap = Math.max(6, Math.round(K.N * Math.min(1, scale()))); if (K.live.length >= cap) K.live.shift(); col.set(o.color); o.R = col.r; o.G = col.g; o.B = col.b; o.t = 0; o.seed = Math.random(); K.live.push(o); }
+  function add(id, o) { const K = kinds[id], cap = Math.max(6, Math.round(K.N * Math.min(1, scale()))); if (K.live.length >= cap) K.live.shift(); dusk(col.set(o.color)); o.body = Math.max(o.body, id === 'ball' && o.w > 0.5 ? 0.2 : 0.5); o.R = col.r; o.G = col.g; o.B = col.b; o.t = 0; o.seed = Math.random(); K.live.push(o); }
   return {
     hold: null,   // tests: draw everything at this age (0..1) and keep it
     /** Ring of matter running outwards from r0 to r1, h high. body 1 = blood / dust, 0 = light. */

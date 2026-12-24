@@ -42,6 +42,12 @@ const bar = await p.locator('#menu-viewmodel .item', { hasText: 'Left' }).locato
 await p.mouse.move(bar.x + bar.width / 2, bar.y + 10); await p.mouse.down(); await p.mouse.move(bar.x + bar.width * 0.9, bar.y + 10, { steps: 4 }); await p.mouse.up();
 const vm = await G(() => ({ s: JSON.parse(localStorage.getItem('lastbell.settings.v1')).vm, cam: window.__SAYO.vm.camera.position.toArray(), kind: window.__SAYO.vm.kind }));
 ok(Math.abs(vm.s[vm.kind].x - 8) < 0.6 && Math.abs(vm.cam[0] + vm.s[vm.kind].x / 100) < 1e-6, 'dragging a slider moves and stores the framing', JSON.stringify(vm));
+// pairs: a set of their own. The offset of the single weapons does not touch them, and their own slider keeps them symmetrical
+await G(() => { const S = window.__SAYO; S.run.loadout[1] = 'sayonara'; S.run.slot = 1; }); await esc(); await wait(300); await item('settings', 'Weapon'); await wait(900);
+const pair = () => G(() => { const v = window.__VM.cur; return { kind: window.__SAYO.vm.kind, cam: window.__SAYO.vm.camera.position.x, x: v.hands.map((h) => h.position.x), vm: JSON.parse(localStorage.getItem('lastbell.settings.v1')).vm, t: document.getElementById('menu-viewmodel').innerText }; });
+const p0 = await pair(); ok(p0.kind === 'dual' && Math.abs(p0.cam) < 1e-9 && Math.abs(p0.x[0] + p0.x[1]) < 0.02 && /PAIRS/i.test(p0.t) && /Apart/i.test(p0.t), 'a pair ignores the offset of the single weapons', JSON.stringify(p0)); await shot('21-viewmodel-pair');
+const pb = await p.locator('#menu-viewmodel .item', { hasText: 'Apart' }).locator('.sl').boundingBox(); await p.mouse.move(pb.x + pb.width / 2, pb.y + 10); await p.mouse.down(); await p.mouse.move(pb.x + pb.width * 0.8, pb.y + 10, { steps: 4 }); await p.mouse.up(); await wait(200);
+const p1 = await pair(); ok(p1.vm.dual.x > 4 && p1.vm[vm.kind].x === vm.s[vm.kind].x && Math.abs(p1.x[0] + p1.x[1]) < 0.02 && Math.abs(p1.x[0]) > Math.abs(p0.x[0]) + 0.03, 'its own slider moves both hands apart and leaves the other sets alone', JSON.stringify(p1));
 await esc(); await esc(); await esc(); ok(await G(() => window.__SAYO.fsm.state === 'playing' && !window.__SAYO.holding), 'Esc walks back out of the menus');
 
 // frames between two steps: bodies are drawn in between and the mouse shows at once, the simulation keeps its own numbers

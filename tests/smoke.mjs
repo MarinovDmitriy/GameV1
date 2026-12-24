@@ -104,8 +104,10 @@ await page.evaluate(() => window.__SAYO.fsm.go('playing'));
 await page.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; });
 // Trials menu (pause → Trials → Ring It Now) summons a boss through the real Bell flow
 await page.evaluate(() => { window.__SAYO.setGod(true); window.__SAYO.fsm.go('pause'); }); await page.waitForTimeout(350);
-await page.evaluate(() => document.querySelectorAll('#menu-pause .item')[3].click()); await page.waitForTimeout(350);
-await page.evaluate(() => document.querySelectorAll('#menu-trials .item')[1].click()); await page.waitForTimeout(500);
+const pick = (menu, text) => page.evaluate(([m, t]) => [...document.querySelectorAll(`#menu-${m} .item`)].find((e) => e.textContent.includes(t)).click(), [menu, text]);
+await pick('pause', 'Trials'); await page.waitForTimeout(350); await pick('trials', 'Ring It Now'); await page.waitForTimeout(350);
+check(await page.evaluate(() => !window.__SAYO.run.tested && !window.__SAYO.bell.boss), 'trials act before they are allowed to');
+await pick('trialask', 'Give this vigil'); await page.waitForTimeout(500); check(await page.evaluate(() => window.__SAYO.run.tested === true), 'the vigil is not marked as tested');
 const tr = await page.evaluate(() => ({ st: window.__SAYO.fsm.state, boss: window.__SAYO.bell.boss?.def.id, phase: window.__SAYO.bell.phase }));
 check(tr.st === 'playing' && tr.boss === 'bishop' && tr.phase === 'tolling', 'trials summon failed: ' + JSON.stringify(tr));
 await page.evaluate(() => { const G = window.__SAYO; G.startRun(); G.setGod(true); G.director.credits = -1e12; G.input.state.mode = 'gamepad'; }); await page.waitForTimeout(300);   // clean arena for the scenic shots

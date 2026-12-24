@@ -119,9 +119,9 @@ export function makeMobs() {
       m.hp = props.hp ?? m.maxHp; m.tx = m.x; m.ty = m.y; m.tz = m.z; m.tyaw = m.yaw;
       return m;
     },
-    kill(m) { m.state = 'dead'; m.dieT = m.custom ? 1.2 : m.type === 'bloater' && !m.burst ? AI.bloater.deathFuse : 0.28; m.hp = 0; m.hidden = false; },
-    release(m) { m.active = false; free.push(m.i); api.alive--; },
-    reset() { for (const m of list) m.active = false; free.length = 0; for (let i = MAX_MOBS - 1; i >= 0; i--) free.push(i); api.alive = 0; },
+    kill(m) { if (m.dummy) { m.hp = m.maxHp; return; } m.state = 'dead'; m.dieT = m.custom ? 1.2 : m.type === 'bloater' && !m.burst ? AI.bloater.deathFuse : 0.28; m.hp = 0; m.hidden = false; },
+    release(m) { m.active = false; m.dummy = null; free.push(m.i); api.alive--; },
+    reset() { for (const m of list) { m.active = false; m.dummy = null; } free.length = 0; for (let i = MAX_MOBS - 1; i >= 0; i--) free.push(i); api.alive = 0; },
     near(x, z, r, out = []) {
       out.length = 0;
       for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)

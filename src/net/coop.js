@@ -156,6 +156,7 @@ export function makeCoop(G) {
     on('omen', ({ id, t }) => { if (co.isClient) G.netOmen(id, t); });
     on('claim', (id) => { if (co.isHost) G.claimChest(id); });
     on('raise', () => G.raised());
+    on('tested', () => G.tested());
     on('ring', () => { if (co.isHost) G.ringFromRemote(); });
     on('dead', (d) => { remote.alive = !d; co.corpse = d && Number.isFinite(d.x) ? { x: d.x, y: d.y, z: d.z } : null; if (co.isHost) G.checkWipe(); });
     // client side

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { judged, judgeMul, streakOf } from './combat/judge.js';
+import { makeDummy, HIDES, HIDE_NAME } from './world/dummy.js';
+import { makeTrialsUi } from './ui/trialsUi.js';
+import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -30,7 +32,7 @@ import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, heal, passives, moveBonu
 import { killXp } from './progression/xp.js';
 import { label, labelIndex, mobHpMul, mobDmgMul } from './progression/difficulty.js';
 import { CARDS } from './data/cards.js';
-import { makeOffer, applyCard, sacrificial, removeCard } from './progression/cards.js';
+import { isFull, makeOffer, applyCard, sacrificial, removeCard } from './progression/cards.js';
 import { makeOrbs } from './progression/orbs.js';
 import { COVENANTS, COV_AT, covCount, updateCovenants } from './progression/covenants.js';
 import { BONDS, temper } from './progression/bonds.js';
@@ -46,7 +48,7 @@ import { MOVE_CALL } from './enemies/bossMoves.js';
 import { makeMarkers } from './ui/markers.js';
 import { OMENS, makeOmens, setOmen, tickOmens, omenK, omenSum } from './progression/omens.js';
 import { VOWS, newVow, vowEvent } from './progression/vows.js';
-import { DEEDS, loadMeta, saveMeta, recordRun, unlocked, applyArmoury } from './progression/deeds.js';
+import { DEEDS, loadMeta, saveMeta, recordRun, counts, unlocked, applyArmoury } from './progression/deeds.js';
 import { makeOmenUi } from './ui/omenUi.js';
 import { makeWeaponFx } from './combat/weaponFx.js';
 import { makeMobs, AI } from './enemies/mobs.js';
@@ -91,21 +93,21 @@ import { PORTAL, makePortalRender } from './world/portal.js';
 import { plainHazard, makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
 import { bossHpAfter, spawnBoss, tickBoss, BOSS_CFG, HEAVY, MOVE_NAMES, PHASE2 } from './enemies/bossAI.js';
 import { makeBossRender } from './enemies/bossRender.js';
-import { armorNow } from './combat/armor.js';
+import { armorNow, bossArmor, mobArmor } from './combat/armor.js';
 import { bossesOf, thinPack, makeBell, tickBell, ringBell, bellCreditMul, canRing, bellWait, bellArmour, bellArmourNext } from './world/bell.js';
 import { BOSSES } from './data/bosses.js'; import { NEW_BODY } from './enemies/newBosses.js';
 import { bossForIndex } from './enemies/bossAI.js';
 import { DIFFICULTIES } from './data/balance.js';
 import { packRun, writeSave, loadSave, clearSave, plain } from './progression/save.js';
 import { SETTINGS_KEY, loadProfile, saveProfile, profileStats, exportAll, importAll, eraseAll, cleanName } from './progression/profile.js';
-import { VM_RANGE, VM_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
+import { VM_RANGE, VM_PRESETS, VM_DUAL_PRESETS, vmPlace } from './combat/viewmodelLayer.js';
 import { makeRecord, loadHistory, saveRecord, records, weaponName, diffName } from './progression/history.js';
 import { bloodyKill } from './combat/vmNoir.js';
 import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './ui/crosshair.js';
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.31.1 — the open eye';
+const VERSION = '0.32.0 — the duel';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -185,6 +187,7 @@ const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), e
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
+const dummy = makeDummy(scene, mobs);
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
 const hazards = makeHazards(), bossRender = makeBossRender(scene, { fx, ground: (x, z, y) => groundAt(arena.world, x, z, 0.6, y) }), attacks = makeAttackRender(scene), bossAura = makeBossAura(scene, fx, { ground: (x, z, y) => groundAt(arena.world, x, z, 1, y + 1), turned: (b) => bossTurns(b), scale: () => Math.min(1, GFX.particles) }), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
@@ -228,6 +231,7 @@ function arrive(i) {
 const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud')), wagerUi = makeWagerUi(document.getElementById('hud')), markers = makeMarkers(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
+const trialsUi = makeTrialsUi(ui, { run: () => run, weapon: trialWeapon, card: takeCard, clear: clearCards, full: (c) => isFull(c, run.stats, run.stacks) });
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
@@ -325,21 +329,51 @@ const pauseMenu = menus.define('pause', {
     { label: 'Settings', action: () => { settingsReturn = S.PAUSE; fsm.go(S.SETTINGS); } },
     { label: 'Inventory', action: () => { resume(); invUi.show(run, WEAPONS, equipWeapon); } },
     { label: 'Controls', action: () => showControls(true) },
-    { label: 'Trials (test)', action: () => menus.open('trials') },
+    { label: 'Trials', action: () => menus.open('trials') },
     { label: 'Save & Quit', action: () => saveAndQuit() },
     { label: 'Abandon Run', action: () => { endRun('abandoned'); coop.leave(); fsm.go(S.TITLE); } },
   ],
 });
-let trialBoss = 0;
-menus.define('trials', {
-  title: 'TRIALS', sub: 'TEST TOOLS — SUMMON ANY BOSS', onBack: () => menus.open('pause'), hint: '✕ — select · ○ / Esc — back',
+// ---------- Trials: a testing ground. The first thing taken from it marks the vigil (run.tested) and from then on nothing of it counts, for both players.
+let trialBoss = 0, trialHide = 'boss', trialGo = null;
+function markTested(fn) {
+  if (run.tested) { fn(); return; }
+  trialGo = fn; menus.open('trialask');
+}
+menus.define('trialask', {
+  title: 'NOTHING WILL COUNT', sub: 'NO DEEDS · NO RECORDS · NO REWARDS UNTIL THIS VIGIL ENDS', onBack: () => menus.open('trials'),
   items: [
+    { label: 'Back', action: () => menus.open('trials') },
+    { label: 'Give this vigil up to the Trials', action: () => { run.tested = true; coop.send('tested', 1); menus.open('trials'); const go = trialGo; trialGo = null; go?.(); menus.rerender(); } },
+  ],
+});
+const trial = (fn, close = false) => () => markTested(() => { fn(); if (close) resume(); });
+function clearCards() {
+  if (run.wager) return;   // the Mask holds five of them right now
+  Object.assign(run, { stats: {}, stacks: {}, cov: {}, unions: [], picks: [], cardRar: {} }); run.hp = Math.min(run.hp, maxHp(run));
+}
+function trialWeapon(id) { const s = WEAPONS[id].slot; if (run.wager) return; if (!run.owned[s].includes(id)) run.owned[s].push(id); run.slot = s; equipWeapon(s, id); }
+function placeDummy(D = 7) {
+  if (coop.active) { hud.banner('ALONE ONLY', 'THE PENITENT DOES NOT HANG WHERE TWO ARE PLAYING', 2.4); return; }
+  const H = arena.world.half - 3, lim = (v) => Math.max(-H, Math.min(H, v)); let x = lim(player.x - Math.sin(player.yaw) * D), z = lim(player.z - Math.cos(player.yaw) * D);
+  const L = run.mobLevel, boss = trialHide === 'boss', hp = boss ? BELL.bossHpBase * BELL.bossHpMul * mobHpMul(L) : 2600 * mobHpMul(L);
+  dummy.place(x, groundAt(arena.world, x, z, 0.6, player.y + 1), z, Math.atan2(player.x - x, player.z - z), { id: trialHide, hp, armor: boss ? bossArmor(run) : trialHide === 'armoured' ? mobArmor(run, 'warden', false) : 0 });
+}
+menus.define('trials', {
+  title: 'TRIALS', sub: 'ANY WEAPON · ANY CARD · A BODY THAT DOES NOT DIE', onBack: () => menus.open('pause'), hint: '✕ — select · ○ / Esc — back',
+  items: [
+    { label: 'Weapons', action: () => markTested(() => { menus.close(); trialsUi.show(3); }) },
+    { label: 'Cards', action: () => markTested(() => { menus.close(); trialsUi.show(4); }) },
+    { label: 'Hang the Penitent  <small>shows your damage per second</small>', action: trial(() => placeDummy(), true) },
+    { label: 'Its Hide', values: HIDES, get: () => trialHide, set: (v) => { trialHide = v; if (dummy.on) placeDummy(); }, format: (v) => HIDE_NAME[v] },
+    { label: 'Relic', values: ['none', ...Object.keys(RELICS)], get: () => run.relic ?? 'none', set: (v) => markTested(() => { run.relic = v === 'none' ? null : v; run.relicCd = 0; }), format: (v) => (v === 'none' ? 'None' : RELICS[v].name) },
+    { label: 'Foes and the Bell', values: [false, true], get: () => !!run.peace, set: (v) => markTested(() => { run.peace = v; }), format: (v) => (v ? 'Stay away' : 'Come for you') },
+    { label: 'God Mode', values: [false, true], get: () => godMode, set: (v) => markTested(() => { godMode = v; }), format: (v) => (v ? 'On' : 'Off') },
+    { label: '+5 Levels', action: trial(() => { for (let i = 0; i < 5; i++) addXp(run, xpToNext(run.level + i)); }, true) },
+    { label: 'Spawn Reliquary', action: trial(() => spawnChest(player.x - Math.sin(player.yaw) * 4, player.z - Math.cos(player.yaw) * 4), true) },
     { label: 'Summon Boss', values: BOSSES.map((b, i) => i), get: () => trialBoss, set: (v) => { trialBoss = v; }, format: (v) => BOSSES[v].name },
-    { label: '» Ring It Now', action: () => { summonBoss(trialBoss); resume(); } },
-    { label: 'Ring the Bell (next boss)', action: () => { summonBoss(null); resume(); } },
-    { label: 'Spawn Reliquary', action: () => { spawnChest(player.x - Math.sin(player.yaw) * 4, player.z - Math.cos(player.yaw) * 4); resume(); } },
-    { label: 'God Mode', values: [false, true], get: () => godMode, set: (v) => { godMode = v; }, format: (v) => (v ? 'On' : 'Off') },
-    { label: '+5 Levels', action: () => { for (let i = 0; i < 5; i++) addXp(run, xpToNext(run.level + i)); resume(); } },
+    { label: '» Ring It Now', action: trial(() => summonBoss(trialBoss), true) },
+    { label: 'Ring the Bell (next boss)', action: trial(() => summonBoss(null), true) },
     { label: 'Back', action: () => menus.open('pause') },
   ],
 });
@@ -364,27 +398,30 @@ menus.define('settings', {
   ],
 });
 
-// ---------- viewmodel: sliders with the weapon in view. Guns and blades are framed separately; the previewed weapon decides which set moves.
+// ---------- viewmodel: sliders with the weapon in view. Guns, blades and pairs (one in each hand) are framed separately; the previewed weapon decides which set moves.
 const VM_IDS = Object.keys(WEAPONS).sort((a, b) => WEAPONS[a].slot - WEAPONS[b].slot || WEAPONS[a].tier - WEAPONS[b].tier);
 let vmEdit = null, vmWalk = 0;   // vmEdit: id of the previewed weapon while the menu is open
-const vmKind = () => (WEAPONS[vmEdit ?? 'sayo'].kind === 'melee' ? 'melee' : 'gun');
+const kindOfVm = (id) => (WEAPONS[id].dual ? 'dual' : WEAPONS[id].kind === 'melee' ? 'melee' : 'gun'), vmKind = () => kindOfVm(vmEdit ?? 'sayo');
+const VM_KINDS = { gun: 'Guns', melee: 'Blades', dual: 'Pairs' }, vmPresets = () => (vmKind() === 'dual' ? VM_DUAL_PRESETS : VM_PRESETS);
 const vmSet = (o) => { settings.vm = { bob: 1, ...settings.vm, [vmKind()]: vmPlace({ ...settings.vm?.[vmKind()], ...o }) }; vm.setPlace(settings.vm); saveSettings(); };
 const vmGet = (k) => vmPlace(settings.vm?.[vmKind()])[k];
-const vmPreset = () => Object.keys(VM_PRESETS).find((id) => Object.keys(VM_RANGE).every((k) => VM_PRESETS[id][k] === vmGet(k))) ?? 'custom';
+const vmPreset = () => Object.keys(VM_PRESETS).find((id) => Object.keys(VM_RANGE).every((k) => vmPresets()[id][k] === vmGet(k))) ?? 'custom';
 const vmSlider = (k, label, unit) => ({ label, slider: VM_RANGE[k], get: () => vmGet(k), set: (v) => vmSet({ [k]: v }), format: (v) => `${v > 0 ? '+' : ''}${v}${unit}` });
+const VM_SHOW = { gun: 'sayo', melee: 'katana', dual: 'sayonara' };
 const vmMenu = menus.define('viewmodel', {
   title: 'WEAPON & HANDS', dock: true, onBack: () => closeVmMenu(), hint: '◂ ▸ or drag — change · ○ / Esc — back',
   items: [
+    { label: 'Framing', values: Object.keys(VM_KINDS), get: vmKind, set: (v) => { if (v === vmKind()) return; vmEdit = kindOfVm(run.loadout[run.slot] ?? 'sayo') === v ? run.loadout[run.slot] : VM_SHOW[v]; vm.equip(vmEdit); vmSub(); }, format: (v) => VM_KINDS[v] },
     { label: 'Preview', values: VM_IDS, get: () => vmEdit ?? 'sayo', set: (v) => { vmEdit = v; vm.equip(v); vmSub(); }, format: (v) => WEAPONS[v].name },
-    { label: 'Preset', values: [...Object.keys(VM_PRESETS), 'custom'], get: vmPreset, set: (v) => { if (v === 'custom') v = 'classic'; vmSet(VM_PRESETS[v]); }, format: (v) => VM_PRESETS[v]?.name ?? 'Custom' },
-    vmSlider('x', 'Left · Right', ''), vmSlider('y', 'Down · Up', ''), vmSlider('z', 'Near · Far', ''), vmSlider('fov', 'Lens (FOV)', '°'),
+    { label: 'Preset', values: [...Object.keys(VM_PRESETS), 'custom'], get: vmPreset, set: (v) => { if (v === 'custom') v = 'classic'; vmSet(vmPresets()[v]); }, format: (v) => vmPresets()[v]?.name ?? 'Custom' },
+    Object.defineProperty(vmSlider('x', '', ''), 'label', { get: () => (vmKind() === 'dual' ? 'Together · Apart' : 'Left · Right') }), vmSlider('y', 'Down · Up', ''), vmSlider('z', 'Near · Far', ''), vmSlider('fov', 'Lens (FOV)', '°'),
     { label: 'Walk Sway', slider: [0, 1.5, 0.1], get: () => settings.vm?.bob ?? 1, set: (v) => { settings.vm = { ...settings.vm, bob: v }; vm.setPlace(settings.vm); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
-    { label: 'Same for Guns & Blades', action: () => { const v = vmPlace(settings.vm?.[vmKind()]); settings.vm = { bob: 1, ...settings.vm, gun: v, melee: { ...v } }; vm.setPlace(settings.vm); saveSettings(); vmMenu.sub = 'APPLIED TO BOTH'; menus.rerender(); } },
-    { label: 'Reset', action: () => { settings.vm = undefined; vm.setPlace(null); saveSettings(); menus.rerender(); } },
+    { label: 'Same for Guns & Blades', get disabled() { return vmKind() === 'dual'; }, action: () => { if (vmKind() === 'dual') return; const v = vmPlace(settings.vm?.[vmKind()]); settings.vm = { bob: 1, ...settings.vm, gun: v, melee: { ...v } }; vm.setPlace(settings.vm); saveSettings(); vmMenu.sub = 'APPLIED TO GUNS AND BLADES · PAIRS KEEP THEIR OWN'; menus.rerender(); } },
+    { get label() { return `Reset ${VM_KINDS[vmKind()]}`; }, action: () => { settings.vm = { ...settings.vm, [vmKind()]: vmPlace() }; vm.setPlace(settings.vm); saveSettings(); menus.rerender(); } },
     { label: 'Back', action: () => closeVmMenu() },
   ],
 });
-const vmSub = () => { vmMenu.sub = vmKind() === 'melee' ? 'YOU ARE FRAMING THE BLADES' : 'YOU ARE FRAMING THE GUNS'; };
+const vmSub = () => { vmMenu.sub = { gun: 'YOU ARE FRAMING THE GUNS', melee: 'YOU ARE FRAMING THE BLADES', dual: 'YOU ARE FRAMING THE PAIRS, ONE IN EACH HAND' }[vmKind()]; };
 const vmCross = document.createElement('div'); vmCross.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:none'; ui.appendChild(vmCross);
 function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdit); vmSub(); vmCross.innerHTML = crosshairSvg(settings.xhStyle, settings.xhColor, settings.xhSize); vmCross.style.display = 'block'; menus.open('viewmodel'); }
 function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
@@ -484,7 +521,7 @@ events.on('state', ({ prev, next }) => {
     overMenu.items[0].label = coop.active && coop.net?.role === 'client' && coop.connected ? 'Waiting for the host…' : 'Ring Again';
     const r = endRun('fallen'), h = loadHistory(localStorage), rec = records(h);
     const best = (k) => (rec[k] === r && h.length > 1 ? ' <b style="color:#ffd77a">★ RECORD</b>' : '');
-    overMenu.sub = `<div style="line-height:1.9;letter-spacing:.18em">${r.cause ? `SLAIN BY ${r.cause.toUpperCase()}<br>` : ''}`
+    overMenu.sub = `<div style="line-height:1.9;letter-spacing:.18em">${run.tested ? 'A TRIAL · NOTHING OF IT COUNTS<br>' : ''}${r.cause ? `SLAIN BY ${r.cause.toUpperCase()}<br>` : ''}`
       + `${diffName(r.difficulty).toUpperCase()} · SURVIVED ${fmtT(r.time)}${best('longest')} · ${r.label.toUpperCase()}<br>`
       + `LEVEL ${r.level} · STAGE ${r.stage + 1} · ${r.bosses} BOSSES${best('bosses')} · ${fmtN(r.kills)} SLAIN${best('kills')} · ${r.elites} ELITES<br>`
       + `TOP HIT ${fmtN(r.topHit)}${best('topHit')} · BEST SECOND ${fmtN(r.topBurst)}${best('burst')} · TOTAL ${fmtN(r.damage)} · BEST COMBO ×${r.combo ?? 0}${best('combo')}<br>`
@@ -559,7 +596,7 @@ let runSaved = false;
 // Saves the run once (game over or abandon). Returns the record.
 function endRun(outcome) {
   const rec = makeRecord(run, outcome, run.lastHitBy ?? '');
-  if (!runSaved && run.t > 5) { saveRecord(localStorage, rec); meta = loadMeta(localStorage); run.newDeeds = recordRun(meta, run, outcome); saveMeta(localStorage, meta); }
+  if (!runSaved && run.t > 5 && counts(run)) { saveRecord(localStorage, rec); meta = loadMeta(localStorage); run.newDeeds = recordRun(meta, run, outcome); saveMeta(localStorage, meta); }
   if (!run.coop) clearSave(localStorage);   // this vigil is over: nothing to continue
   runSaved = true;
   return rec;
@@ -613,7 +650,7 @@ function applySave(s) {
 }
 // A saved vigil the player walks away from still counts for the history and the deeds
 function buryRun(r) {
-  if (r.t > 5) { saveRecord(localStorage, makeRecord(r, 'abandoned')); const m = loadMeta(localStorage); recordRun(m, r); saveMeta(localStorage, m); }
+  if (r.t > 5 && counts(r)) { saveRecord(localStorage, makeRecord(r, 'abandoned')); const m = loadMeta(localStorage); recordRun(m, r); saveMeta(localStorage, m); }
   clearSave(localStorage);
 }
 // Autosave: every few seconds of play, when the page is hidden or closed, and right before a choice of cards
@@ -630,7 +667,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage)); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); dummy.remove(); godMode = false; vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -683,12 +720,16 @@ function bossCard(title = 'BOSS TRIBUTE') {
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
 const combatFx = {
   finisher(x, y, z, fx0, fz0, range, fin) {
-    const col = fin.quake ? 0xff8a3a : fin.line ? 0xbfefff : fin.waves ? 0x7fd8ff : 0xffd77a;
+    const col = fin.quake ? 0x7a3414 : 0x8a0a18;   // the finisher is blood, not a flash of gold
     if (fin.line) { for (let k = 1; k <= 8; k++) fx.emit(x + fx0 * k * fin.line / 8, y + 1.2, z + fz0 * k * fin.line / 8, 0, 0.5, 0, 0.3, col, 0.5, { a: 0.9 }); fx.line(x, y + 1.2, z, x + fx0 * fin.line, y + 1.2, z + fz0 * fin.line, col, 0.25); }
     else if (!fin.waves) fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
     player.fovKick = Math.max(player.fovKick, 5); hud.hitmarker(true);
   },
   shot(w, n) { vm.shot(w, n); },
+  headshot(m, bloom) {   // SAYONARA: red petals off the crown; the farewell opens the skull
+    const y = m.y + m.height * 0.9; hud.hitmarker(true); fx.blood(m.x, y, m.z, bloom ? 14 + bloom * 2 : 5, 0, 0.8, 0, bloom ? 6 : 3, m.y);
+    if (bloom >= 4) { fx.im.splash(m.x, y, m.z, 0.8 + bloom * 0.09, 0x9a0a16, 0.45); rig.shake = Math.max(rig.shake, 0.15 + bloom * 0.02); }
+  },
   swap() { vm.swap(); },
   cycle() { vm.cycle(); },
   tracer(dir, len, hit, col) {
@@ -1504,7 +1545,7 @@ function simulate(dt, wdt, inp) {
   if (!dead) passives(run, dt, standing);
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   aimTarget = inp.mode === 'gamepad'
-    ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire)
+    ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire, WEAPONS[run.loadout[run.slot]]?.duel ? 0.72 : 0.55)
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
   if (!dead && inp.relic && run.relic) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
@@ -1521,18 +1562,18 @@ function simulate(dt, wdt, inp) {
     mobs.remoteTick(wdt, mobCtx);
     bell.t += wdt; bell.toll = Math.max(0, bell.toll - wdt); if (bell.phase === 'tolling') { bell.holdT = Math.max(0, bell.holdT - wdt); thinPack(bell, (x) => bellCtx.onDown(x, bell.pack.length + 1)); for (const b of bell.pack) { b.mt += wdt; b.intro = Math.max(0, b.intro - wdt); } }
   } else {
-    tickDirector(director, wdt, run, rng, dirCtx);
+    if (!run.peace) tickDirector(director, wdt, run, rng, dirCtx);
     mobs.update(wdt, mobCtx);
     tickAffixes(affixes, wdt, affixCtx);
     if (bell.phase === 'ready' && facesFor !== bell.bossIndex) { facesFor = bell.bossIndex; bossFace.preload([0, 1, 2].map((k) => bossForIndex(bell.bossIndex + k).id)); }
-    if (!run.wager) tickBell(bell, wdt, bellCtx);   // even the Bell waits for the Mask
+    if (!run.wager && !(run.peace && !bell.boss && bell.phase !== 'tolling')) tickBell(bell, wdt, bellCtx);   // even the Bell waits for the Mask
     if (bell.boss && bell.t < BELL.bounty) bell.boss.m.cost += creditRate(run.C) * (1 - BELL.fightMobs) * wdt;   // the boss carries the experience of the horde that did not come
     for (const b of bossesOf(bell)) { const mv = b.move, ph = b.phase; tickBoss(b, wdt, bossCtx); if (coop.isHost && b !== bell.boss && (b.move !== mv || b.phase !== ph)) coop.send('pm', [b.m.i, b.move ? MOVE_NAMES.indexOf(b.move) : -1, b.phase]); }
   }
   tickHazards(hazards, wdt, hazardCtx);
   tickGhosts(wdt); tickCombo(dt);
   tickOmenWorld(wdt); tickMask(wdt, dead); if (!dead || coop.active) tickPlace(wdt);
-  reliq.update(dt);
+  reliq.update(dt); dummy.tick(wdt);
   if (!coop.isClient) { const s = tickShrines(shrines, wdt, shrineCtx); if (s && coop.isHost) coop.send('sh+', s); tickShrinePacks(); }
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
   const atPortal = !dead && portal && portal.t > 1 && Math.hypot(player.x - portal.x, player.z - portal.z) < PORTAL.radius + 0.8;
@@ -1622,6 +1663,7 @@ const coop = makeCoop({
   netRite: (r) => { const R = run.rite; if (r && R && R.id === r.id) r.zones.forEach((z, i) => { if (R.zones[i]) Object.assign(R.zones[i], z); }), R.n = r.n; else { run.rite = r; if (r) announceRite(r); } },
   netQuest: (q) => { if (q && !run.quest) announceQuest(q); run.quest = q; }, netQuestEnd: (e) => endQuest(e.won, e), netPact: (id) => gainPact(id),
   netWager: () => { if (!coop.localDead) beginWager(); },
+  tested: () => { if (run.tested) return; run.tested = true; hud.banner('A TRIAL', 'YOUR PARTNER GAVE THIS VIGIL UP · NOTHING OF IT COUNTS', 4); },
   raised: () => { if (coop.localDead) { const c = myCorpse; revive(RAISE.rise, 'YOUR PARTNER GAVE THEIR BLOOD FOR YOU'); if (c) raiseShow(c); } },
   enterPortal: () => enterPortal(), switchLocation: (i, seed) => switchLocation(i, seed),
   shrineAdd: (s) => { shrines.list.push({ ...s, pack: [] }); },
@@ -1696,6 +1738,7 @@ const loop = makeLoop({
     }
     if (fsm.state === S.SPIN) { if (!coop.active) reliq.update(dt); spinUi.update(dt, inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
     if (deathMaw.tick(dt, inp.jump || inp.confirm || inp.back || inp.interact)) { inp.anyPressed = false; return; }
+    if (trialsUi.open) { if (fsm.state !== S.PAUSE) trialsUi.hide(); else if (trialsUi.update(inp)) { trialsUi.hide(); menus.open('trials'); } return; }
     if (menus.active) { menus.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); return; }
 
     const padNow = !!input.state.padConnected;
@@ -1768,7 +1811,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {
-      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)) } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 4, sign: '❀ ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
@@ -1802,7 +1845,7 @@ loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;
