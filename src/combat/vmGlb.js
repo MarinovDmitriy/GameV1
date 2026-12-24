@@ -52,8 +52,6 @@ import carillonGlb from '../assets/weapons/carillon.glb';
 import carillonAo from '../assets/weapons/carillon_ao.webp';
 import carillonNrm from '../assets/weapons/carillon_nrm.webp';
 import hexnailGlb from '../assets/weapons/hexnail.glb';
-import hexnailAo from '../assets/weapons/hexnail_ao.webp';
-import hexnailNrm from '../assets/weapons/hexnail_nrm.webp';
 import cinderGlb from '../assets/weapons/cinder.glb';
 import chakramGlb from '../assets/weapons/chakram.glb';
 import chakramAo from '../assets/weapons/chakram_ao.webp';
@@ -110,7 +108,7 @@ const SRC = {
   flail: { glb: flailGlb, blade: true, ao: flailAo, nrm: flailNrm },
   chakram: { glb: chakramGlb, blade: true, ao: chakramAo, nrm: chakramNrm },
   carillon: { glb: carillonGlb, ao: carillonAo, nrm: carillonNrm },
-  hexnail: { glb: hexnailGlb, ao: hexnailAo, nrm: hexnailNrm },
+  hexnail: { glb: hexnailGlb, asset: true, grade: { default: { cc: 0.15, ccr: 0.4, ei: 1.9, c: 0.72 } } },
 };
 export const GLB_IDS = Object.keys(SRC);
 const READY = {};
@@ -134,6 +132,7 @@ const DEFS = {
   oldgold: { c: 0xa87c3a, m: 1, r: 0.3, ei: 2.6, cc: 0.15, ccr: 0.25 },                      // signature guns: gilding that is cared for
   petal:   { c: 0x5c0510, m: 0, r: 0.46, ei: 0.8, sheen: 0.9, sheenC: 0xd02838, cc: 0.12, ccr: 0.5 },
   lily:    { c: 0x9a0814, m: 0, r: 0.4, ei: 0.8, sheen: 0.7, sheenC: 0xff4a4a, cc: 0.2, ccr: 0.4 },
+  flesh:   { c: 0x3c0a0e, m: 0, r: 0.34, ei: 1.1, cc: 0.85, ccr: 0.16, sheen: 0.35, sheenC: 0xa03038 },    // raw, wet: grows into Victoria
   silk:    { c: 0x7a0612, m: 0, r: 0.55, ei: 0.8, sheen: 0.8, sheenC: 0xe04050 },
   brass:   { c: 0x7a5c34, m: 1, r: 0.42, ei: 2.1 },
   ivory:   { c: 0x9a8868, m: 0, r: 0.5, ei: 0.8, cc: 0.25, ccr: 0.35, sheen: 0.2, sheenC: 0xc0a880 },

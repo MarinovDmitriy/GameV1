@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
+import { makeEyes } from './vmEye.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
@@ -144,6 +145,7 @@ export function makeViewmodelLayer() {
   const flashLight = new THREE.PointLight(0xffc070, 0, 0.9, 2); scene.add(flashLight);
   const root = new THREE.Group(); scene.add(root);
   const mel = makeMeleeAnim(scene);
+  const eyeLook = new THREE.Vector3();
   const arms = makeArms(scene, hasDom ? envTex() : null);
   const ars = makeArsenalAnim(scene);
   const place = { gun: vmPlace(), melee: vmPlace(), bob: 1 };
@@ -228,6 +230,7 @@ export function makeViewmodelLayer() {
         cur.chargeMats = [...cm.values()];
       }
       if (cur.gems?.length) for (const o of cur.gems) o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); o.userData.mat = m.material; o.userData.k = 0; } });
+      if (cur.glb && curId === 'victoria') cur.eyes = makeEyes(cur.pivot, hasDom ? envTex() : null);
       if (cur.pilot) {   // own material clone so the flicker doesn't touch the shared glow material
         cur.pilotMat = null;
         cur.pilot.traverse((o) => { if (o.isMesh) { cur.pilotMat = cur.pilotMat ?? o.material.clone(); o.material = cur.pilotMat; } });
@@ -517,7 +520,8 @@ export function makeViewmodelLayer() {
           const u = cur.gems[i].userData, all = st.gem >= cur.gems.length, on = i < (st.gem ?? 0) ? 1 : 0; if (!u.mat) continue;
           u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
         }
-        if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) st.gem = 0;
+        if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; }
+        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
         // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {
           const fl = 0.78 + 0.14 * Math.sin(st.t * 31) + 0.1 * Math.sin(st.t * 57 + 1.3) + Math.random() * 0.12, on = st.firing > 0 ? 1 : 0;

@@ -10,6 +10,9 @@ GUNS = {
  'victoria': dict(src='x/assaultrifle/source/枪.fbx', texdir='x/assaultrifle/textures', C=(4.5, 0, 3.114), T=(-4.81, 0, 3.114), O=(2.72, 0, 2.0), scale=.08,
    tex={'.': dict(base='BaseColor', rough='Roughness', metal='Metallic', nrm='Normal')}, dx=False,
    parts={'mag': (r'弹夹(白色)?', (1.5, 0, 1.9)), 'trigger': (r'扳机', (2.7, 0, 2.2))}, empties={'eject': (1.2, -.4, 2.65)}, size=2048, grade=dict(candy=(.98, .12), smin=.45, gain=.9, white=.34, glow='candy')),
+ # Hexnail (T3 revolver, v0.31): the monster hunter's .666 with a Madonna in its grip; every nail in it has already been in somebody
+ 'hexnail': dict(src='x/hexrev/gun.glb', C=(200, 0, 52), T=(-481, 0, 52), O=(250, 2, -118), scale=.00036, parts={'cylinder': (r'drum_.*', (166.7, 4.2, 14.9)), 'hammer': (r'cock_.*', (290, 4, -30)), 'trigger': (r'trigger_.*', (250, 4, -90))},
+   dec={'Sphere': .3}, gradeBy={'rosary': dict(gain=.55, white=.22, tint=(1, .55, .5))}, grade=dict(desat=.25, gain=.95, white=.42, tint=(1, .93, .86), ra=-.05)),
  # Requiem (T4): belt-fed M240 whose barrel became six organ pipes
  'organ': dict(src='x/m240/source/M240B_low.fbx', texdir='x/m240/textures', C=(4, 0, .78), T=(-4.86, 0, .78), O=(1.86, 0, .06), scale=.115, dx=True,
    tex={'^gun': dict(base='gun_Base', rough='gun_Rough', metal='gun_Metal', nrm='gun_Normal', ao='gun_Mixed'), '^bullet': dict(base='bullet_Base', rough='bullet_Rough', metal='bullet_Metal')},
@@ -273,23 +276,63 @@ def thorny(k, mat, pts, r, seed=0, every=5):
         o.append(k.claw(mat, q[i] + m * r * .5, q[i] + m * r * 2.0 - d * r * .4, q[i] + m * r * 3.0 - d * r * 1.7, r=r * .8))
     return o
 
+def living_eye(k, sd, y, z, R):
+    """the socket of a live eye on a flank. The ball itself is drawn by src/combat/vmEye.js at the empty `eye`; both lids hinge on the
+    corners (rotation about the long axis of the gun), modelled CLOSED. `tear` hangs from the lower lid, modelled full length"""
+    import random; Rn = random.Random(5); b = []; n = V((sd * math.cos(.30), 0, math.sin(.30))); up = V((-sd * math.sin(.30), 0, math.cos(.30))); ax = V((0, 1, 0))
+    xs = k.side_x(y, z, sd); c = V((xs, y, z)) - n * R * .42; parts = {'eye': ([k.tube('flesh', c - n * R * .5, c - n * R * .45, .001, seg=6)], c)}
+    def on(f, r, s=0.0): return c + (n * math.cos(f) + up * math.sin(f)) * r * math.sqrt(max(0, 1 - s * s)) + ax * (r * s)
+    # flesh swollen round the ball, an iron hoop biting into it, hooks that hold it open
+    ring = lambda r, d: [c + n * d + (ax * math.cos(t) * 1.10 + up * math.sin(t)) * r for t in (i / 40 * math.tau for i in range(41))]
+    b.append(k.sweep('flesh', ring(R * 1.13, R * .40), [R * (.27 + .055 * math.sin(i * 2.7) + .04 * math.sin(i * 5.1)) for i in range(40)] + [R * .27], seg=10))
+    b.append(k.sweep('flesh', ring(R * 1.36, R * .34), [R * (.17 + .05 * math.sin(i * 1.9 + 1)) for i in range(40)] + [R * .20], seg=8))
+    b.append(k.sweep('iron', ring(R * 1.27, R * .52), [R * .075] * 41, seg=8))
+    for i in range(10):
+        t = (i + .5) / 10 * math.tau; d = ax * math.cos(t) * 1.08 + up * math.sin(t); b.append(k.claw('iron', c + d * R * 1.62 + n * R * .30, c + d * R * 1.44 + n * R * .86, c + d * R * 1.13 + n * R * .66, r=R * .085))
+    # roots: it has been growing into the gun for years
+    for i in range(15):
+        t = i / 15 * math.tau + Rn.uniform(-.12, .12); L = R * (Rn.uniform(1.6, 3.6) if math.cos(t) < .35 else .55); q = []; bend = Rn.uniform(-.7, .7)
+        for j in range(9):
+            u = j / 8; w = t + bend * u + .16 * math.sin(j * 1.7 + i); py = y + math.cos(w) * (R * 1.2 + L * u); pz = z + math.sin(w) * (R * 1.2 + L * u * .72); x = k.side_x(py, pz, sd)
+            if x is None or abs(x) < .008: break
+            if q and abs(x - q[-1].x) > .0065: break
+            q.append(V((x + sd * .0004, py, pz)))
+        if len(q) > 3: b.append(k.sweep('flesh', q, [R * .115 * (1 - .9 * j / (len(q) - 1)) + .0003 for j in range(len(q))], .8, 7))
+    # lids
+    for nm, sg in (('lidu', 1), ('lidd', -1)):
+        def lid(u, v, sg=sg): f = sg * (v * 1.75 - .02); wr = 1 + .022 * math.sin(v * 17) * v; return on(f, R * 1.075 * wr, u * .995)
+        o = [patch(k, 'flesh', lid, 16, 10, R * .09)]
+        o.append(k.sweep('flesh', [on(sg * .035, R * 1.10, -.985 + 1.97 * i / 24) for i in range(25)], [R * (.045 + .05 * math.sin(math.pi * i / 24)) for i in range(25)], seg=8))
+        for i in range(9 if sg > 0 else 6):   # lashes are thorns
+            s_ = -.74 + 1.48 * i / (8 if sg > 0 else 5); r0 = on(sg * .06, R * 1.12, s_); o.append(k.claw('iron', r0, on(sg * .02, R * 1.34, s_ * 1.05), on(sg * .20, R * (1.60 if sg > 0 else 1.42), s_ * 1.12), r=R * .042))
+        parts[nm] = (o, c)
+    # what it cries
+    q = []
+    for j in range(12):
+        pz = z - R * 1.02 - j * .0036; py = y - R * .28 - .0011 * math.sin(j * .9); x = k.side_x(py, pz, sd)
+        if x is None: break
+        q.append(V((x + sd * (.0008 + R * .34 * max(0, 1 - j / 3)), py, pz)))
+    if len(q) > 3: parts['tear'] = ([k.sweep('blood', q, [.0013 + .0004 * math.sin(j) for j in range(len(q) - 1)] + [.0023], .8, 8)], q[0])
+    return b, parts
+
 def extra_victoria(k):
-    """Victoria, the winged goddess: gold wings guard the sight, eight rubies in the crown count the rounds to VERDICT,
+    """Victoria. The angel lost its wings and kept its eye (v0.31): it is sunk in both cheeks of the receiver, alive (vmEye.js); eight rubies in the crown count the rounds to VERDICT,
     a thorned rose climbs the barrel"""
     b, out = [], {}
     for sd in (-1, 1):
-        _, y, z = k.flat(.068, .16, .045, .078, .112, .017, sd); b.append(k.text('goldText', 'VICTORIA', y, z, .112, .017, sd))
-        # wings: three rows of feathers, swept back
-        root = V((sd * .0125, .088, .110))
-        for row, (cnt, L0, L1, mt, h) in enumerate(((9, .112, .052, 'oldgold', 0), (8, .072, .034, 'gold', .0016), (6, .040, .020, 'oldgold', .0032))):
-            for i in range(cnt):
-                t = i / (cnt - 1); ang = math.radians(44 - 42 * t); L = L0 + (L1 - L0) * t ** 1.4; d = V((sd * .24, -math.cos(ang), math.sin(ang))).normalized(); p = root + V((sd * h, -.022 * t - .002, .004 - .006 * t))
-                nrm, a, _ = frame((sd, .25, .1), d)
-                b.append(patch(k, mt, lambda u, v, p=p, d=d, a=a, L=L, nrm=nrm: p + d * (L * v) + a * (u * L * .072 * (1 - max(0, v - .72) ** 1.6 * 5.2) * (.55 + .45 * min(1, v * 3))) - V((0, 1, 0)) * (L * .16 * v * v) + nrm * (.0010 - .0010 * u * u), 2, 6, .0009))
-        b.append(k.claw('oldgold', root + V((0, .03, -.010)), root + V((sd * .001, .014, -.001)), root + V((sd * .004, -.004, .006)), r=.0052))
-        # rose on the cheek of the receiver, its stem runs down the barrel
-        xs = k.side_x(-.028, .068, sd); C = V((xs + sd * .0005, -.028, .068)); b += rose(k, C, (sd, 0, 0), .0225)
-        for a in (.5, 2.5, 4.2): b.append(leaf(k, C + V((0, math.cos(a) * .012, math.sin(a) * .012)), (0, math.cos(a), math.sin(a)), (sd, 0, 0), .023, 'gold'))
+        _, y, z = k.flat(.076, .16, .045, .078, .112, .017, sd); b.append(k.text('goldText', 'VICTORIA', y, z, .112, .017, sd))
+        eb, parts = living_eye(k, sd, -.028, .069, .0235); b += eb; i = 0 if sd < 0 else 1
+        for n, v in parts.items(): out[f'{n}{i}'] = v
+    # a spine has grown through the top cover: vertebrae with split processes, sinew between them
+    prev = None
+    for i in range(11):
+        y = -.004 + i * .0135; ok, loc, _, _ = k.body.ray_cast(V((0, y, .4)), V((0, 0, -1)))
+        if not ok or not .085 < loc.z < .125: prev = None; continue
+        c = V((0, y, loc.z + .0016)); q = 1 - abs(i - 4.5) / 9; b.append(k.sweep('ivory', [c + V((0, -.0052, 0)), c + V((0, -.003, .0008)), c + V((0, .003, .0008)), c + V((0, .0050, 0))], [.0040 * q, .0058 * q, .0058 * q, .0042 * q], .72, 10))
+        b.append(k.claw('ivory', c + V((0, .001, .002)), c + V((0, -.004, .0085 * q)), c + V((0, -.011, .0150 * q)), r=.0030 * q))
+        for sd in (-1, 1): b.append(k.claw('ivory', c + V((sd * .003, 0, .0008)), c + V((sd * .0095 * q, -.002, .0022)), c + V((sd * .0150 * q, -.0065, -.0022)), r=.0024 * q))
+        if prev: b.append(k.sweep('flesh', [prev, (prev + c) / 2 + V((0, 0, .0016)), c], [.0034, .0022, .0034], .8, 8))
+        prev = c
     # the vine lies on the barrel, from the hand guard to the crown: every knot is dropped onto the metal
     M = k.G(k.cfg['T']); az = M.z
     def skin(y, a, lift):
@@ -405,6 +448,30 @@ def wrap(k, y0, y1, z, Rx, Rz, mat='leather', r=.0032, step=.0062):
     for i in range(int((y1 - y0) / step)):
         y = y0 + i * step; q = [V((math.cos(a / 18 * math.tau) * Rx, y + math.sin(a) * .0006, z + math.sin(a / 18 * math.tau) * Rz)) for a in range(19)]; b.append(k.sweep(mat, q, [r] * 19, seg=6))
     return b
+
+def coffin_nail(k, head, tip, r=.0026, mat='iron'):
+    """hand-forged: a square shank that tapers to nothing and a hammered lopsided head"""
+    a, b = V(head), V(tip); d = (b - a).normalized(); L = (b - a).length; n = d.cross(V((0, 0, 1)) if abs(d.z) < .9 else V((1, 0, 0))).normalized()
+    return [k.tube(mat, a, b, r, r * .12, seg=4), k.tube(mat, a - d * r * .75, a + d * r * .35, r * 2.0, r * 1.5, seg=6), k.tube(mat, a - d * r * 1.25, a - d * r * .7, r * 1.2, r * 2.0, seg=6)]
+def extra_hexnail(k):
+    import random; R = random.Random(13); b = engrave(k, 'HEXNAIL', .09, .19, .03, .07, .075, .0095, 'oldgold')
+    M = k.G(k.cfg['T']); az = M.z; ym = M.y
+    # the spine: nails hammered through the barrel from above, each one leaning its own way, all of them through
+    for i in range(7):
+        y = .075 + i * .0245; o = V((0, y, az)); ok, loc, _, _ = k.body.ray_cast(V((0, y, .4)), V((0, 0, -1))); top = loc.z if ok else az + .012
+        lean = R.uniform(-.35, .35); up = V((math.sin(lean) * .8, -.45 - R.uniform(0, .3), 1)).normalized(); c = V((0, y, top)); h = .017 + R.uniform(-.004, .006)
+        b += coffin_nail(k, c + up * h, c - up * .012, .0021); b.append(k.torus('blood', (0, y, top + .0004), .0032, .0011, 14, 'Z'))
+    # two through the flank, points out on the far side and bent over
+    for sd, y in ((-1, .115), (1, .158)):
+        x = k.side_x(y, az, sd) or sd * .011; b += coffin_nail(k, (x + sd * .010, y - .006, az + .006), (x - sd * .006, y + .003, az - .002), .0022)
+        q = V((-(x + sd * .001), y + .004, az - .004)); b.append(k.claw('iron', q, q + V((-sd * .010, .002, -.003)), q + V((-sd * .012, .012, -.008)), r=.0018))
+    # the mouth: eight nails bound round the muzzle, points forward
+    for i in range(8):
+        a = (i + .5) / 8 * math.tau; d = V((math.cos(a), 0, math.sin(a))); c = V((M.x, ym, az)); L = .026 if i % 2 else .037
+        b += coffin_nail(k, c + d * .0125 - V((0, .030, 0)), c + d * (.0135 if i % 2 else .0165) + V((0, L - .008, 0)), .0021)
+    for y in (ym - .012, ym - .0095, ym - .007): b.append(k.torus('iron', (M.x, y, az), .0148, .0011, 26))
+    b += thorns(k, .142, .238, az - .001, .0140, 3, x=M.x, r=.0014, every=5)
+    return {'body': b}
 
 def extra_midwife(k):
     b = engrave(k, 'THE MIDWIFE', .02, .13, .024, .055, .1, .012)
