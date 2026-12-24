@@ -43,7 +43,7 @@ export const MANNER = {
   horn: { lean: 0.14, hunch: 0.14, tilt: 0.12, tw: [0.3, 0.35], sp: [0.15, 0.5], sway: 0.12, twist: 0.14, wind: 0.34, hurt: 0.1, rear: 0.09, breath: 0.07 },
   wing: { lean: 0.14, tilt: 0.4, tw: [0.9, 0.6], sp: [0.5, 0.8], sway: 0.07, twist: 0.12, wind: 0.4, arm: 0.25, hurt: 0.15, breath: 0.05 },
   duke: { lean: 0.06, tilt: 0.16, tw: [0.25, 0.5], sp: [0.12, 0.5], sway: 0.06, twist: 0.08, wind: 0.36, arm: 0.12, hurt: 0.1, rear: 0.05 },
-  clutch: { hunch: 0.1, lean: 0.08, tilt: 0.2, tw: [0.5, 0.35], sp: [0.35, 0.6], sway: 0.12, twist: 0.12, limp: 0.02, wind: 0.32, hurt: 0.1, rear: 0.1, breath: 0.07 },
+  clutch: { hunch: 0.1, lean: 0.08, tilt: 0.2, tw: [0.5, 0.35], sp: [0.35, 0.6], sway: 0.12, twist: 0.12, wind: 0.32, hurt: 0.1, rear: 0.1, breath: 0.07 },
   hunter: { lean: 0.1, hunch: 0.06, tilt: 0.22, tw: [0.2, 0.5], sp: [0.1, 0.5], sway: 0.03, twist: 0.06, wind: 0.24, stare: 1, hurt: 0.15 },
   tyrant: { lean: 0.12, hunch: 0.08, tilt: 0.16, tw: [0.5, 0.4], sp: [0.3, 0.6], sway: 0.12, twist: 0.12, wind: 0.32, hurt: 0.1, rear: 0.1, breath: 0.07 },
 };

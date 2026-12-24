@@ -2,6 +2,7 @@
 //   NODE_PATH=$(npm root -g) node tools/anim-lab.mjs walk [regex]      table: foot slip, steps/s, playback rate, lowest point of the feet
 //   … strikes [regex]                                                  table: moment of the visual strike against the moment the blow lands
 //   … film [regex]                                                     contact sheets walk / attack / death (bosses: both phases, OUT=dir)
+//   … feet [regex]                                                    large strips of one stride, side / front / low at the soles against the floor grid (PHASE, OUT)
 //   … info [regex]                                                     bones and clips of every rig
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -40,14 +41,23 @@ if (mode === 'strikes') {
   for (const t of mobs) for (let s = 1; s <= +(process.env.N ?? 3); s++) line(t, '#' + s, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { dist: REACH[t] ?? 1.6, seed: s * 7, sec: 2.6 }]));
   for (const t of bosses) for (const ph of (process.env.PHASE ?? '1,2').split(',').map(Number)) for (const mv of [...await page.evaluate(([t, ph]) => window.__moves(t, ph), [t, ph]), ...(ph === 2 ? ['turn'] : [])]) line(`${t} ${ph}`, mv, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { boss: true, phase: mv === 'turn' ? 1 : ph, move: mv, dist: 8, sec: 6 }]));
 }
-const sheet = (rows, out) => execFileSync('python3', ['-c', `import sys, json
+const sheet = (rows, out, w = 200, h = 188) => execFileSync('python3', ['-c', `import sys, json
 from PIL import Image, ImageDraw
-R=json.loads(sys.stdin.read()); n=max(len(r[1]) for r in R); w,h=200,188
+R=json.loads(sys.stdin.read()); n=max(len(r[1]) for r in R); w,h=int(sys.argv[2]),int(sys.argv[3])
 W=Image.new('RGB',(n*w,len(R)*h)); d=ImageDraw.Draw(W)
 for j,(name,fs) in enumerate(R):
   for i,f in enumerate(fs): W.paste(Image.open(f).resize((w,h)),(i*w,j*h))
   d.text((4,j*h+3),name,fill=(255,230,120))
-W.save(sys.argv[1], quality=88)`, out], { input: JSON.stringify(rows) });
+W.save(sys.argv[1], quality=88)`, out, String(w), String(h)], { input: JSON.stringify(rows) });
+if (mode === 'feet') for (const t of [...mobs, ...bosses]) for (const ph of (process.env.PHASE ?? '1').split(',').map(Number)) {
+  const boss = bosses.includes(t), rows = [];
+  for (const [nm, v] of [['side', { a: Math.PI / 2, d: 1.65, up: 0.45, look: 0.45 }], ['front', { a: 0.35, d: 1.9, up: 0.6, look: 0.5 }], ['soles', { a: Math.PI / 2, d: 0.95, up: 0.16, look: 0.16 }]]) {
+    await page.evaluate(([t, o]) => window.__spawn(t, o), [t, { boss, phase: ph, dist: 14 }]); await page.evaluate(() => window.__run(1.5, true)); const r = [];
+    for (let i = 0; i < 9; i++) { await page.evaluate((s) => window.__run(s, true), +(process.env.STEP ?? 0.15)); await page.evaluate((v) => window.__shot(v), v); const p = `${OUT}/_e${rows.length}_${i}.png`; await page.screenshot({ path: p }); r.push(p); }
+    rows.push([nm, r]);
+  }
+  sheet(rows, `${OUT}/feet_${t}_${ph}.jpg`, 220, 206); console.log('feet', t, ph);
+}
 if (mode === 'film') {
   let shotN = 0; const snap = async (view) => { await page.evaluate((v) => window.__shot(v), view); const p = `${OUT}/_f${shotN++ % 400}.png`; await page.screenshot({ path: p }); return p; };
   const run = (s, chase = false) => page.evaluate(([s, c]) => window.__run(s, c), [s, chase]), set = (o) => page.evaluate((o) => window.__set(o), o), spawn = (t, o) => page.evaluate(([t, o]) => window.__spawn(t, o), [t, o]);
