@@ -23,14 +23,14 @@ const CSS = `
 #reel .wire{position:absolute;left:0;right:0;top:9.5%;height:3px;background:repeating-linear-gradient(100deg,#8a847a 0 5px,#3a3632 5px 9px);box-shadow:0 2px 3px #000}
 #reel .strip{position:absolute;left:50%;top:6%;height:88%;display:flex;will-change:transform}
 #reel .cell{position:relative;flex:none;width:var(--cw);height:100%;box-sizing:border-box}
-.tag{position:absolute;inset:0 5px;clip-path:var(--tg);background:linear-gradient(180deg,#24231f,#171614 60%,color-mix(in srgb,var(--c) 26%,#0f0e0d));--c:#b9ab92}
-.tag::before{content:'';position:absolute;left:50%;top:3.5%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#050505;box-shadow:0 0 0 2.5px #5c564c}
+.tag{position:absolute;inset:0 5px;clip-path:var(--tg);background:radial-gradient(ellipse 62% 40% at 50% 42%,#0b0a09d8 30%,#0b0a0900 100%),linear-gradient(180deg,#0000 48%,color-mix(in srgb,var(--c) 20%,#0b0a09f2) 74%),var(--sc,none) var(--p,50% 50%)/440% auto,color-mix(in srgb,var(--k,#777) 12%,#141311);--c:#b9ab92}
+.tag::before{content:'';position:absolute;left:50%;top:3.5%;width:15px;height:15px;margin-left:-7.5px;background:var(--k,#5c564c);-webkit-mask:var(--dot) center/contain no-repeat;mask:var(--dot) center/contain no-repeat}
 .tag::after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--c)}
 .tag u{position:absolute;left:5%;right:5%;top:19%;aspect-ratio:320/150}
 .tag span{position:absolute;left:5px;right:5px;bottom:20%;text-align:center;font-weight:600;font-size:clamp(9px,1.7vh,13px);letter-spacing:.05em;color:#d8cfbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag em{position:absolute;left:5px;right:5px;bottom:8%;text-align:center;font:500 clamp(8px,1.45vh,11px)/1 ${SERIF};letter-spacing:.14em;text-transform:uppercase;color:var(--c);white-space:nowrap;overflow:hidden}
-.tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 22%,#0a0909),#070606 72%)}.tag.seal i{position:absolute;left:17%;right:17%;top:22%;bottom:26%;background:var(--c);-webkit-mask:url("${EYE}") center/contain no-repeat;mask:url("${EYE}") center/contain no-repeat}
-#reel .cell.at .tag{background:linear-gradient(180deg,#35332d,#201e1b 55%,color-mix(in srgb,var(--c) 46%,#0f0e0d))}#reel .cell.at .tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 42%,#0a0909),#0a0808 76%)}
+.tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 22%,#0a0909) 20%,#07060600 78%),var(--sc,none) var(--p,50% 50%)/440% auto,#070606}.tag.seal i{position:absolute;left:17%;right:17%;top:22%;bottom:26%;background:var(--c);-webkit-mask:url("${EYE}") center/contain no-repeat;mask:url("${EYE}") center/contain no-repeat}
+#reel .cell.at .tag{background:radial-gradient(ellipse 60% 38% at 50% 42%,#0f0d0cc8 30%,#0b0a0900 100%),linear-gradient(180deg,#0000 44%,color-mix(in srgb,var(--c) 44%,#0f0e0d) 78%),var(--sc,none) var(--p,50% 50%)/440% auto,color-mix(in srgb,var(--k,#777) 26%,#1c1a17)}#reel .cell.at .tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 42%,#0a0909),#0a0808 76%)}
 #reel .cell .tag{transform-origin:50% 5%}
 #reel .ptr{position:absolute;z-index:2;filter:drop-shadow(0 3px 3px #000);overflow:visible;transition:transform .3s,opacity .3s}
 #reel .top .ptr{left:50%;top:-52%;height:70%;translate:-50% 0;transform-origin:50% 0}#reel .top.iron .ptr{top:-24%;height:148%;width:26px}#reel .sides .ptr{top:50%;translate:0 -50%;height:34%}#reel .sides .ptr:first-child{right:calc(50% + var(--cw)*.56)}#reel .sides .ptr:last-child{left:calc(50% + var(--cw)*.56);scale:-1 1}
@@ -39,7 +39,7 @@ const CSS = `
 #reel .up .win{inset:-105% 0;-webkit-mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent)}#reel .up .strip{top:34.5%;height:31%;margin-left:calc(var(--cw)*-.5);flex-direction:column}#reel .up .cell{flex:0 0 100%}#reel .up .wire{left:50%;right:auto;top:0;bottom:0;height:auto;width:5px;margin-left:-3px;background:repeating-linear-gradient(170deg,#6e604c 0 9px,#1c1610 9px 15px)}
 #reel .barrel .win,#reel .deep .win{inset:-105% 0}#reel .barrel .strip,#reel .deep .strip{top:34.5%;height:31%}#reel .barrel .wire,#reel .deep .wire,#reel .wheel .wire,#reel .flip .wire,#reel .drum .wire{display:none}#reel .barrel .win{-webkit-mask:linear-gradient(180deg,transparent 8%,#000 32%,#000 68%,transparent 92%);mask:linear-gradient(180deg,transparent 8%,#000 32%,#000 68%,transparent 92%)}
 #reel .deep .win{-webkit-mask:radial-gradient(ellipse 52% 62%,#000 60%,transparent);mask:radial-gradient(ellipse 52% 62%,#000 60%,transparent)}#reel .wheel .win,#reel .drum .win{inset:-40% 0 -90%}#reel .wheel .strip,#reel .drum .strip{top:17.5%;height:43.5%}#reel .wheel .cell{transform-origin:50% 400%}#reel .drum .win{inset:-30%}#reel .drum .strip{top:19%;height:62%}
-#reel .flip .win{inset:-60% 0;-webkit-mask:none;mask:none}#reel .flip .strip{top:27.500%;height:45%}#reel .flip .cell{transform-origin:50% 0;backface-visibility:hidden}#reel .flip .cell .tag{background:linear-gradient(180deg,#3a322a,#26201a 60%,color-mix(in srgb,var(--c) 30%,#17110d))}#reel .flip .cell .tag::before{display:none}
+#reel .flip .win{inset:-60% 0;-webkit-mask:none;mask:none}#reel .flip .strip{top:27.500%;height:45%}#reel .flip .cell{transform-origin:50% 0;backface-visibility:hidden}#reel .flip .cell .tag{background-color:#2c241d}#reel .flip .cell .tag::before{display:none}
 #reel .sway .win{inset:-70% 0 -45%}#reel .sway .strip{top:32.500%;height:46.500%}#reel .sway .cell{transform-origin:50% -130%}#reel .sway .cell::before{content:'';position:absolute;left:50%;bottom:97%;width:4px;height:170%;margin-left:-2px;background:repeating-linear-gradient(155deg,#8a7648 0 5px,#3a2e18 5px 8px)}#reel .sway .wire,#reel .rail .wire{display:none}#reel .rail .win::before{content:'';position:absolute;left:0;right:0;top:7%;height:5px;background:linear-gradient(#8a7650,#2a2012)}
 #reel.done .up .win{transform:translateY(-30%)}
 
@@ -53,7 +53,7 @@ const CSS = `
 @keyframes rnHit{from{opacity:0;transform:scale(1.5)}}@keyframes rnUp{from{opacity:0;transform:translateY(14px)}}
 `;
 /** One tag. c: { css (a picture), color, name, sub, seal } */
-export const tagHtml = (c) => `<div class="tag ${c.seal ? 'seal' : ''}" style="--c:${c.color}">${c.seal ? '<i></i>' : `<u style="${c.css}"></u><span>${c.name}</span><em>${c.sub ?? ''}</em>`}</div>`;
+export const tagHtml = (c) => `<div class="tag ${c.seal ? 'seal' : ''}" style="--c:${c.color};--p:${(Math.random() * 100) | 0}% ${(Math.random() * 90) | 0}%">${c.seal ? '<i></i>' : `<u style="${c.css}"></u><span>${c.name}</span><em>${c.sub ?? ''}</em>`}</div>`;
 // Runs off fast and spends most of its time on the last few tags: that is where the heart is
 export const reelAt = (u, n) => n * (1 - (1 - Math.min(1, Math.max(0, u))) ** 3.6);
 

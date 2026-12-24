@@ -1,9 +1,27 @@
-// The ten rooms of the hall. Every box stands in a place of its own: a drawn wall (tools/skins/walls.py), a floor, a light, what hangs in the air,
+// The ten rooms of the hall. Every box stands in a place of its own: a wall covered by one particular inmate (tools/skins/madwalls.py; BY says who), a floor, a light, what hangs in the air,
 // and the way its buttons, arrows, marks and its strip are made (THEME, used by hallUi.js and reelUi.js).
 import * as THREE from 'three';
 import iron from '../assets/skins/wall_iron.webp'; import monastery from '../assets/skins/wall_monastery.webp'; import ossuary from '../assets/skins/wall_ossuary.webp'; import cathedral from '../assets/skins/wall_cathedral.webp'; import cloister from '../assets/skins/wall_cloister.webp';
 import hangedwood from '../assets/skins/wall_hangedwood.webp'; import foundry from '../assets/skins/wall_foundry.webp'; import throne from '../assets/skins/wall_throne.webp'; import coven from '../assets/skins/wall_coven.webp'; import vestry from '../assets/skins/wall_vestry.webp';
+import { assetUrl } from '../core/assets.js';
+import s_iron from '../assets/skins/scrap_iron.webp'; import s_monastery from '../assets/skins/scrap_monastery.webp'; import s_ossuary from '../assets/skins/scrap_ossuary.webp'; import s_cathedral from '../assets/skins/scrap_cathedral.webp'; import s_cloister from '../assets/skins/scrap_cloister.webp';
+import s_hangedwood from '../assets/skins/scrap_hangedwood.webp'; import s_foundry from '../assets/skins/scrap_foundry.webp'; import s_throne from '../assets/skins/scrap_throne.webp'; import s_coven from '../assets/skins/scrap_coven.webp'; import s_vestry from '../assets/skins/scrap_vestry.webp';
 export const WALLS = { iron, monastery, ossuary, cathedral, cloister, hangedwood, foundry, throne, coven, vestry };
+const SCRAP = { iron: s_iron, monastery: s_monastery, ossuary: s_ossuary, cathedral: s_cathedral, cloister: s_cloister, hangedwood: s_hangedwood, foundry: s_foundry, throne: s_throne, coven: s_coven, vestry: s_vestry };
+/** The same wall in its own colours, small: what the tags and the page of a box are cut from. */
+export const scrapUrl = (id) => assetUrl(SCRAP[id]);
+export const BY = {
+  iron: 'Drawn by two people who can stop whenever they like. Below the knee, by somebody who was here first.',
+  monastery: 'Drawn by Bruno, who rang the bell with his forehead. The chalk was meant for the names.',
+  ossuary: 'Drawn by the forty who drowned at a door that opens inwards. In the dark, by touch, all at once.',
+  cathedral: 'Drawn by the Hollow Bishop, in soot. He gave all four hundred a face, and then he shut their mouths.',
+  cloister: 'Drawn by the Mother of Moths, in wing dust. She ate the pupils out afterwards.',
+  hangedwood: 'Drawn by the Veiled Widow, in thread. He came home in two bags, and she keeps putting him together.',
+  foundry: 'Drawn by Lady Verdigris, in acid. These are only the smiles she could not fit in a jar.',
+  throne: 'Drawn by the Iron Penitent, with a nail. Everyone he ever asked. He has forgiven himself for each.',
+  coven: 'Drawn by the Last Count, with his tongue. He remembers every guest by the taste.',
+  vestry: 'Drawn by the Scarlet Fallen, who has no skin and is trying on yours.',
+};
 
 // ink: the chalk. hot: the one second colour. key, rim: the light on the box. mv: how the drawing moves [redrawn by a shaking hand, heat, sway, breath]. air: [rise per second, drift, size, colour]
 export const ROOM = {
