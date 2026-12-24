@@ -1,12 +1,12 @@
 // The two signature Condemned. VICTORIA keeps a creature: an eye flayed out of an angel, with six wings of knives, lids of iron and the end of its own spine.
 // It sits on the left of the weapon and judges the hand (state.n, the streak): bored it turns away, pleased it opens and burns, on a VERDICT it strikes the air.
-// Looked at (state.look, or drawn), it tears itself off, hangs before the face, opens, and goes back. SAYONARA is one man in two pistols: half a face on each,
-// a thread of blood between them, lilies that open with his petals; looked at, the halves are put together. Both work in the hands and in the hall.
+// Looked at (state.look, or drawn), it tears itself off, hangs before the face, opens, and goes back. SAYONARA is one demon in two pistols: half a head on each,
+// threads of blood between them, lilies that open with his petals; looked at, the halves tear loose, meet, and are parted again. Both work in the hands and in the hall.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Growth, V3, basis, kit, loadGrowthKit, material, tube } from './vmGrowth.js';
 import { eyeMaterial } from './vmEye.js';
-import { feather } from './vmCondemned.js';
+import { feather, petal } from './vmCondemned.js';
 
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const I4 = () => new THREE.Matrix4(), UP = V3(0, 1, 0);
@@ -76,7 +76,7 @@ export function makeAngel(env, { few = false } = {}) {
       const beat = Math.sin(t * (2.4 + 3 * show)) * (0.05 + 0.10 * show) + hit * 0.5 * Math.sin(verdict * 9);
       for (const q of wings) {   // on the perch the right wing keeps closed: it would cover the sight
         const o = clamp(S.open * (q.e > 0 ? 0.35 + 0.65 * Math.max(air, 0) : 1) + 0.02 * Math.sin(t * 1.7 + q.row)), [x, y, z] = REST[q.row], b = beat * (q.row === 1 ? 0.8 : 1), c = 1 - o;
-        q.arm.position.set(q.e * x, y, z); const up = [0.42, 1.12, -0.62][q.row], dn = [-1.25, -1.05, -1.42][q.row]; q.arm.rotation.set(0, q.e * (c * 0.95 - 0.12 * o + b * 0.6), q.e * (dn * c + up * o + b)); q.hand.rotation.set(0, q.e * (-c * 0.35 + b * 0.5), q.e * (-0.85 * c + [-0.35, 0.05, -0.25][q.row] * o - b * 0.6)); if (!q.row) q.u.fold.value = c;
+        q.arm.position.set(q.e * x, y, z); const up = [0.42, 1.12, -0.62][q.row], dn = [-1.25, -1.05, -1.42][q.row]; q.arm.rotation.set(0, q.e * (c * 0.95 - 0.12 * o + b * 0.6), q.e * (dn * c + up * o + b)); q.hand.rotation.set(0, q.e * (-c * 0.35 + b * 0.5), q.e * (-0.85 * c + [-0.35, 0.05, -0.25][q.row] * o - b * 0.6)); q.arm.scale.setScalar(0.5 + 0.5 * ease(Math.max(air, S.open * 1.3 - 0.2))); if (!q.row) q.u.fold.value = c;   // folded small: it must not cut the sleeve of the hand under it
         if (!q.row) q.u.burn.value = S.burn;
       }
       // the eye itself
@@ -88,29 +88,83 @@ export function makeAngel(env, { few = false } = {}) {
 
 // ---- the pair ----------------------------------------------------------------------------------
 const TH = 22, TS = 5;
-export function makePair(env) {
-  const own = { fold: { value: 0 }, burn: { value: 0 } }, m = material(env, own); m.side = THREE.DoubleSide;
-  // half of one face each: cut down the middle, the cut is raw
-  const half = (e) => piece((G, put) => {
-    const g = (kit.face.index ? kit.face.toNonIndexed() : kit.face.clone()), P = g.attributes.position, keep = [], names = Object.keys(g.attributes), out = {}; for (const n of names) out[n] = [];
-    for (let i = 0; i < P.count; i += 3) { const x = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3; if (x * e > 0) keep.push(i, i + 1, i + 2); } for (const n of names) { const a = g.attributes[n], s = a.itemSize; for (const i of keep) for (let c = 0; c < s; c++) out[n].push(c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i)); }
-    const h = new THREE.BufferGeometry(); for (const n of names) h.setAttribute(n, new THREE.Float32BufferAttribute(out[n], g.attributes[n].itemSize)); const p = h.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) * e < 0) p.setX(i, 0); put(h, null, { c: 0xb0a494, r: 0.26 });
-    for (let i = 0; i < 9; i++) { const y = -0.42 + i * 0.105; put(tube([V3(e * 0.004, y, -0.12 - 0.1 * Math.cos(y * 3)), V3(e * 0.03, y - 0.05, -0.17 - 0.1 * Math.cos(y * 3)), V3(e * 0.05, y - 0.16 - 0.1 * G.r(), -0.14 - 0.1 * Math.cos(y * 3))], (k) => 0.016 * (1 - 0.6 * k), 5), null, { c: 0x4a0408, r: 0.12 }); }   // it bleeds where it was cut
-    const M = I4().makeTranslation(e * 0.155, 0.045, -0.12); put(new THREE.SphereGeometry(0.052, 10, 8), M, { c: 0xc01018, g: 1.1, k: 'throb', amp: 0.2 }); { const back = new THREE.SphereGeometry(0.29, 10, 10, e > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI).scale(1.0, 1.35, 0.45); put(back, null, { c: 0x080304, r: 0.7 }); } for (let i = 0; i < 6; i++) put(tube([V3(e * (0.05 + 0.04 * i), -0.25 + 0.03 * i, 0.02), V3(e * (0.06 + 0.035 * i), -0.42, 0.03), V3(e * (0.05 + 0.03 * i), -0.62, 0.0 - 0.05 * (i % 2)), V3(e * 0.02 * i, -0.8, 0.02)], (k) => 0.030 * (1 - 0.3 * k) * (1 + 0.15 * Math.sin(k * 21 + i)), 6), null, { c: i % 2 ? 0x2a0808 : 0x120a0a, r: 0.24 });
-  }, m, 31 + e);
-  const faces = [half(-1), half(1)];   // [on the left pistol, on the right one]
-  // the thread: one bent tube, rebuilt by hand every frame, with drops running along it
-  const tg = new THREE.BufferGeometry(), tp = new Float32Array(TH * TS * 3), tn = new Float32Array(TH * TS * 3), ti = []; for (let i = 0; i < TH - 1; i++) for (let j = 0; j < TS; j++) { const a = i * TS + j, b = i * TS + (j + 1) % TS; ti.push(a, b, a + TS, b, b + TS, a + TS); } tg.setIndex(ti); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3).setUsage(THREE.DynamicDrawUsage)); tg.setAttribute('normal', new THREE.BufferAttribute(tn, 3).setUsage(THREE.DynamicDrawUsage));
-  const wet = new THREE.MeshStandardMaterial({ color: 0x5a0408, roughness: 0.12, metalness: 0, envMap: env ?? null, envMapIntensity: 1.2 }), thread = new THREE.Mesh(tg, wet); thread.frustumCulled = false; thread.userData.noSkin = true; const beads = [0, 1, 2].map(() => { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), wet); b.userData.noSkin = true; b.frustumCulled = false; return b; });
-  const root = new THREE.Group(); root.userData.noSkin = true; root.add(thread, ...beads); const S = { sag: 0.10, sagV: 0, sway: 0, swayV: 0, join: 0 }, a = V3(), b = V3(), c = V3(), d = V3(), n = V3(), at = (k, o) => { o.copy(a).lerp(b, k); const h = 4 * k * (1 - k); o.y -= S.sag * h; o.z += S.sway * h; return o; };
+/** A wet thread between two points: one bent tube, rebuilt by hand every frame, on a spring. */
+function strand(mat, want0, seed) {
+  const g = new THREE.BufferGeometry(), P = new Float32Array(TH * TS * 3), N = new Float32Array(TH * TS * 3), I = []; for (let i = 0; i < TH - 1; i++) for (let j = 0; j < TS; j++) { const a = i * TS + j, b = i * TS + (j + 1) % TS; I.push(a, b, a + TS, b, b + TS, a + TS); } g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3).setUsage(THREE.DynamicDrawUsage));
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.userData.noSkin = true; const s = { sag: want0, sagV: 0, sway: 0, swayV: 0 }, a = V3(), b = V3(), c = V3(), d = V3(), n = V3(), at = (k, o) => { o.copy(a).lerp(b, k); const h = 4 * k * (1 - k); o.y -= s.sag * h; o.z += s.sway * h; return o; };
+  return { mesh, at, set(A, B, want, thick, t, dt, kick) {
+    mesh.visible = thick > 0.02; a.copy(A); b.copy(B); s.sagV += ((want - s.sag) * 90 - s.sagV * 6 + (kick ? 5 : 0)) * dt; s.sag += s.sagV * dt; s.swayV += (-s.sway * 60 - s.swayV * 4 + Math.sin(t * 1.3 + seed) * 0.4) * dt; s.sway += s.swayV * dt; if (!mesh.visible) return;
+    for (let i = 0; i < TH; i++) { const k = i / (TH - 1); at(k, c); at(Math.min(1, k + 0.02), d).sub(at(Math.max(0, k - 0.02), n)).normalize(); const r = thick * (0.0011 + 0.0007 * Math.exp(-14 * Math.min(k, 1 - k)) + 0.0004 * Math.sin(k * 40 - t * 5 + seed)); n.set(-d.y, d.x, 0).normalize(); const bx = d.y * n.z - d.z * n.y, by = d.z * n.x - d.x * n.z, bz = d.x * n.y - d.y * n.x; for (let j = 0; j < TS; j++) { const q = j / TS * 6.283, cs = Math.cos(q), sn = Math.sin(q), o = (i * TS + j) * 3; N[o] = n.x * cs + bx * sn; N[o + 1] = n.y * cs + by * sn; N[o + 2] = n.z * cs + bz * sn; P[o] = c.x + N[o] * r; P[o + 1] = c.y + N[o + 1] * r; P[o + 2] = c.z + N[o + 2] * r; } }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } };
+}
+/** One side (e) of a sculpt: cut down the middle, the cut is straight. */
+function cutHalf(src, e) {
+  const g = src.index ? src.toNonIndexed() : src.clone(), P = g.attributes.position, keep = [], h = new THREE.BufferGeometry(); for (let i = 0; i < P.count; i += 3) if ((P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) * e > 0) keep.push(i, i + 1, i + 2);
+  for (const n of Object.keys(g.attributes)) { const a = g.attributes[n], s = a.itemSize, out = new Float32Array(keep.length * s); keep.forEach((i, k) => { for (let c = 0; c < s; c++) out[k * s + c] = a.getComponent(i, c); }); h.setAttribute(n, new THREE.BufferAttribute(out, s)); } const p = h.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) * e < 0) p.setX(i, 0); return h;
+}
+/** The face of the cut: the outline the sculpt has at x = 0, filled, darker to the middle. */
+function section(src, e) {
+  const C = [0.13, 0.13], NB = 40, R = new Float32Array(NB), P = src.attributes.position; for (let i = 0; i < P.count; i++) { if (Math.abs(P.getX(i)) > 0.03) continue; const y = P.getY(i) - C[0], z = P.getZ(i) - C[1], b = Math.floor((Math.atan2(y, z) / 6.2832 + 1) * NB) % NB; R[b] = Math.max(R[b], Math.hypot(y, z)); }
+  for (let i = 0; i < NB; i++) if (!R[i]) R[i] = R[(i + NB - 1) % NB] || 0.26; const V = [], K = [], add = (i, k) => { const a = (i + 0.5) / NB * 6.2832, r = Math.min(R[(i + NB) % NB], 0.40) * k * 0.965; V.push(0, C[0] + Math.sin(a) * r, C[1] + Math.cos(a) * r); const g = k > 0.93 ? 1 : k > 0.85 ? 0.55 : 0.42 + 0.3 * Math.abs(Math.sin(i * 1.9 + k * 9)); K.push(g, g, g); }, L = [0, 0.35, 0.62, 0.86, 0.94, 1];
+  for (let l = 0; l < 5; l++) for (let i = 0; i < NB; i++) { const q = e > 0 ? [[i, l], [i + 1, l + 1], [i, l + 1], [i, l], [i + 1, l], [i + 1, l + 1]] : [[i, l], [i, l + 1], [i + 1, l + 1], [i, l], [i + 1, l + 1], [i + 1, l]]; for (const [a, b] of q) add(a, L[b]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); return g;
+}
+const SEAT = [0.010, 0.128, 0.004], SEAT_S = 0.112, HINGE = -0.07;
+export function makePair(env, { few = false } = {}) {
+  const own = { fold: { value: 0 }, burn: { value: 0 } }, m = material(env, own); m.side = THREE.DoubleSide; const root = new THREE.Group(); root.userData.noSkin = true; const { m: em, U } = eyeMaterial(env);
+  // half a demon each: a horn, an eye, three fangs; the cut is raw and it still bleeds
+  const half = (e) => {
+    const g = new THREE.Group(), jaw = new THREE.Group(), hair = new THREE.Group(); jaw.position.set(0, HINGE, 0); hair.position.set(0, 0.24, 0.10); g.add(jaw, hair);
+    g.add(piece((G, put, q) => {
+      put(cutHalf(kit.oniface, e), null, { c: 0xc4b498, r: 0.22 }); put(cutHalf(kit.oniup, e), null, { c: 0x8a6226, m: 1, r: 0.26 }); put(cutHalf(kit.onihorn, e), null, { c: 0x2a1c16, c2: 0x0a0607, m: 0.35, r: 0.28 });
+      put(section(kit.oniface, e), null, { c: 0x6a1210, r: 0.18, k: 'throb', amp: 0.008 });   // what a cut head looks like from inside: a rim of bone, folds, a throat
+      for (let i = 0; i < 6; i++) { const R = 0.075 + 0.036 * i, a0 = -0.35 - 0.1 * (i % 2), a1 = 3.35 + 0.12 * (i % 3), P = []; for (let j = 0; j <= 12; j++) { const a = a0 + (a1 - a0) * j / 12, r = R + 0.013 * Math.sin(j * 2.3 + i * 1.7); P.push(V3(-e * (0.004 + 0.006 * Math.sin(j * 1.7 + i)), 0.17 + r * Math.sin(a) * 0.98, 0.15 - r * Math.cos(a) * 1.05)); } put(tube(P, (k) => 0.017 * (1 + 0.2 * Math.sin(k * 31 + i)), 6), null, { c: i % 2 ? 0x5a1c1a : 0x431014, r: 0.17 }); }
+      for (let i = 0; i < 5; i++) put(tube([V3(-e * 0.005, 0.06 - 0.02 * i, 0.30 - 0.02 * i), V3(-e * 0.012, 0.01 - 0.028 * i, 0.10), V3(-e * 0.004, -0.02 - 0.02 * i, -0.12 + 0.03 * i)], (k) => 0.014 * (1 + 0.25 * Math.sin(k * 23 + i)), 5), null, { c: [0x2a0708, 0x5a100e][i % 2], r: 0.15 });
+      for (let i = 0; i < 7; i++) { const y = 0.42 - i * 0.075, z = -0.20 - 0.14 * Math.sin(i * 0.5); put(tube([V3(0, y, z), V3(-e * 0.012, y - 0.07, z - 0.02), V3(-e * 0.006, y - 0.16 - 0.14 * G.r(), z + 0.01)], (k) => 0.013 * (1 - 0.55 * k + 0.5 * Math.exp(-(((k - 0.92) / 0.06) ** 2))), 5), null, { c: 0x4a0307, r: 0.1 }); }   // it runs down the edge
+      put(new THREE.SphereGeometry(1, 14, 10, e > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI).scale(0.27, 0.33, 0.33), I4().makeTranslation(0, 0.13, 0.13), { c: 0x080304, r: 0.8 });
+      for (let i = 0; i < 8; i++) put(tube([V3(e * (0.03 + 0.030 * i), -0.02, 0.10), V3(e * (0.05 + 0.028 * i), -0.30, 0.13 - 0.02 * (i % 3)), V3(e * (0.05 + 0.022 * i), -0.60, 0.10), V3(e * (0.02 + 0.02 * i), -0.78 - 0.24 * G.r(), 0.02 + 0.03 * (i % 2))], (k) => 0.030 * (1 - 0.30 * k) * Math.sqrt(1 - k ** 5) * (1 + 0.16 * Math.sin(k * 21 + i)) + 0.001, 6), null, { c: [0x2a0808, 0x120a0a, 0x4a100e][i % 3], r: 0.22 });   // the neck: cords that go on into the frame
+      for (let i = 0; i < 4; i++) put(kit.vert, basis(V3(0, 1, 0.1), V3(0, 0, -1)).setPosition(e * 0.02, -0.28 - 0.17 * i, 0.20 - 0.03 * i).scale(V3(0.24, 0.24, 0.24)), { c: 0x8a7a5e, r: 0.42 });
+      if (kit.oniface) for (const [x, y, w, l] of [[0.33, 0.62, 0.10, 0.36], [0.30, 0.50, 0.075, 0.27]]) G.paper({ q, p: V3(e * x, y, -0.02), n: V3(e * 0.5, 0, -0.85), d: V3(e, 0, 0) }, w, l);   // names, tied to the horn
+      put(new THREE.TorusGeometry(0.062, 0.012, 6, 16), I4().makeRotationZ(-e * 0.7).multiply(I4().makeRotationX(1.4)).setPosition(e * 0.215, 0.485, -0.052), { c: 0x6a0a10, r: 0.5 });
+    }, m, 31 + e));
+    jaw.add(piece((G, put) => { const D = I4().makeTranslation(0, -HINGE, 0); put(cutHalf(kit.onijaw, e), D, { c: 0xb4a286, r: 0.24 }); put(cutHalf(kit.onilow, e), D, { c: 0x8a6226, m: 1, r: 0.26 }); put(cutHalf(kit.onitongue, e), D, { c: 0x5a060c, r: 0.12 }); for (let i = 0; i < 4; i++) put(tube([V3(e * (0.27 - 0.02 * i), 0.05, 0.02 + 0.05 * i), V3(e * (0.25 - 0.02 * i), -0.08, 0.0 + 0.04 * i), V3(e * (0.21 - 0.02 * i), -0.22, -0.06 + 0.03 * i)], 0.017, 5), null, { c: 0x4a0a0c, r: 0.2 }); }, m, 41 + e));
+    hair.add(piece((G, put) => { for (let i = 0; i < (few ? 12 : 34); i++) { const a = -0.5 + 2.0 * G.r(), s = 0.10 + 0.9 * G.r(), p = V3(e * 0.31 * s, 0.24 * Math.cos(a) * (1.2 - s * 0.7), 0.05 + 0.26 * Math.sin(a) + 0.05), L = 0.7 + 0.75 * G.r(), d = V3(e * (0.15 + 0.5 * s), 0.20 + 0.45 * G.r() - 0.3 * s, 0.9); put(tube([V3(0, 0, 0), V3(0.05, 0.3, 0.10), V3(-0.04, 0.65, 0.05), V3(0.03, 1, -0.10)], (k) => 0.0145 * (1 - k * k) + 0.002, 4), basis(d, V3(0, 1, 0)).setPosition(p).scale(V3(L, L, L)), { c: 0x060405, c2: i % 4 ? 0x0c0708 : 0x3a060a, r: 0.4, k: 'wisp', amp: 0.16 * L }); } }, m, 51 + e));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.098, 24, 18), em); ball.position.set(e * 0.150, 0.070, -0.172); ball.userData.noSkin = true; ball.frustumCulled = false; g.add(ball); root.add(g); return { e, g, jaw, hair, ball, open: 0.1, bite: 9 };
+  };
+  const H = [half(1), half(-1)];   // [of the left pistol, of the right one]
+  // what opens behind him while he is whole: a wreath of the flower that grows where people part
+  const wo = { fold: { value: 1 }, burn: { value: 0 } }, wm = material(env, wo); wm.side = THREE.DoubleSide; const wreath = piece((G, put) => { const n = few ? 7 : 11; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + 0.2, c = V3(Math.cos(a) * 0.62, 0.14 + Math.sin(a) * 0.62, 0.22), up = V3(Math.cos(a), Math.sin(a), -0.55).normalize(), s = 0.24 + 0.07 * (i % 2);
+      put(tube([V3(Math.cos(a) * 0.2, 0.14 + Math.sin(a) * 0.2, 0.25), V3(Math.cos(a + 0.2) * 0.42, 0.14 + Math.sin(a + 0.2) * 0.42, 0.27), c], (k) => 0.016 * (1 - 0.4 * k), 5), null, { c: 0x140c08, r: 0.5 });
+      for (let j = 0; j < 7; j++) { const w = j / 7 * 6.283 + G.r() * 0.3, B = basis(up, V3(0.3, 0.1, 1)), out = V3(Math.cos(w), 0, Math.sin(w)).applyMatrix4(B).normalize(), ax = V3().crossVectors(up, out).normalize(), M = I4().makeBasis(ax, up, out).setPosition(c).scale(V3(s, s, s)); put(petal(), M, { c: 0x40020a, c2: 0x8a0c14, r: 0.35, k: 'petal', amp: 1.6 + 0.5 * G.r(), axis: ax, pivot: c, phase: j }); if (j < 5) put(tube([V3(0, 0, 0), V3(0, 0.6, 0.55), V3(0, 1.35, 0.75 + 0.2 * G.r())], (k) => 0.018 * (k > 0.93 ? 2.6 : 1), 4), M, { c: 0x5a0810, c2: 0x8a3020, r: 0.4, k: 'petal', amp: 0.7, axis: ax, pivot: c, phase: j + 3 }); } } }, wm, 61);
+  wreath.visible = false; root.add(wreath);
+  const wet = new THREE.MeshStandardMaterial({ color: 0x5a0408, roughness: 0.12, metalness: 0, envMap: env ?? null, envMapIntensity: 1.2 }), T = [strand(wet, 0.1, 0), strand(wet, 0.13, 2.4), strand(wet, 0.05, 1), strand(wet, 0.05, 4)], beads = [0, 1, 2].map(() => { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), wet); b.userData.noSkin = true; b.frustumCulled = false; return b; }); root.add(...T.map((q) => q.mesh), ...beads);
+  const S = { flight: -1, len: 3.6, n: 0, burn: 0, join: 0, slam: 0, sac: V3(), sacT: 0, pupil: 0.3 }, A = V3(), B = V3(), v = V3(), w = V3(), p0 = V3(), p1 = V3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), tq = new THREE.Quaternion(), sc = V3(), M = I4(), W = [V3(), V3()], look = (from, to, out) => out.setFromRotationMatrix(M.lookAt(from, to, UP));   // -z toward `to`
   return {
-    faces, root, S, own,
-    /** A, B: where the thread is tied on the left and on the right pistol, in the space of root's parent. */
-    update(t, dt, A, B, { shot = 99, join = 0, thick = 1 }) {
-      dt = Math.min(dt, 0.05);   // the spring must not blow up on a long frame
-      a.copy(A); b.copy(B); const L = a.distanceTo(b), want = clamp(0.30 - L * 0.32, 0.03, 0.16) * (1 - 0.7 * join); S.sagV += ((want - S.sag) * 90 - S.sagV * 6 + (shot < 0.05 ? 5 : 0)) * dt; S.sag += S.sagV * dt; S.swayV += (-S.sway * 60 - S.swayV * 4 + Math.sin(t * 1.3) * 0.4) * dt; S.sway += S.swayV * dt;
-      for (let i = 0; i < TH; i++) { const k = i / (TH - 1); at(k, c); at(Math.min(1, k + 0.02), d).sub(at(Math.max(0, k - 0.02), n)).normalize(); const r = thick * (0.0011 + 0.0007 * Math.exp(-14 * Math.min(k, 1 - k)) + 0.0004 * Math.sin(k * 40 - t * 5)); n.set(-d.y, d.x, 0).normalize(); const bx = d.y * n.z - d.z * n.y, by = d.z * n.x - d.x * n.z, bz = d.x * n.y - d.y * n.x; for (let j = 0; j < TS; j++) { const q = j / TS * 6.283, cs = Math.cos(q), sn = Math.sin(q), o = (i * TS + j) * 3; tn[o] = n.x * cs + bx * sn; tn[o + 1] = n.y * cs + by * sn; tn[o + 2] = n.z * cs + bz * sn; tp[o] = c.x + tn[o] * r; tp[o + 1] = c.y + tn[o + 1] * r; tp[o + 2] = c.z + tn[o + 2] * r; } }
-      tg.attributes.position.needsUpdate = tg.attributes.normal.needsUpdate = true; beads.forEach((o, i) => { const k = (t * (0.16 + 0.03 * i) + i * 0.37) % 1; at(i % 2 ? 1 - k : k, o.position); const s = thick * 0.0026 * Math.sin(Math.PI * k); o.scale.set(s, s * 1.5, s); });
+    root, S, own, halves: H,
+    /** The halves leave the pistols, meet before the face, and are parted again (sec long). land(): back on the frames within a quarter of a second. */
+    fly(sec = 3.6) { S.flight = 0; S.len = sec; S.slam = 0; }, land() { if (S.flight >= 0 && S.len > 1) { S.flight = Math.max(S.flight, 0.80); S.len = 1; } },
+    /** guns: matrices of the [left, right] pistol in the space of root's parent; eye, hover: as for the angel; n: petals held 0..1; shots: seconds since the last shot of each. */
+    update(t, dt, { guns, eye, hover = null, n = 0.4, shots = [99, 99], thick = 1 }) {
+      dt = Math.min(dt, 0.05); if (S.flight >= 0) { S.flight += dt / S.len; if (S.flight >= 1) S.flight = -1; }   // a spring must not blow up on a long frame
+      const F = hover ? S.flight : -1, air = F < 0 ? 0 : ease(F / 0.17) * (1 - ease((F - 0.81) / 0.19)), join = F < 0 ? 0 : clamp((F - 0.31) / 0.05) ** 3 * (1 - ease((F - 0.73) / 0.05)), roar = F < 0 ? 0 : ease((F - 0.37) / 0.05) * (1 - ease((F - 0.70) / 0.06));
+      if (join > 0.95 && !S.slam) S.slam = 1; S.join = join; S.n = damp(S.n, n, 5, dt); S.burn = damp(S.burn, clamp(Math.max(roar, (S.n - 0.55) * 1.6)), 6, dt); own.burn.value = S.burn;
+      wreath.visible = join > 0.5; wo.fold.value = damp(wo.fold.value, join > 0.95 && F < 0.70 ? 0.08 : 1, join > 0.95 ? 5 : 9, dt);
+      S.sacT -= dt; if (S.sacT <= 0) { S.sacT = 0.25 + Math.random() * 1.5; S.sac.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0); } if (join > 0.5) S.sac.multiplyScalar(0.85);
+      H.forEach((h, i) => {
+        const side = i ? 1 : -1, shot = shots[i], k0 = shot < 0.5 ? Math.exp(-shot * 13) : 0; guns[i].decompose(p0, q0, sc); const k = sc.x; v.set(side * SEAT[0], SEAT[1] + 0.006 * k0, SEAT[2] + 0.016 * k0).applyMatrix4(guns[i]);
+        look(v, eye, q1); tq.setFromAxisAngle(UP, Math.PI); q0.multiply(tq); q0.slerp(q1, 0.62); tq.setFromAxisAngle(w.set(1, 0, 0), -0.10 + 0.5 * k0 + 0.03 * Math.sin(t * 1.3 + i)); q0.multiply(tq); tq.setFromAxisAngle(w.set(0, 0, 1), side * (0.16 + 0.05 * Math.sin(t * 0.9 + i * 2))); q0.multiply(tq);
+        let s = k * SEAT_S; if (air > 0) {   // they circle one another, look into each other's cut, and slam shut
+          const gap = (1 - join) * (0.085 + 0.035 * Math.sin(Math.PI * clamp(F / 0.31))) * (F > 0.5 ? 1.4 : 1); w.copy(hover.p); look(w, eye, q1); p1.set(-side * gap, 0.012 * Math.sin(t * 2.1 + i * 2) * (1 - join) + 0.004 * Math.sin(t * 1.6), join * 0.0 + (1 - join) * side * 0.02).applyQuaternion(q1).add(w); tq.setFromAxisAngle(UP, -side * (1 - join) * 0.62); q1.multiply(tq); tq.setFromAxisAngle(w.set(1, 0, 0), 0.16 * roar); q1.multiply(tq);
+          if (roar > 0) p1.add(w.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.0016 * roar)); if (join > 0) p1.addScaledVector(w.set(0, 0, -1).applyQuaternion(q1), 0.05 * bump(F, 0.40, 0.04)); v.lerp(p1, air); v.y += Math.sin(Math.PI * air) * 0.05; q0.slerp(q1, air); s += (hover.s * 0.150 - s) * air; }
+        if (F >= 0 && F < 0.1) v.add(w.set(Math.sin(t * 91 + i), Math.sin(t * 77), 0).multiplyScalar(0.002)); h.g.position.copy(v); h.g.quaternion.copy(q0); h.g.scale.setScalar(s);
+        const want = Math.max(roar * (0.62 + 0.05 * Math.sin(t * 31)), 0.05 + 0.24 * S.n + 0.03 * Math.sin(t * 1.9 + i), shot < 0.09 ? 0.62 : 0, F >= 0 && F < 0.30 ? 0.22 : 0); h.open = damp(h.open, want, want > h.open ? 40 : 13, dt); h.jaw.rotation.x = -h.open + 0.30;   // sculpted open: 0.30 shuts it
+        const up = Math.max(roar, 0.6 * S.n); h.hair.rotation.x = 0.35 - 0.75 * up; h.hair.scale.setScalar(0.85 + 0.35 * up); h.ball.rotation.set(-S.sac.y, Math.PI + S.sac.x, 0); W[i].set(0, -0.55, 0.05).applyMatrix4(M.compose(v, q0, sc.setScalar(s)));
+        if (join > 0.5 && !i) { wreath.position.copy(p1); wreath.quaternion.copy(q1); wreath.scale.setScalar(s * (0.6 + 0.4 * join)); }
+      });
+      S.pupil = damp(S.pupil, roar ? 0.08 + 0.05 * Math.sin(t * 7) : Math.min(...shots) < 0.3 ? 0.04 : 0.35 - 0.2 * S.n, 9, dt); U.uPupil.value = clamp(S.pupil); U.uRage.value = clamp(0.25 + S.burn); U.uT.value = t;
+      A.set(0, -0.022, -0.143).applyMatrix4(guns[0]); B.set(0, -0.022, -0.143).applyMatrix4(guns[1]); const L = A.distanceTo(B), sag = clamp(0.30 - L * 0.32, 0.03, 0.16), kick = Math.min(...shots) < 0.05; T[0].set(A, B, sag, thick, t, dt, kick); T[1].set(A, B, sag * 1.35 + 0.012, few ? 0 : thick * 0.6, t, dt, kick);
+      for (let i = 0; i < 2; i++) { v.set(0, 0.03, 0.0).applyMatrix4(guns[i]); T[2 + i].set(v, W[i], 0.012, thick * 1.3 * clamp(air * 3), t, dt, false); }
+      beads.forEach((o, i) => { const k = (t * (0.16 + 0.03 * i) + i * 0.37) % 1; T[0].at(i % 2 ? 1 - k : k, o.position); const s = thick * 0.0026 * Math.sin(Math.PI * k); o.scale.set(s, s * 1.5, s); });
     },
   };
 }

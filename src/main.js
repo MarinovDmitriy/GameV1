@@ -115,7 +115,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.38.0 — call it by its name';
+const VERSION = '0.39.0 — ten rooms';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -240,7 +240,7 @@ function arrive(i) {
 const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud')), wagerUi = makeWagerUi(document.getElementById('hud')), markers = makeMarkers(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
-const trialsUi = makeTrialsUi(ui, { run: () => run, weapon: trialWeapon, card: takeCard, clear: clearCards, full: (c) => isFull(c, run.stats, run.stacks) });
+const trialsUi = makeTrialsUi(ui, { run: () => run, weapon: trialWeapon, card: takeCard, clear: clearCards, full: (c) => isFull(c, run.stats, run.stacks), coat: (gun) => coatOf(gun), wear: (gun, id) => { trySkin[gun] = id; vm.redress(); } });
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
@@ -323,7 +323,9 @@ function openTable(back = 'title') { meta = loadMeta(localStorage); tableBack = 
 function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) tableBack = 'coop'; else refreshLobby(); } menus.open(tableBack); }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
-let burstKind = null; vm.skins((gun) => wornOn(wallet, gun), (s) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind); });
+let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
+const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
+vm.skins(coatOf, (s) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind); });
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -396,6 +398,7 @@ menus.define('trials', {
   title: 'TRIALS', sub: 'ANY WEAPON · ANY CARD · A BODY THAT DOES NOT DIE', onBack: () => menus.open('pause'), hint: '✕ — select · ○ / Esc — back',
   items: [
     { label: 'Weapons', action: () => markTested(() => { menus.close(); trialsUi.show(1); }) },
+    { label: 'Skins', action: () => markTested(() => { menus.close(); trialsUi.show(3); }) },
     { label: 'Cards', action: () => markTested(() => { menus.close(); trialsUi.show(4); }) },
     { label: 'Hang the Penitent  <small>shows your damage per second</small>', action: trial(() => placeDummy(), true) },
     { label: 'Its Hide', values: HIDES, get: () => trialHide, set: (v) => { trialHide = v; if (dummy.on) placeDummy(); }, format: (v) => HIDE_NAME[v] },
@@ -695,6 +698,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 /** `save`: a loaded vigil (loadSave) to pick up instead of a fresh run. */
 function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = null, pacts = startPacts()) {
   if (!save && !coop.active) { const old = solo(); if (old) buryRun(old.run); }
+  for (const k in trySkin) delete trySkin[k];
   { const l = save?.loc ?? 0, ls = save?.locSeed ?? 1337; if (locIndex !== l || locSeed !== ls) { loadLocation(l, ls); holdWorld(); } }
   player = makePlayer(arena.spawnPoint); if (coop.isClient) player.x += 2.5; rig.reset(); runSaved = false;
   if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
@@ -1679,7 +1683,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: wornOn(wallet, run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, sande: skills.sandeT > 0 }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),

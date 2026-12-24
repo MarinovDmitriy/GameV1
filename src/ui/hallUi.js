@@ -9,6 +9,7 @@ import { CASKETS } from './caskets.js';
 import { thumbCss, coatCss, warmThumbs } from './thumbs.js';
 import { makeReel, tagHtml } from './reelUi.js';
 import { TIER_C, TIER_N } from './tableUi.js';
+import { themeCss } from './hallTheme.js';
 import { SERIF, BOOK, GORE } from './fonts.js';
 
 const CSS = `
@@ -16,15 +17,16 @@ const CSS = `
 #hall.on{display:block}#hall .ui{position:absolute;inset:0;transition:opacity .3s}#hall.spin .ui{opacity:0;pointer-events:none}
 #hall .hd{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:18px;padding:clamp(8px,2.4vh,22px) 3vw}
 #hall h2{font:400 clamp(24px,6vh,50px)/1 ${GORE};margin:0;color:#ded6c6;text-shadow:0 3px 0 #000}
-#hall .purse{margin-left:auto;display:flex;gap:20px;font-size:clamp(14px,2.7vh,21px);font-weight:700;white-space:nowrap}#hall .purse .s{color:#a9cfc4}#hall .purse .m{color:#d8b46a}
+#hall .purse{margin-left:auto;display:flex;gap:20px;font-size:clamp(14px,2.7vh,21px);font-weight:700;white-space:nowrap}#hall .hd .x{border-color:color-mix(in srgb,var(--k) 45%,#1a1816)}#hall .purse .s{color:#a9cfc4}#hall .purse .m{color:#d8b46a}
 #hall .x{cursor:pointer;padding:7px 14px;border:1px solid #4a463f;font-weight:600;font-size:clamp(11px,2vh,14px);letter-spacing:.14em;text-transform:uppercase;background:#0c0c0cc0}
-#hall .foot{position:absolute;left:0;right:0;bottom:0;padding:0 3vw clamp(10px,2.6vh,24px);display:flex;flex-direction:column;align-items:center;gap:clamp(5px,1.1vh,10px);background:linear-gradient(0deg,#060606f0 55%,transparent);padding-top:5vh}
-#hall .nm{font:400 clamp(24px,6vh,48px)/1 ${GORE};color:#e6decd;text-align:center}#hall .sb{font:italic 500 clamp(12px,2.2vh,17px)/1.25 ${BOOK};color:#a69d8d;text-align:center}
+#hall .foot{position:absolute;left:0;right:0;bottom:0;padding:0 3vw clamp(10px,2.6vh,24px);display:flex;flex-direction:column;align-items:center;gap:clamp(5px,1.1vh,10px);background:linear-gradient(0deg,#060606f0 50%,transparent);padding-top:3vh;gap:clamp(3px,.9vh,10px)}
+#hall .nm{font:400 clamp(24px,6vh,48px)/1 ${GORE};color:color-mix(in srgb,var(--k) 38%,#ece4d4);text-align:center}#hall .sb{font:italic 500 clamp(12px,2.2vh,17px)/1.25 ${BOOK};color:#a69d8d;text-align:center}
 #hall .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
-#hall .b{cursor:pointer;min-width:clamp(110px,15vw,190px);text-align:center;padding:clamp(8px,1.7vh,13px) 16px;font-weight:700;font-size:clamp(12px,2.3vh,17px);letter-spacing:.1em;text-transform:uppercase;background:linear-gradient(180deg,#2c2a27,#171614);border:1px solid #6a6254;color:#f0e7d6}
-#hall .b.go{background:linear-gradient(180deg,#cdbf9f,#8f8267);color:#15110c;border-color:#e8dcc0}#hall .b.off{opacity:.38}#hall .b.sel{outline:2px solid #fff3d8;outline-offset:2px}#hall .b small{display:block;font-weight:600;font-size:.7em;letter-spacing:.06em;opacity:.75;text-transform:none}
-#hall .ar{position:absolute;top:36%;width:56px;height:96px;cursor:pointer;display:grid;place-items:center;font:400 54px/1 ${GORE};color:#8f8878}#hall .ar.l{left:1.5vw}#hall .ar.r{right:1.5vw}#hall .ar:active{color:#fff}
-#hall .dots{display:flex;gap:7px}#hall .dots i{width:8px;height:8px;border-radius:50%;background:#3c3933;cursor:pointer}#hall .dots i.on{background:#e6decd}
+#hall .b{cursor:pointer;min-width:clamp(110px,15vw,190px);text-align:center;font-weight:700;font-size:clamp(12px,2.3vh,17px);letter-spacing:.1em;text-transform:uppercase;color:#f0e7d6;border:14px solid transparent;border-image:var(--fr) 20 fill/14px/3px round;padding:clamp(1px,.7vh,5px) 8px}
+#hall .b.go{border-image-source:var(--fg);color:#15110c}#hall .b.off{opacity:.38}#hall .b.sel{filter:drop-shadow(0 0 1px #fff3d8) drop-shadow(0 0 1px #fff3d8)}#hall .b small{display:block;font-weight:600;font-size:.7em;letter-spacing:.06em;opacity:.75;text-transform:none}
+#hall .ar{position:absolute;top:30%;width:clamp(44px,9vh,72px);height:clamp(48px,10vh,80px);cursor:pointer;opacity:.8}#hall .ar::before{content:'';position:absolute;inset:0;background:var(--k);-webkit-mask:var(--arw) center/contain no-repeat;mask:var(--arw) center/contain no-repeat}#hall .ar.l{left:2vw}#hall .ar.r{right:2vw;transform:scaleX(-1)}#hall .ar:active{opacity:1}
+#hall .dots{display:flex;gap:clamp(7px,1vw,13px);align-items:center;height:26px}#hall .dots i{width:14px;height:14px;background:#4e493f;cursor:pointer;-webkit-mask:var(--dot) center/contain no-repeat;mask:var(--dot) center/contain no-repeat;transition:transform .2s}#hall .dots i.on{background:var(--k);transform:scale(1.75)}
+#hall .cer{cursor:pointer;font:600 clamp(10px,1.9vh,13px)/1 ${SERIF};letter-spacing:.1em;color:#9a9182;text-transform:uppercase;padding:9px 2px}#hall .cer b{color:var(--k)}
 #hall .note{color:#e8b48a;font:italic 500 clamp(12px,2.2vh,16px)/1.2 ${BOOK};min-height:1.2em}
 #hall .in{position:absolute;inset:0;background:#080808f2;overflow-y:auto;touch-action:pan-y;padding:clamp(56px,12vh,96px) 3vw 40px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#5a5448 transparent}
 #hall .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(128px,15vw,200px),1fr));gap:8px;margin:8px 0 20px}#hall .gr>div{position:relative;aspect-ratio:1/.8;cursor:pointer}#hall .gr>div.no .tag{filter:brightness(.66) saturate(.6)}#hall .gr>div.w::after{content:'WORN';position:absolute;right:12px;top:16%;font:700 10px/1 ${SERIF};letter-spacing:.12em;color:#f0e7d6}
@@ -36,7 +38,8 @@ const CSS = `
 #hall .fl.u.hot{animation:hlHot 1.4s ease-in-out infinite}@keyframes hlHot{50%{transform:translateY(-6px) scale(1.05)}}
 #hall .pg{position:absolute;left:50%;top:40%;width:min(86vw,96vh);aspect-ratio:320/150;transform:translate(-50%,-50%) rotate(-1.2deg);box-shadow:0 26px 70px #000,0 0 0 1px #2c2a26;animation:pgIn .55s cubic-bezier(.2,1.2,.4,1)}@keyframes pgIn{from{opacity:0;transform:translate(-50%,-30%) rotate(3deg) scale(.7)}}
 #hall .grab{position:absolute;inset:0;cursor:grab}
-@media (orientation:portrait){#hall .ten{grid-template-columns:repeat(2,1fr);width:min(82vw,calc(66vh*2/5/.88));gap:7px}#hall .btns .b{width:43vw;min-width:0;box-sizing:border-box;padding:9px 4px;letter-spacing:.05em}#hall .in+.hd .b{width:auto;padding:9px 18px}#hall .nm{font-size:8.4vw}#reelname{--rb:calc(8vh + 128px)}#reelname .n{font-size:9.5vw}#hall .ar{top:30%;width:44px}#hall h2{font-size:26px}#hall .purse{gap:12px;font-size:15px}}
+@media (orientation:landscape){#hall .br{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:2vw}#hall .br .nm,#hall .br .sb{text-align:left}#hall .br .nm{font-size:clamp(24px,7.4vh,64px);white-space:nowrap;margin-bottom:.22em}#hall .br .btns{flex-wrap:nowrap}#hall .br .dots{grid-column:1/3;justify-content:center}#hall .br .btns{gap:clamp(5px,.8vw,12px)}#hall .br .b{min-width:clamp(78px,12.500vw,190px);box-sizing:border-box;letter-spacing:.06em;padding-left:2px;padding-right:2px}}
+@media (orientation:portrait){#hall .ten{grid-template-columns:repeat(2,1fr);width:min(82vw,calc(66vh*2/5/.88));gap:7px}#hall .btns .b{width:43vw;min-width:0;box-sizing:border-box;padding:9px 4px;letter-spacing:.05em}#hall .in+.hd .b{width:auto;padding:9px 18px}#hall .nm{font-size:8.4vw}#reelname{--rb:calc(8vh + 128px)}#reelname .n{font-size:9.5vw}#hall .ar{top:30%;width:44px}#hall h2{font-size:26px}#hall .purse{gap:10px;font-size:14px}#hall .hd{gap:10px}#hall h2{white-space:nowrap;font-size:22px}#hall .cer span{display:none}#hall .x{padding:7px 9px;letter-spacing:.06em}#hall .foot .sb{font-size:12.500px}}
 `;
 const fmt = (n) => Math.floor(n).toLocaleString('en').replace(/,/g, ' '), gunTag = (id) => ({ css: thumbCss(id), color: TIER_C[WEAPONS[id].tier], name: WEAPONS[id].name, sub: TIER_N[WEAPONS[id].tier], seal: WEAPONS[id].tier >= 4 });
 const skinTag = (id, open = false) => { const s = SKINS[id], R = RARITY[s.r]; return { css: thumbCss(id), color: R.c, name: s.name, sub: WEAPONS[s.gun].name, seal: !open && TIERS.indexOf(s.r) >= 2 }; };
@@ -46,24 +49,24 @@ const BLURB = { vestry: 'Coats for the hunter, and other eyes to read the vigil 
 
 /** H: { wallet(), guns(), save(), scene, fast(), setFast(v), pick(gun) → makes it the gun of the next vigil, redress() } */
 export function makeHallUi(root, H) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); const el = document.createElement('div'); el.id = 'hall'; el.innerHTML = '<div class="grab"></div><div class="ui"></div>'; root.appendChild(el);
+  const st = document.createElement('style'); st.textContent = CSS + themeCss; document.head.appendChild(st); const el = document.createElement('div'); el.id = 'hall'; el.innerHTML = '<div class="grab"></div><div class="ui"></div>'; root.appendChild(el);
   const ui = el.lastChild, grab = el.firstChild, reel = makeReel(el), V = H.scene, api = { open: false }; let at = 0, mode = 'browse', btns = [], sel = 0, note = '', openedAt = 0, done = false, last = null, ten = null, tenT = 0, from = 'browse';
   const place = () => CASKETS[at], W = () => H.wallet(), late = () => performance.now() - openedAt > 260;
   const purse = () => `<div class="purse"><span class="s">✦ ${fmt(W().souls)}</span><span class="m">◉ ${fmt(W().coins)}</span></div>`;
   const B = (label, go, o = {}) => ({ label, go, ...o });
   const wear = (id) => { const w = W(), c = WARDROBE[id]; if (c) { if (w.dress[c.kind] === id) delete w.dress[c.kind]; else w.dress[c.kind] = id; H.save(); H.redress(); return; } const s = SKINS[id]; if (w.wear[s.gun] === id) delete w.wear[s.gun]; else w.wear[s.gun] = id; H.save(); H.redress(); };
-  function view() { V.near = mode === 'look'; V.lift = innerWidth > innerHeight ? (mode === 'browse' ? 0.1 : 0.09) : mode === 'browse' ? 0.2 : 0.16; }
+  function view() { V.near = mode === 'look'; V.lift = innerWidth > innerHeight ? (mode === 'browse' ? 0.09 : 0.09) : mode === 'browse' ? 0.2 : 0.16; }
   function set(m) { mode = m; sel = 0; openedAt = performance.now(); view(); render(); }
   function render() {
     const w = W(), id = place(), iron = id === 'iron', vest = id === 'vestry'; btns = [];
     if (mode === 'browse') {
       let info = ''; if (iron) { const c = caseCost(w), any = Object.keys(caseOdds(H.guns())).length; btns.push(B(any ? 'Open it' : 'Empty', spinGun, { go1: 1, off: !any || w.souls < c, small: any ? `✦ ${fmt(c)}` : '' })); info = any ? `${Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier && !H.guns().includes(g)).length} weapons left in it` : 'You took everything that was ever buried in it.'; }
-      else if (vest) { btns.push(B('Open it', spinCloth, { go1: 1, off: w.coins < CLOTH.cost, small: `◉ ${CLOTH.cost}` })); info = `${w.ward.length} of ${Object.keys(WARDROBE).length} are yours · the Last Rites within ${CLOTH.pity - (w.wardN ?? 0)}`; } else {
+      else if (vest) { btns.push(B('Open it', spinCloth, { go1: 1, off: w.coins < CLOTH.cost, small: `◉ ${CLOTH.cost}` })); info = `${w.ward.length} of ${Object.keys(WARDROBE).length} yours · Last Rites within ${CLOTH.pity - (w.wardN ?? 0)}`; } else {
         const L = skinsIn(id), have = L.filter((s) => w.skins.includes(s.id)).length, P = w.luck[id] ?? { g: 0, c: 0 }, O = skinOdds(id); btns.push(B('Open it', spinSkin, { go1: 1, off: w.coins < COFFIN.cost, small: `◉ ${COFFIN.cost}` }), B('Open ten', openMany, { off: w.coins < COFFIN.ten, small: `◉ ${COFFIN.ten}` }));
-        info = `${have} of ${L.length} are yours${O.gilded ? ` · a Gilded or better within ${COFFIN.pity.gilded - P.g}` : ''}${O.condemned ? ` · a Condemned within ${COFFIN.pity.condemned - P.c}` : ''}`; }
-      btns.push(B('What lies inside', () => set('inside')), B(H.fast() ? 'Short' : 'Full', () => { H.setFast(!H.fast()); render(); }, { small: 'ceremony' }));
-      ui.innerHTML = `<div class="hd"><h2>One More</h2>${purse()}<div class="x" data-x>Leave</div></div><div class="ar l">‹</div><div class="ar r">›</div><div class="foot"><div class="nm">${NAME(id)}</div><div class="sb">${BLURB[id]}</div><div class="sb" style="font-style:normal">${info}</div><div class="btns"></div><div class="note">${note}</div><div class="dots">${CASKETS.map((_, i) => `<i data-d="${i}" class="${i === at ? 'on' : ''}"></i>`).join('')}</div></div>`;
-      ui.querySelector('.l').onclick = () => step(-1); ui.querySelector('.r').onclick = () => step(1); ui.querySelectorAll('[data-d]').forEach((n) => { n.onclick = () => go(+n.dataset.d); });
+        info = `${have} of ${L.length} yours${O.gilded ? ` · Gilded within ${COFFIN.pity.gilded - P.g}` : ''}${O.condemned ? ` · Condemned within ${COFFIN.pity.condemned - P.c}` : ''}`; }
+      btns.push(B('Look inside', () => set('inside')));
+      ui.innerHTML = `<div class="hd"><h2>One More</h2>${purse()}<div class="cer"><span>Ceremony </span><b>${H.fast() ? 'short' : 'full'}</b></div><div class="x" data-x>Leave</div></div><div class="ar l"></div><div class="ar r"></div><div class="foot br"><div class="tx"><div class="nm">${NAME(id)}</div><div class="sb">${BLURB[id]}</div><div class="sb" style="font-style:normal">${note ? `<span class="note">${note}</span>` : info}</div></div><div class="btns"></div><div class="dots">${CASKETS.map((_, i) => `<i data-d="${i}" class="${i === at ? 'on' : ''}"></i>`).join('')}</div></div>`;
+      ui.querySelector('.cer').onclick = () => { H.setFast(!H.fast()); render(); }; ui.querySelector('.l').onclick = () => step(-1); ui.querySelector('.r').onclick = () => step(1); ui.querySelectorAll('[data-d]').forEach((n) => { n.onclick = () => go(+n.dataset.d); });
     } else if (mode === 'look') {   // one thing in the light: turn it, come closer
       if (WARDROBE[last.id]) lookCloth(w); else {
       const s = SKINS[last.id], own = s ? w.skins.includes(s.id) : true, gun = s ? s.gun : last.id, hasGun = H.guns().includes(gun), again = from === 'spin';
@@ -88,14 +91,14 @@ export function makeHallUi(root, H) {
     const x = ui.querySelector('[data-x]'); if (x) x.onclick = () => { done = true; };
   }
   function press(i) { const b = btns[i]; if (!b) return; if (b.off) { if (mode === 'browse') { note = at ? 'Not enough coins. Bosses carry them.' : 'Not enough souls. Go and make some.'; render(); } return; } b.go(); }
-  function go(i) { at = (i + CASKETS.length) % CASKETS.length; note = ''; sel = 0; V.show(null); V.row(true, at); if (at && place() !== 'vestry') warmThumbs([place()]); render(); }
+  function go(i) { at = (i + CASKETS.length) % CASKETS.length; el.dataset.b = place(); note = ''; sel = 0; V.show(null); V.row(true, at); if (at && place() !== 'vestry') warmThumbs([place()]); render(); }
   const step = (d) => go(at + d);
   function look(id, back) { last = { id }; from = back; note = ''; V.row(true, at); V.tension(0); const cl = WARDROBE[id], s = SKINS[id]; if (cl) { V.tone(GRADE[cl.r].c); V.show(cl.kind === 'coat' ? id : null); V.shut(); return set('look'); } V.tone(s ? RARITY[s.r].c : TIER_C[WEAPONS[id].tier]); V.show(s ? s.gun : id, false, s ? s.id : null); if (mode === 'ten' && ten) { ten.drawn = false; ten.back = true; } V.shut(); set('look'); }
   function leaveLook() { note = ''; V.show(null); V.tension(0); if (from === 'spin') { reel.hide(); V.shut(); set('browse'); } else set(from); }
   // full: the box opens, then the wire starts to run; the drawings wake up as it slows down
   function start(win, rank, o) {
     openedAt = performance.now(); note = ''; const fast = H.fast(); reel.hide(); V.show(null); V.shut(); V.row(true, at); V.tone(o.tones[0]); V.tension(0.12); V.burst(fast ? 0.35 : 1.25); el.classList.add('spin'); mode = 'spin'; view(); H.save();
-    reel.run({ win, rank, fast, delay: fast ? 0.2 : 1.0, ...o, tick: (u, c) => { if (u > 0.5) { V.tone(c.color); V.tension((u - 0.5) * (c.seal ? 1.5 : 0.7)); } }, stop: () => { V.tone(o.color); V.tension([0.25, 0.45, 0.85, 1][rank]); }, reveal: () => { last = { id: o.id }; from = 'spin'; V.tension([0.08, 0.2, 0.5, 0.8][rank]); V.show(o.gun, true, o.skin); el.classList.remove('spin'); set('look'); } });
+    reel.run({ win, rank, fast, place: place(), delay: fast ? 0.2 : 1.0, ...o, tick: (u, c) => { if (u > 0.5) { V.tone(c.color); V.tension((u - 0.5) * (c.seal ? 1.5 : 0.7)); } }, stop: () => { V.tone(o.color); V.tension([0.25, 0.45, 0.85, 1][rank]); }, reveal: () => { last = { id: o.id }; from = 'spin'; V.tension([0.08, 0.2, 0.5, 0.8][rank]); V.show(o.gun, true, o.skin); el.classList.remove('spin'); set('look'); } });
   }
   function spinGun() {
     const own = H.guns(), odds = caseOdds(own), got = openGunCase(W(), own); if (!got) { note = 'Not enough souls. Go and make some.'; return set('browse'); } const w = WEAPONS[got.id], pool = Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier > 0);

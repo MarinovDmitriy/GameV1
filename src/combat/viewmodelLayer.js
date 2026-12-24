@@ -16,6 +16,7 @@ import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
 import { judged, JUDGE } from './judge.js';
+import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
@@ -256,7 +257,7 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); st.wake = st.living && !cur.soul ? 1 : 0;
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
@@ -265,15 +266,22 @@ export function makeViewmodelLayer() {
   function ensoul(s) {
     const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } if (!s?.creature || !c.glb || !hasDom) return;
     if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
-    const few = GFX.particles != null && GFX.particles < 0.6; c.soul = s.creature === 'angel' ? makeAngel(envTex(), { few }) : makePair(envTex()); c.soul.kind = s.creature; root.add(c.soul.root);
-    if (c.soul.kind === 'pair') c.hands.forEach((h, i) => { const left = c.handPos[i].x < 0, f = c.soul.faces[left ? 1 : 0]; f.rotation.set(-0.22, Math.PI, 0); f.scale.setScalar(0.092); f.position.set(left ? 0.031 : -0.031, 0.134, -0.004); h.children[0].add(f); });
+    const few = GFX.particles != null && GFX.particles < 0.6; c.soul = s.creature === 'angel' ? makeAngel(envTex(), { few }) : makePair(envTex(), { few }); c.soul.kind = s.creature; root.add(c.soul.root);
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
-  const gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
+  const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
     const o = cur.soul; root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert();
     if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9) }); return; }
-    const L = cur.handPos[0].x < 0 ? 0 : 1, tie = (h, v) => cur.hands[h].children[0].localToWorld(v.set(0, -0.022, -0.143)).applyMatrix4(rootI); tie(L, tieA); tie(1 - L, tieB); SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); o.update(st.t, dt, tieA, tieB, { shot: st.t - (st.lastShot ?? -9), join: st.join ?? 0 });
+    const L = cur.handPos[0].x < 0 ? 0 : 1, ago = (h) => st.t - (st.shotAt?.[h] ?? -9); [L, 1 - L].forEach((h, i) => pairM[i].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld)); camera.getWorldPosition(eyeAt); HOVER.p.set(0, 0.02, -0.50).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI);
+    SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); o.update(st.t, dt, { guns: pairM, eye: eyeAt, hover: HOVER, n: judged.petals / 15, shots: [ago(L), ago(1 - L)] }); st.join = o.S.join; if (o.S.slam === 1) { o.S.slam = 2; jolt(1.2); feedSkin(0.8); }
+  }
+  const OFF = { p: new THREE.Vector3(), r: new THREE.Vector3() };
+  /** The first draw of a Condemned weapon: st.wake runs 1 → 0. */
+  function awake(on) { st.wake = st.wake0 = on && DRAW[curId] ? 1 : 0; st.stir = 0; st.ready = 0; }
+  function playDraw(D, k0, k, w, g) {
+    if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
+    OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); D.f(k, OFF, st.t); g.position.addScaledVector(OFF.p, w); g.rotation.x += OFF.r.x * w; g.rotation.y += OFF.r.y * w; g.rotation.z += OFF.r.z * w; if (D.hold && w >= 1) jolt(D.hold(k)); for (const [b, j, f] of D.beats) if (k0 < b && k >= b) { jolt(j); feedSkin(f); }
   }
   function startInspect(id) {
     inspected.add(id);
@@ -381,7 +389,7 @@ export function makeViewmodelLayer() {
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
       if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
       const dual = !!cur.hands;
-      if (dual) st.hand = (st.hand + 1) % cur.muzzles.length; else st.hand = 0;
+      if (dual) st.hand = (st.hand + 1) % cur.muzzles.length; else st.hand = 0; (st.shotAt ??= [])[st.hand] = st.t;
       kick(dual ? st.hand : 0, weapon);
       if (cur.hammers?.[st.hand]) { hammerT[st.hand] = 1; drumTo[st.hand] += cur.drumStep ?? Math.PI / 3; }
       if (cur.arsenal) ars.shot(weapon);
@@ -424,7 +432,7 @@ export function makeViewmodelLayer() {
       // swap: lower the old weapon, then swap meshes and raise the new one
       if (pendingId != null) {
         st.lower += dt / LOWER_T;
-        if (st.lower >= 1) { const id = pendingId; pendingId = null; st.lower = 0; if (id !== curId) doEquip(id); else { st.swap = 1; resetFx(); } }
+        if (st.lower >= 1) { const id = pendingId; pendingId = null; st.lower = 0; if (id !== curId) doEquip(id); else { st.swap = 1; resetFx(); awake(st.living); } }
       }
       st.swap = Math.max(0, st.swap - dt * RAISE_K);
       st.cycle = Math.max(0, st.cycle - dt * 3.2);
@@ -453,24 +461,28 @@ export function makeViewmodelLayer() {
 
       // gentle idle sway (Blender guns: slow weight shift on top of the breathing)
       if (cur.glb) { g.rotation.z += Math.sin(br * 0.37) * 0.012 * idle; g.position.x += Math.sin(br * 0.29 + 1) * 0.004 * idle; g.rotation.y += Math.sin(br * 0.23) * 0.006 * idle; }
-      // a Condemned weapon wakes in the hands: it wrenches itself over, everything on it opens at once, then it lies still
-      if (st.wake > 0) { const b = st.wake; st.wake = Math.max(0, st.wake - dt / 0.85); const k = 1 - st.wake, w = Math.sin(Math.PI * Math.min(1, k * 1.15)) * (1 - k * 0.4), sh = Math.exp(-(((k - 0.42) / 0.13) ** 2)); g.rotation.z += 0.55 * w + 0.05 * sh * Math.sin(st.t * 63); g.rotation.y += 0.28 * w; g.rotation.x += 0.16 * w + 0.04 * sh * Math.sin(st.t * 51); g.position.x -= 0.05 * w; g.position.y += 0.035 * w; if (b > 0.62 && st.wake <= 0.62) { jolt(1.3); feedSkin(0.9); } }
+      // a Condemned weapon comes into the hands in a way of its own, does it again when it is looked at, and stirs when it is left alone (vmDraw.js)
+      { const D = st.living ? DRAW[curId] : null; if (D) {
+        if (st.wake > 0) playDraw(D, st.wake0 - st.wake, st.wake0 - (st.wake = Math.max(0, st.wake - dt / D.T)), Math.min(1, st.wake / 0.12), g);
+        const quiet = st.wake <= 0 && st.insT <= -1 && st.swap <= 0 && pendingId == null && st.t - (st.lastShot ?? -9) > 4; st.stir = quiet ? (st.stir ?? 0) + dt : 0; if (st.stir > STIR.every) { const k0 = (st.stir - dt - STIR.every) / STIR.T, k = (st.stir - STIR.every) / STIR.T; if (k >= 1) st.stir = -Math.random() * 6; else { OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); STIR.f[curId]?.(k, OFF, st.t); g.position.add(OFF.p); g.rotation.x += OFF.r.x; g.rotation.y += OFF.r.y; g.rotation.z += OFF.r.z; if (k0 < STIR.beat && k >= STIR.beat) jolt(0.8); } }
+      } }
       // inspect flourish
       let insK = -1, insW = 0;
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const T = cur.soul ? 3 : INSPECT_T[curId] ?? 1.2;
+        const D = st.living && !cur.soul ? DRAW[curId] : null, T = D ? D.T + 1.5 : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
       if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
+        const own = st.living && !cur.soul && DRAW[curId]; if (own) { const T = own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
         const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
         g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt;
         g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt;
         const tap = Math.max(0, Math.sin(clamp01((insK - 0.6) / 0.12) * Math.PI)) * insW;
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
-        if (cur.glb.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
+        if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
       if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
       else {
@@ -481,10 +493,9 @@ export function makeViewmodelLayer() {
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             if (st.cycle > 0) { const c = Math.sin((1 - st.cycle) * Math.PI); hd.rotation.z += c * 0.5 * (h ? -1 : 1); hd.rotation.x += c * 0.25; }
             const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
-            if (cur.soul && insK >= 0) {   // the halves of one face are put together, look, and are torn apart
-              const j = ease3(clamp01(insK / 0.24)) * (1 - ease3(clamp01((insK - 0.72) / 0.28))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), sh = j > 0.98 ? 0.0012 * Math.sin(st.t * 47 + h * 2) : 0; st.join = j;
-              hd.position.lerp(tmp.set(sd * (0.0505 + 0.012 * Math.sin(Math.PI * clamp01(insK / 0.24))) + sh - g.position.x, -0.135 + 0.006 * Math.sin(st.t * 1.6) - g.position.y, -0.50), j); hd.rotation.x += (0.10 - hd.rotation.x) * j; hd.rotation.y *= 1 - j; hd.rotation.z *= 1 - j;
-              if (h === 0 && insK > 0.24 && insK - dt / 3 <= 0.24) { jolt(1.2); feedSkin(1); }
+            if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
+              const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
+              hd.position.x += sd * j * (0.035 + 0.02 * q); hd.position.y -= j * (0.045 + 0.02 * q) - 0.012 * home; hd.position.z += 0.03 * j + 0.02 * home; hd.rotation.y -= sd * 0.22 * j; hd.rotation.x += 0.20 * j + 0.16 * home + 0.006 * q * Math.sin(st.t * 47 + h * 2); hd.rotation.z -= sd * 0.30 * j;
             } else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
               const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
               hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;

@@ -1,17 +1,29 @@
-// The strip of a box: toe tags on a wire, run past a bone hook, slower and slower. What it stops on is decided before it starts; the strip only tells it.
-// Moved by transform alone (a tag is --cw wide, never read back from the page); classes change only when a tag passes the hook.
+// The machine of a box. What it stops on is decided before it starts; the machine only tells it. Every room has its own (hallTheme.js): a wire of toe tags, a crypt lift,
+// a drum of niches, a rose window, cards under ice, ropes, a chain hoist, turned pages, a revolving stage, a coat rail. They share one number, p: which tag is under the pointer.
+// Moved by transform alone (a tag is --cw wide, never read back from the page); classes change only when a tag passes the pointer.
+import { THEME, POINTER } from './hallTheme.js';
 import { SERIF, GORE, BOOK } from './fonts.js';
 const N = 46, LEN = { full: 6.8, fast: 1.5 }, HOLD = [0.8, 1.1, 2.0, 3.6];   // HOLD: how long it hangs there before it shows itself, by rarity
-const TAG = 'polygon(0 13%,9% 0,91% 0,100% 13%,100% 100%,0 100%)';
+const hs = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); }, cl = (x, a, b) => Math.min(b, Math.max(a, x)), f3 = (x) => x.toFixed(3);
+// Machines that place every tag by itself. d = how far a tag still is from the pointer (0 = under it, 1 = the next one), i its number, t time, v speed. [transform, opacity]; w = how many are seen before and after
+const MOVE = {
+  barrel: { w: [2, 2], f: (d) => [`translateZ(calc(var(--cw)*-1.5)) rotateX(${f3(-d * 32)}deg) translateZ(calc(var(--cw)*1.5))`, Math.cos(cl(d * 0.62, -1.5, 1.5))] },
+  drum: { w: [3, 3], f: (d) => [`translateZ(calc(var(--cw)*-2.1)) rotateY(${f3(d * 27)}deg) translateZ(calc(var(--cw)*2.1))`, Math.cos(cl(d * 0.46, -1.5, 1.5))] },
+  wheel: { w: [4, 4], f: (d) => [`rotate(${f3(d * 16)}deg)`, 1 - cl(Math.abs(d) - 2.6, 0, 1)] },
+  deep: { w: [1, 4], f: (d, i) => (d > 0 ? [`translate(${f3((hs(i) - 0.5) * 110 * cl(d, 0, 2))}%,${f3(cl(d, 0, 4) * 13)}%) rotate(${f3((hs(i + 50) - 0.5) * 34 * cl(d, 0, 1.5))}deg) scale(${f3(1 / (1 + d * 0.62))})`, 1 - cl(d * 0.24, 0, 0.92)] : [`translate(${f3((hs(i + 9) - 0.5) * -260 * d)}%,${f3(d * 40)}%) scale(${f3(1 - d * 0.9)})`, cl(1 + d * 1.25, 0, 1)]) },
+  flip: { w: [1, 2], f: (d, i) => [`rotate(${f3((hs(i) - 0.5) * 5 * cl(Math.abs(d) * 2, 0, 1))}deg) rotateX(${f3(cl(-d, 0, 1) * 176)}deg)`, d < -0.62 ? 0 : 1] },
+  sway: { w: [5, 5], f: (d, i, t, v) => [`translate(${f3(d * 104)}%,${f3((hs(i) - 0.5) * 30 * cl(Math.abs(d), 0, 1))}%) rotate(${f3(Math.sin(t * 2.4 + i * 1.9) * 2.6 * cl(Math.abs(d) + 0.2, 0, 1) - cl(v * 0.9, 0, 13))}deg)`, 1] },
+  rail: { w: [7, 7], f: (d, i, t) => [`translateX(${f3(d * 34 + cl(d, -1, 1) * 66)}%) rotateY(${f3(cl(d * 68, -64, 64))}deg) rotate(${f3(Math.sin(t * 3 + i) * 1.2 * cl(Math.abs(d), 0, 1))}deg)`, 1] },
+};
 export const EYE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 70' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M8 36Q34 6 61 8T112 35Q88 62 60 61T8 36M10 34Q36 9 60 6T110 37M60 18a17 17 0 1 0 1 33a17 17 0 1 0-2-33M52 30l16 1-15 4 16 1-16 4 14 1M28 18l-7-9M42 11l-3-9M60 8V0M78 11l4-9M94 19l8-8M44 60l-1 9M62 62v8M80 58l2 10'/%3E%3C/svg%3E";
 const CSS = `
 #reel{position:absolute;left:0;right:0;top:46%;height:calc(var(--cw)*.86);transform:translateY(-50%);display:none;pointer-events:none;--cw:clamp(112px,min(16vw,30vh),214px);font-family:${SERIF}}
-#reel.on{display:block}#reel .win{position:absolute;inset:-6% 0;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);animation:rlIn .4s ease-out}
+#reel.on{display:block}#reel .mach{position:absolute;inset:0}#reel .top,#reel .sides{position:absolute;inset:0}#reel .win{position:absolute;inset:-6% 0;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);animation:rlIn .4s ease-out}
 @keyframes rlIn{from{transform:translateY(-30%);opacity:0}}
 #reel .wire{position:absolute;left:0;right:0;top:9.5%;height:3px;background:repeating-linear-gradient(100deg,#8a847a 0 5px,#3a3632 5px 9px);box-shadow:0 2px 3px #000}
 #reel .strip{position:absolute;left:50%;top:6%;height:88%;display:flex;will-change:transform}
 #reel .cell{position:relative;flex:none;width:var(--cw);height:100%;box-sizing:border-box}
-.tag{position:absolute;inset:0 5px;clip-path:${TAG};background:linear-gradient(180deg,#24231f,#171614 60%,color-mix(in srgb,var(--c) 26%,#0f0e0d));--c:#b9ab92}
+.tag{position:absolute;inset:0 5px;clip-path:var(--tg);background:linear-gradient(180deg,#24231f,#171614 60%,color-mix(in srgb,var(--c) 26%,#0f0e0d));--c:#b9ab92}
 .tag::before{content:'';position:absolute;left:50%;top:3.5%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#050505;box-shadow:0 0 0 2.5px #5c564c}
 .tag::after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--c)}
 .tag u{position:absolute;left:5%;right:5%;top:19%;aspect-ratio:320/150}
@@ -20,8 +32,18 @@ const CSS = `
 .tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 22%,#0a0909),#070606 72%)}.tag.seal i{position:absolute;left:17%;right:17%;top:22%;bottom:26%;background:var(--c);-webkit-mask:url("${EYE}") center/contain no-repeat;mask:url("${EYE}") center/contain no-repeat}
 #reel .cell.at .tag{background:linear-gradient(180deg,#35332d,#201e1b 55%,color-mix(in srgb,var(--c) 46%,#0f0e0d))}#reel .cell.at .tag.seal{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--c) 42%,#0a0909),#0a0808 76%)}
 #reel .cell .tag{transform-origin:50% 5%}
-#reel .hook{position:absolute;left:50%;top:-24%;width:26px;height:148%;margin-left:-13px;z-index:2;transform-origin:50% 0;filter:drop-shadow(0 3px 3px #000)}
-#reel.done .win{opacity:0;transform:translateY(26%);transition:transform .45s cubic-bezier(.6,0,.9,.4),opacity .4s}#reel.done .hook{opacity:0;transform:translateY(-40%);transition:transform .3s,opacity .3s}
+#reel .ptr{position:absolute;z-index:2;filter:drop-shadow(0 3px 3px #000);overflow:visible;transition:transform .3s,opacity .3s}
+#reel .top .ptr{left:50%;top:-52%;height:70%;translate:-50% 0;transform-origin:50% 0}#reel .top.iron .ptr{top:-24%;height:148%;width:26px}#reel .sides .ptr{top:50%;translate:0 -50%;height:34%}#reel .sides .ptr:first-child{right:calc(50% + var(--cw)*.56)}#reel .sides .ptr:last-child{left:calc(50% + var(--cw)*.56);scale:-1 1}
+#reel .monastery .ptr{height:92%}#reel .coven .ptr{height:200%}#reel .coven .ptr:first-child{right:calc(50% + var(--cw)*1.15)}#reel .coven .ptr:last-child{left:calc(50% + var(--cw)*1.15)}#reel .foundry .ptr{height:52%}#reel .throne .ptr{top:-32%;height:44%}#reel .cathedral .ptr{top:-50%;height:62%}
+#reel .free .cell{position:absolute;left:0;top:0;margin-left:calc(var(--cw)*-.5);display:none;will-change:transform,opacity}#reel .free .cell.s{display:block}#reel .free{perspective:calc(var(--cw)*5);perspective-origin:0 50%}
+#reel .up .win{inset:-105% 0;-webkit-mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent)}#reel .up .strip{top:34.5%;height:31%;margin-left:calc(var(--cw)*-.5);flex-direction:column}#reel .up .cell{flex:0 0 100%}#reel .up .wire{left:50%;right:auto;top:0;bottom:0;height:auto;width:5px;margin-left:-3px;background:repeating-linear-gradient(170deg,#6e604c 0 9px,#1c1610 9px 15px)}
+#reel .barrel .win,#reel .deep .win{inset:-105% 0}#reel .barrel .strip,#reel .deep .strip{top:34.5%;height:31%}#reel .barrel .wire,#reel .deep .wire,#reel .wheel .wire,#reel .flip .wire,#reel .drum .wire{display:none}#reel .barrel .win{-webkit-mask:linear-gradient(180deg,transparent 8%,#000 32%,#000 68%,transparent 92%);mask:linear-gradient(180deg,transparent 8%,#000 32%,#000 68%,transparent 92%)}
+#reel .deep .win{-webkit-mask:radial-gradient(ellipse 52% 62%,#000 60%,transparent);mask:radial-gradient(ellipse 52% 62%,#000 60%,transparent)}#reel .wheel .win,#reel .drum .win{inset:-40% 0 -90%}#reel .wheel .strip,#reel .drum .strip{top:17.5%;height:43.5%}#reel .wheel .cell{transform-origin:50% 400%}#reel .drum .win{inset:-30%}#reel .drum .strip{top:19%;height:62%}
+#reel .flip .win{inset:-60% 0;-webkit-mask:none;mask:none}#reel .flip .strip{top:27.500%;height:45%}#reel .flip .cell{transform-origin:50% 0;backface-visibility:hidden}#reel .flip .cell .tag{background:linear-gradient(180deg,#3a322a,#26201a 60%,color-mix(in srgb,var(--c) 30%,#17110d))}#reel .flip .cell .tag::before{display:none}
+#reel .sway .win{inset:-70% 0 -45%}#reel .sway .strip{top:32.500%;height:46.500%}#reel .sway .cell{transform-origin:50% -130%}#reel .sway .cell::before{content:'';position:absolute;left:50%;bottom:97%;width:4px;height:170%;margin-left:-2px;background:repeating-linear-gradient(155deg,#8a7648 0 5px,#3a2e18 5px 8px)}#reel .sway .wire,#reel .rail .wire{display:none}#reel .rail .win::before{content:'';position:absolute;left:0;right:0;top:7%;height:5px;background:linear-gradient(#8a7650,#2a2012)}
+#reel.done .up .win{transform:translateY(-30%)}
+
+#reel.done .win{opacity:0;transform:translateY(26%);transition:transform .45s cubic-bezier(.6,0,.9,.4),opacity .4s}#reel.done .ptr{opacity:0}
 #reel.beat .cell.at .tag{animation:rlBeat .86s ease-in-out infinite}@keyframes rlBeat{0%,60%,100%{transform:scale(1)}12%{transform:scale(1.09)}26%{transform:scale(1.02)}38%{transform:scale(1.07)}}
 #reeldim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 12%,#000 62%);opacity:0;pointer-events:none;transition:opacity .7s}#reeldim.on{opacity:.92}
 #reelname{position:absolute;left:50%;bottom:calc(var(--rb,17vh));transform:translateX(-50%);text-align:center;display:none;pointer-events:none;width:92vw}#reelname.on{display:block}
@@ -30,16 +52,22 @@ const CSS = `
 #reelname .d{font:italic 500 clamp(12px,2.4vh,18px)/1.35 ${BOOK};color:#b9b0a0;max-width:720px;margin:.6vh auto 0;animation:rnUp .5s .3s both}
 @keyframes rnHit{from{opacity:0;transform:scale(1.5)}}@keyframes rnUp{from{opacity:0;transform:translateY(14px)}}
 `;
-const HOOK = '<svg class="hook" viewBox="0 0 26 300" preserveAspectRatio="none"><path d="M9 0h8l1 232c0 14 5 18 5 29 0 14-6 22-12 22-5 0-9-4-9-10l5 2c1 3 3 3 5 2 4-2 5-8 4-15-1-9-6-14-6-29z" fill="#cfc4ac" stroke="#3a342a" stroke-width="1.4"/><path d="M12 4l1 226" stroke="#8a7f68" stroke-width="1.6"/></svg>';
 /** One tag. c: { css (a picture), color, name, sub, seal } */
 export const tagHtml = (c) => `<div class="tag ${c.seal ? 'seal' : ''}" style="--c:${c.color}">${c.seal ? '<i></i>' : `<u style="${c.css}"></u><span>${c.name}</span><em>${c.sub ?? ''}</em>`}</div>`;
 // Runs off fast and spends most of its time on the last few tags: that is where the heart is
 export const reelAt = (u, n) => n * (1 - (1 - Math.min(1, Math.max(0, u))) ** 3.6);
 
+const T_KICK = { col: 'scale(1,1.05)', barrel: 'translateX(-7%)', hoist: 'translateX(-9%)', drum: 'scale(1.03,1)', deep: 'translateY(-4%)', flip: 'translateY(-7%)' };
 export function makeReel(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); const mk = (id) => { const e = document.createElement('div'); e.id = id; root.append(e); return e; };
   const dim = mk('reeldim'), el = mk('reel'), nm = mk('reelname'); let strip, hook, cells = [], O = null, t = 0, len = 6, off = 0, at = -1, phase = 0, tickT = 0, list = [], hold = 1;
-  const place = (p) => { strip.style.transform = `translate3d(calc(var(--cw) * ${(-p - 0.5).toFixed(4)}),0,0)`; };
+  let kind = 'row', M = null, was = 0, vel = 0, seen = -1, clock = 0;
+  const cog = (p) => { const i = Math.floor(p), f = p - i; return i + (vel > 9 ? f : f * f * f * (f * (f * 6 - 15) + 10) * 0.7 + f * 0.3); };   // the hoist: tooth by tooth
+  const place = (p) => {
+    if (!M) { strip.style.transform = kind === 'row' ? `translate3d(calc(var(--cw) * ${f3(-p - 0.5)}),0,0)` : `translate3d(0,${f3((kind === 'hoist' ? p - list.length + 1 : -p) * 100)}%,0)`; return; }
+    const c = Math.round(p); if (c !== seen) { for (let i = 0; i < cells.length; i++) { const on = i >= c - M.w[0] && i <= c + M.w[1]; if (on !== cells[i].on) { cells[i].on = on; cells[i].classList.toggle('s', on); if (on) cells[i].style.zIndex = kind === 'deep' || kind === 'flip' ? 99 - i : 0; } if (on && kind !== 'deep' && kind !== 'flip') cells[i].style.zIndex = 20 - Math.abs(i - c); } seen = c; }
+    for (let i = Math.max(0, c - M.w[0]); i <= Math.min(cells.length - 1, c + M.w[1]); i++) { const [q, o] = M.f(i - p, i, clock, vel); cells[i].style.transform = q; cells[i].style.opacity = o > 0.995 ? 1 : f3(Math.max(0, o)); }
+  };
   const api = {
     get on() { return phase > 0 && phase < 3; }, get settled() { return phase === 3; }, get list() { return list; },
     /** o: { win: tag, filler(i): tag, fast, rank 0..3, name, tier, text, delay, tick(u, tag), stop(), reveal() } */
@@ -47,22 +75,24 @@ export function makeReel(root) {
       O = o; t = -(o.delay ?? 0); len = o.fast ? LEN.fast : LEN.full; at = -1; phase = 1; tickT = 0; hold = o.fast ? 0.35 + 0.35 * (o.rank ?? 0) : HOLD[o.rank ?? 0];
       list = Array.from({ length: N + 6 }, (_, i) => (i === N ? o.win : o.filler(i))); const r = Math.random(); off = (Math.random() < 0.6 ? 0.3 + r * 0.17 : r * 0.3) * (Math.random() < 0.5 ? -1 : 1);   // more often than not it stops on the very edge
       el.classList.remove('done', 'beat'); nm.classList.remove('on'); dim.classList.remove('on');
-      el.innerHTML = `<div class="win"><div class="wire"></div><div class="strip">${list.map((c) => `<div class="cell">${tagHtml(c)}</div>`).join('')}</div></div>${HOOK}`;
-      strip = el.querySelector('.strip'); hook = el.querySelector('.hook'); cells = [...el.querySelectorAll('.cell')]; place(1); el.classList.toggle('on', !(o.delay > 0));
+      const id = THEME[o.place] ? o.place : 'iron', T = THEME[id], up = T.reel === 'col' || T.reel === 'hoist'; kind = T.reel; M = MOVE[kind] ?? null; seen = -1; was = 1; vel = 0; clock = 0;
+      const H = list.map((c) => `<div class="cell">${tagHtml(c)}</div>`); if (kind === 'hoist') H.reverse();
+      el.innerHTML = `<div class="${kind} ${up ? 'up' : ''} ${M ? 'free' : ''} mach"><div class="win"><div class="wire"></div><div class="strip">${H.join('')}</div></div></div><div class="${T.ptr} ${id}">${POINTER[id].repeat(T.ptr === 'sides' ? 2 : 1)}</div>`;
+      strip = el.querySelector('.strip'); hook = [...el.querySelectorAll('.ptr')]; cells = [...el.querySelectorAll('.cell')]; if (kind === 'hoist') cells.reverse(); place(1); el.classList.toggle('on', !(o.delay > 0));
     },
     /** A press: straight to the end. */
     press() { if (phase === 1) t = len; else if (phase === 2) t = 99; },
     hide() { phase = 0; el.classList.remove('on', 'done', 'beat'); nm.classList.remove('on'); dim.classList.remove('on'); el.innerHTML = ''; cells = []; O = null; },
     update(dt) {
-      if (!phase) return; t += dt; tickT = Math.max(0, tickT - dt);
+      if (!phase) return; t += dt; clock += dt; tickT = Math.max(0, tickT - dt);
       if (phase === 1) {
         if (t < 0) return; if (!el.classList.contains('on')) el.classList.add('on');
-        const u = Math.min(1, t / len), p = 1 + reelAt(u, N - 1 + off), i = Math.round(p); place(p);
+        const u = Math.min(1, t / len), p = 1 + reelAt(u, N - 1 + off), i = Math.round(p); if (dt > 0) { vel += ((p - was) / dt - vel) * Math.min(1, dt * 14); was = p; } place(kind === 'hoist' ? cog(p) : p);
         if (i !== at) { cells[at]?.classList.remove('at'); cells[i]?.classList.add('at'); at = i; O.tick?.(u, list[i]);
-          if (tickT <= 0) { tickT = 0.05; hook.animate([{ transform: 'rotate(-5deg)' }, { transform: 'rotate(0)' }], { duration: 140, easing: 'ease-out' }); if (u > 0.4) cells[i - 1]?.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(0)' }], { duration: 620, easing: 'ease-out' }); } }
+          if (tickT <= 0) { tickT = 0.05; for (const h of hook) h.animate([{ transform: T_KICK[kind] ?? 'rotate(-5deg)' }, { transform: 'none' }], { duration: 140, easing: 'ease-out' }); if (u > 0.4) cells[i - 1]?.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(0)' }], { duration: 620, easing: 'ease-out' }); } }
         if (u >= 1) { phase = 2; t = 0; O.stop?.(); if ((O.rank ?? 0) >= 2) { el.classList.add('beat'); dim.classList.add('on'); } }
       } else if (phase === 2) {   // it hangs on the edge for a breath, then settles in the middle; the better it is, the longer it makes you wait
-        const k = Math.min(1, Math.max(0, (t - 0.22) / 0.28)), e = 1 - (1 - k) ** 3; place(N + off * (1 - e));
+        const k = Math.min(1, Math.max(0, (t - 0.22) / 0.28)), e = 1 - (1 - k) ** 3; vel *= Math.exp(-6 * dt); place(N + (kind === 'hoist' ? cog(N + off) - N : off) * (1 - e));
         if (t > 0.5 + hold) { phase = 3; t = 0; el.classList.remove('beat'); el.classList.add('done'); dim.classList.remove('on'); nm.style.setProperty('--c', O.color ?? O.win.color); nm.innerHTML = `<div class="t">${O.tier}</div><div class="n">${O.name}</div><div class="d">${O.text ?? ''}</div>`; nm.classList.add('on'); O.reveal?.(); }
       }
     },

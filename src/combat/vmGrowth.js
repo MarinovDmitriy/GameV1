@@ -8,12 +8,14 @@ import { gltfLoader } from '../core/gltf.js';
 import { glbTemplate } from './vmGlb.js';
 import { grungeTexture } from './vmNoir.js';
 import { SKIN } from './vmTime.js';
-import kitGlb from '../assets/skins/kit.glb';
+import { HANDS } from './vmHands.js';
+import { WEAPONS } from '../data/weapons.js';
+import kitGlb from '../assets/skins/kit.glb'; import oniGlb from '../assets/skins/oni.glb';
 
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), KIND = { still: 0, hang: 1, flame: 2, eye: 3, paper: 4, orbit: 5, throb: 6, ice: 7, hinge: 8, float: 9, heart: 10, wisp: 11, shard: 12, fan: 13, petal: 14 };
 export let kit = null; let kitWait = null;
 /** The sculpted pieces; growths wait for them. */
-export function loadGrowthKit() { return (kitWait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(kitGlb).then((b) => new Promise((ok) => gltfLoader().parse(b, '', (g) => { kit = {}; g.scene.traverse((o) => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); kit[o.name.replace(/_.*/, '')] = o.geometry; } }); ok(kit); }, () => ok(null)))).catch(() => null)); }
+export function loadGrowthKit() { return (kitWait ??= typeof document === 'undefined' ? Promise.resolve(null) : Promise.all([kitGlb, oniGlb].map((u) => assetBuffer(u).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))))).then((L) => { const K = {}; for (const g of L) g.scene.traverse((o) => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); K[o.name.replace(/_.*/, '')] = o.geometry; } }); return (kit = K); }).catch(() => null)); }
 
 // ---- the weapon as a surface -------------------------------------------------------------------
 const SURF = {};
@@ -42,6 +44,23 @@ export function tube(P, r, seg = 6) {   // a tapering branch, drip or thread thr
 const LATHE = {}, lathe = (k, pts, seg = 14) => (LATHE[k] ??= new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg));
 export function crystal(seed) { const g = new THREE.CylinderGeometry(0.75, 1, 1, 6, 1).toNonIndexed(), a = g.attributes.position, off = (hash(seed) - 0.5) * 0.9; g.translate(0, 0.5, 0); for (let i = 0; i < a.count; i++) if (a.getY(i) > 0.9) { const x = a.getX(i), z = a.getZ(i), rim = Math.hypot(x, z) > 0.1; a.setY(i, rim ? 0.72 + x * 0.12 * off : 1.0); if (!rim) a.setXYZ(i, off * 0.4, 1.05, off * 0.3); } g.computeVertexNormals(); return g; }
 
+// The hands come first: whatever would grow through the fingers, the palm or the sleeve is not there. Small pieces go whole, a long root or a rope only
+// loses what lies under the hand. Capsules in weapon space, from vmHands.js.
+function handsOf(id) {
+  const L = [], H = HANDS[id]; if (!H) return L; const all = WEAPONS[id].dual ? [...H, ...H.map((h) => h.map((v, i) => (i && i % 3 === 1 ? -v : v)))] : H;
+  for (const h of all) { const k = h[0] / 1000, P = (i) => V3(h[1 + i * 3], h[2 + i * 3], h[3 + i * 3]).divideScalar(1000), cap = (a, b, r) => L.push({ a, d: b.clone().sub(a), l: b.distanceToSquared(a) || 1e-9, r: r * k + 0.0015 }), w = P(1); cap(w, w.clone().lerp(P(0), 0.75), 0.044);
+    for (let f = 0; f < 5; f++) { const j = [0, 1, 2, 3].map((i) => P(2 + f * 4 + i)); cap(w, j[0], f ? 0.017 : 0.015); for (let i = 0; i < 3; i++) cap(j[i], j[i + 1], 0.0105); cap(j[3], j[3].clone().multiplyScalar(2).sub(j[2]).lerp(j[3], 0.55), 0.0095); } }
+  return L;
+}
+const inHand = (C, x, y, z) => { for (const c of C) { const px = x - c.a.x, py = y - c.a.y, pz = z - c.a.z, k = Math.min(1, Math.max(0, (px * c.d.x + py * c.d.y + pz * c.d.z) / c.l)), a = px - c.d.x * k, b = py - c.d.y * k, e = pz - c.d.z * k; if (a * a + b * b + e * e < c.r * c.r) return true; } return false; };
+function clearHands(L, C, lost) {
+  if (!C.length) return L; const out = [], bad = new Set(), hit = L.map((g) => { const p = g.attributes.position.array, H = new Uint8Array(p.length / 9); let n = 0; for (let i = 0; i < H.length; i++) for (let j = 0; j < 9; j += 3) if (inHand(C, p[i * 9 + j], p[i * 9 + j + 1], p[i * 9 + j + 2])) { H[i] = 1; n++; break; } const S = g.userData.set; if (n && S && (g.userData.core || S.includes('#'))) { bad.add(S); if (g.userData.core) lost.push(`${S}:${n}/${H.length}`); } return n ? H : null; });
+  L.forEach((g, i) => {
+    const H = hit[i]; if (g.userData.set && bad.has(g.userData.set)) return; if (!H) { out.push(g); return; } g.computeBoundingBox(); const b = g.boundingBox, size = b.max.distanceTo(b.min); if (size < 0.085 || g.userData.whole) return;
+    const n = H.reduce((s, v) => s + (v ? 0 : 1), 0); if (n < 6) return; for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], w = a.itemSize * 3, q = new Float32Array(n * w); let o = 0; for (let t = 0; t < H.length; t++) if (!H[t]) { q.set(a.array.subarray(t * w, t * w + w), o); o += w; } g.setAttribute(k, new THREE.BufferAttribute(q, a.itemSize)); } out.push(g);
+  }); return out;
+}
+
 export class Growth {
   constructor(S, seed) { this.S = S; this.seed = seed; this.parts = new Map(); this.lost = 0; }
   r() { return hash(this.seed += 1.37); }
@@ -57,10 +76,10 @@ export class Growth {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i); x.copy(c); if (c2) x.lerp(c2, (v.y - y0) / y1); let k = own ? Math.min(1, own.getX(i) * 1.15) : 1; k = own ? k * k : k; col.set([x.r * k, x.g * k, x.b * k], i * 3); S.set([o.m ?? 0, o.r ?? 0.5, o.g ?? 0, ph], i * 4); L.set(o.axis ? [o.axis.x, o.axis.y, o.axis.z, kind] : o.uv && uv ? [uv.getX(i), uv.getY(i), 0, kind] : [v.x, v.y, v.z, kind], i * 4); }
     g.applyMatrix4(M); const p = o.pivot ?? V3().setFromMatrixPosition(M); for (let i = 0; i < n; i++) O.set([p.x, p.y, p.z, o.amp ?? 0], i * 4);
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(S, 4)); g.setAttribute('aO', new THREE.BufferAttribute(O, 4)); g.setAttribute('aL', new THREE.BufferAttribute(L, 4));
-    if (g.index) g = g.toNonIndexed(); let a = this.parts.get(q); if (!a) this.parts.set(q, a = []); a.push(g);
+    if (g.index) g = g.toNonIndexed(); g.userData = { set: this.set ?? 0, core: !!o.core, whole: !!o.whole }; let a = this.parts.get(q); if (!a) this.parts.set(q, a = []); a.push(g);
   }
   // a sculpt with its face along f and its head along u
-  sculpt(name, h, size, o = {}) { const f = o.f ?? h.n, u = o.u ?? UP, M = basis(u, f.clone().negate()).setPosition(h.p.clone().addScaledVector(h.n, size * (o.out ?? 0.2))); if (o.roll) M.multiply(new THREE.Matrix4().makeRotationZ(o.roll)); M.scale(V3(size, size, size)); this.put(h.q, kit[name], M, o); }
+  sculpt(name, h, size, o = {}) { const f = o.f ?? h.n, u = o.u ?? UP, M = basis(u, f.clone().negate()).setPosition(h.p.clone().addScaledVector(h.n, size * (o.out ?? 0.2))); if (o.roll) M.multiply(new THREE.Matrix4().makeRotationZ(o.roll)); M.scale(V3(size, size, size)); this.put(h.q, kit[name], M, { ...o, whole: true }); }
   skull(h, size, o = {}) { if (!h) return; this.sculpt('skull', h, size, { c: 0x9c8a68, r: 0.52, ...o, roll: o.roll ?? (this.r() - 0.5) * 0.5 }); if (o.lit) for (const s of [-1, 1]) this.ball(h, size, s, o); }
   ball(h, size, s, o) { const f = o.f ?? h.n, M = basis(o.u ?? UP, f.clone().negate()).setPosition(h.p.clone().addScaledVector(h.n, size * (o.out ?? 0.2))); if (o.rollNow) M.multiply(new THREE.Matrix4().makeRotationZ(o.rollNow)); this.put(h.q, new THREE.SphereGeometry(size * 0.045, 8, 6), M.multiply(new THREE.Matrix4().makeTranslation(s * 0.145 * size, -0.035 * size, -0.25 * size)), { c: o.lit, g: 2.2, k: 'throb', amp: 0.2 }); }
   eye(h, size, glow, o = {}) { if (!h) return; const u = o.u ?? (Math.abs(h.n.y) > 0.75 ? V3(0, 0, 1) : UP), f = h.n, M = basis(u, f.clone().negate()).setPosition(h.p.clone().addScaledVector(h.n, size * 0.03)); if (o.roll) M.multiply(new THREE.Matrix4().makeRotationZ(o.roll)); M.scale(V3(size, size, size)); this.put(h.q, kit.lids, M, { c: o.meat ?? 0x5a1a16, r: 0.24, k: 'throb', amp: 0.025 }); const s = new THREE.SphereGeometry(0.235, 18, 14); s.rotateX(-Math.PI / 2); s.translate(0, 0, 0.02); this.put(h.q, s, M, { c: glow, r: 0.06, g: 1, k: 'eye' }); }
@@ -85,8 +104,10 @@ export class Growth {
     if (!h) return; const g = new THREE.PlaneGeometry(w, len, 2, 8), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = 0.5 - a.getY(i) / len; a.setZ(i, Math.sin(k * 4 + this.seed) * w * 0.16 * k + Math.abs(a.getX(i)) * 0.2); a.setX(i, a.getX(i) * (1 - 0.1 * hash(i + this.seed) * k)); } g.translate(0, -len / 2, 0); g.computeVertexNormals(); const f = V3(h.n.x, 0, h.n.z); if (f.lengthSq() < 0.04) f.set(h.d.x || -1, 0, 0); const M = basis(o.up ?? UP, f).setPosition(h.p.clone().addScaledVector(h.n, w * 0.1)), ph = this.r() * 6; const back = g.clone(); back.index.array.reverse(); back.attributes.normal.array.forEach((q, i, z) => { z[i] = -q; });
     for (const q of [g, back]) this.put(h.q, q, M, { c: 0x8f7c58, c2: 0xa8966e, r: 0.85, k: 'paper', amp: 0.12, uv: true, pivot: h.p, phase: ph }); this.put(h.q, lathe('seal', [[0, 0.34], [0.5, 0.36], [0.66, 0.5], [0.86, 0.46], [1.0, 0.2], [1.04, 0]], 13), basis(h.n, UP).setPosition(h.p).scale(V3(w * 0.62, w * 0.36, w * 0.56)), { c: o.seal ?? 0x5a0a0c, r: 0.26 }); }
   /** The finished meshes for one copy of the weapon: [{ probe, viaParent, m, mesh }] */
-  build(env) { const out = []; for (const [q, L] of this.parts) { const g = mergeGeometries(L); if (!g) continue; g.computeBoundingSphere(); g.boundingSphere.radius *= 1.3; const mesh = new THREE.Mesh(g, material(env)); mesh.userData.noSkin = mesh.userData.growth = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(q.m).invert(); out.push({ q, mesh }); } return out; }
+  build(env) { const out = []; const C = handsOf(this.id); this.taken = []; for (const [q, L0] of this.parts) { const L = clearHands(L0, C, this.taken); if (!L.length) continue; const g = mergeGeometries(L); if (!g) continue; g.computeBoundingSphere(); g.boundingSphere.radius *= 1.3; const mesh = new THREE.Mesh(g, material(env)); mesh.userData.noSkin = mesh.userData.growth = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(q.m).invert(); out.push({ q, mesh }); } return out; }
 }
+
+for (const m of ['skull', 'candle', 'eye', 'nail']) { const f = Growth.prototype[m]; let n = 0; Growth.prototype[m] = function (...a) { const z = this.set; this.set = z || `${m}#${++n}`; f.apply(this, a); this.set = z; }; }   // one thing made of several pieces goes or stays as one
 
 let shared = null;
 /** One material for everything that grows. A creature of its own (vmSignature.js) asks for a private one: fold closes its fan of feathers, burn lights them. */
@@ -156,7 +177,7 @@ export const RECIPE = {
 
 const made = new Map();
 /** Meshes for one weapon and one skin; made once, the geometry is shared by every copy. Null while something is still loading. */
-export function growthFor(id, s, blade, env) { if (!s.grow) return []; if (made.has(s.id)) return made.get(s.id); if (!kit) return null; const S = surface(id, blade); if (!S) return null; const G = new Growth(S, id.length * 17 + s.id.charCodeAt(0)); for (const [k, o] of Object.entries(s.grow)) RECIPE[k](G, o); const L = G.build(env); made.set(s.id, L); return L; }
+export function growthFor(id, s, blade, env) { if (!s.grow) return []; if (made.has(s.id)) return made.get(s.id); if (!kit) return null; const S = surface(id, blade); if (!S) return null; const G = new Growth(S, id.length * 17 + s.id.charCodeAt(0)); G.id = id; for (const [k, o] of Object.entries(s.grow)) RECIPE[k](G, o); const L = G.build(env); if (G.taken.length) (globalThis.__GROWN ??= {})[s.id] = G.taken; made.set(s.id, L); return L; }
 /** Hangs the growth of the skin s on every copy of the weapon under root, or takes it off (s null). */
 export function grow(root, id, s, blade) {
   const old = []; root.traverse((o) => { if (o.userData.growth) old.push(o); }); for (const o of old) o.parent.remove(o); if (!s?.grow) return; const env = Object.values(glbTemplate(id)?.set.mats ?? {}).find((m) => m.envMap)?.envMap, L = growthFor(id, s, blade, env); if (!L) { root.userData.wantGrow = s.id; loadGrowthKit().then((k) => { if (k && root.userData.wantGrow === s.id) grow(root, id, s, blade); }); return; } root.userData.wantGrow = s.id;

@@ -20,7 +20,7 @@ const HEIGHT = 1.8;
 const longGun = (w) => !!GRIPS[w]?.L;   // held with both hands
 // The held weapon in world size: geometry of the viewmodel's GLB with plain materials (the physical ones are for a gun 40 cm from the eye)
 function makeHeld(parent) {
-  const g = new THREE.Group(), gl = new THREE.Group(); parent.add(g, gl); const made = {}; let id = null, cur = null, off = null, soul = null; const A = new THREE.Vector3(), B = new THREE.Vector3(), GM = new THREE.Matrix4(), HOV = { p: A, s: 1 };
+  const g = new THREE.Group(), gl = new THREE.Group(); parent.add(g, gl); const made = {}; let id = null, cur = null, off = null, soul = null; const A = new THREE.Vector3(), B = new THREE.Vector3(), GM = new THREE.Matrix4(), PM = [new THREE.Matrix4(), new THREE.Matrix4()], HOV = { p: A, s: 1 };
   const plain = new Map(), matOf = (m) => { let q = plain.get(m); if (!q) plain.set(m, q = new THREE.MeshStandardMaterial({ map: m.map ?? null, color: m.color ?? 0x888888, metalness: Math.min(0.55, m.metalness ?? 0), roughness: Math.max(0.35, m.roughness ?? 0.5), emissive: m.emissive ?? 0, emissiveMap: m.emissiveMap ?? null, emissiveIntensity: Math.min(0.8, m.emissiveIntensity ?? 0) })); return q; };
   function build(w, skin) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
@@ -36,16 +36,16 @@ function makeHeld(parent) {
   const get = (w, skin, hand) => { const k = `${w}|${skin ?? ''}|${hand}`; if (!made[k] || (made[k].userData.stub && glbTemplate(w))) made[k] = build(w, skin); return made[k]; };
   function set(w, skin = null) {
     if (skin && SKINS[skin]?.gun !== w) skin = null; const k = `${w}|${skin ?? ''}`; if (k === id && !(cur?.userData.stub && glbTemplate(w))) return;
-    id = k; if (cur) g.remove(cur); if (off) gl.remove(off); if (soul) { parent.remove(soul.root); soul.faces?.forEach((f) => f.removeFromParent()); } cur = off = soul = null; if (!WEAPONS[w]) return;
+    id = k; if (cur) g.remove(cur); if (off) gl.remove(off); if (soul) parent.remove(soul.root); cur = off = soul = null; if (!WEAPONS[w]) return;
     cur = get(w, skin, 0); g.add(cur); if (GRIPS[w]?.dual) { off = get(w, skin, 1); gl.add(off); }
   }
   // the creature of a signature skin, seen from a distance: it sits on the weapon, it does not take off
   function tick(t, dt, act) {
     const s = SKINS[id?.split('|')[1]]; if (!s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
     const env = Object.values(glbTemplate(s.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap;
-    if (!soul) { soul = s.creature === 'angel' ? makeAngel(env, { few: true }) : makePair(env); parent.add(soul.root); soul.faces?.forEach((f, i) => { const h = i ? cur : off; f.rotation.set(-0.22, Math.PI, 0); f.scale.setScalar(0.092); f.position.set(i ? -0.031 : 0.031, 0.134, -0.004); h.userData.gun.add(f); }); }
-    if (act) soul.last = t; const shot = t - (soul.last ?? -9), into = (o, h, x, y, z) => { h.updateMatrix(); const c = h.children[0]; c.updateMatrix(); const q = c.userData.gun ?? c.children[0]; q.updateMatrix(); return o.set(x, y, z).applyMatrix4(q.matrix).applyMatrix4(c.matrix).applyMatrix4(h.matrix); };
-    if (soul.faces) { into(A, gl, 0, -0.022, -0.143); into(B, g, 0, -0.022, -0.143); soul.update(t, dt, A, B, { shot, thick: 1.6 }); return; }
+    if (!soul) { soul = s.creature === 'angel' ? makeAngel(env, { few: true }) : makePair(env, { few: true }); parent.add(soul.root); }
+    if (act) { soul.last = t; (soul.at ??= [-9, -9])[(soul.k = 1 - (soul.k ?? 0))] = t; } const shot = t - (soul.last ?? -9), into = (M, h) => { h.updateMatrix(); const c = h.children[0]; c.updateMatrix(); const q = c.userData.gun ?? c.children[0]; q.updateMatrix(); return M.copy(h.matrix).multiply(c.matrix).multiply(q.matrix); };
+    if (soul.halves) { A.set(-1.2, 1.7, -1); into(PM[0], gl); into(PM[1], g); soul.update(t, dt, { guns: PM, eye: A, n: 0.4, shots: (soul.at ?? [-9, -9]).map((x) => t - x), thick: 1.6 }); return; }
     g.updateMatrix(); cur.updateMatrix(); const q = cur.userData.gun; q.updateMatrix(); GM.copy(g.matrix).multiply(cur.matrix).multiply(q.matrix); A.set(-1.2, 1.7, -1); soul.update(t, dt, { gun: GM, eye: A, hover: HOV, n: shot < 2 ? 26 : 14, shot });
   }
   return { g, gl, set, tick };
