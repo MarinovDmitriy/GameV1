@@ -1,6 +1,7 @@
 // What a Condemned weapon leaves of the ones it kills: real pieces thrown out of the body, dark, never a flash. One small pool of instances a kind,
 // made on the first kill with it. mark(kind, x, y, z, height, floor) from the kill of the local player; looks only.
 import * as THREE from 'three';
+import { feather } from './vmCondemned.js';
 import { crystal, kit, tube, V3 } from './vmGrowth.js';
 
 const N = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V3(), P = V3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -17,6 +18,8 @@ const KIND = {
   ice: { geo: () => crystal(8).scale(0.16, 1, 0.1), n: 8, s: 0.5, v: 5, g: -9, t: 1.3, c: [0x10283c, 0x1c4460, 0x081420], r: 0.08, smoke: 0x0c1c2a },
   rope: { geo: noose, n: 1, s: 1, v: 0, g: 0, t: 1.1, c: [0x4a3c24], r: 0.95, up: 6, smoke: 0x0a0c06 },
   melt: { geo: () => new THREE.SphereGeometry(0.5, 7, 5).scale(0.7, 1.2, 0.7), n: 9, s: 0.2, v: 5, g: -15, t: 1.1, c: [0x7a2006, 0x3a0e04, 0x180a06], glow: 0.8, r: 0.4, smoke: 0x140806 },
+  petal: { geo: petal, n: 14, s: 0.34, v: 3.2, g: -2.2, t: 2.2, c: [0x6a0410, 0x3a0208, 0x8a0a14], r: 0.5, flat: true, blood: 0x5a0408 },
+  verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x1a1010, 0x3a0a0a], m: 0.7, r: 0.35, flat: true, smoke: 0x0a0405, ember: 0x8a1008 },
   nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
 };
 export function makeDeathMarks(scene, fx, detail = () => 1) {
@@ -46,5 +49,6 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
 export const HITMARKS = {
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),
+  petal: mk(four('<path d="M0-6.5Q-3.2-9 -1-13.5Q0-15.5 1.6-15Q3-10 0-6.5"/>')), verdict: mk('<path d="M-14 0Q0-11 14 0Q0 11 -14 0M0-5Q2.6 0 0 5Q-2.6 0 0-5M-9-7.5L-11.5-11M9-7.5L11.5-11M0-9V-14"/>'),
   rope: mk(four('<path d="M0-15V-11.5M0-11.5a2.3 2.7 0 1 0 .1 0"/>')), melt: mk(four('<path d="M0-14.5C-1-11.5-2.4-10.4-2.4-8.6a2.4 2.4 0 0 0 4.8 0C2.4-10.4 1-11.5 0-14.5"/>')), nail: mk(four('<path d="M-2.4-14.6H2.4M0-14.6V-6"/>')),
 };

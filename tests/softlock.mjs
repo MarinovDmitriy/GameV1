@@ -18,7 +18,7 @@ const G = (fn, arg) => p.evaluate(fn, arg);
 const st = () => G(() => window.__SAYO.fsm.state);
 const check = (cond, name, info = '') => (cond ? ok : fail).push(name + (cond ? '' : ' — ' + info));
 const wait = (ms) => p.waitForTimeout(ms);
-async function until(pred, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await G(pred)) return true; await wait(150); } return false; }
+async function until(pred, ms = 8000, arg) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await G(pred, arg)) return true; await wait(150); } return false; }
 async function confirmThrough(states, max = 30) {   // press ✕ until the state leaves `states`
   for (let i = 0; i < max && states.includes(await st()); i++) { await G(() => window.__btn(0, true)); await wait(120); await G(() => window.__btn(0, false)); await wait(350); }
 }
@@ -138,6 +138,14 @@ await fresh(); const mine = await G(() => window.__SAYO.run.loadout[1]); await G
 await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,rifle,${mine}+rifle,1`, 'won: the gun is yours', await hold());
 await fresh(); await G(() => { window.__SAYO.startWager('rifle'); window.__SAYO.run.wager.t = 0.05; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,${mine},${mine},1`, 'lost: the gun is taken back', await hold());
 await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S.setGod(false); S.run.hp = 0; S.run.stats.revives = 0; }); await wait(1500); await fresh(); check((await hold()) === `-,${mine},${mine},1`, 'a death mid-wager leaves nothing for the next run', await hold());
+
+// 11. the signature Condemned: drawn, looked at (V), fired, put away, taken off again
+for (const g of ['victoria', 'sayonara']) {
+  await fresh(); await G((g) => { const S = window.__SAYO, w = S.wallet; if (!w.skins.includes(g + '.x')) w.skins.push(g + '.x'); w.wear[g] = g + '.x'; S.run.loadout[1] = g; S.run.slot = 1; }, g); check(await until((g) => window.__VM.cur?.soul?.kind === (g === 'victoria' ? 'angel' : 'pair'), 20000, g), `${g}.x: its creature is there`);
+  await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${g}.x: V looks at it`);
+  await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__SAYO.run.loadout[1]], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${g}.x: a shot ends the look`);
+  await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check(await G(() => !window.__VM.cur.soul), `${g}.x: taken off, nothing is left of it`);
+}
 
 await b.close();
 console.log(ok.map((x) => '  ✓ ' + x).join('\n'));

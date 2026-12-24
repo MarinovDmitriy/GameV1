@@ -4,7 +4,7 @@
 // A boss is as wide as a door, so only the middle of its body adds to the streak; its edge neither adds nor breaks it.
 export const JUDGE = { base: 0.15, max: 1.4, full: 30, core: 0.5, verdict: 8 };
 /** What the viewmodel reads: the streak of the local hand. */
-export const judged = { n: 0 };
+export const judged = { n: 0, petals: 0 };
 
 export const judgeMul = (n) => JUDGE.base + (JUDGE.max - JUDGE.base) * Math.min(1, n / JUDGE.full);
 export const streakOf = (run) => run.streak ?? 0;

@@ -5,6 +5,8 @@ import { glbTemplate } from '../combat/vmGlb.js';
 import { WEAPONS } from '../data/weapons.js';
 import { dress, tickSkins, reliefTexture } from '../combat/vmSkin.js';
 import { loadGrowthKit } from '../combat/vmGrowth.js';
+import { makeAngel, makePair, ready } from '../combat/vmSignature.js';
+import { SKIN } from '../combat/vmTime.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
 import { assetUrl } from '../core/assets.js';
@@ -55,7 +57,21 @@ export function makeShowcase() {
     if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); }
     return (made[id] = o);
   }
-  const drop = () => { if (cur) rack.remove(cur); cur = null; curId = null; };
+  // the creature of a signature skin: it takes off as soon as the weapon has risen, then again every now and then
+  let soul = null, soulT = 0; const G4 = new THREE.Matrix4(), HP = { p: new THREE.Vector3(), s: 2.5 }, EY = new THREE.Vector3(), TA = new THREE.Vector3(), TB = new THREE.Vector3();
+  function ensoul() {
+    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul.faces?.forEach((f) => f.removeFromParent()); if (soul.pose) soul.pose(0); soul = null; } if (soul || !cur || !coat?.creature || !ready()) return;
+    const env = scene.environment; soul = coat.creature === 'angel' ? makeAngel(env) : makePair(env); soul.kind = coat.creature; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
+    if (soul.kind === 'pair') { const [w, q] = cur.children, inner = [w, q].map((o) => { let r = null; o.traverse((c) => { if (!r && c.name === 'cylinder') r = c.parent; }); return r; }); soul.guns = inner; inner.forEach((r, i) => { const f = soul.faces[i ? 0 : 1]; f.rotation.set(-0.22, Math.PI, 0); f.scale.setScalar(0.092); f.position.set(i ? -0.031 : 0.031, 0.134, -0.004); r.add(f); });
+      const P = [w, q].map((o) => ({ o, p: o.position.clone(), y: o.rotation.y, s: o.scale.x })); soul.pose = (j) => P.forEach((h, i) => { h.o.position.copy(h.p).lerp(TA.set((i ? 1 : -1) * 0.0315 * h.s, 0, 0.35), j); h.o.rotation.y = h.y + (i ? 1 : -1) * Math.PI / 2 * j; }); }
+  }
+  function tickSoul(dt) {
+    soulT += dt; camera.getWorldPosition(EY); const T = soulT % 11;
+    if (soul.kind === 'angel') { if (T > 1.3 && T - dt <= 1.3) soul.fly(4.6); let r = null; cur.traverse((c) => { if (!r && c.name === 'eye0') r = c.parent; }); r ??= cur; r.updateWorldMatrix(true, false); G4.copy(r.matrixWorld); HP.p.set(rack.position.x, 1.18, 1.75); soul.update(t, dt, { gun: G4, eye: EY, hover: HP, n: 14 + 14 * Math.sin(soulT * 0.4) }); return; }
+    const j = ease((T - 1.2) / 0.9) * (1 - ease((T - 5.2) / 1.2)); soul.pose(j); if (j > 0) { spinV *= 1 - j; const near2 = Math.round(cur.rotation.y / 6.2832) * 6.2832; cur.rotation.y += (near2 + 0.12 * Math.sin(t * 0.8) - cur.rotation.y) * j; if (j > 0.98) spin = cur.rotation.y; }
+    soul.guns.forEach((g, i) => { g.updateWorldMatrix(true, false); (i ? TB : TA).set(0, -0.022, -0.143).applyMatrix4(g.matrixWorld); }); SKIN.fold.value = 0.35 - 0.35 * Math.sin(soulT * 0.7); soul.update(t, dt, TA, TB, { join: j, thick: 1.8 });
+  }
+  const drop = () => { if (soul) { scene.remove(soul.root); soul.faces?.forEach((f) => f.removeFromParent()); soul.pose?.(0); soul = null; } if (cur) rack.remove(cur); cur = null; curId = null; };
   const api = {
     scene, camera,
     /** What hangs before the wall: a weapon id (and the coat on it) or null. from: it rises out of the open box, spinning. */
@@ -72,10 +88,11 @@ export function makeShowcase() {
     /** The hand on it: turn (px since the last call), let go, come closer. */
     drag(dx, dy = 0) { held = true; spin += dx * 0.011; tilt = Math.max(-1.3, Math.min(1.3, tilt + dy * 0.009)); spinV = spinV * 0.5 + dx * 0.35; }, release() { held = false; }, zoom(d) { zoomTo = Math.max(0.7, Math.min(2.6, zoomTo * Math.exp(-d * 0.0012))); },
     /** For the tools. */
-    pose(a) { spin = a; spinV = 0; if (cur) cur.rotation.set(0, a, 0); }, box: (id) => boxes[id],
+    get soul() { return soul; }, pose(a) { spin = a; spinV = 0; if (cur) cur.rotation.set(0, a, 0); }, box: (id) => boxes[id],
     photo(R, w, h, a) {   // the hanging weapon alone, over black and over white (the difference is its outline)
-      const out = [], bg = scene.background, keep = scene.children.filter((o) => o.visible && !o.isLight && o !== rack); for (const o of keep) o.visible = false; const c2 = new THREE.PerspectiveCamera(24, w / h, 0.05, 20); c2.position.set(0, 1.02, 4.2); c2.lookAt(0, 0.98, 0.45);
-      cur.rotation.set(0, a, 0); cur.position.set(0, 0.98, 0.45); cur.scale.setScalar(1); for (const v of [0, 1]) { scene.background = new THREE.Color(v, v, v); R.clear(); R.render(scene, c2); out.push(R.domElement.toDataURL('image/png')); } scene.background = bg; for (const o of keep) o.visible = true; return out;
+      soul?.pose?.(0); const out = [], bg = scene.background, keep = scene.children.filter((o) => o.visible && !o.isLight && o !== rack && o !== soul?.root); for (const o of keep) o.visible = false; const c2 = new THREE.PerspectiveCamera(24, w / h, 0.05, 20); c2.position.set(0, 1.02, 4.2); c2.lookAt(0, 0.98, 0.45);
+      cur.rotation.set(0, a, 0); cur.position.set(0, 0.98, 0.45); cur.scale.setScalar(1); if (soul) { soulT = 0; if (soul.S) soul.S.flight = -1; for (let i = 0; i < 10; i++) tickSoul(0.1); }   // seated, as it hangs now
+      for (const v of [0, 1]) { scene.background = new THREE.Color(v, v, v); R.clear(); R.render(scene, c2); out.push(R.domElement.toDataURL('image/png')); } scene.background = bg; for (const o of keep) o.visible = true; return out;
     },
     update(dt, aspect) {
       if (!built) build(); t += dt; showT += dt; tickSkins(dt); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
@@ -85,6 +102,7 @@ export function makeShowcase() {
       if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; dress(o, coat, WEAPONS[want].slot === 2, want); rack.add(o); showT = 0; } }
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
+      ensoul(); if (soul) tickSoul(dt);
       halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; W.uC.value.set(cx, 1.15); wall.position.x = Math.round(cx / 9) * 9; key.position.x = cx - 2.6; key.target.position.x = cx; dust.position.x = cx;
       const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.03 + (i % 7) * 0.012); if (y > 3) y = 0; p.setY(i, y); } p.needsUpdate = true;
       zoom += (zoomTo - zoom) * (1 - Math.exp(-8 * dt)); const tall = aspect < 1, D = (tall ? 5.4 : row && !cur ? 3.7 : near ? 3.5 : 4.3), sh = tense * tense * 0.012; camera.aspect = aspect; camera.zoom = zoom; camera.position.set(cx + Math.sin(t * 0.21) * 0.06 + Math.sin(t * 41) * sh, (row && !cur ? 1.3 : 1.35) + Math.sin(t * 53) * sh, D); camera.lookAt(cx, tall ? 0.95 : row && !cur ? 0.55 : 1.0, 0);

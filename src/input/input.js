@@ -46,7 +46,7 @@ export function makeInput(canvas) {
   }
   function read(dt) {
     const t = performance.now();
-    for (const k of ['jump', 'dash', 'wave', 'sande', 'cycle', 'inventory', 'relic', 'interact', 'pause', 'confirm', 'back']) st[k] = false;
+    for (const k of ['jump', 'dash', 'wave', 'sande', 'cycle', 'inventory', 'relic', 'look2', 'interact', 'pause', 'confirm', 'back']) st[k] = false;
     st.nav = [0, 0];
     const pad = getPad(); st.padConnected = !!pad;
     const btn = (i) => !!pad?.buttons[i]?.pressed;
@@ -63,7 +63,7 @@ export function makeInput(canvas) {
       if (c.chord) st.sande = true;
       if (c.b) st.wave = true;
       if (edge(PAD.L1) && tapL1(true, t)) st.dash = true;   // double-tap L1, chord-safe: chord resets via timing
-      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.use = btn(PAD.SQUARE); st.inventory = edge(PAD.PAD) || edge(PAD.UP); st.relic = edge(PAD.L2);
+      st.cycle = edge(PAD.TRIANGLE); st.interact = edge(PAD.SQUARE); st.use = btn(PAD.SQUARE); st.inventory = edge(PAD.PAD) || edge(PAD.UP); st.relic = edge(PAD.L2); st.look2 = edge(PAD.DOWN);
       st.pause = edge(PAD.OPTIONS); st.confirm = edge(PAD.CROSS); st.back = edge(PAD.CIRCLE);
       const nx = (btn(PAD.RIGHT) ? 1 : 0) - (btn(PAD.LEFT) ? 1 : 0) || Math.round(st.move[0]);
       const ny = (btn(PAD.DOWN) ? 1 : 0) - (btn(PAD.UP) ? 1 : 0) || -Math.round(st.move[1]);
@@ -79,7 +79,7 @@ export function makeInput(canvas) {
       const space = once('Space'), esc = once('Escape');   // read each key edge once, share it
       st.jump = space; st.jumpHeld = k('Space');
       st.dash = once('ShiftLeft') || once('ShiftRight');   // KB+M: single Shift (double-tap is for the pad's L1)
-      st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('KeyR') || wheel; st.inventory = once('Tab') || once('KeyI'); st.relic = once('KeyG');
+      st.wave = once('KeyE'); st.sande = once('KeyQ'); st.cycle = once('KeyR') || wheel; st.inventory = once('Tab') || once('KeyI'); st.relic = once('KeyG'); st.look2 = once('KeyV');
       st.interact = once('KeyF'); st.use = keys.has('KeyF'); st.pause = esc; st.confirm = once('Enter') || space; st.back = esc;
       const nx = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
       const ny = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);

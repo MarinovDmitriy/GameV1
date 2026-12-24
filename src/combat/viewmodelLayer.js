@@ -9,7 +9,9 @@
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
-import { dress, tickSkins, feedSkin, jolt } from './vmSkin.js';
+import { dress, tickSkins, feedSkin, jolt, SKIN } from './vmSkin.js';
+import { GFX } from '../core/gfx.js';
+import { makeAngel, makePair, loadGrowthKit, ready } from './vmSignature.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
@@ -66,6 +68,7 @@ const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 
 const LOWER_T = 0.09, RAISE_K = 5.2;
 const NCASE = 10;
 const NWISP = 28;              // muzzle smoke wisps after a burst (one Points draw)
+const ease3 = (x) => x * x * (3 - 2 * x);
 const INSPECT_T = { victoria: 1.35, sayonara: 1.25 };   // first-draw-per-run flourish (Blender viewmodels)
 
 // Muzzle-flash tongue: white-hot core at 30% width, long forward tongue (+x), short back stub and side petals.
@@ -226,7 +229,7 @@ export function makeViewmodelLayer() {
     flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
-    if (cur) root.remove(cur.group);
+    if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); }
     cur = cache[id];
     if (!cur) {
       const tpl = glbTemplate(id);
@@ -253,15 +256,30 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); st.wake = st.living ? 1 : 0;
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); st.wake = st.living && !cur.soul ? 1 : 0;
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); }
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); ensoul(s); }
+  // the two signature weapons have a creature of their own (vmSignature.js)
+  function ensoul(s) {
+    const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } if (!s?.creature || !c.glb || !hasDom) return;
+    if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
+    const few = GFX.particles != null && GFX.particles < 0.6; c.soul = s.creature === 'angel' ? makeAngel(envTex(), { few }) : makePair(envTex()); c.soul.kind = s.creature; root.add(c.soul.root);
+    if (c.soul.kind === 'pair') c.hands.forEach((h, i) => { const left = c.handPos[i].x < 0, f = c.soul.faces[left ? 1 : 0]; f.rotation.set(-0.22, Math.PI, 0); f.scale.setScalar(0.092); f.position.set(left ? 0.031 : -0.031, 0.134, -0.004); h.children[0].add(f); });
+    if (c.soul.fly && st.insT > -1) c.soul.fly();
+  }
+  const gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
+  function tickSoul(dt) {
+    const o = cur.soul; root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert();
+    if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9) }); return; }
+    const L = cur.handPos[0].x < 0 ? 0 : 1, tie = (h, v) => cur.hands[h].children[0].localToWorld(v.set(0, -0.022, -0.143)).applyMatrix4(rootI); tie(L, tieA); tie(1 - L, tieB); SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); o.update(st.t, dt, tieA, tieB, { shot: st.t - (st.lastShot ?? -9), join: st.join ?? 0 });
+  }
   function startInspect(id) {
     inspected.add(id);
     st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
-    if (id === 'sayonara') for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
+    if (cur.soul?.fly) cur.soul.fly();
+    if (id === 'sayonara' && !cur.soul) for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
   }
   // Blender models replace the procedural stand-in as soon as they are parsed (a few frames after startup)
   if (hasDom) {
@@ -346,6 +364,8 @@ export function makeViewmodelLayer() {
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return kindOf(); },
     get current() { return pendingId ?? curId; },
+    /** The hand turns it over to look: key V. */
+    inspect() { if (cur && pendingId == null && !(st.insT > -1)) startInspect(curId); },
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
     newRun() {
       inspected.clear();
@@ -354,7 +374,7 @@ export function makeViewmodelLayer() {
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
       if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
-      if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
+      cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
       if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
@@ -438,7 +458,7 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const T = INSPECT_T[curId] ?? 1.2;
+        const T = cur.soul ? 3 : INSPECT_T[curId] ?? 1.2;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
@@ -459,7 +479,11 @@ export function makeViewmodelLayer() {
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             if (st.cycle > 0) { const c = Math.sin((1 - st.cycle) * Math.PI); hd.rotation.z += c * 0.5 * (h ? -1 : 1); hd.rotation.x += c * 0.25; }
             const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
-            if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
+            if (cur.soul && insK >= 0) {   // the halves of one face are put together, look, and are torn apart
+              const j = ease3(clamp01(insK / 0.24)) * (1 - ease3(clamp01((insK - 0.72) / 0.28))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), sh = j > 0.98 ? 0.0012 * Math.sin(st.t * 47 + h * 2) : 0; st.join = j;
+              hd.position.lerp(tmp.set(sd * (0.0505 + 0.012 * Math.sin(Math.PI * clamp01(insK / 0.24))) + sh - g.position.x, -0.135 + 0.006 * Math.sin(st.t * 1.6) - g.position.y, -0.50), j); hd.rotation.x += (0.10 - hd.rotation.x) * j; hd.rotation.y *= 1 - j; hd.rotation.z *= 1 - j;
+              if (h === 0 && insK > 0.24 && insK - dt / 3 <= 0.24) { jolt(1.2); feedSkin(1); }
+            } else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
               const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
               hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;
               if (wh) { const a = -Math.PI * 2 * e * insW, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); }
@@ -554,6 +578,7 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
+      if (insK < 0) st.join = 0; if (cur.soul) tickSoul(dt);
       tickBlood(dt); tickSkins(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
       if (cur.glb) {

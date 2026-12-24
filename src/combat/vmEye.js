@@ -7,7 +7,7 @@ export const EYE = { R: 0.0235, tilt: 0.30, open: 0.66, cone: 0.62, blink: 0.15 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ease = (x) => x * x * (3 - 2 * x);
 
-function eyeMaterial(env) {
+export function eyeMaterial(env) {
   const U = { uPupil: { value: 0.3 }, uRage: { value: 0 }, uT: { value: 0 } };
   const m = new THREE.MeshPhysicalMaterial({ name: 'eye', color: 0xffffff, metalness: 0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMap: env ?? null, envMapIntensity: 1.1, emissive: 0xffffff, emissiveIntensity: 1 });
   m.onBeforeCompile = (sh) => {
