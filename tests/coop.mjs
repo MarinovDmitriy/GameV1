@@ -87,13 +87,13 @@ await C.evaluate(() => window.__SAYO.setGod(true));
 
 // there is no pause in co-op: a menu, the settings, the inventory or a 777 stop nobody, and whoever has one open cannot be hurt, nor for a second after
 for (const [P, Q, who] of [[C, H, 'client'], [H, C, 'host']]) for (const what of ['pause', 'inventory', 'spin']) {
-  await Q.evaluate(() => window.__SAYO.setGod(true)); await P.evaluate((what) => { const S = window.__SAYO; S.setGod(false); S.run.pendingLevels = 0; S.run.hp = 60; window.__keepPause = true; if (what === 'pause') S.fsm.go('pause'); else if (what === 'inventory') S.openInventory(); else { S.fsm.go('spin'); S.spinUi.show({ tier: 4, weaponName: 'Test', weaponSlot: 1, equip: true }, () => S.fsm.go('playing')); } }, what);
+  await Q.evaluate(() => window.__SAYO.setGod(true)); await P.evaluate((what) => { const S = window.__SAYO; S.setGod(false); S.run.pendingLevels = 0; S.run.xp = -1e9; S.run.hp = 60; window.__keepPause = true; if (what === 'pause') S.fsm.go('pause'); else if (what === 'inventory') S.openInventory(); else { S.fsm.go('spin'); S.spinUi.show({ tier: 4, weaponName: 'Test', weaponSlot: 1, equip: true }, () => S.fsm.go('playing')); } }, what);
   check(await until(Q, () => window.__SAYO.coop.remote.away || window.__SAYO.coop.remote.picking), `${who} · ${what}: the partner is told`);
   const T = () => Promise.all([P, Q].map((p) => p.evaluate(() => window.__SAYO.t))), a = await T(); await Q.evaluate(() => { for (let i = 0; i < 5; i++) window.__SAYO.coop.send('hit', { dmg: 50, by: 'Test' }); }); await sleep(700); const c = await T();
   check(c[0] > a[0] && c[1] > a[1], `${who} · ${what}: the world goes on for both`); const u = await P.evaluate(() => ({ hp: window.__SAYO.run.hp, st: window.__SAYO.fsm.state, by: window.__SAYO.run.lastHitBy })); check(u.hp >= 60 || (what === 'spin' && u.st === 'playing'), `${who} · ${what}: untouchable (${u.hp} hp, ${u.st}, ${u.by})`);   // on a starved machine the wheel may stop by itself before the blows are sent
   if (what === 'spin') { await P.evaluate(() => { window.__SAYO.input.state.mode = 'kbm'; }); await P.keyboard.press('Enter'); check(await until(P, () => window.__SAYO.fsm.state === 'playing', 1500), `${who} · one press skips the whole 777`); await P.evaluate(() => { window.__SAYO.input.state.mode = 'gamepad'; }); }
   const v = await P.evaluate(async (what) => { const S = window.__SAYO; window.__keepPause = false; if (what === 'pause') S.fsm.go('playing'); if (what === 'inventory') S.closeInventory(); const t = S.t; while (S.player.dash.iframes > 0.02 && S.t - t < 5) await new Promise((r) => setTimeout(r, 5)); return S.t - t; }, what);
-  check(v > (what === 'spin' ? 0.3 : 0.8) && v < 1.6, `${who} · ${what}: safe for a second after (${v.toFixed(2)})`); check(await until(Q, () => !window.__SAYO.coop.remote.away && !window.__SAYO.coop.remote.picking), 'and the partner sees it end');
+  check(v > (what === 'spin' ? 0.3 : 0.8) && v < 1.6, `${who} · ${what}: safe for a second after (${v.toFixed(2)})`); check(await until(Q, () => !window.__SAYO.coop.remote.away && !window.__SAYO.coop.remote.picking), 'and the partner sees it end'); await P.evaluate(() => { window.__SAYO.run.xp = 0; });
 }
 
 // the host switches to another tab: no animation frames there, yet the world of both goes on
@@ -105,14 +105,14 @@ check(await until(H, () => window.__SAYO.fsm.state === 'playing' && window.__SAY
 
 // cards do not stop the world: the one who picks is untouchable, and for one second more
 for (const [P, Q, who] of [[C, H, 'client'], [H, C, 'host']]) {
-  await Q.evaluate(() => window.__SAYO.setGod(true)); await P.evaluate(() => { const S = window.__SAYO; window.__keepCards = true; S.setGod(false); S.run.hp = 60; S.run.pendingLevels = 1; });
+  await Q.evaluate(() => window.__SAYO.setGod(true)); await P.evaluate(() => { const S = window.__SAYO; window.__keepCards = true; S.setGod(false); S.run.hp = 60; S.run.pendingLevels = 1; S.run.xp = -1e9; });   // no second level in the middle of the measurement
   check(await until(P, () => window.__SAYO.fsm.state === 'levelup') && await until(Q, () => window.__SAYO.coop.remote.picking), `${who} picks a card, the partner is told`);
   await P.evaluate(() => { window.__SAYO.run.hp = 60; });   // the tick that opened them could still bite
   const a = await Promise.all([P, Q].map((p) => p.evaluate(() => window.__SAYO.t))); await Q.evaluate(() => { for (let i = 0; i < 5; i++) window.__SAYO.coop.send('hit', { dmg: 50, by: 'Test' }); }); await sleep(900);
   const c = await Promise.all([P, Q].map((p) => p.evaluate(() => window.__SAYO.t))); check(c[0] > a[0] && c[1] > a[1], `the world goes on for both while the ${who} picks`);
   const st = await P.evaluate(() => [window.__SAYO.run.hp, window.__SAYO.fsm.state, window.__SAYO.run.lastHitBy]); check(st[0] >= 60 && st[1] === 'levelup', `${who} cannot be hurt over the cards (${st.join(' ')})`);
   const t1 = await P.evaluate(async () => { const S = window.__SAYO; document.querySelector('#cards .card').click(); const t = S.t, w = () => new Promise((r) => setTimeout(r, 10)); while (S.player.dash.iframes > 0.02 && S.t - t < 5) await w(); return [S.fsm.state, S.t - t]; });
-  check(t1[0] === 'playing' && t1[1] > 0.8 && t1[1] < 1.4, `${who} stays safe for a second after the pick (${t1[1].toFixed(2)} s)`); check(await until(Q, () => !window.__SAYO.coop.remote.picking), 'and the partner sees it end'); await P.evaluate(() => { window.__keepCards = false; });
+  check(t1[0] === 'playing' && t1[1] > 0.8 && t1[1] < 1.4, `${who} stays safe for a second after the pick (${t1[1].toFixed(2)} s)`); check(await until(Q, () => !window.__SAYO.coop.remote.picking), 'and the partner sees it end'); await P.evaluate(() => { window.__keepCards = false; window.__SAYO.run.xp = 0; });
 }
 await C.evaluate(() => window.__SAYO.setGod(true)); await H.evaluate(() => { window.__SAYO.setGod(true); window.__SAYO.run.hp = window.__SAYO.maxHp(); });
 

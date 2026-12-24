@@ -11,7 +11,7 @@ const CORPSES = 160, CAP = MAX_MOBS + CORPSES, CORPSE_T = 1.1;
 // sim timings (mobs.js AI table) needed to normalise poses
 export const ANIM = {
   ghoul:      { windup: 0.38, speed: 6.5, sIn: 0.05, sHold: 0.12, sOut: 0.34, topple: 0.9, sink: 0.12 },
-  acolyte:    { float: true, windup: 0.95, speed: 3.5, sIn: 0.05, sHold: 0.12, sOut: 0.5, topple: 0.35, sink: 0.25 },
+  acolyte:    { float: true, windup: 1.15, speed: 3.5, sIn: 0.05, sHold: 0.12, sOut: 0.5, topple: 0.35, sink: 0.25 },
   juggernaut: { windup: 0.85, speed: 2.6, sIn: 0.08, sHold: 0.26, sOut: 0.6, topple: 0.55, sink: 0.1 },
   warden:     { windup: 1.0, speed: 3.2, sIn: 0.09, sHold: 0.26, sOut: 0.6, topple: 0.45, sink: 0.1 },
   imp:        { windup: 0.28, speed: 7.6, sIn: 0.04, sHold: 0.1, sOut: 0.28, topple: 0.9, sink: 0.1 },

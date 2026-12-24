@@ -17,12 +17,12 @@ export const NEW_SKINS = {
   stag: { ...base, glb: stagGlb, idle: 's_idle', height: 6, rim: [0.3, 0.07, 0.03, 0.25], pat: 6, veinC: [0.9, 0.25, 0.06], mats: { hide: { tint: [2.4, 2.1, 2.0], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 's_idle', run: ['s_walk', 3.6], sprint: ['s_run', 6] },
     moves: { hunt: ['s_bash', 's_break', 's_bash'], leapSlam: 's_dive', swipe: 's_a', stomp: 's_smash', cleave: ['s_a', 's_b', 's_c'], thorns: 's_smash', crescents: ['s_b', 's_break', 's_a'], turn: { c: 's_roar', h: [1.3, 2.2], out: 's_smash' } },
-    impacts: { s_dive: 0.9, s_smash: 0.2, s_c: 0.4 }, die: ['s_die'], hit: 's_hit' },
+    die: ['s_die'], hit: 's_hit' },
   // A mourner in black crepe, face behind the veil, a crystal circling at her left that blazes when she strikes (Fey)
   widow: { ...base, glb: widowGlb, idle: 'm_idle', height: 5.4, rim: [0.1, 0.05, 0.2, 0.25], mats: { crepe: { tint: [0.9, 0.8, 1] }, veil: { tint: [0.9, 0.8, 1] } }, stride: false,
     move: { idle: 'm_idle', run: ['m_glide', 3.6], sprint: ['m_glide', 3.6] },
     moves: { dirge: ['m_a', 'm_b', 'm_e'], orbs: 'm_cast', gravebloom: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, voidWell: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, crescents: ['m_b', 'm_a', 'm_e'], bloodCage: 'm_rmb', thorns: 'm_e', turn: { c: 'm_wail', h: [0.2, 2.4], out: 'm_r' } },
-    impacts: { m_a: 0.3, m_b: 0.3, m_cast: 0.3 }, die: ['m_die'], hit: 'm_hit' },
+    die: ['m_die'], hit: 'm_hit' },
   // A flayed saint with three pairs of arms and a skull for a face, sweeping the floor with his skirts (Phase)
   sixfold: { ...base, glb: sixfoldGlb, idle: 'x_idle', height: 6.2, rim: [0.25, 0.12, 0.1, 0.2], mats: { saint: { tint: [0.5, 0.42, 0.37] } }, stride: false,
     move: { idle: 'x_idle', run: ['x_glide', 3], sprint: ['x_glide', 3] },
@@ -32,12 +32,12 @@ export const NEW_SKINS = {
   count: { ...base, glb: countGlb, idle: 'y_idle', height: 4.9, rim: [0.3, 0.05, 0.06, 0.25], mats: { coat: { tint: [0.6, 0.55, 0.55] }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'y_idle', run: ['y_walk', 5], sprint: ['y_walk', 5] },
     moves: { swarm: ['y_ea', 'y_b', 'y_c'], teleportStrike: 'y_r', crescents: ['y_a', 'y_b', 'y_d'], gravebloom: { c: 'y_q', h: [0.2, 1.2], out: 'y_rmb' }, crossCut: ['y_a', 'y_b', 'y_c', 'y_d'], bloodCage: { c: 'y_q', h: [0.2, 1.2], out: 'y_r' }, umbral: ['y_rmb', 'y_ea'], turn: { c: 'y_q', h: [0.2, 1.2], out: 'y_r' } },
-    impacts: { y_r: 0.85 }, die: ['y_die'], hit: 'y_hit' },
+    die: ['y_die'], hit: 'y_hit' },
   // Black muscle under a ring of horns (Terra)
   horn: { ...base, glb: hornGlb, idle: 't_idle', height: 5.8, rim: [0.32, 0.14, 0.03, 0.25], mats: { hide: { tint: [1.6, 1.45, 1.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 't_idle', run: ['t_walk', 5], sprint: ['t_walk', 5] },
     moves: { crescentFan: ['t_a', 't_b', 't_c', 't_d'], leapSlam: 't_q', cleave: ['t_a', 't_b', 't_c'], stomp: 't_ri', shockwave: 't_e', thorns: 't_ri', bloodWheel: { c: 't_ri', h: [0.9, 1.3], out: 't_q' }, turn: { c: 't_ri', h: [0.8, 1.3], out: 't_q' } },
-    impacts: { t_q: 1.35, t_ri: 0.55 }, die: ['t_die'], hit: 't_hit' },
+    die: ['t_die'], hit: 't_hit' },
   // A flayed angel, wings and tail alive (Aurora)
   wing: { ...base, glb: wingGlb, idle: 'a_idle', height: 5.6, rim: [0.4, 0.08, 0.03, 0.25], mats: { flesh: { tint: [0.75, 0.6, 0.58], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'a_idle', run: ['a_walk', 5], sprint: ['a_walk', 5] },
@@ -47,20 +47,20 @@ export const NEW_SKINS = {
   duke: { ...base, glb: dukeGlb, idle: 'g_idle', height: 5.4, rim: [0.22, 0.03, 0.05, 0.22], mats: { plate: { tint: [0.42, 0.4, 0.42], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'g_idle', run: ['g_walk', 5], sprint: ['g_walk', 5] },
     moves: { drums: ['g_a', 'g_b', 'g_c', 'g_d'], cleave: ['g_a', 'g_b', 'g_c'], leapSlam: 'g_e', crossCut: ['g_a', 'g_b', 'g_c', 'g_d'], stomp: 'g_e', crescents: ['g_b', 'g_d', 'g_a'], thorns: 'g_e', turn: { c: 'g_q', h: [0.4, 1.0], out: 'g_e' } },
-    impacts: {}, die: ['g_die'], hit: 'g_hit' },
+    die: ['g_die'], hit: 'g_hit' },
   // A hill of thorns with a second pair of arms at the belly (Crunch)
   clutch: { ...base, glb: clutchGlb, idle: 'c_idle', height: 5.4, rim: [0.1, 0.15, 0.03, 0.2], mats: { chitin: { tint: [0.45, 0.47, 0.42], rough: 0.45 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'c_idle', run: ['c_walk', 5], sprint: ['c_walk', 5] },
     moves: { grasp: { c: 'c_start', h: [0.8, 1.6], out: 'c_up' }, swipe: 'c_hook', stomp: 'c_gut', leapSlam: 'c_dash', shockwave: 'c_gut', voidWell: { c: 'c_start', h: [0.8, 1.6], out: 'c_hook' }, thorns: 'c_gut', turn: { c: 'c_start', h: [0.8, 1.6], out: 'c_up' } },
-    impacts: {}, die: ['c_die'], hit: 'c_hit' },
+    die: ['c_die'], hit: 'c_hit' },
   // A grey hunter in a red-lined coat with a long gun (Revenant)
   hunter: { ...base, glb: hunterGlb, idle: 'r_idle', height: 4.5, rim: [0.16, 0.18, 0.28, 0.22], mats: { ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'r_idle', run: ['r_walk', 5], sprint: ['r_walk', 5] },
     moves: { volley: ['r_rmb'], lanceMarch: ['r_r', 'r_e'], crossCut: ['r_e', 'r_rmb', 'r_e2', 'r_q'], orbs: 'r_cast', gravebloom: { c: 'r_rl', h: [0.2, 1.4], out: 'r_q' }, bloodCage: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' }, halo: ['r_e', 'r_q'], turn: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' } },
-    impacts: {}, die: ['r_die'], hit: 'r_hit' },
+    die: ['r_die'], hit: 'r_hit' },
   // A dragon's hunch in bone plate and chains, two tails (Grux)
   tyrant: { ...base, glb: tyrantGlb, idle: 'u_idle', height: 5.2, rim: [0.25, 0.07, 0.02, 0.2], mats: { scale: { tint: [0.45, 0.4, 0.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'u_idle', run: ['u_walk', 5], sprint: ['u_walk', 5] },
     moves: { tailScythe: ['u_a', 'u_b', 'u_c', 'u_b'], leapSlam: 'u_ko', cleave: ['u_a', 'u_b', 'u_c'], swipe: 'u_c', crescents: ['u_b', 'u_a', 'u_c'], bloodWheel: { c: 'u_roar', h: [0.8, 1.6], out: 'u_pain' }, shockwave: 'u_pain', turn: { c: 'u_roar', h: [0.8, 1.8], out: 'u_ko' } },
-    impacts: { u_ko: 0.7 }, die: ['u_die'], hit: 'u_hit' },
+    die: ['u_die'], hit: 'u_hit' },
 };
