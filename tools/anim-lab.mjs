@@ -3,6 +3,8 @@
 //   … strikes [regex]                                                  table: moment of the visual strike against the moment the blow lands
 //   … film [regex]                                                     contact sheets walk / attack / death (bosses: both phases, OUT=dir)
 //   … feet [regex]                                                    large strips of one stride, side / front / low at the soles against the floor grid (PHASE, OUT)
+//   CLIPS=a,b … clips ^type$                                          contact sheet of raw clips, spare ones included (FROM / TO seconds, N frames, A angle)
+//   EVAL='js' before any mode: change __SK (configs) or __MANNER on the page
 //   … info [regex]                                                     bones and clips of every rig
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,8 +18,10 @@ writeFileSync(`${OUT}/index.html`, `<!doctype html><html><body>\n<script>${res.o
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 300 } }), errs = [];
 page.on('pageerror', (e) => errs.push(String(e))); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/ReadPixels|GPU stall/.test(m.text())) errs.push(m.text()); });
+if (mode === 'clips' || process.env.ALLCLIPS) await page.addInitScript(() => { window.__allClips = true; });
 await page.goto('file://' + resolve(`${OUT}/index.html`));
 const need = await page.evaluate(() => window.__need); for (let i = 0; i < 120; i++) { if (await page.evaluate(() => window.__ready()) >= need) break; await page.waitForTimeout(500); }
+if (process.env.EVAL) await page.evaluate(process.env.EVAL);
 if (process.env.FAR) await page.evaluate(() => { window.__far = true; });
 const mobs = (await page.evaluate(() => window.__mobs)).filter((t) => only.test(t)), bosses = (await page.evaluate(() => window.__bosses)).filter((t) => only.test(t) && t !== 'wyrm');
 const f = (v, n = 2) => (v == null ? '   –' : v.toFixed(n)).padStart(6), row = (...a) => console.log(a.join(' '));
@@ -58,19 +62,24 @@ if (mode === 'feet') for (const t of [...mobs, ...bosses]) for (const ph of (pro
   }
   sheet(rows, `${OUT}/feet_${t}_${ph}.jpg`, 220, 206); console.log('feet', t, ph);
 }
+if (mode === 'clips') {
+  const t = mobs[0], rows = [], n = +(process.env.N ?? 10);
+  for (const c of process.env.CLIPS.split(',')) { const i = await page.evaluate(([t, c]) => window.__pose(t, c, 0), [t, c]); if (!i) { console.log('no clip', c); continue; } const a = +(process.env.FROM ?? 0), b = Math.min(i[0], +(process.env.TO ?? 99)), r = []; for (let k = 0; k < n; k++) { await page.evaluate(([t, c, x, v]) => { window.__pose(t, c, x); window.__shot(v); }, [t, c, a + (b - a) * k / (n - 1), { a: +(process.env.A ?? 0.75), d: +(process.env.D ?? 2.1) }]); const p = `${OUT}/_c${rows.length}_${k}.png`; await page.screenshot({ path: p }); r.push(p); } rows.push([`${c} ${a.toFixed(2)}-${b.toFixed(2)} imp ${i[1]?.toFixed(2)}`, r]); }
+  sheet(rows, `${OUT}/clips_${t}.jpg`);
+}
 if (mode === 'film') {
   let shotN = 0; const snap = async (view) => { await page.evaluate((v) => window.__shot(v), view); const p = `${OUT}/_f${shotN++ % 400}.png`; await page.screenshot({ path: p }); return p; };
   const run = (s, chase = false) => page.evaluate(([s, c]) => window.__run(s, c), [s, chase]), set = (o) => page.evaluate((o) => window.__set(o), o), spawn = (t, o) => page.evaluate(([t, o]) => window.__spawn(t, o), [t, o]);
   const strip = async (n, dt, view, chase) => { const r = []; for (let i = 0; i < n; i++) { await run(dt, chase); r.push(await snap(view)); } return r; };
   const N = 10, SEC = process.env.MOVES?.split(',');
   for (const t of mobs) {
-    const rows = [], fly = /gazer|weeper/.test(t), wide = /bloater/.test(t) ? { d: 2.6 } : {}, reach = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 }[t] ?? 1.6;
+    const rows = [], fly = /gazer|weeper/.test(t), wide = /bloater/.test(t) ? { d: 2.6 } : fly ? { d: 3.4, up: 0.9 } : {}, reach = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 }[t] ?? 1.6;
     await spawn(t, {}); await run(1, true); rows.push(['walk', await strip(N, 0.1, wide, true)]);
     await spawn(t, {}); await run(0.8, true); rows.push(['walk front', await strip(N, 0.1, { ...wide, a: 0.12 }, true)]);
     await spawn(t, { dist: 5 }); await page.evaluate(() => { const L = 0; window.__set({ mob: { rootT: 99 } }); }); await run(1); rows.push(['idle', await strip(N, 0.35, { ...wide, a: 0.3 })]);
-    await spawn(t, { dist: reach }); await run(0.3); await set({ mob: { cd: 0 } }); rows.push(['attack', await strip(N, { warden: 0.17, acolyte: 0.18, priest: 0.15, champion: 0.14, juggernaut: 0.17, weeper: 0.17, bloater: 0.1 }[t] ?? 0.09, { ...wide, y: fly ? undefined : 0 })]);
+    await spawn(t, { dist: reach }); await run(0.3); await set({ mob: { cd: 0 } }); rows.push(['attack', await strip(N, { warden: 0.17, acolyte: 0.18, priest: 0.15, champion: 0.14, juggernaut: 0.17, weeper: 0.17, bloater: 0.1 }[t] ?? 0.09, { ...wide, y: fly || t === 'wraith' ? undefined : 0, ...(t === 'wraith' ? { d: 2.8 } : {}) })]);
     await spawn(t, { dist: 5 }); await page.evaluate(() => window.__set({ mob: { rootT: 99 } })); await run(1); await page.evaluate(() => window.__hit()); rows.push(['hit', await strip(5, 0.05, { ...wide, a: 0.6 })]);
-    await page.evaluate(() => window.__kill()); rows.push(['death', await strip(N, t === 'bloater' ? 0.045 : 0.2, { ...wide, still: true })]);
+    await page.evaluate(() => window.__kill()); rows.push(['death', await strip(N, t === 'bloater' ? 0.045 : fly ? 0.09 : 0.2, { ...wide, still: true })]);
     sheet(rows, `${OUT}/${t}.jpg`); console.log('film', t);
   }
   for (const t of bosses) {

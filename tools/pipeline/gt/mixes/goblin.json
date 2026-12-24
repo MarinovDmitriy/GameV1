@@ -1,0 +1,22 @@
+{
+ "sources": "s_grx Grux/TravelMode_Fwd, s_la / s_ra Grux/PrimaryAttack_LA / _RA, s_kd Kallari/Attack_Melee_C_Dash",
+ "mix": {
+  "lope_run": [
+   [0, "s_grx", 0],
+   [1.2333, "s_grx", 1.2333, "l"]
+  ],
+  "clawA": [
+   [0, "s_la", 0],
+   [1.1333, "s_la", 1.1333, "l"]
+  ],
+  "clawB": [
+   [0, "s_ra", 0],
+   [1.1333, "s_ra", 1.1333, "l"]
+  ],
+  "pounce": [
+   [0, "s_kd", 0],
+   [0.9667, "s_kd", 0.9667, "l"]
+  ]
+ },
+ "drop": ["run", "sprint", "atkA", "atkB", "atkC", "s_run", "s_kal", "s_wu", "s_grx", "s_ka", "s_kb", "s_kc", "s_la", "s_ra", "s_lb", "s_4", "s_kd", "s_air"]
+}

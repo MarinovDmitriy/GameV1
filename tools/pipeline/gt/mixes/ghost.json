@@ -1,0 +1,31 @@
+{
+ "sources": "f_jog Fey/Jog_Fwd, f_fall Fey/Jump_Travel_Fall_Loop, f_atk Fey/Ability_LMB_A_Slow, k_dash Kallari/Attack_Melee_C_Dash, k_strike Kallari/Shadowstrike_Mid",
+ "mix": {
+  "g_dive": [
+   [0, "f_jog", 0],
+   [0.46, "k_dash", 0.2, "s"],
+   [0.5, "k_dash", 0.24, "l"],
+   [0.66, "f_jog", 0.1, "i"],
+   [1.15, "f_jog", 0.5, "l"],
+   [1.85, "f_fall", 0, "s"]
+  ],
+  "g_dive2": [
+   [0, "f_jog", 0],
+   [0.46, "k_strike", 0, "s"],
+   [0.5, "k_strike", 0.01, "l"],
+   [0.66, "f_atk", 0.4, "i"],
+   [1.15, "f_atk", 0.55, "l"],
+   [1.85, "f_fall", 0, "s"]
+  ],
+  "hover_fly": [
+   [0, "f_jog", 0],
+   [4.4, "f_jog", 4.4, "l"],
+   [5, "f_jog", 0, "s"]
+  ],
+  "hover_hang": [
+   [0, "f_fall", 0],
+   [1.33, "f_fall", 1.33, "l"]
+  ]
+ },
+ "drop": ["run", "atk", "hover", "atkB", "atkC", "cast", "f_travel", "f_jog", "f_idle", "m_sprint", "m_ult", "k_dash", "k_ult", "k_strike", "g_hov", "f_fall", "f_kb", "f_atk"]
+}

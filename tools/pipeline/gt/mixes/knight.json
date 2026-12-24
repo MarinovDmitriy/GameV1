@@ -1,0 +1,34 @@
+{
+ "sources": "s_greyJ Greystone/Jump_Melee, s_narq Narbash/Q_Charge; the rest is in the GLB",
+ "mix": {
+  "w_slam": [
+   [0, "w_atkA", 0.15],
+   [0.3, "k_r", 0, "s"],
+   [0.62, "k_c", 0, "o"],
+   [0.8, "k_c", 0.03, "l"],
+   [1.0, "k_c", 0.25, "i"],
+   [1.12, "k_c", 0.34, "o"],
+   [1.45, "k_c", 0.4, "l"],
+   [2.1, "w_idle", 0, "s"]
+  ],
+  "w_smash": [
+   [0, "w_atkA", 0.15],
+   [0.4, "s_narq", 0, "o"],
+   [0.52, "s_narq", 0.02, "l"],
+   [0.72, "s_greyJ", 0.15, "o"],
+   [0.86, "s_greyJ", 0.18, "l"],
+   [1.04, "s_greyJ", 0.33, "i"],
+   [1.5, "s_greyJ", 0.5, "o"],
+   [2.1, "w_idle", 0, "s"]
+  ],
+  "w_leap": [
+   [0, "w_atkA", 0.15],
+   [0.32, "k_r", 0, "o"],
+   [0.5, "k_r", 0.03, "l"],
+   [1.0, "k_r", 0.55, "l"],
+   [1.35, "k_r", 0.8, "l"],
+   [2.1, "w_idle", 0, "s"]
+  ]
+ },
+ "drop": ["s_nar", "s_ter", "s_terA", "s_grey", "s_greyU", "s_greyJ", "s_kw", "s_narq", "s_sword"]
+}

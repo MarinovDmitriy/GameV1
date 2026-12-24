@@ -9,6 +9,7 @@ import { BOSS_CFG, PHASE2, spawnBoss, tickBoss } from '../src/enemies/bossAI.js'
 import { makeHazards, resetHazards, tickHazards } from '../src/enemies/hazards.js';
 import { makeEyeMobs } from '../src/enemies/eyeMobs.js';
 import { loadGlbProps } from '../src/world/glbProps.js';
+import { MANNER } from '../src/enemies/bodyLanguage.js';
 import { makeRng } from '../src/core/rng.js';
 import { makeRun } from '../src/progression/run.js';
 import { makeWorld } from '../src/world/collision.js';
@@ -71,7 +72,7 @@ function step(dt = DT, chase = false) {
 }
 window.__run = (sec, chase) => { for (let i = 0; i < Math.round(sec / DT); i++) step(DT, chase); return { state: L.m.state, move: L.b?.move ?? null, x: L.m.x, z: L.m.z, clip: sk._st[L.m.i].clip }; };
 window.__set = (o) => { if (o.boss) Object.assign(L.b, o.boss); if (o.mob) Object.assign(L.m, o.mob); };
-window.__kill = () => { L.m.hp = 0; L.mobs.kill(L.m); };
+window.__kill = () => { if (/gazer|weeper/.test(L.m.type)) eyes.burst(L.m, 0); L.m.hp = 0; L.mobs.kill(L.m); };
 window.__hit = (k = 1) => { L.m.hitFlash = k; };
 
 const med = (a) => { const q = [...a].sort((x, y) => x - y); return q.length ? q[Math.floor(q.length / 2)] : null; }, pct = (a, p) => { const q = [...a].sort((x, y) => x - y); return q.length ? q[Math.min(q.length - 1, Math.floor(q.length * p))] : null; };
@@ -124,7 +125,7 @@ window.__state = () => ({ t: L.t, st: L.m.state, mt: L.b?.mt, mv: L.b?.move, cli
 /** Locomotion clips on their own: ground speed the feet really ask for (m/s at scale 1) by median / mean over the contact frames. */
 window.__strides = () => {
   const out = []; const M = new THREE.Matrix4(), v = new THREE.Vector3();
-  for (const [k, T] of Object.entries(sk._types)) for (const nm of new Set([T.cfg.move.run[0], T.cfg.move.sprint[0]])) {
+  for (const [k, T] of Object.entries(sk._types)) for (const nm of new Set(window.__only ?? [T.cfg.move.run[0], T.cfg.move.sprint[0]])) {
     const c = T.baked.clips[nm], { W: w, tex, feet, sk: s } = T.baked, d = tex.image.data; if (!c || !feet.length) { out.push([k, nm, 'no feet']); continue; }
     const f = T.cfg.height / T.cfg.bakeH * (T.cfg.girth ?? 1), P = feet.map(({ j, p }) => Array.from({ length: c.n }, (_, i) => { M.fromArray(d, ((c.row + i) * w + j * 4) * 4); v.copy(p).applyMatrix4(M); return [v.x, v.y, v.z]; }));
     const vs = [], xs = []; for (const Q of P) { const lo = Math.min(...Q.map((q) => q[1])), hi = Math.max(...Q.map((q) => q[1])); for (let i = 0; i + 1 < c.n; i++) if ((Q[i][1] + Q[i + 1][1]) / 2 < lo + (hi - lo) * 0.2) { vs.push(-(Q[i + 1][2] - Q[i][2]) * 30 * f); xs.push(Math.abs(Q[i + 1][0] - Q[i][0]) * 30 * f); } }
@@ -137,5 +138,8 @@ window.__strides = () => {
 window.__soles = (type, clip) => { const T = sk._types[type], c = T.baked.clips[clip], { W: w, tex, feet } = T.baked, d = tex.image.data, M = new THREE.Matrix4(), v = new THREE.Vector3(); return Array.from({ length: c.n }, (_, i) => feet.map(({ j, p }) => { M.fromArray(d, ((c.row + i) * w + j * 4) * 4); v.copy(p).applyMatrix4(M).divideScalar(T.cfg.bakeH); return [v.x, v.y, v.z].map((x) => +x.toFixed(3)); })); };
 /** What body language adds right now: the channels, and how far it moves the head and the hands (m). */
 window.__lang = (type, o) => { window.__spawn(type, { dist: 5, ...o }); L.m.rootT = 99; for (let i = 0; i < 60; i++) step(); const m = L.m, S = sk._st[m.i], T = TYPE(), a = sk.debugBones(m); step(0); const on = sk.debugBones(m), em = [...S.em[8]]; S.em[8][2] = 0; const off = sk.debugBones(m), J = T.baked.rig.joint; return { iC: em, ch: Array.from(S.body.ch, (x) => +x.toFixed(2)), move: J.map((j) => (j < 0 ? null : [0, 1, 2].map((k) => +(on[j * 3 + k] - off[j * 3 + k]).toFixed(3)))) }; };
+/** One clip on its own, without the body language: the pose at moment t. */
+window.__pose = (type, clip, t) => { if (L?.m?.type !== type) { window.__spawn(type, { dist: 5 }); L.m.rootT = 99; step(); } const T = TYPE(), S = sk._st[L.m.i], c = T.baked.clips[clip]; if (!c) return null; const cfg = T.cfg; T.cfg = { ...cfg, move: { ...cfg.move, idle: clip } }; L.m.state = 'move'; S.clip = clip; S.fade = 0; S.pclip = ''; S.t = t < 0 ? -t * c.dur : t; const lk = Object.assign({}, MANNER[type]); for (const k in MANNER[type]) if (typeof MANNER[type][k] === 'number') MANNER[type][k] = 0; MANNER[type].tw = MANNER[type].sp = [0.01, 0]; step(1e-6); Object.assign(MANNER[type], lk); T.cfg = cfg; return [c.dur, c.imp, c.stride]; };
+window.__SK = SKINNED; window.__MANNER = MANNER;
 window.__limbs = (rx) => Object.entries(sk._types).filter(([k]) => new RegExp(rx).test(k)).map(([k, T]) => [k, 'ends', T.baked.rig.leg.map((v) => [v.x, v.y, v.z].map((x) => +x.toFixed(2)).join('/')).join(' '), T.baked.sk.bones.map((b, i) => (T.baked.rig.grp[i][3] > 0 ? b.name + ':' + T.baked.rig.grp[i][4] : '')).filter(Boolean).join(' ')]);
 window.__jr = (rx) => Object.entries(sk._types).filter(([k]) => new RegExp(rx).test(k)).map(([k, T]) => { const { W: w, tex } = T.baked, d = tex.image.data, h = tex.image.height, P = T.baked.geo.attributes.position; P.computeBoundingBox; const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < P.count; i++) for (let q = 0; q < 3; q++) { const x = P.getComponent(i, q); lo[q] = Math.min(lo[q], x); hi[q] = Math.max(hi[q], x); } const c = T.baked.clips[T.cfg.move.idle]; return [k, JSON.stringify([lo, hi].map((a) => a.map((x) => +x.toFixed(2)))), ...[0, 4, 20, 40].filter((b) => b * 4 < w).map((b) => T.baked.sk.bones[b].name + ' ' + [0, 1, 2].map((q) => d[((h - 1) * w + b * 4) * 4 + q].toFixed(2)) + ' axes ' + [0, 1, 2].map((q) => Math.hypot(...[0, 1, 2].map((r) => d[(c.row * w + b * 4 + q) * 4 + r])).toFixed(3)))]; });
