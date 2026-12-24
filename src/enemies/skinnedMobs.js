@@ -6,6 +6,7 @@
 // Sim → animation: move = idle/run/sprint by speed (playback rate follows speed), windup = attack clip up to its
 // impact frame, recover = the rest of the swing, death = a death clip on a renderer-owned corpse, then sink + dissolve.
 // Until a GLB is parsed, mobRender's procedural model keeps drawing that type (has(type) is false).
+import { GORE, GORE_HEAD, GORE_MAP, GORE_ROUGH, GORE_METAL } from './gore.js';
 import * as THREE from 'three';
 import { bossPose } from './bossPose.js';
 import { gltfLoader } from '../core/gltf.js';
@@ -534,13 +535,15 @@ export function makeSkinnedMobs(scene, fx = null) {
       sh.uniforms.uBones = { value: baked.tex }; sh.uniforms.uNow = uNow;
       sh.uniforms.uCloth = { value: mat.name.startsWith('D_robe') ? 1 : 0 };   // sewn-on robes: soft edge light, dark lining
       sh.uniforms.uTint = { value: new THREE.Vector3(...tint) }; sh.uniforms.uVeins = { value: veins };
-      sh.uniforms.uBoss = { value: cfg.boss ? cfg.edge ?? 1 : 0 };   // edge 0.5…1: how much light the outline of the body gets
+      let gore = cfg.boss ? GORE[type.slice(5)] : null; if (gore && !(GFX.surface ?? 1)) { gore = gore.slice(); gore[2] = 0; }   // plain graphics: no wounds, they are the costly part
+      sh.uniforms.uGore = { value: new THREE.Vector4(...(gore ?? [0, 0, 0, 0]).slice(0, 4)) };
+      sh.uniforms.uBoss = { value: cfg.boss ? Math.min(cfg.edge ?? 1, 0.5 + (gore?.[4] ?? 1) / 2) : 0 };   // edge 0.5…1: how much light the outline of the body gets
       sh.uniforms.uPat = { value: cfg.pat ?? 0 }; sh.uniforms.uVeinC = { value: new THREE.Vector3(...(cfg.veinC ?? [0.75, 0.04, 0.03])) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
         .replace('#include <beginnormal_vertex>', 'mat4 SK = skinM();\nvec3 objectNormal = normalize(mat3(SK) * vec3(normal));\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
         .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;\nvFx = iB.w > 0.0 ? vec4(iC.x, iC.y, iB.w, 0.0) : vec4(iC.x, iC.y, 0.0, 0.0); vRimC = iRim; vObj = restPos; vAn = anat; vH = iC.z;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uCloth; uniform float uVeins; uniform float uBoss; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD)
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uCloth; uniform float uVeins; uniform float uBoss; uniform float uNow; uniform float uPat; uniform vec3 uVeinC;\n' + FRAG_HEAD + GORE_HEAD)
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= uTint;' + GORE_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + GORE_ROUGH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + GORE_METAL)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float nz = vnoise(vObj * 13.0), n2 = vnoise(vObj * 34.0 + 3.7), burn = 0.0;
   if (vFx.z > 0.0) { float d = (nz * 0.65 + n2 * 0.35) - (vFx.z * 1.2 - 0.15 + (vObj.y / vH - 0.5) * 0.25 * vFx.z); if (d < 0.0) discard; burn = 1.0 - smoothstep(0.0, 0.09, d); }
@@ -558,7 +561,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.2 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
 #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'skinned-mob-v3';   // one program per define set; tint/veins are per-material uniforms
+    mat.customProgramCacheKey = () => 'skinned-mob-v4';   // one program per define set; tint/veins are per-material uniforms
     return mat;
   }
 

@@ -341,3 +341,10 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - **Семья Rust**: coffinnail, firstcut, judas, leper, bonesaw, dirge, carcass + проклятая `naked`, союз Skinned Alive. К ней перешли Absolver, rifle, crossbow, harpoon (у них `tear` / `pen` в дарах).
 - **Кооп:** гость шлёт сырой урон + tear/flay/pen (`d`), хост снимает броню у себя, остаток на боссах едет в `bell.hides`.
 - **`node tools/balance.mjs <vigil|requiem|damnation> [сиды]`**: честные забеги пяти манер (сильнейший, разумный, клинок, случайный, слабейший) против 14 боссов настоящим боевым кодом. Итог на Requiem: сильнейший ~60 с на босса (было 30), случайный 65–85, Damnation ~90, Vigil ~30.
+
+## v0.31.0 «the open eye» — модели перед скинами
+- **Victoria:** крыльев нет, вместо розы на щеке живой глаз. GLB держит гнездо (`living_eye` в `noir_guns_cfg.py`): пустышки `eye0/1`, веки `lidu*/lidd*` смоделированы ЗАКРЫТЫМИ (петля вдоль ствола), `tear*`. Яблоко, взгляд, моргание, зрачок, слёзы: `src/combat/vmEye.js` (вызов из `viewmodelLayer.js`, `st.verdictT`). По крышке хребет.
+- **Hexnail** новый: база «Monster Hunter's .666» (jeandiz, CC BY, есть в титрах) из Objaverse, гвозди `coffin_nail`. **Corvid Rings**: ножи вместо лепестков. **Carillon** чёрный, зубы в раструбе. **Rattler** скелет змеи, **Longinus** рёбра, **Vesper** свечи и чётки, **Runebreaker** перекрашен (`rune_paint.py` + `gt/repaint.mjs`).
+- Плотность при упаковке: victoria 0.55, rail 0.55, smg 0.4 (ratio у gunpack). Objaverse качается с huggingface (metadata/000-NNN.json.gz, glbs/000-NNN/uid.glb), брать только by/cc0 и писать автора в титры.
+- **Боссы в крови:** `src/enemies/gore.js` (`GORE[id] = [кровь, грязь, раны, seed, контур]`), слой считается по позе покоя, на Plain-графике без ран. Портреты всех: `node tools/boss-portraits.mjs`.
+- Кооп-тест под нагрузкой: браузер теряет захват мыши и игра уходит в паузу, теперь тест сам выходит из неё (`__keepPause`).

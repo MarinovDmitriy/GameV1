@@ -7,7 +7,7 @@ export const CREDITS_HTML = `<div style="max-width:min(760px,86vw);text-align:ce
 Thanks to all the good people who made their work free —<br>so that fewer tokens were eaten and less toil was needed.</div>
 ${L('MADE BY', ['SaYo · for two', 'built with Claude'])}
 ${L('3D MODELS & ANIMATION', ['the generous artists of Sketchfab and Fab (free downloadable models, characters and scans)',
-    'Paragon animations — Epic Games', 'Bento Pack dark fantasy characters — Pedro Bento', 'The Unvermeidlich Ghost — Darkness of Eclipse', 'Mutant — Sketchfab'])}
+    'Paragon animations — Epic Games', 'Bento Pack dark fantasy characters — Pedro Bento', 'The Unvermeidlich Ghost — Darkness of Eclipse', 'Mutant — Sketchfab', 'Monster Hunter\'s .666 Cal Revolver — jeandiz (CC BY 4.0, modified)'])}
 ${L('TEXTURES', ['Poly Haven (CC0) — rock, brick, wood, slate and tile scans'])}
 ${L('ENGINE & LIBRARIES', ['three.js', 'PeerJS', 'esbuild', 'Blender'])}
 </div>`;

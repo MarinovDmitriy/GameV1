@@ -104,7 +104,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.30.0 — the hide';
+const VERSION = '0.31.0 — the open eye';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -1597,7 +1597,7 @@ const coop = makeCoop({
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
   netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
-  hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0 && frozeAt < 0 && simTime >= safeT) hurtPlayer(dmg, by); },   // a blow already on its way when the world stopped lands on nobody
+  hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0 && frozeAt < 0 && simTime >= safeT && !openLive()) hurtPlayer(dmg, by); },   // a blow already on its way when the world stopped lands on nobody
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
   netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') mageBeam(...a); else if (k === 'bonk') fx.bonk(...a); else if (k === 'slam') groundSlam(...a); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },

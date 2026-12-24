@@ -27,7 +27,7 @@ GUNS = {
    parts={'trigger': ('Trigger', (.155, 0, .025)), 'hammer': ('Flint', (.158, 0, .05))}, empties={'eject': (.06, -.02, .06)}, size=2048, grade=dict(gain=.8, white=.4, desat=.45, glow='emis')),
  # Longinus (T3): twin-rail rifle
  'rail': dict(src='x/peacemaker/source/scifi-gun_sketchfab.fbx', texdir='x/peacemaker/textures', keep=r'^(susturucu\.001|sayac\.001|nisangah\.001|Cube\.074|Cube\.063)$', C=(-.89, -3, .248), T=(-.89, 5.97, .248), O=(-.89, -1.38, -.14), scale=.092, dx=True,
-   tex={'.': dict(base='Base_Base_color', rough='Base_Rough', metal='Base_Metal', nrm='Base_Normal', ao='Base_Mixed')}, dec={'Cube.074': .6}, size=2048, parts={'spear': (r'susturucu\.001', (-.89, 4.1, .248))}, grade=dict(gain=1.0, white=.4, candy=(.0, .999), smin=.5, glow='candy')),
+   tex={'.': dict(base='Base_Base_color', rough='Base_Rough', metal='Base_Metal', nrm='Base_Normal', ao='Base_Mixed')}, dec={'Cube.074': .6}, size=2048, parts={'spear': (r'susturucu\.001', (-.89, 4.1, .248))}, grade=dict(gain=.62, white=.3, desat=.88, tint=(1, .93, .86), candy=(.0, .04), smin=.6, glow='candy')),
  # Monstrance (T3): the blood lamp
  'beam': dict(src='x/futsmg/source/model_u/model/model.FBX', texdir='x/futsmg/textures', C=(-.476, 0, 1.33), T=(-.476, 8.944, 1.33), O=(-.476, .78, .36), scale=.082,
    tex={'.': dict(base='basecolor', rough='roughness', metal='metallic', nrm='normal', emis='emissive', ao='_AO')}, cut=[((-.476, -.62, 0), (0, 1, 0))], dec={'.': .5}, size=2048, grade=dict(gain=1.0, white=.4, candy=(0, .999), smin=.5, glow='emis')),
@@ -170,6 +170,23 @@ def extra_rail(k):
             a = (j + (i % 2) * .5) / 8 * math.tau; n = V((math.cos(a), 0, math.sin(a))); t = V((-n.z, 0, n.x))
             obs.append(k.claw('iron', c + n * R, c + n * (R + .008) + t * .003, c + n * (R + .013) + t * .009 + V((0, -.004, 0)), r=.0026))
         out[f'ring{i}'] = (obs, c)
+    # Longinus: the ribs it went between are still on it. A cage of them closes over the fore-end, hung from a spine along the rail
+    txt = .235; b = engrave(k, 'LONGINUS', txt - .004, txt + .004, .0, .05, .10, .012, 'oldgold'); prev = None
+    for i in range(12):
+        y = .150 + i * .0265; ok, loc, _, _ = k.body.ray_cast(V((0, y, .5)), V((0, 0, -1)))
+        if not ok: prev = None; continue
+        c = V((0, y, loc.z + .0035)); b += vertebra(k, c, (0, 1, 0), (0, 0, 1), .0062, .9)
+        if prev and (c - prev).length < .04: b.append(k.sweep('flesh', [prev, (prev + c) / 2 - V((0, 0, .001)), c], [.0040, .0028, .0040], seg=7))
+        prev = c
+        if i % 2: continue
+        for sd in (-1, 1):
+            q = [c + V((sd * .004, 0, 0))]
+            for j in range(9 if abs(y - txt) > .062 else 3):
+                z = c.z - .004 - j * .0088; x = k.side_x(y - j * .0022, z, sd)
+                if x is None: break
+                q.append(V((x + sd * (.0026 + .003 * math.sin(math.pi * j / 9)), y - j * .0022, z)))
+            if len(q) > 3: q = k.curve(*q, n=3); b.append(k.sweep('ivory', q, [.0033 * (1 - .75 * (m / (len(q) - 1)) ** 2) for m in range(len(q))], .75, 7))
+    out['body'] = b
     return out
 
 def extra_reaper(k):
@@ -471,6 +488,60 @@ def extra_hexnail(k):
         b += coffin_nail(k, c + d * .0125 - V((0, .030, 0)), c + d * (.0135 if i % 2 else .0165) + V((0, L - .008, 0)), .0021)
     for y in (ym - .012, ym - .0095, ym - .007): b.append(k.torus('iron', (M.x, y, az), .0148, .0011, 26))
     b += thorns(k, .142, .238, az - .001, .0140, 3, x=M.x, r=.0014, every=5)
+    return {'body': b}
+
+def vertebra(k, c, f, up, r, spike=1.0):
+    """one bone of a spine: f = along, up = where the process stands"""
+    c, f, up = V(c), V(f).normalized(), V(up); up = (up - f * up.dot(f)).normalized(); sdw = f.cross(up); b = [k.sweep('ivory', [c - f * r * .9, c - f * r * .5, c + f * r * .5, c + f * r * .9], [r * .62, r, r, r * .66], .85, 8), k.claw('ivory', c + up * r * .3, c + up * r * 1.5 * spike - f * r * .8, c + up * r * 2.3 * spike - f * r * 2.0, r=r * .5)]
+    for s in (-1, 1): b.append(k.claw('ivory', c + sdw * s * r * .4, c + sdw * s * r * 1.5 - f * r * .5 - up * r * .3, c + sdw * s * r * 2.0 - f * r * 1.5 - up * r * 1.0, r=r * .38))
+    return b
+def extra_smg(k):
+    """Rattler: a flayed snake wound round the barrel. Its spine and ribs are all that is left, the head bites the muzzle, the rattle hangs by the grip"""
+    M = k.G(k.cfg['T']); az = M.z; b = engrave(k, 'RATTLER', M.y * .1, M.y * .55, az - .035, az + .012, .070, .0095, 'oldgold'); N = 34; pts = []
+    for i in range(N + 1):
+        t = i / N; y = -.045 + (M.y - .022 + .045) * t; a = 2.2 + t * math.tau * 2.35; n = V((math.cos(a), 0, math.sin(a))); o = V((0, y, az)); ok, loc, _, _ = k.body.ray_cast(o + n * .2, -n)
+        R = (loc - o).dot(n) if ok else .016; pts.append((o + n * (min(R, .036) + .0042), n))
+    pts = [((pts[max(0, i - 1)][0] + p * 2 + pts[min(N, i + 1)][0]) / 4, n) for i, (p, n) in enumerate(pts)]
+    b.append(k.sweep('flesh', [p - n * .0012 for p, n in pts], [.0008 + .0022 * min(1, i / 9) for i in range(N + 1)], seg=6))
+    for i in range(1, N):
+        p, n = pts[i]; f = pts[i + 1][0] - pts[i - 1][0]; r = .0014 + .0024 * min(1, i / 12); b += vertebra(k, p, f, n, r, .8)
+        if 5 < i: 
+            s_ = f.normalized().cross(n)
+            for sg in (-1, 1): b.append(k.claw('ivory', p + s_ * sg * r * .8, p + s_ * sg * r * 2.7 - n * r * .5, p + s_ * sg * r * 3.6 - n * r * 2.4, r=r * .34))
+    # the head: a wedge skull gaping over the muzzle, two fangs as long as a finger joint
+    p, n = pts[-1]; f = V((0, 1, 0)); s_ = f.cross(n); q = p + n * .001; b.append(k.sweep('ivory', [q - f * .004, q + f * .003, q + f * .012, q + f * .022, q + f * .030], [.0050, .0088, .0084, .0056, .0024], .62, 12))
+    for sg in (-1, 1):
+        e = q + f * .013 + s_ * sg * .0058 + n * .0030; k.bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=.0021, location=e); b.append(k._fin('ruby')); b.append(k.torus('ivory', e, .0024, .0007, 12, 'Y'))
+        b.append(k.claw('ivory', q + f * .025 + s_ * sg * .0034 - n * .001, q + f * .029 + s_ * sg * .0040 - n * .009, q + f * .024 + s_ * sg * .0036 - n * .019, r=.0017))
+        b.append(k.claw('ivory', q + f * .002 + s_ * sg * .0075, q + f * .016 + s_ * sg * .0072 - n * .010, q + f * .027 + s_ * sg * .0030 - n * .015, r=.0020))
+    # the rattle
+    p, n = pts[0]; q = p
+    d = (pts[0][0] - pts[2][0]).normalized(); prev = q
+    for i in range(8):
+        nq = q + d * .0056; o = V((0, nq.y, az)); h = V((nq.x, 0, nq.z - az)).normalized(); ok, loc, _, _ = k.body.ray_cast(o + h * .2, -h); nq = o + h * (((loc - o).dot(h) if ok else .016) + .0036); b.append(k.tube('ivory', q, q + (nq - q) * .92, .0054 - i * .00045, .0037 - i * .0004, seg=10, bevel=.0004)); d = (d + V((0, -.35, 0))).normalized(); q = nq
+    return {'body': b}
+def extra_vesper(k):
+    """evening prayer: tallow candles burned down on the receiver, wax run over everything, beads through the stock"""
+    M = k.G(k.cfg['T']); az = M.z; b = engrave(k, 'VESPER', .05, .12, az - .035, az - .008, .050, .0085, 'oldgold'); out = {}
+    import random; Rn = random.Random(3)
+    for i, (y, h) in enumerate(((.018, .026), (.034, .015), (.051, .021), (.070, .010))):
+        ok, loc, _, _ = k.body.ray_cast(V((0, y, .5)), V((0, 0, -1)))
+        if not ok: continue
+        c = V((0, y, loc.z)); r = .0072 - .0008 * (i % 2); b.append(k.sweep('ivory', [c - V((0, 0, .001)), c + V((0, 0, h * .5)), c + V((0, 0, h)), c + V((0, 0, h - .0012))], [r * 1.06, r, r * .96, r * .55], seg=14)); b.append(k.tube('coal', c + V((0, 0, h - .001)), c + V((.0004, 0, h + .0042)), .0007, .0004, seg=6))
+        for j in range(9):   # runs of wax over the edge of the cover and down both flanks
+            a = j / 9 * math.tau + Rn.random() * .5; d = V((math.cos(a), math.sin(a), 0)); L = Rn.uniform(.3, 1.0); q = [c + d * r * .92 + V((0, 0, h * .98)), c + d * r * 1.05 + V((0, 0, h * (1 - .5 * L))), c + d * r * 1.10 + V((0, 0, h * (1 - L)))]
+            if L > .55 and abs(d.x) > .5:
+                sd = 1 if d.x > 0 else -1; z = c.z; yy = c.y + d.y * r
+                for _ in range(8):
+                    z -= .0045; x = k.side_x(yy, z, sd)
+                    if x is None or _ > L * 8: break
+                    q.append(V((x + sd * .0004, yy, z)))
+            b.append(k.sweep('ivory', q, [.0014 + .0004 * math.sin(m * 2.1) for m in range(len(q) - 1)] + [.0021], seg=6))
+        b.append(k.sweep('ivory', [c + V((0, 0, .0002)), c + V((0, 0, .0016))], [r * 1.9, r * 1.35], seg=14))
+    # beads: a drop chain from the trigger guard, the cross turned upside down
+    ok = k.side_x(-.075, az - .012, -1); xs = (ok or -.012) - .004; q = k.curve((xs, -.018, az - .022), (xs - .002, -.045, az - .046), (xs, -.078, az - .040), (xs, -.105, az - .020), n=9)
+    for p in q: k.bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.0029, location=p); b.append(k._fin('crimson'))
+    c = q[14] + V((-.001, 0, -.006)); b += [k.box('iron', c + V((-.0012, -.0016, -.034)), c + V((.0012, .0016, 0)), .0004), k.box('iron', c + V((-.0012, -.0085, -.026)), c + V((.0012, .0085, -.0228)), .0004)]
     return {'body': b}
 
 def extra_midwife(k):
