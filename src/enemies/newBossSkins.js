@@ -16,8 +16,8 @@ export const NEW_SKINS = {
   // A black ape-beast under four antlers (Steel): claws, leaps, runs you down
   stag: { ...base, glb: stagGlb, idle: 's_idle', height: 6, rim: [0.3, 0.07, 0.03, 0.25], pat: 6, veinC: [0.9, 0.25, 0.06], mats: { hide: { tint: [2.4, 2.1, 2.0], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 's_idle', run: ['s_walk', 3.6], sprint: ['s_run', 6] },
-    moves: { hunt: ['s_bash', 's_break', 's_bash'], leapSlam: 's_dive', swipe: 's_a', stomp: 's_smash', cleave: ['s_a', 's_b', 's_c'], thorns: 's_smash', crescents: ['s_b', 's_break', 's_a'], turn: { c: 's_roar', h: [1.3, 2.2], out: 's_smash' } },
-    die: ['s_die'], hit: 's_hit' },
+    moves: { hunt: ['b_h0', 'b_h1', 'b_h0'], leapSlam: 's_dive', swipe: 's_a', stomp: 's_smash', cleave: ['s_a', 's_b', 's_c'], thorns: 's_smash', crescents: ['s_b', 's_break', 's_a'], turn: { c: 's_roar', h: [1.3, 2.2], out: 's_smash' } },
+    impacts: { b_h0: 0.95, b_h1: 1.12 }, die: ['s_die'], hit: 's_hit' },
   // A mourner in black crepe, face behind the veil, a crystal circling at her left that blazes when she strikes (Fey)
   widow: { ...base, glb: widowGlb, idle: 'm_idle', height: 5.4, rim: [0.1, 0.05, 0.2, 0.25], mats: { crepe: { tint: [0.9, 0.8, 1] }, veil: { tint: [0.9, 0.8, 1] } }, stride: false,
     move: { idle: 'm_idle', run: ['m_glide', 3.6], sprint: ['m_glide', 3.6] },
