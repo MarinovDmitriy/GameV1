@@ -41,4 +41,7 @@ for (let i = shard; i < n; i += of) {
   const s = await both(() => { const B = window.__bot; return { bad: B.bad.splice(0), st: window.__SAYO.fsm.state, boss: !!window.__SAYO.bell.boss, dead: window.__SAYO.coop.localDead, err: (localStorage.getItem('sayo-last-error') ?? '').slice(0, 300), conn: window.__SAYO.coop.connected }; });
   for (const x of s) for (const y of new Set(x.bad)) note(`[${at}] ${y}`); console.log(at, ((Date.now() - t0) / 1000).toFixed(0) + 's', JSON.stringify(s.map((x) => [x.st, x.boss, x.dead, x.conn]))); if (!s[0].conn) { note('connection lost'); break; }
 }
+// the host walks out in the middle of a fight: the partner lands on the title, nothing goes on underneath
+await free(C); await H.evaluate(() => window.__SAYO.coop.leave()); const out = await C.waitForFunction(() => window.__SAYO.fsm.state === 'title' && document.querySelector('#menu-title.on') && /HOST HAS LEFT/.test(document.getElementById('menu-title').textContent), null, { timeout: 20000 }).then(() => 1, () => 0);
+if (!out) note('the host left, the partner is stuck: ' + await C.evaluate(() => window.__SAYO.fsm.state)); else console.log('host gone → title');
 console.log(errs.size ? `SOAK FAIL ${errs.size}` : 'SOAK OK'); await b.close(); server.close?.(); process.exit(errs.size ? 1 : 0);

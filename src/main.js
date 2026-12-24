@@ -115,7 +115,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.42.0 — they found their feet';
+const VERSION = '0.43.0 — every blow has a face';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -1730,7 +1730,7 @@ const coop = makeCoop({
     if (ev === 'lost' || ev === 'left') {
       if (d?.was && fsm.state !== S.TITLE) {
         if (coop.net?.role === 'host') { hud.banner('YOUR PARTNER IS GONE', 'THE VIGIL CONTINUES ALONE', 3.5); coop.leave(true); run.mobHpK = 1; applyScale(); if (coop.localDead) { coop.localDead = false; fsm.go(S.GAMEOVER); } }
-        else { endRun('abandoned'); coop.leave(true); cards.hide(); spinUi.hide(); fsm.go(S.TITLE); titleReady = true; titleMenu.sub = 'THE HOST HAS LEFT THE VIGIL'; menus.open('title'); }
+        else { endRun('abandoned'); coop.leave(true); cards.hide(); spinUi.hide(); invUi.hide(); fsm.go(S.TITLE); titleReady = true; titleMenu.sub = 'THE HOST HAS LEFT THE VIGIL'; menus.open('title'); }
         return;
       }
       lobbyMsg = ev === 'left' ? 'YOUR PARTNER LEFT' : 'CONNECTION LOST';
