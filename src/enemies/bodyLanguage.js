@@ -5,7 +5,7 @@
 export const CH = 20, POSE_W = 16;   // channels per creature; texels per creature in the pose texture (5 matrices × 3 rows + 1 spare)
 const CP = 0, CY = 1, CR = 2, HP = 3, HY = 4, HR = 5, LP = 6, LY = 7, LR = 8, RP = 9, RY = 10, RR = 11;
 export const RT = { pitch: 12, roll: 13, dy: 14, legs: 18 };   // the ones that go into the instance matrix: radians, radians, heights, radians
-const BS = 15, BX = 16, BY = 17;
+const BS = 15, BX = 16, BY = 17, BZ = 19;   // belly: size, swing sideways, stretch, swing forward
 
 // lean: chest forward while moving · hunch: chest forward always · tilt: how far the neck hangs aside · tw: [head snaps per second, size]
 // sp: [spasms of the whole body per second, size] · sway / twist: chest roll / yaw with the steps · limp: drop on every second step
@@ -19,8 +19,8 @@ export const MANNER = {
   shieldbearer: { hunch: 0.2, tilt: 0.22, tw: [0.35, 0.4], sp: [0.15, 0.4], sway: 0.06, twist: 0.1, limp: 0.02, wind: 0.26, hurt: 0.45, rear: 0.06 },   // dead weight in plate
   acolyte: { lean: 0.2, hunch: 0.26, tilt: 0.55, tw: [0.55, 0.45], sp: [0.35, 0.7], sway: 0.03, twist: 0.04, flail: 0.08, wind: 0.4, arm: 0.25, stare: 1, float: 0.5 },   // head lies on the shoulder, eyes on you
   priest: { hunch: 0.5, lean: 0.1, tilt: 0.45, tw: [0.5, 0.6], sp: [0.3, 0.9], sway: 0.1, twist: 0.08, limp: 0.045, wind: 0.5, arm: 0.35, breath: 0.07 },   // coughs, drags a leg
-  wraith: { tilt: 0.7, tw: [0.8, 0.8], sp: [0.2, 0.9], sway: 0, twist: 0, flail: 0.22, wind: 0.6, arm: 0.7, stare: 1, float: 1.3 },   // hangs like the drowned
-  bloater: { lean: -0.12, tilt: 0.18, tw: [0.8, 0.35], sp: [0.7, 0.6], sway: 0.24, twist: 0.2, limp: 0.03, flail: 0.75, wind: -0.45, shiver: 0.012, breath: 0.08, belly: 1, bob: 0.02 },
+  wraith: { tilt: 0.7, tw: [0.8, 0.8], sp: [0.2, 0.9], sway: 0, twist: 0, flail: 0.22, wind: 0.12, stare: 1, float: 1.3 },   // hangs like the drowned
+  bloater: { lean: -0.1, tilt: 0.18, tw: [0.8, 0.35], sp: [0.4, 0.45], sway: 0.16, twist: 0.12, limp: 0.02, flail: 0, wind: 0, shiver: 0.01, breath: 0.05, belly: 1 },
   juggernaut: { hunch: 0.14, lean: 0.1, tilt: 0.1, tw: [0.25, 0.3], sp: [0.12, 0.6], sway: 0.12, twist: 0.12, wind: 0.34, hurt: 0.3, rear: 0.09, breath: 0.06 },
   flayed: { lean: 0.22, hunch: 0.08, tilt: 0.3, tw: [1.3, 0.6], sp: [0.9, 1.1], sway: 0.1, twist: 0.2, limp: 0.05, flail: 0.5, wind: 0.45, arm: 0.3, shiver: 0.01 },   // every step hurts
   champion: { lean: 0.16, tilt: 0.14, tw: [0.6, 0.35], sp: [0.2, 0.6], sway: 0.09, twist: 0.16, flail: 0.12, wind: 0.42, arm: 0.25, hurt: 0.7, breath: 0.06 },
@@ -62,8 +62,15 @@ export function windUp(left, i, wind, quick = 1.15) {
 }
 
 /** Body memory of one creature. */
-export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, by: 0, byv: 0, bx: 0, bxv: 0, t: 0 });
+export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
 export function resetBody(B) { for (const k in B) if (typeof B[k] === 'number') B[k] = 0; B.ch.fill(0); B.tw = 0.3 + Math.random() * 2; B.sp = 1 + Math.random() * 3; B.tilt = Math.random() < 0.5 ? -1 : 1; B.t = Math.random() * 100; }
+
+/** How full a bloater is, 0 … 1, for the share s of its wind-up: three heaves, each one bigger, each overshoots and settles. */
+export function heave(s) {
+  let g = 0; for (let i = 0; i < 3; i++) { const u = (s - HV[i]) / 0.2; if (u > 0) g += HW[i] * (1 - Math.exp(-3.2 * u) * Math.cos(4.2 * u)); }
+  return g;
+}
+const HV = [0.02, 0.32, 0.62], HW = [0.2, 0.3, 0.5];
 
 const rnd = () => Math.random() * 2 - 1, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 /** What drive() is told about this frame; one shared object, so nothing is allocated.
@@ -113,16 +120,22 @@ export function drive(B, M, o, dt) {
   c[RP] = fa * (-0.45 * sn + 0.3 * n2) + up - sg - cl * (1 + 0.7 * n2); c[RY] = -fa * 0.2 * n1; c[RR] = -Math.abs(fa) * (0.35 + 0.22 * n1) - cock * M.arm * 0.4;
   // the whole body
   const drop = Math.max(0, sn);
-  c[RT.pitch] = M.rear * (hit * 0.7 - cock) + M.float * 0.16 * B.vf + thrash * 0.05 * Math.sin(t * 13); c[RT.roll] = M.limp * 1.6 * mv * drop - M.float * 0.13 * B.vs + (M.float ? M.float * 0.03 * Math.sin(t * 0.9) : 0) + rock * 0.03 * Math.sin(t * 2.3);
-  c[RT.dy] = -M.limp * mv * drop * drop - M.bob * Math.abs(sn) * mv + (M.float ? 0.012 * Math.sin(t * 1.1) : 0); c[RT.legs] = B.legs;
-  // belly: a sack on two springs, driven by the steps; while it fills up it grows in jerks and the arms go out
+  c[RT.pitch] = M.rear * (hit * 0.7 - cock) + M.float * 0.16 * B.vf + thrash * 0.05 * Math.sin(t * 13); c[RT.roll] = M.limp * 0.5 * mv * drop - M.float * 0.13 * B.vs + (M.float ? M.float * 0.03 * Math.sin(t * 0.9) : 0) + rock * 0.03 * Math.sin(t * 2.3);
+  c[CP] += 2.2 * M.limp * mv * drop * drop; c[CR] += 1.6 * M.limp * mv * drop;   // a limp breaks in the back: dropping the whole body pushed its soles through the floor
+  c[RT.dy] = M.bob * (1 - Math.abs(sn)) * mv + (M.float ? 0.012 * Math.sin(t * 1.1) : 0); c[RT.legs] = B.legs;
+  // belly: a sack of fluid that hangs from the ribs (bodyMatrices turns and stretches it about that edge, so it cannot come off). Every footfall
+  // throws it down, the hips swing it a beat late, a stop or a blow sends it forward.
   if (M.belly) {
-    const s = o.swell, bt = mv * Math.sin(2 * o.ph); B.byv += (-95 * B.by - 7 * B.byv - 7 * bt - B.cpv * 0.5) * h; B.by = clamp(B.by + B.byv * h, -0.13, 0.13); B.bxv += (-70 * B.bx - 6 * B.bxv + 5.5 * mv * sn) * h; B.bx = clamp(B.bx + B.bxv * h, -0.13, 0.13);
-    const jerk = s > 0 ? s * s * (0.85 + 0.15 * Math.sin(t * 38)) + 0.12 * s * Math.max(0, Math.sin(t * 13)) : 0;
-    const gasp = still * Math.sin(t * 3.4 + Math.sin(t * 1.1)); c[BS] = 1 + 0.75 * jerk + 0.03 * br + 0.1 * gasp; c[BX] = B.bx + 0.03 * sh1; c[BY] = B.by;   // stands: gasps, too full to breathe
-    c[CP] -= 0.12 * gasp; c[HP] -= 0.2 * gasp; c[LR] += still * (0.3 + 0.12 * gasp); c[RR] -= still * (0.3 + 0.12 * gasp);
-    if (s > 0) { const q = Math.min(1, s * 2.2); c[CP] -= 0.3 * q; c[HP] -= 0.55 * q; c[HR] += 0.35 * Math.sin(t * 27) * s; c[LP] -= q * (0.5 + 0.3 * n1); c[RP] -= q * (0.5 + 0.3 * n2); c[LR] += q * (0.75 + 0.2 * n2); c[RR] -= q * (0.75 + 0.2 * n1); c[RT.roll] += 0.06 * Math.sin(t * 17) * q; }
-  } else { c[BS] = 1; c[BX] = c[BY] = 0; }
+    const s = o.swell, left = sn > 0 ? 1 : 0, full = s > 0 ? heave(s) : 0, tight = 1 - 0.75 * Math.min(1, full);
+    if (left !== B.foot) { B.foot = left; B.byv -= 1.25 * mv; B.bzv += 0.9 * mv; }
+    B.byv += (-105 * B.by - 7 * B.byv - B.cpv * 0.25) * h; B.by = clamp(B.by + B.byv * h, -0.12, 0.09);
+    B.bxv += (-52 * B.bx - 5 * B.bxv + 9 * mv * sn) * h; B.bx = clamp(B.bx + B.bxv * h, -0.24, 0.24);
+    B.bzv += (-60 * B.bz - 5.5 * B.bzv - (B.vf - B.ovf) / Math.max(h, 1e-3) * 1.6 - B.cpv * 0.8) * h; B.bz = clamp(B.bz + B.bzv * h, -0.2, 0.22); B.ovf = B.vf;
+    const gasp = still * Math.sin(t * 3.4 + Math.sin(t * 1.1));
+    c[BS] = 1 + 0.6 * full + 0.03 * br + 0.05 * gasp + (s > 0 ? 0.018 * s * Math.sin(t * 47) : 0); c[BX] = B.bx * tight + 0.03 * sh1; c[BY] = B.by * tight; c[BZ] = (B.bz - 0.5 * c[CP]) * tight;   // stays plumb when the chest leans; drum-tight when full
+    c[CP] -= 0.07 * gasp; c[HP] -= 0.14 * gasp;
+    if (s > 0) { const q = sm((s - 0.45) / 0.25); c[CP] -= 0.16 * q; c[HP] -= 0.4 * q; c[HR] += 0.3 * Math.sin(t * 27) * s * s; c[LP] += q * 0.16 * n1; c[RP] += q * 0.16 * n2; c[LR] += q * (0.3 + 0.12 * n2); c[RR] -= q * (0.3 + 0.12 * n1); c[RT.roll] += 0.035 * Math.sin(t * 17) * q; }
+  } else { c[BS] = 1; c[BX] = c[BY] = c[BZ] = 0; }
   if (a < 1) { for (let i = 0; i < CH; i++) c[i] *= a; c[BS] += 1 - a; }
   return c;
 }
@@ -141,6 +154,8 @@ export function bodyMatrices(c, piv, H, out, at) {
   rot(R2, c[HP], c[HY], c[HR], piv[3], piv[4], piv[5]); mul(R1, R2, out, at + 12);
   rot(R2, c[LP], c[LY], c[LR], piv[6], piv[7], piv[8]); mul(R1, R2, out, at + 24);
   rot(R2, c[RP], c[RY], c[RR], piv[9], piv[10], piv[11]); mul(R1, R2, out, at + 36);
-  const s = c[BS], bx = piv[0], by = piv[1] + 0.02 * H, bz = piv[2] + 0.03 * H; R2.fill(0); R2[0] = 1 + (s - 1) * 0.8; R2[5] = 1 + (s - 1) * 0.7; R2[10] = s;
-  R2[3] = bx * (1 - R2[0]) + c[BX] * H; R2[7] = by * (1 - R2[5]) + c[BY] * H; R2[11] = bz * (1 - s); mul(R1, R2, out, at + 48);
+  if (c[BS] === 1 && !c[BY]) { for (let i = 0; i < 12; i++) out[at + 48 + i] = R1[i]; return; }
+  const s = c[BS], u = 1 + (s - 1) * 0.72, px = piv[0] + (piv[3] - piv[0]) * 0.62, py = piv[1] + (piv[4] - piv[1]) * 0.62, pz = piv[2] + (piv[5] - piv[2]) * 0.62 + 0.03 * H, sy = u - c[BY] * 2.2, sz = s + c[BY] * 1.1;   // hangs from the lower ribs
+  rot(R2, -c[BZ], 0, c[BX], px, py, pz); for (let r = 0; r < 12; r += 4) { R2[r + 3] += R2[r] * px * (1 - u) + R2[r + 1] * py * (1 - sy) + R2[r + 2] * pz * (1 - sz); R2[r] *= u; R2[r + 1] *= sy; R2[r + 2] *= sz; }
+  mul(R1, R2, out, at + 48);
 }
