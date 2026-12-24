@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CH, MANNER, IN, windUp, newBody, resetBody, drive, bodyMatrices } from '../../src/enemies/bodyLanguage.js';
+import { CH, MANNER, IN, windUp, newBody, resetBody, drive, bodyMatrices, RT } from '../../src/enemies/bodyLanguage.js';
 import { MOBS } from '../../src/data/enemies.js';
 import { BOSS_CFG } from '../../src/enemies/bossAI.js';
 
@@ -28,4 +28,9 @@ test('drive stays finite and within what a body can do, in every state', () => {
 test('bodyMatrices: nothing asked, nothing moved', () => {
   const c = new Float32Array(CH), out = new Float32Array(64); c[15] = 1; bodyMatrices(c, [0, 1, 0, 0, 1.5, 0, 0.2, 1.4, 0, -0.2, 1.4, 0], 1.8, out, 0);
   for (let g = 0; g < 5; g++) for (let i = 0; i < 12; i++) assert.ok(Math.abs(out[g * 12 + i] - (i % 5 === 0 ? 1 : 0)) < 1e-6, `matrix ${g} at ${i}`);
+});
+test('a hanging body lags behind its flight, swings on after the stop and never jumps', () => {
+  const B = newBody(); resetBody(B); const o = { ...IN, mv: 1, vf: 1 }; let last = null, lo = 9, hi = -9;
+  for (let i = 0; i < 600; i++) { if (i === 300) { o.vf = 0; o.mv = 0; } drive(B, MANNER.choir, o, 1 / 60); const p = B.ch[RT.pitch]; if (last !== null) assert.ok(Math.abs(p - last) < 0.02, `${i}`); last = p; if (i > 300) { lo = Math.min(lo, B.pp); hi = Math.max(hi, B.pp); } }
+  assert.ok(hi > 0.1 && lo < -0.02, `${lo} ${hi}`);
 });

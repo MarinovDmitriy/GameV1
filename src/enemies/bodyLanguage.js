@@ -2,16 +2,18 @@
 // the camera drive() moves a few channels (chest, head, arms, whole body, belly) out of its state, bodyMatrices() turns them into five
 // small matrices, and the vertex shader of skinnedMobs.js applies them after the skinning. It reads only what every machine has
 // (state, speed, hit flash, boss move), so host, client and solo see the same thing.
-export const CH = 20, POSE_W = 16;   // channels per creature; texels per creature in the pose texture (5 matrices × 3 rows + 1 spare)
+export const CH = 21, POSE_W = 16;   // channels per creature; texels per creature in the pose texture (5 matrices × 3 rows + 1 spare)
 const CP = 0, CY = 1, CR = 2, HP = 3, HY = 4, HR = 5, LP = 6, LY = 7, LR = 8, RP = 9, RY = 10, RR = 11;
-export const RT = { pitch: 12, roll: 13, dy: 14, legs: 18 };   // the ones that go into the instance matrix: radians, radians, heights, radians
+export const RT = { pitch: 12, roll: 13, dy: 14, legs: 18, hang: 20 };   // the ones that go into the instance matrix: radians, radians, heights, radians
 const BS = 15, BX = 16, BY = 17, BZ = 19;   // belly: size, swing sideways, stretch, swing forward
 
 // lean: chest forward while moving · hunch: chest forward always · tilt: how far the neck hangs aside · tw: [head snaps per second, size]
 // sp: [spasms of the whole body per second, size] · sway / twist: chest roll / yaw with the steps · limp: drop on every second step
 // flail: loose arms · wind: how hard it cocks back and throws itself into a blow · arm: arms raised with it · hurt: how a hit bends it
+// hang: floats as if hung by the neck: swings under its head after every start and stop, arms drift like a drowned man's
+// plant: many legs on the floor: fits of the second phase do not tip the whole body
 // shiver: constant tremble · stare: how much the head follows you · breath: size · float: tilts into its flight · rear: whole body back on the wind-up
-const D = { lean: 0, hunch: 0, tilt: 0.12, tw: [0.4, 0.3], sp: [0.1, 0.5], sway: 0.05, twist: 0.05, limp: 0, flail: 0, wind: 0.25, arm: 0, hurt: 1, shiver: 0, stare: 0.8, breath: 0.03, float: 0, rear: 0, bob: 0 };
+const D = { lean: 0, hunch: 0, tilt: 0.12, tw: [0.4, 0.3], sp: [0.1, 0.5], sway: 0.05, twist: 0.05, limp: 0, flail: 0, wind: 0.25, arm: 0, hurt: 1, shiver: 0, stare: 0.8, breath: 0.03, float: 0, rear: 0, bob: 0, plant: 0, hang: 0 };
 export const MANNER = {
   // --- the horde
   ghoul: { lean: 0.2, tilt: 0.35, tw: [0.9, 0.55], sp: [0.25, 1], sway: 0.1, twist: 0.12, limp: 0.035, flail: 0.35, wind: 0.42, arm: 0.3 },   // starved: head on a broken neck, arms trailing
@@ -27,15 +29,15 @@ export const MANNER = {
   warden: { hunch: 0.12, tilt: 0.08, tw: [0.18, 0.55], sp: [0.06, 0.4], sway: 0.08, twist: 0.1, wind: 0.42, hurt: 0.2, rear: 0.14, breath: 0.04 },   // a statue that turns its head once, with a crack
   // --- the bosses
   bishop: { hunch: 0.1, tilt: 0.42, tw: [0.3, 0.55], sp: [0.18, 0.7], sway: 0, twist: 0, wind: 0.32, arm: 0.2, stare: 1, float: 0.8, hurt: 0.15, breath: 0.05 },
-  matriarch: { tilt: 0.12, tw: [0.9, 0.35], sp: [0.4, 0.5], sway: 0.05, twist: 0.05, wind: 0.2, hurt: 0.12, rear: 0.16, stare: 0.5, breath: 0.05, bob: 0.008 },
+  matriarch: { tilt: 0.12, tw: [0.9, 0.35], sp: [0.4, 0.5], sway: 0.05, twist: 0.05, wind: 0.2, hurt: 0.12, rear: 0.16, stare: 0.5, breath: 0.05, bob: 0.008, plant: 1 },
   penitent: { hunch: 0.16, lean: 0.1, tilt: 0.2, tw: [0.35, 0.4], sp: [0.2, 0.5], sway: 0.12, twist: 0.12, limp: 0.03, wind: 0.32, hurt: 0.1, rear: 0.1, breath: 0.06 },
   bellwarden: { lean: 0.14, tilt: 0.12, tw: [0.3, 0.45], sp: [0.12, 0.6], sway: 0.05, twist: 0.12, wind: 0.34, hurt: 0.12, rear: 0.05, breath: 0.04 },
-  moths: { tilt: 0.3, tw: [0.9, 0.5], sp: [0.35, 0.6], sway: 0, twist: 0, wind: 0.34, arm: 0.25, float: 1, hurt: 0.15 },
-  choir: { tilt: 0.5, tw: [0.35, 0.6], sp: [0.15, 0.6], sway: 0, twist: 0, wind: 0.3, arm: 0.2, float: 0.8, stare: 1, hurt: 0.15, breath: 0.06 },
-  stalker: { tw: [1.1, 0.25], sp: [0.5, 0.35], sway: 0, twist: 0, wind: 0, hurt: 0.1, rear: 0.13, stare: 0, bob: 0.006 },
+  moths: { tilt: 0.3, tw: [0.9, 0.5], sp: [0.35, 0.6], sway: 0, twist: 0, wind: 0.34, arm: 0.25, float: 1, hurt: 0.15, hang: 0.7 },
+  choir: { tilt: 0.5, tw: [0.35, 0.6], sp: [0.15, 0.6], sway: 0, twist: 0, wind: 0.3, arm: 0.2, float: 0.8, stare: 1, hurt: 0.15, breath: 0.06, hang: 1 },
+  stalker: { tw: [1.1, 0.25], sp: [0.5, 0.35], sway: 0, twist: 0, wind: 0, hurt: 0.1, rear: 0.13, stare: 0, bob: 0.006, plant: 0.8 },
   verdigris: { lean: 0.12, hunch: 0.06, tilt: 0.4, tw: [0.45, 0.6], sp: [0.4, 0.8], sway: 0.05, twist: 0.1, wind: 0.36, arm: 0.22, stare: 1, hurt: 0.15 },
   unlit: { lean: 0.14, hunch: 0.12, tilt: 0.24, tw: [0.35, 0.6], sp: [0.2, 0.7], sway: 0.08, twist: 0.14, wind: 0.36, arm: 0.2, hurt: 0.12, rear: 0.04, breath: 0.05 },
-  herald: { hunch: 0.08, tilt: 0.3, tw: [0.3, 0.6], sp: [0.12, 0.6], sway: 0, twist: 0, wind: 0.36, arm: 0.15, float: 0.9, stare: 1, hurt: 0.12, breath: 0.04 },
+  herald: { hunch: 0.08, tilt: 0.3, tw: [0.3, 0.6], sp: [0.12, 0.6], sway: 0, twist: 0, wind: 0.36, arm: 0.15, float: 0.9, stare: 1, hurt: 0.12, breath: 0.04, hang: 0.6 },
   stag: { lean: 0.12, hunch: 0.1, tilt: 0.3, tw: [0.6, 0.45], sp: [0.35, 0.7], sway: 0.08, twist: 0.12, wind: 0.36, hurt: 0.12, rear: 0.08, breath: 0.07 },
   widow: { tilt: 0.6, tw: [0.25, 0.7], sp: [0.3, 0.7], sway: 0, twist: 0, wind: 0.34, arm: 0.15, float: 0.9, stare: 1, hurt: 0.15, breath: 0.06 },
   sixfold: { tilt: 0.45, tw: [0.3, 0.6], sp: [0.25, 0.6], sway: 0, twist: 0, wind: 0.3, arm: 0.12, float: 0.7, stare: 1, hurt: 0.12, breath: 0.05 },
@@ -62,7 +64,7 @@ export function windUp(left, i, wind, quick = 1.15) {
 }
 
 /** Body memory of one creature. */
-export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
+export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, w: 0, wo: 0, wl: 0, pp: 0, pv: 0, qp: 0, qv: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
 export function resetBody(B) { for (const k in B) if (typeof B[k] === 'number') B[k] = 0; B.ch.fill(0); B.tw = 0.3 + Math.random() * 2; B.sp = 1 + Math.random() * 3; B.tilt = Math.random() < 0.5 ? -1 : 1; B.t = Math.random() * 100; }
 
 /** How full a bloater is, 0 … 1, for the share s of its wind-up: three heaves, each one bigger, each overshoots and settles. */
@@ -101,6 +103,7 @@ export function drive(B, M, o, dt) {
     const u = o.left;
     if (u > 0) { back = sm((1 - u / o.wu) / 0.5); const r = u < 0.13 ? 1 - u / 0.13 : 0; w = -back * (1 - r * r) + r * r; } else w = u > -1.2 ? Math.exp(u * 3.6) * Math.cos(u * 4.4) : 0;
   }
+  const src = o.left === o.left ? o.left : -9; if (src > B.wl + 0.05 || (src === -9 && B.wl !== -9)) B.wo = B.w - w; B.wl = src; B.wo *= Math.exp(-9 * dt); w = B.w = w + B.wo;   // a move that ends, or the next blow of a series: the swing dies away, it is not cut off
   const cock = Math.max(0, -w), hit = Math.max(0, w), ws = w * M.wind * (1 + mad * 0.3), tr = back * 0.02 * Math.sin(t * 53), mv = B.mv, sn = Math.sin(o.ph), cs = Math.cos(o.ph), br = Math.sin(t * (1.5 + mad * 2.2) + B.tilt), still = 1 - mv, sh1 = still * Math.sin(t * 0.57), sh2 = still * Math.sin(t * 0.39 + 1.3);
   const thrash = mad * Math.min(1, 1.6 * Math.max(0, Math.sin(t * 1.9) * Math.sin(t * 0.83 + 1))), rock = mad * (0.6 + 0.4 * still), a = o.amp;   // second phase: fits of shaking the head like a dog, the body rocks, the arms claw at nothing
   const n1 = Math.sin(t * 9.7) + 0.7 * Math.sin(t * 15.1 + 2), n2 = Math.sin(t * 11.3 + 1) + 0.7 * Math.sin(t * 17.9), sh = (M.shiver + mad * 0.006 + o.swell * 0.05) * Math.sin(t * 61);
@@ -120,9 +123,16 @@ export function drive(B, M, o, dt) {
   c[RP] = fa * (-0.45 * sn + 0.3 * n2) + up - sg - cl * (1 + 0.7 * n2); c[RY] = -fa * 0.2 * n1; c[RR] = -Math.abs(fa) * (0.35 + 0.22 * n1) - cock * M.arm * 0.4;
   // the whole body
   const drop = Math.max(0, sn);
-  c[RT.pitch] = M.rear * (hit * 0.7 - cock) + M.float * 0.16 * B.vf + thrash * 0.05 * Math.sin(t * 13); c[RT.roll] = M.limp * 0.5 * mv * drop - M.float * 0.13 * B.vs + (M.float ? M.float * 0.03 * Math.sin(t * 0.9) : 0) + rock * 0.03 * Math.sin(t * 2.3);
+  c[RT.pitch] = M.rear * (hit * 0.7 - cock) + M.float * 0.16 * B.vf + thrash * 0.05 * (1 - M.plant) * Math.sin(t * 13); c[RT.roll] = M.limp * 0.5 * mv * drop - M.float * 0.13 * B.vs + (M.float ? M.float * 0.03 * Math.sin(t * 0.9) : 0) + rock * 0.03 * (1 - M.plant) * Math.sin(t * 2.3);
   c[CP] += 2.2 * M.limp * mv * drop * drop; c[CR] += 1.6 * M.limp * mv * drop;   // a limp breaks in the back: dropping the whole body pushed its soles through the floor
   c[RT.dy] = M.bob * (1 - Math.abs(sn)) * mv + (M.float ? 0.012 * Math.sin(t * 1.1) : 0); c[RT.legs] = B.legs;
+  c[RT.hang] = M.hang;
+  if (M.hang) {   // two slow pendulums: they lag behind the flight and swing on after it; the arms and the head follow late
+    const g = M.hang; B.pv += (-9 * (B.pp - 0.2 * M.float * B.vf) - 1.3 * B.pv) * h; B.pp = clamp(B.pp + B.pv * h, -0.3, 0.3); B.qv += (-9 * (B.qp + 0.18 * M.float * B.vs) - 1.3 * B.qv) * h; B.qp = clamp(B.qp + B.qv * h, -0.3, 0.3);
+    c[RT.pitch] = M.rear * (hit * 0.7 - cock) + g * (B.pp + 0.05 * Math.sin(t * 0.83)); c[RT.roll] = g * (B.qp + 0.06 * Math.sin(t * 0.61 + B.tilt)) + rock * 0.03 * Math.sin(t * 2.3); c[RT.dy] = 0.014 * g * Math.sin(t * 1.1);
+    const q = 1 - Math.min(1, back + hit); c[CP] -= g * 0.05 * B.pv; c[CR] -= g * (0.5 * B.qp + 0.06 * Math.sin(t * 0.61 + B.tilt - 0.9)); c[HR] += g * q * 0.16 * Math.sin(t * 0.47); c[HP] += g * q * 0.1 * Math.sin(t * 0.71 + 2);
+    c[LP] += g * q * (0.22 * Math.sin(t * 0.79) - 0.07 * B.pv); c[RP] += g * q * (0.22 * Math.sin(t * 0.67 + 1.9) - 0.07 * B.pv); c[LR] += g * q * (0.12 * Math.sin(t * 0.53 + 1) + 0.06 * B.qv); c[RR] -= g * q * (0.12 * Math.sin(t * 0.59 + 2.6) - 0.06 * B.qv);
+  }
   // belly: a sack of fluid that hangs from the ribs (bodyMatrices turns and stretches it about that edge, so it cannot come off). Every footfall
   // throws it down, the hips swing it a beat late, a stop or a blow sends it forward.
   if (M.belly) {

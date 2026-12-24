@@ -12,17 +12,17 @@ export const MOVE_HIT = { swipe: 0.75, stomp: 1.0, leapSlam: 1.5, tailSting: 0.7
 // [seconds between hits, hits in phase 1, hits in phase 2]
 export const MOVE_BEAT = { crescents: [0.6, 3, 5], cleave: [0.75, 3, 4], crossCut: [0.8, 3, 4], bellDrop: [0.85, 3, 5], halo: [1.25, 3, 4], canon: [1.45, 3, 4], shockwave: [0.7, 1, 2], lanceMarch: [2.5, 1, 2], teleportStrike: [1.7, 1, 2], flasks: [0.6, 2, 3], umbral: [0.95, 2, 3], ...NEW_BEAT };
 // when a channelled move lets go, phase 1 / phase 2
-export const MOVE_RELEASE = { requiem: [3.4, 2.9], furnace: [3.2, 3.2], bloodWheel: [4.7, 5.3], eyeLaser: [3.5, 3.5], harmony: [5.1, 5.1], chainWell: [2.6, 2.6], bloodCage: [3.4, 4.9], gravebloom: [2.4, 3.6], voidWell: [2.8, 2.8], turn: [2.6, 2.6], ...NEW_RELEASE };
+export const MOVE_RELEASE = { requiem: [3.4, 2.9], furnace: [3.2, 3.2], bloodWheel: [4.7, 5.3], eyeLaser: [3.5, 3.5], harmony: [5.1, 5.1], chainWell: [2.6, 2.6], bloodCage: [3.4, 4.9], gravebloom: [2.4, 3.6], voidWell: [2.8, 2.8], spiral: [2.6, 3.35], turn: [2.6, 2.6], ...NEW_RELEASE };
 
-const OUT = { clip: '', t: 0, k: 0, done: false, left: NaN, wu: 1 };
+const OUT = { clip: '', t: 0, k: 0, done: false, left: NaN, wu: 1, more: false };
 /** clips: name → { dur, imp }; impacts: overrides. Returns a shared object { clip, t, k (beat), done (clip is over), left (seconds to the
- *  nearest blow, negative after it, NaN: no blow), wu (how long the wind-up of that blow is) }. */
+ *  nearest blow, negative after it, NaN: no blow), wu (how long the wind-up of that blow is), more (another clip of the same move follows soon) }. */
 export function bossPose(spec, move, mt, red, clips, impacts) {
   const imp = (c) => impacts?.[c] ?? clips[c]?.imp ?? 0;
   if (typeof spec === 'object' && !Array.isArray(spec)) {
     const R = MOVE_RELEASE[move]?.[red ? 1 : 0] ?? 2, [a, b] = spec.h, end = spec.out ?? spec.c, ie = spec.i ?? (spec.out ? imp(spec.out) : Math.max(b, imp(spec.c)));
     const lead = spec.out ? Math.min(ie, 1.1) : ie - b, t0 = R - lead;   // from t0 on the release plays
-    OUT.k = 0; OUT.left = R - mt; OUT.wu = Math.min(R, Math.max(1.2, lead));
+    OUT.k = 0; OUT.more = !!spec.out && mt < t0 && mt > t0 - 0.3; OUT.left = R - mt; OUT.wu = Math.min(R, Math.max(1.2, lead));
     if (mt >= t0) { OUT.clip = end; OUT.t = ie + (mt - R); OUT.k = spec.out ? 1 : 0; }
     else {
       OUT.clip = spec.c;
@@ -34,11 +34,11 @@ export function bossPose(spec, move, mt, red, clips, impacts) {
     }
   } else {
     const list = Array.isArray(spec) ? spec : null, h0 = MOVE_HIT[move], bt = list && MOVE_BEAT[move];
-    if (h0 === undefined) { OUT.clip = list ? list[0] : spec; OUT.t = mt; OUT.k = 0; OUT.left = NaN; }
+    if (h0 === undefined) { OUT.clip = list ? list[0] : spec; OUT.t = mt; OUT.k = 0; OUT.left = NaN; OUT.more = false; }
     else {
       const n = bt ? bt[red ? 2 : 1] : 1, k = n > 1 ? Math.max(0, Math.min(n - 1, Math.ceil((mt - h0) / bt[0] - 0.3))) : 0;
       const c = list ? list[k % list.length] : spec, at = h0 + k * (bt ? bt[0] : 0), wind = k ? bt[0] * 0.7 : h0, i = imp(c);
-      OUT.clip = c; OUT.k = k; OUT.left = at - mt; OUT.wu = wind; OUT.t = windUp(at - mt, i, wind);
+      OUT.clip = c; OUT.k = k; OUT.more = k < n - 1 && mt > at; OUT.left = at - mt; OUT.wu = wind; OUT.t = windUp(at - mt, i, wind);
     }
   }
   OUT.done = OUT.t >= (clips[OUT.clip]?.dur ?? 0) - 0.03;
