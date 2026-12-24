@@ -21,7 +21,8 @@ export const NEW_SKINS = {
   // A mourner in black crepe, face behind the veil, a crystal circling at her left that blazes when she strikes (Fey)
   widow: { ...base, glb: widowGlb, idle: 'm_idle', height: 5.4, rim: [0.1, 0.05, 0.2, 0.25], mats: { crepe: { tint: [0.9, 0.8, 1] }, veil: { tint: [0.9, 0.8, 1] } }, stride: false,
     move: { idle: 'm_idle', run: ['m_glide', 3.6], sprint: ['m_glide', 3.6] },
-    moves: { dirge: ['m_a', 'm_b', 'm_e'], orbs: 'm_cast', gravebloom: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, voidWell: { c: 'm_ri', h: [0.6, 1.1], out: 'm_r' }, crescents: ['m_b', 'm_a', 'm_e'], bloodCage: 'm_rmb', thorns: 'm_e', turn: { c: 'm_wail', h: [0.2, 2.4], out: 'm_r' } },
+    moves: { dirge: ['w_d0', 'w_d1'], orbs: 'm_cast', gravebloom: { c: 'w_gb', h: [0.94, 1.66], i: 2.4 }, voidWell: { c: 'w_vw', h: [0.7, 1.6], i: 2.8 }, crescents: ['w_c0', 'w_c1', 'w_c2'], bloodCage: { c: 'w_vw', h: [0.7, 1.6], i: 2.8 }, thorns: 'm_e', turn: { c: 'm_wail', h: [0.2, 2.4], out: 'w_d0' } },
+    impacts: { w_d0: 1.15, w_d1: 0.735, w_c0: 0.65, w_c1: 0.42, w_c2: 0.42 },
     die: ['m_die'], hit: 'm_hit' },
   // A flayed saint with three pairs of arms and a skull for a face, sweeping the floor with his skirts (Phase)
   sixfold: { ...base, glb: sixfoldGlb, idle: 'x_idle', height: 6.2, rim: [0.25, 0.12, 0.1, 0.2], mats: { saint: { tint: [0.5, 0.42, 0.37] } }, stride: false,
