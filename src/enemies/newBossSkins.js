@@ -59,8 +59,8 @@ export const NEW_SKINS = {
   // A grey hunter in a red-lined coat with a long gun (Revenant)
   hunter: { ...base, glb: hunterGlb, idle: 'r_idle', height: 4.5, rim: [0.16, 0.18, 0.28, 0.22], mats: { ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'r_idle', run: ['r_walk', 5], sprint: ['r_walk', 5] },
-    moves: { volley: ['r_rmb'], lanceMarch: ['r_r', 'r_e'], crossCut: ['r_e', 'r_rmb', 'r_e2', 'r_q'], orbs: 'r_cast', gravebloom: { c: 'r_rl', h: [0.2, 1.4], out: 'r_q' }, bloodCage: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' }, halo: ['r_e', 'r_q'], turn: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' } },
-    die: ['r_die'], hit: 'r_hit' },
+    moves: { volley: ['g_v0', 'g_v1'], lanceMarch: ['r_r', 'r_e'], crossCut: ['g_x0', 'g_x1', 'g_x2'], orbs: 'r_cast', gravebloom: { c: 'r_rl', h: [0.2, 1.4], out: 'r_q' }, bloodCage: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' }, halo: ['g_ha', 'g_ha'], turn: { c: 'r_rl', h: [0.2, 1.4], out: 'r_r' } },
+    impacts: { g_v0: 0.95, g_v1: 0.49, g_x0: 0.9, g_x1: 0.56, g_x2: 0.56, g_ha: 1.25 }, die: ['r_die'], hit: 'r_hit' },
   // A dragon's hunch in bone plate and chains, two tails (Grux)
   tyrant: { ...base, glb: tyrantGlb, idle: 'u_idle', height: 5.2, rim: [0.25, 0.07, 0.02, 0.2], mats: { scale: { tint: [0.45, 0.4, 0.4], rough: 0.5 }, ember: { veins: 0 }, rags: { tint: [0.45, 0.4, 0.42] } },
     move: { idle: 'u_idle', run: ['u_walk', 5], sprint: ['u_walk', 5] },
