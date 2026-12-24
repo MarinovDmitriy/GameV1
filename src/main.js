@@ -4,6 +4,7 @@ import { makeTrialsUi } from './ui/trialsUi.js';
 import { makeTableUi } from './ui/tableUi.js';
 import { makeHallUi } from './ui/hallUi.js';
 import { feedSkin } from './combat/vmSkin.js';
+import { makeDeathMarks } from './combat/deathMarks.js';
 import { wornOn } from './progression/skins.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
@@ -113,7 +114,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.34.0 — gilded';
+const VERSION = '0.35.0 — condemned';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -208,6 +209,7 @@ let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
 let hud = null;
+const deathMarks = makeDeathMarks(scene, fx, () => GFX.particles ?? 1);
 const applySettings = () => {
   hud?.setCrosshair(settings.xhStyle, settings.xhColor, settings.xhSize);
   if (hud) hud.showDamage = settings.damageNumbers;
@@ -318,7 +320,7 @@ function openTable(back = 'title') { meta = loadMeta(localStorage); tableBack = 
 function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) tableBack = 'coop'; else refreshLobby(); } menus.open(tableBack); }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
-vm.skins((gun) => wornOn(wallet, gun));
+let burstKind = null; vm.skins((gun) => wornOn(wallet, gun), (s) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind); });
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -697,7 +699,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun();
+  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); swings.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun();
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -853,7 +855,7 @@ const combatCtx = {
   firePool: (x, y, z, dps) => relicSt.zones.push({ x, y, z, r: 2.6, t: 3, dps, tick: 0 }),
   spawnGhost(x, y, z) { const M = minionStats(run); if (ghosts.length < M.max) ghosts.push({ x, y, z, t: M.life, life: M.life, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
-    hud.hitmarker(true); feedSkin(m.boss ? 1 : 0.3); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
+    hud.hitmarker(true); if (burstKind) deathMarks.mark(burstKind, m.x, m.y, m.z, m.height, groundAt(arena.world, m.x, m.z, 0.4, m.y + 0.5)); feedSkin(m.boss ? 1 : 0.3); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
     vow('kill', { slot: run.slot, near: Math.hypot(m.x - player.x, m.z - player.z) < 5, elite: !!m.elite, sande: skills.sandeT > 0, air: !player.onGround });
     questKill(run); wagerKill(run); { const l = omenSum(run, 'leech'); if (l) heal(run, maxHp(run) * l); }
     if (coop.isClient) return;   // client: puff + orb came with the host's kill event
@@ -1849,7 +1851,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {
@@ -1887,7 +1889,7 @@ loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.avatar = avatar;

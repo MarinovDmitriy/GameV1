@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
-import { dress, tickSkins } from './vmSkin.js';
+import { dress, tickSkins, feedSkin, jolt } from './vmSkin.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
@@ -253,11 +253,11 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp();
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); st.wake = st.living ? 1 : 0;
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
-  let skinOf = () => null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur || cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); }
+  let skinOf = () => null, onSkin = null;
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); }
   function startInspect(id) {
     inspected.add(id);
     st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
@@ -341,7 +341,7 @@ export function makeViewmodelLayer() {
   const api = {
     scene, camera, equip, warmUp, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
-    skins(fn) { skinOf = fn; dressUp(); }, redress: () => dressUp(),
+    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), jolt: (k) => { if (st.living) jolt(k); },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return kindOf(); },
@@ -356,7 +356,7 @@ export function makeViewmodelLayer() {
       if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
       if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
-      st.burst++; st.lastShot = st.t;
+      st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
       if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
       const dual = !!cur.hands;
       if (dual) st.hand = (st.hand + 1) % cur.muzzles.length; else st.hand = 0;
@@ -431,6 +431,8 @@ export function makeViewmodelLayer() {
 
       // gentle idle sway (Blender guns: slow weight shift on top of the breathing)
       if (cur.glb) { g.rotation.z += Math.sin(br * 0.37) * 0.012 * idle; g.position.x += Math.sin(br * 0.29 + 1) * 0.004 * idle; g.rotation.y += Math.sin(br * 0.23) * 0.006 * idle; }
+      // a Condemned weapon wakes in the hands: it wrenches itself over, everything on it opens at once, then it lies still
+      if (st.wake > 0) { const b = st.wake; st.wake = Math.max(0, st.wake - dt / 0.85); const k = 1 - st.wake, w = Math.sin(Math.PI * Math.min(1, k * 1.15)) * (1 - k * 0.4), sh = Math.exp(-(((k - 0.42) / 0.13) ** 2)); g.rotation.z += 0.55 * w + 0.05 * sh * Math.sin(st.t * 63); g.rotation.y += 0.28 * w; g.rotation.x += 0.16 * w + 0.04 * sh * Math.sin(st.t * 51); g.position.x -= 0.05 * w; g.position.y += 0.035 * w; if (b > 0.62 && st.wake <= 0.62) { jolt(1.3); feedSkin(0.9); } }
       // inspect flourish
       let insK = -1, insW = 0;
       if (st.insT > -1) {

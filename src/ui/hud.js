@@ -1,6 +1,7 @@
 // HUD v3 "reliquary": runic level sigil + blood vial, kill tally, clock + candles, weapon plaques, skill seals, ornate boss bar,
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
 import { makeBloodBar } from './bloodBar.js';
+import { HITMARKS } from '../combat/deathMarks.js';
 import { crosshairSvg } from './crosshair.js';
 import { mobHpMul, mobDmgMul } from '../progression/difficulty.js';
 import { SERIF, BOOK, loadFonts } from './fonts.js';
@@ -14,6 +15,7 @@ const CSS = `
 #hud .aim{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;letter-spacing:.1em;color:#e6d4bc;text-shadow:0 0 3px #000,0 1px 2px #000;display:none}#hud .aim.lo{color:#9a8c82}#hud .aim.hi{color:#ff5a40}#hud .aim i{font-style:normal;font-size:12px;opacity:.8}
 #hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
 #hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#f3e6d4;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #f3e6d4}
+#hud .hm.own{transform:translate(-50%,-50%);color:#d8c8ae;filter:drop-shadow(0 0 1px #000)}#hud .hm.own.kill{color:#c01024}#hud .hm.own:before,#hud .hm.own:after{display:none}
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
@@ -233,7 +235,7 @@ export function makeHud(root) {
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastRelic = '';
-  const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
+  let hmK = null; const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
   // being struck: u runs along the edge, v (0..100) goes inwards; the smear is torn anew every time
   const smears = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'smear'; el.prepend(e); return { el: e, t: 0 }; });
   function tear(side, at, half, deep) {
@@ -256,6 +258,8 @@ export function makeHud(root) {
     // a location's legend, line by line under the title card (pure text: never blocks input)
     story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyAge = 0; storyEl.classList.add('on'); el.classList.add('titled'); },
     banner(a, b = '', secs = 3) { if (a && storyT > 0 && storyAge > 0.5) storyT = 0.01; ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
+    /** Its own crosshair mark for a Condemned weapon; null brings the plain one back. */
+    hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.innerHTML = HITMARKS[k] ?? ''; },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */

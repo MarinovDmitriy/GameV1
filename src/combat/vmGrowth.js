@@ -10,8 +10,8 @@ import { grungeTexture } from './vmNoir.js';
 import { SKIN } from './vmTime.js';
 import kitGlb from '../assets/skins/kit.glb';
 
-const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), KIND = { still: 0, hang: 1, flame: 2, eye: 3, paper: 4, orbit: 5, throb: 6, ice: 7 };
-let kit = null, kitWait = null;
+export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), KIND = { still: 0, hang: 1, flame: 2, eye: 3, paper: 4, orbit: 5, throb: 6, ice: 7, hinge: 8, float: 9, heart: 10, wisp: 11, shard: 12 };
+export let kit = null; let kitWait = null;
 /** The sculpted pieces; growths wait for them. */
 export function loadGrowthKit() { return (kitWait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(kitGlb).then((b) => new Promise((ok) => gltfLoader().parse(b, '', (g) => { kit = {}; g.scene.traverse((o) => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); kit[o.name.replace(/_.*/, '')] = o.geometry; } }); ok(kit); }, () => ok(null)))).catch(() => null)); }
 
@@ -34,13 +34,13 @@ function cast(S, o, d, any) {
 }
 
 // ---- the pieces --------------------------------------------------------------------------------
-const basis = (up, fwd) => { const y = up.clone().normalize(), z = fwd.clone().addScaledVector(y, -fwd.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.z, y.x, y.y).addScaledVector(y, -(y.z * y.x + y.x * y.y + y.y * y.z)); z.normalize(); return new THREE.Matrix4().makeBasis(V3().crossVectors(y, z), y, z); };
-const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-function tube(P, r, seg = 6) {   // a tapering branch, drip or thread through points; r: number or f(0..1)
+export const basis = (up, fwd) => { const y = up.clone().normalize(), z = fwd.clone().addScaledVector(y, -fwd.dot(y)); if (z.lengthSq() < 1e-6) z.set(y.z, y.x, y.y).addScaledVector(y, -(y.z * y.x + y.x * y.y + y.y * y.z)); z.normalize(); return new THREE.Matrix4().makeBasis(V3().crossVectors(y, z), y, z); };
+export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+export function tube(P, r, seg = 6) {   // a tapering branch, drip or thread through points; r: number or f(0..1)
   const c = new THREE.CatmullRomCurve3(P), n = Math.max(4, P.length * 4), g = new THREE.TubeGeometry(c, n, 1, seg, false), a = g.attributes.position, q = V3(); for (let i = 0; i <= n; i++) { c.getPointAt(i / n, q); const k = typeof r === 'function' ? r(i / n) : r; for (let j = 0; j <= seg; j++) { const m = i * (seg + 1) + j; a.setXYZ(m, q.x + (a.getX(m) - q.x) * k, q.y + (a.getY(m) - q.y) * k, q.z + (a.getZ(m) - q.z) * k); } } return g;
 }
 const LATHE = {}, lathe = (k, pts, seg = 14) => (LATHE[k] ??= new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg));
-function crystal(seed) { const g = new THREE.CylinderGeometry(0.75, 1, 1, 6, 1).toNonIndexed(), a = g.attributes.position, off = (hash(seed) - 0.5) * 0.9; g.translate(0, 0.5, 0); for (let i = 0; i < a.count; i++) if (a.getY(i) > 0.9) { const x = a.getX(i), z = a.getZ(i), rim = Math.hypot(x, z) > 0.1; a.setY(i, rim ? 0.72 + x * 0.12 * off : 1.0); if (!rim) a.setXYZ(i, off * 0.4, 1.05, off * 0.3); } g.computeVertexNormals(); return g; }
+export function crystal(seed) { const g = new THREE.CylinderGeometry(0.75, 1, 1, 6, 1).toNonIndexed(), a = g.attributes.position, off = (hash(seed) - 0.5) * 0.9; g.translate(0, 0.5, 0); for (let i = 0; i < a.count; i++) if (a.getY(i) > 0.9) { const x = a.getX(i), z = a.getZ(i), rim = Math.hypot(x, z) > 0.1; a.setY(i, rim ? 0.72 + x * 0.12 * off : 1.0); if (!rim) a.setXYZ(i, off * 0.4, 1.05, off * 0.3); } g.computeVertexNormals(); return g; }
 
 class Growth {
   constructor(S, seed) { this.S = S; this.seed = seed; this.parts = new Map(); this.lost = 0; }
@@ -54,7 +54,7 @@ class Growth {
   /** g: geometry; M: matrix; o: { c colour, c2 (colour by height), m metal, r rough, g glow, k kind, pivot, amp, L: f(v) → local vec3 } */
   put(q, g, M, o = {}) {
     g = g.clone(); const n = g.attributes.position.count, c = new THREE.Color(o.c ?? 0x888888), c2 = o.c2 != null ? new THREE.Color(o.c2) : null, own = g.attributes.color, col = new Float32Array(n * 3), S = new Float32Array(n * 4), O = new Float32Array(n * 4), L = new Float32Array(n * 4), v = V3(), ph = o.phase ?? this.r() * 6.28, kind = KIND[o.k ?? 'still']; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y - y0 || 1, uv = g.attributes.uv, x = new THREE.Color();
-    for (let i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i); x.copy(c); if (c2) x.lerp(c2, (v.y - y0) / y1); let k = own ? Math.min(1, own.getX(i) * 1.15) : 1; k = own ? k * k : k; col.set([x.r * k, x.g * k, x.b * k], i * 3); S.set([o.m ?? 0, o.r ?? 0.5, o.g ?? 0, ph], i * 4); L.set(o.uv && uv ? [uv.getX(i), uv.getY(i), 0, kind] : [v.x, v.y, v.z, kind], i * 4); }
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i); x.copy(c); if (c2) x.lerp(c2, (v.y - y0) / y1); let k = own ? Math.min(1, own.getX(i) * 1.15) : 1; k = own ? k * k : k; col.set([x.r * k, x.g * k, x.b * k], i * 3); S.set([o.m ?? 0, o.r ?? 0.5, o.g ?? 0, ph], i * 4); L.set(o.axis ? [o.axis.x, o.axis.y, o.axis.z, kind] : o.uv && uv ? [uv.getX(i), uv.getY(i), 0, kind] : [v.x, v.y, v.z, kind], i * 4); }
     g.applyMatrix4(M); const p = o.pivot ?? V3().setFromMatrixPosition(M); for (let i = 0; i < n; i++) O.set([p.x, p.y, p.z, o.amp ?? 0], i * 4);
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aS', new THREE.BufferAttribute(S, 4)); g.setAttribute('aO', new THREE.BufferAttribute(O, 4)); g.setAttribute('aL', new THREE.BufferAttribute(L, 4));
     if (g.index) g = g.toNonIndexed(); let a = this.parts.get(q); if (!a) this.parts.set(q, a = []); a.push(g);
@@ -92,35 +92,46 @@ let mat = null;
 export function material(env) {
   if (mat) { mat.envMap ??= env ?? null; return mat; } mat = new THREE.MeshPhysicalMaterial({ name: 'growth', vertexColors: true, color: 0xffffff, metalness: 1, roughness: 1, envMap: env ?? null, envMapIntensity: 2.1, clearcoat: 0 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrunge: { value: grungeTexture() }, uGT: SKIN.time, uGK: SKIN.kill });
+    Object.assign(sh.uniforms, { uGrunge: { value: grungeTexture() }, uGT: SKIN.time, uGK: SKIN.kill, uGS: SKIN.shot });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aS, aO, aL; varying vec4 vS, vL; varying vec3 vR; uniform float uGT, uGK;`)
+      attribute vec4 aS, aO, aL; varying vec4 vS, vL; varying vec3 vR; uniform float uGT, uGK, uGS; float gHinge = 0.0;`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      if (aL.w > 7.5 && aL.w < 8.5) { gHinge = aO.w * (0.16 + 0.12 * sin(uGT * 1.3 + aS.w) + 0.9 * uGS + 0.5 * uGK); float c = cos(gHinge), s = sin(gHinge); objectNormal = objectNormal * c + cross(aL.xyz, objectNormal) * s + aL.xyz * dot(aL.xyz, objectNormal) * (1.0 - c); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vS = aS; vL = aL; vR = position; float gk = aL.w, ph = aS.w;
       if (gk > 0.5 && gk < 1.5 || gk > 3.5 && gk < 4.5) { float d = max(0.0, aO.y - position.y); transformed.x += aO.w * d * (sin(uGT * 2.1 + ph + d * 9.0) + 0.4 * sin(uGT * 3.7 + ph * 2.0)); transformed.z += aO.w * d * (0.8 * sin(uGT * 1.7 + ph * 1.3 + d * 7.0) + uGK); transformed.y += aO.w * aO.w * d * 0.4; }
       else if (gk > 1.5 && gk < 2.5) { float h = aL.y; transformed += aO.w * h * h * vec3(0.45 * sin(uGT * 9.1 + ph) + 0.3 * sin(uGT * 17.0 + ph * 3.0), 0.5 * sin(uGT * 12.3 + ph * 2.0) + 1.6 * uGK, 0.45 * cos(uGT * 7.7 + ph)); }
       else if (gk > 4.5 && gk < 5.5) { float a = uGT * aO.w + ph, c = cos(a), s = sin(a); vec2 q = position.xy - aO.xy; transformed.xy = aO.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); }
-      else if (gk > 5.5 && gk < 6.5) { float b = pow(0.5 + 0.5 * sin(uGT * 2.6 + ph), 4.0) + uGK; transformed += (position - aO.xyz) * aO.w * b; }`);
+      else if (gk > 5.5 && gk < 6.5) { float b = pow(0.5 + 0.5 * sin(uGT * 2.6 + ph), 4.0) + uGK; transformed += (position - aO.xyz) * aO.w * b; }
+      else if (gk > 7.5 && gk < 8.5) { vec3 r = position - aO.xyz; float c = cos(gHinge), s = sin(gHinge); transformed = aO.xyz + r * c + cross(aL.xyz, r) * s + aL.xyz * dot(aL.xyz, r) * (1.0 - c); }
+      else if (gk > 8.5 && gk < 9.5 || gk > 11.5) { transformed += aL.xyz * aO.w * (0.5 + 0.5 * sin(uGT * 0.9 + ph) + 1.6 * uGS + 2.4 * uGK); }
+      else if (gk > 9.5 && gk < 10.5) { float T = fract(uGT * 1.05 + ph), b = exp(-pow((T - 0.12) * 11.0, 2.0)) + 0.6 * exp(-pow((T - 0.36) * 10.0, 2.0)) + uGS * 0.7 + uGK; vec3 r = position - aO.xyz; transformed += r * aO.w * b * vec3(1.0, 0.5, 1.0); }
+      else if (gk > 10.5 && gk < 11.5) { float k = aL.y; transformed += aO.w * k * k * vec3(sin(uGT * 1.4 + ph - k * 5.0) + 0.4 * sin(uGT * 2.9 + ph * 2.0 - k * 8.0), 0.5 * sin(uGT * 1.1 + ph * 1.7 - k * 4.0) + uGS, 0.8 * cos(uGT * 1.2 + ph - k * 6.0)); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uGrunge; uniform float uGT, uGK; varying vec4 vS, vL; varying vec3 vR; float gh(float n) { return fract(sin(n * 91.7) * 4375.85); }`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       metalnessFactor = vS.x; roughnessFactor = vS.y; float gGlow = vS.z, gk = vL.w; vec3 gLit = diffuseColor.rgb;
-      { vec3 g = texture2D(uGrunge, vR.zy * 9.0 + vR.x * 5.0).rgb; float still = step(gk, 1.5) + step(5.5, gk) * step(gk, 6.5); diffuseColor.rgb *= mix(1.0, 0.62 + 0.75 * g.b, min(1.0, still)); roughnessFactor = clamp(roughnessFactor + (g.r - 0.4) * 0.25, 0.05, 1.0); }
+      { vec3 g = texture2D(uGrunge, vR.zy * 9.0 + vR.x * 5.0).rgb; float still = step(gk, 1.5) + step(5.5, gk) * step(gk, 6.5) + step(7.5, gk) * step(gk, 10.5); diffuseColor.rgb *= mix(1.0, 0.62 + 0.75 * g.b, min(1.0, still)); roughnessFactor = clamp(roughnessFactor + (g.r - 0.4) * 0.25, 0.05, 1.0);
+        if (gk > 7.5 && gk < 10.5 || (gk < 0.5 && vS.x < 0.1)) { float n1 = texture2D(uGrunge, vR.zy * 3.1 + vR.x * 2.3).b, n2 = texture2D(uGrunge, vR.xy * 17.0 + vR.z * 11.0).g, cav = max(max(gLit.r, gLit.g), gLit.b), run = texture2D(uGrunge, vec2(vR.z * 14.0 + vR.x * 9.0, vR.y * 1.6)).g; diffuseColor.rgb *= (0.3 + 1.05 * smoothstep(0.25, 0.75, n1)) * (0.55 + 0.7 * n2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.004, 0.005), 0.8 * smoothstep(0.52, 0.72, run) * step(gk, 9.4)); roughnessFactor = mix(roughnessFactor, 0.16, 0.8 * smoothstep(0.52, 0.72, run)); } }
       if (gk > 1.5 && gk < 2.5) { diffuseColor.rgb = vec3(0.0); metalnessFactor = 0.0; roughnessFactor = 1.0; gLit = mix(vec3(0.05, 0.09, 0.4), gLit, smoothstep(0.02, 0.3, vL.y)); gGlow *= 0.8 + 0.2 * sin(uGT * 13.0 + vS.w) + uGK; }
       else if (gk > 2.5 && gk < 3.5) { // an eye: it picks something to look at, holds it, picks something else
         float T = uGT * 0.55 + vS.w, n = floor(T), m = smoothstep(0.0, 0.09, fract(T)); vec2 a = vec2(gh(n), gh(n + 7.0)) - 0.5, b = vec2(gh(n + 1.0), gh(n + 8.0)) - 0.5; vec3 look = normalize(vec3(mix(a, b, m) * vec2(0.75, 0.4), -1.0)), d = normalize(vL.xyz - vec3(0.0, 0.0, 0.02)); float k = acos(clamp(dot(d, look), -1.0, 1.0)); vec3 sd = d - look * dot(d, look); float an = atan(sd.y, sd.x), iris = 1.0 - smoothstep(0.42, 0.47, k), wide = 0.1 + 0.08 * uGK, pup = 1.0 - smoothstep(0.0, 0.03, length(sd * vec3(1.0 / (wide * 0.62), 1.0 / 0.33, 1.0)) * 0.34 - 0.34);
         float fib = 0.55 + 0.45 * sin(an * 34.0 + sin(k * 40.0) * 1.5), vein = smoothstep(0.62, 0.95, texture2D(uGrunge, vec2(an * 0.5, k * 0.6) + vS.w).g + 0.35 * smoothstep(0.5, 1.4, k)); vec3 white = mix(vec3(0.50, 0.43, 0.36), vec3(0.32, 0.03, 0.03), clamp(vein + smoothstep(0.7, 1.5, k) * 0.8, 0.0, 1.0));
         diffuseColor.rgb = mix(white, gLit * 0.3 * fib, iris) * (1.0 - pup); diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.36, 0.45, k) * iris; gGlow = iris * (1.0 - pup) * (0.35 + 0.65 * fib) * (0.55 + 1.6 * uGK) * smoothstep(0.46, 0.2, k); metalnessFactor = 0.0; roughnessFactor = 0.05; }
       else if (gk > 3.5 && gk < 4.5) { vec2 u = vL.xy; float row = u.y * 17.0, r = floor(row), w = gh(r * 3.1 + floor(u.x * 16.0 + gh(r) * 5.0)); float ink = step(0.22, w) * step(0.25, fract(row)) * step(fract(row), 0.62 + 0.3 * step(0.85, w)) * step(0.1, u.x) * step(u.x, 0.7 + 0.22 * gh(r + 3.0)) * step(0.05, u.y); diffuseColor.rgb = mix(diffuseColor.rgb * (0.55 + 0.6 * texture2D(uGrunge, u * vec2(0.4, 1.1) + vS.w).b), vec3(0.035, 0.012, 0.01), ink * 0.85); diffuseColor.rgb *= 0.45 + 0.55 * smoothstep(0.0, 0.16, min(u.y, min(u.x, 1.0 - u.x) * 2.0)); }
-      else if (gk > 6.5) { float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0), in1 = texture2D(uGrunge, vR.zy * 6.0 + vR.x * 3.0 + normalize(vViewPosition).xy * 0.12).g; diffuseColor.rgb *= 0.35 + 0.9 * in1; gGlow *= 0.2 + 1.5 * f + 0.5 * in1 + 1.2 * uGK; }`)
+      else if (gk > 9.5 && gk < 10.5) { float T = fract(uGT * 1.05 + vS.w), b = exp(-pow((T - 0.12) * 11.0, 2.0)) + 0.6 * exp(-pow((T - 0.36) * 10.0, 2.0)), v = texture2D(uGrunge, vR.zy * 21.0 + vR.x * 9.0).g; gGlow *= (0.3 + b + 1.5 * uGK) * smoothstep(0.38, 0.7, v); gLit = mix(gLit, gLit.r > gLit.b ? vec3(0.9, 0.12, 0.02) : vec3(0.08, 0.3, 0.8), 0.85) * 0.35; }
+      else if (gk > 10.5 && gk < 11.5) { gGlow *= pow(vL.y, 1.5) * (0.6 + uGK); }
+      else if (gk > 6.5 && gk < 7.5 || gk > 11.5) { float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0), in1 = texture2D(uGrunge, vR.zy * 6.0 + vR.x * 3.0 + normalize(vViewPosition).xy * 0.12).g; diffuseColor.rgb *= 0.35 + 0.9 * in1; gGlow *= 0.2 + 1.5 * f + 0.5 * in1 + 1.2 * uGK; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (vS.x < 0.1 && (vL.w < 0.5 || vL.w > 7.5 && vL.w < 10.5)) { float b = texture2D(uGrunge, vR.zy * 9.0 + vR.x * 7.0).r + 0.5 * texture2D(uGrunge, vR.xy * 23.0 + vR.z * 19.0).g; vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt = dot(sX, r1) * faceDirection; normal = normalize(abs(dt) * normal - sign(dt) * (dFdx(b) * r1 + dFdy(b) * r2) * 0.0011 * (1.0 - smoothstep(0.0004, 0.0016, max(length(dFdx(vR)), length(dFdy(vR)))))); }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gLit * gGlow;');
   };
-  mat.customProgramCacheKey = () => 'growth1'; return mat;
+  mat.customProgramCacheKey = () => 'growth4'; return mat;
 }
 
 const S0 = (G) => G.S.blade;
 // ---- recipes -----------------------------------------------------------------------------------
-const spread = (n, f) => { for (let i = 0; i < n; i++) f(n > 1 ? i / (n - 1) : 0.5, i); };
+export const spread = (n, f) => { for (let i = 0; i < n; i++) f(n > 1 ? i / (n - 1) : 0.5, i); };
 export const RECIPE = {
   // a shrine that nobody has cleaned: candles along the top, wax over everything, prayers sealed to the side
   wax(G, o) { const C = o.tall ?? 1; spread(o.n ?? 5, (k, i) => G.candle(G.at((o.from ?? 0.42) + (o.span ?? 0.5) * k, i % 2 ? -16 : 12, o.any), (0.016 + G.r() * 0.02) * C, (0.0052 + G.r() * 0.0022) * (o.fat ?? 1), undefined, { up: o.up })); spread(o.drips ?? 12, (k, i) => G.drip(G.at((o.from ?? 0.42) - 0.04 + ((o.span ?? 0.5) + 0.08) * k, i % 2 ? -48 : 44, o.any), 0.012 + G.r() * 0.022, 0.0026 + G.r() * 0.0014)); for (const [t, a, l] of o.papers ?? [[0.34, -78, 0.05], [0.62, -84, 0.038], [0.46, 80, 0.045]]) G.paper(G.at(t, a, o.any), 0.017 * (o.pw ?? 1), l * (o.pw ?? 1)); },

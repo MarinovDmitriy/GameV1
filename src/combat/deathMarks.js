@@ -1,0 +1,50 @@
+// What a Condemned weapon leaves of the ones it kills: real pieces thrown out of the body, dark, never a flash. One small pool of instances a kind,
+// made on the first kill with it. mark(kind, x, y, z, height, floor) from the kill of the local player; looks only.
+import * as THREE from 'three';
+import { crystal, kit, tube, V3 } from './vmGrowth.js';
+
+const N = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V3(), P = V3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const plain = (g) => { const o = (g.index ? g.toNonIndexed() : g.clone()); for (const k of Object.keys(o.attributes)) if (k !== 'position' && k !== 'normal') o.deleteAttribute(k); if (!o.attributes.normal) o.computeVertexNormals(); return o; };
+const bone = () => new THREE.LatheGeometry([[0, -0.5], [0.13, -0.47], [0.15, -0.4], [0.07, -0.3], [0.055, 0], [0.07, 0.3], [0.15, 0.4], [0.13, 0.47], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 8);
+const nail = () => new THREE.LatheGeometry([[0, -0.5], [0.03, -0.3], [0.045, 0.4], [0.14, 0.42], [0.13, 0.48], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
+const petal = () => { const g = new THREE.PlaneGeometry(0.34, 1, 2, 6), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = a.getY(i) + 0.5; a.setX(i, a.getX(i) * Math.sin(Math.PI * Math.min(1, 0.1 + k * 0.88))); a.setZ(i, 0.35 * k * k - Math.abs(a.getX(i)) * 0.5); } g.computeVertexNormals(); return g; };
+const noose = () => tube([V3(0, 5, 0), V3(0, 2, 0), V3(0, 0.62, 0), V3(0.2, 0.36, 0), V3(0.16, 0.06, 0), V3(-0.04, 0, 0), V3(-0.2, 0.2, 0), V3(-0.1, 0.5, 0), V3(0.02, 0.6, 0.02)], 0.028, 5);
+// n pieces a kill, size, how fast they leave, gravity, life, colours, glow; up: rises instead of falling
+const KIND = {
+  bone: { geo: bone, n: 7, s: 0.42, v: 4.5, g: -13, t: 1.5, c: [0x7a6a4e, 0x54452f, 0x3a0c0a], r: 0.6, blood: 0x1c5a3c },
+  bell: { geo: () => kit?.jaw && plain(kit.jaw), n: 3, s: 0.5, v: 3.4, g: -11, t: 1.5, c: [0x5a4a34, 0x2c1c12], r: 0.5, wave: 0x7a3208 },
+  ash: { geo: () => crystal(3).scale(0.4, 0.9, 0.12), n: 9, s: 0.22, v: 2.2, g: 1.6, t: 1.7, c: [0x0c0908, 0x1a0c08, 0x6a1a06], r: 0.9, smoke: 0x120a08, ember: 0xa03408 },
+  ice: { geo: () => crystal(8).scale(0.16, 1, 0.1), n: 8, s: 0.5, v: 5, g: -9, t: 1.3, c: [0x10283c, 0x1c4460, 0x081420], r: 0.08, smoke: 0x0c1c2a },
+  rope: { geo: noose, n: 1, s: 1, v: 0, g: 0, t: 1.1, c: [0x4a3c24], r: 0.95, up: 6, smoke: 0x0a0c06 },
+  melt: { geo: () => new THREE.SphereGeometry(0.5, 7, 5).scale(0.7, 1.2, 0.7), n: 9, s: 0.2, v: 5, g: -15, t: 1.1, c: [0x7a2006, 0x3a0e04, 0x180a06], glow: 0.8, r: 0.4, smoke: 0x140806 },
+  nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
+};
+export function makeDeathMarks(scene, fx, detail = () => 1) {
+  const pools = {}; let last = 0;
+  function pool(k) {
+    if (pools[k]) return pools[k]; const D = KIND[k], g = D.geo(); if (!g) return null; const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: D.r, metalness: D.m ?? 0, side: D.flat ? THREE.DoubleSide : THREE.FrontSide }); if (D.glow) { mat.emissive.setHex(D.c[0]); mat.emissiveIntensity = D.glow; }
+    const im = new THREE.InstancedMesh(g, mat, N); im.frustumCulled = false; im.visible = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < N; i++) { im.setMatrixAt(i, ZERO); im.setColorAt(i, new THREE.Color(D.c[i % D.c.length])); } scene.add(im); return (pools[k] = { D, im, next: 0, L: Array.from({ length: N }, () => ({ t: 0 })) });
+  }
+  return {
+    KIND,
+    mark(kind, x, y, z, h = 1.7, floor = y) {
+      const now = performance.now(), D = KIND[kind]; if (!D || now - last < 45) return; last = now; const q = pool(kind); if (!q) return; const n = Math.max(1, Math.round(D.n * Math.min(1, detail()))), big = Math.min(2, Math.max(0.7, h / 1.7)); q.im.visible = true;
+      for (let i = 0; i < n; i++) { const o = q.L[q.next]; q.next = (q.next + 1) % N; const a = i / n * 6.283 + Math.random(), v = D.v * (0.4 + Math.random() * 0.8); Object.assign(o, { t: D.t * (0.7 + 0.5 * Math.random()), x: x + Math.cos(a) * 0.2, y: D.up ? y + h * 0.72 : y + h * (0.35 + 0.5 * Math.random()), z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * v, vy: v * (0.5 + 0.7 * Math.random()), vz: Math.sin(a) * v, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 12, s: D.s * big * (D.up ? 1 : 0.6 + 0.7 * Math.random()), floor }); }
+      const mid = y + h * 0.55; if (D.smoke) for (let i = 0; i < 4; i++) fx.emit(x, mid, z, (Math.random() - 0.5) * 2, D.up ? 5 : 1.2, (Math.random() - 0.5) * 2, 0.7 + Math.random() * 0.6, D.smoke, 0.8, { grow: 1.2, drag: 2, a: 0.7 }); if (D.ember) fx.sparks(x, mid, z, D.ember, 6, 4); if (D.blood) fx.im.splash(x, mid, z, 0.9 * big, D.blood, 0.35, 0); if (D.wave) fx.im.wall(x, y, z, 0.3, 2.2 * big, 0.7, D.wave, 0.5, 0.6);
+    },
+    update(dt) {
+      for (const k in pools) { const q = pools[k]; if (!q.im.visible) continue; const D = q.D; let any = false;
+        for (let i = 0; i < N; i++) { const o = q.L[i]; if (o.t <= 0) continue; o.t -= dt; if (o.t <= 0) { q.im.setMatrixAt(i, ZERO); continue; } any = true;
+          if (D.up) { const k1 = 1 - o.t / D.t; o.y += dt * D.up * Math.max(0, k1 - 0.35) * 3; E.set(0, o.ry, Math.sin(o.t * 9) * 0.08); } else { o.vy += D.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.rx += o.wx * dt; o.ry += o.wy * dt; if (o.y < o.floor + 0.06 && o.vy < 0) { o.y = o.floor + 0.06; o.vy *= -0.28; o.vx *= 0.5; o.vz *= 0.5; o.wx *= 0.4; o.wy *= 0.4; } E.set(o.rx, o.ry, 0); }
+          const s = o.s * Math.min(1, o.t * 4); q.im.setMatrixAt(i, M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E), S.set(s, s, s))); }
+        q.im.instanceMatrix.needsUpdate = true; q.im.visible = any; }
+    },
+    reset() { for (const k in pools) { pools[k].im.visible = false; pools[k].L.forEach((o, i) => { o.t = 0; pools[k].im.setMatrixAt(i, ZERO); }); } },
+  };
+}
+/** Crosshair marks of the Condemned, 34x34, drawn once; the colour comes from the page (currentColor). */
+const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
+export const HITMARKS = {
+  bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),
+  rope: mk(four('<path d="M0-15V-11.5M0-11.5a2.3 2.7 0 1 0 .1 0"/>')), melt: mk(four('<path d="M0-14.5C-1-11.5-2.4-10.4-2.4-8.6a2.4 2.4 0 0 0 4.8 0C2.4-10.4 1-11.5 0-14.5"/>')), nail: mk(four('<path d="M-2.4-14.6H2.4M0-14.6V-6"/>')),
+};

@@ -26,7 +26,7 @@ export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }) {
   return {
     // combat -> viewmodel animation + world hit feedback
     melee(info) {
-      vm.melee?.strike(info);
+      vm.melee?.strike(info); vm.jolt?.(info.hits?.length ? 1.2 : 0.7);
       if (info.hits?.length) {
         const dirX = info.combo % 2 ? -1 : 1, k = info.fin || info.heavy || info.mode === 'plungeLand' ? 1.6 : info.mode === 'dash' ? 1.3 : 1;
         for (const m of info.hits.slice(0, 10)) slashMark(m, dirX, k);

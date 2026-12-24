@@ -9,9 +9,10 @@ const ART = { monastery, ossuary, cathedral, cloister, hangedwood, foundry, thro
 export function reliefTexture(k) {
   if (TEX[k] || typeof document === 'undefined') return TEX[k] ?? null; const t = new THREE.TextureLoader().load(assetUrl(ART[k])); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (TEX[k] = t);
 }
-import { SKIN, tickSkins, feedSkin } from './vmTime.js';
+import { SKIN, tickSkins, feedSkin, jolt } from './vmTime.js';
+import './vmCondemned.js';
 import { grow } from './vmGrowth.js';
-export { SKIN, tickSkins, feedSkin };
+export { SKIN, tickSkins, feedSkin, jolt };
 
 const KEEP = new Set(['goldText', 'ember']);   // the engravings VICTORIA and SAYONARA are never painted over
 const GLOW = new Set(['holy', 'coal', 'amber', 'ruby', 'storm', 'flame', 'eye']), SOFT = new Set(['glass', 'petal', 'lily', 'silk']);   // GLOW: driven by the gun's own animation, left alone

@@ -12,7 +12,7 @@ def cap(p, a, b, r0, r1=None):
 def sym(p): q = p.copy(); q[..., 0] = np.abs(q[..., 0]); return q
 def noise(p, f, s=0): return (np.sin(p[..., 0] * f + 1.3 + s) * np.sin(p[..., 1] * f * 1.13 + 2.1 + s) * np.sin(p[..., 2] * f * 0.93 + 0.7 + s))
 # x right, y toward the face, z up; about one unit tall
-def skull(p):
+def skull(p, part=0):   # part 1: the head without its jaw, 2: the jaw alone
     s = sym(p); d = ell(p, (0, -0.10, 0.16), (0.36, 0.47, 0.36)); d = smin(d, ell(s, (0.10, 0.20, 0.14), (0.22, 0.17, 0.20)), 0.08)            # vault, brow
     d = smax(d, -ell(s, (0.40, 0.14, 0.05), (0.12, 0.26, 0.22)), 0.07)                                                                           # temples
     d = smin(d, cap(s, (0.05, 0.335, 0.045), (0.24, 0.27, 0.06), 0.045, 0.035), 0.05)                                                             # brow ridge
@@ -22,11 +22,14 @@ def skull(p):
     d = smax(d, -ell(p, (0, -0.02, -0.33), (0.23, 0.22, 0.13)), 0.05)
     jaw = np.full(d.shape, 9.0); pts = [(0, 0.335), (0.09, 0.31), (0.16, 0.22), (0.215, 0.08), (0.25, -0.05)]; Z = [-0.50, -0.495, -0.47, -0.42, -0.36]
     for i in range(4): jaw = smin(jaw, cap(s, (*pts[i], Z[i]), (*pts[i + 1], Z[i + 1]), 0.052 - 0.006 * i, 0.046 - 0.006 * i), 0.03)
-    jaw = smin(jaw, cap(s, (0.25, -0.05, -0.36), (0.285, -0.07, -0.13), 0.042, 0.03), 0.04); d = np.minimum(d, jaw)
+    jaw = smin(jaw, cap(s, (0.25, -0.05, -0.36), (0.285, -0.07, -0.13), 0.042, 0.03), 0.04); d = np.minimum(d, jaw) if part == 0 else d
     for i in range(6):   # teeth, gappy
         a = 0.09 + i * 0.27; x, y = 0.155 * np.sin(a), 0.165 + 0.185 * np.cos(a)
         if i != 3: d = smin(d, cap(s, (x, y, -0.29), (x * 0.98, y + 0.008, -0.375 + (0.02 if i > 3 else 0)), 0.026, 0.020), 0.008)
-        d = smin(d, cap(s, (x * 1.02, y - 0.012, -0.47), (x, y - 0.006, -0.405), 0.024, 0.017), 0.010)
+        low = cap(s, (x * 1.02, y - 0.012, -0.47), (x, y - 0.006, -0.405 + (0.02 if i in (2, 5) else 0)), 0.024, 0.015)
+        if part == 0: d = smin(d, low, 0.010)
+        else: jaw = smin(jaw, low, 0.010)
+    if part == 2: return jaw + 0.004 * noise(p, 34) + 0.003 * noise(p, 71, 1)
     d = d + 0.004 * noise(p, 34) + 0.003 * noise(p, 71, 1); q = p[..., 0] - 0.12 - 0.05 * np.sin(p[..., 2] * 17) - 0.02 * np.sin(p[..., 2] * 41); return smax(d, -(np.maximum(np.abs(q) - 0.007, np.maximum(0.17 - p[..., 2], np.abs(ell(p, (0, -0.10, 0.16), (0.36, 0.47, 0.36))) - 0.03))), 0.006)   # a crack over the vault
 def face(p):   # porcelain, screaming, nothing behind it
     s = sym(p); o = ell(p, (0, -0.06, 0), (0.36, 0.34, 0.52)); o = smax(o, -(p[..., 1] - 0.0), 0.02); d = smin(o, cap(p, (0, 0.27, 0.13), (0, 0.345, -0.055), 0.035, 0.052), 0.06); d = smin(d, ell(s, (0.032, 0.30, -0.07), (0.035, 0.04, 0.028)), 0.02)
@@ -51,7 +54,28 @@ def hand(p):   # bones that hold on: closes round -y, wrist at the bottom
     for a, b, r in (((-0.10, 0.02, -0.32), (-0.27, -0.03, -0.14), 0.046), ((-0.27, -0.03, -0.14), (-0.31, -0.15, 0.0), 0.040), ((-0.31, -0.15, 0.0), (-0.28, -0.27, 0.06), 0.032), ((-0.05, 0.0, -0.36), (-0.055, -0.01, -0.62), 0.05), ((0.06, 0.0, -0.36), (0.055, -0.01, -0.60), 0.042)): bone(np.array(a), np.array(b), r)
     for x, z in ((-0.08, -0.34), (0.0, -0.33), (0.075, -0.34), (-0.03, -0.39), (0.05, -0.39)): d = smin(d, ell(p, (x, 0.01, z), (0.05, 0.045, 0.045)), 0.012)
     return d + 0.003 * noise(p, 60)
-KIT = {'skull': (skull, 2600), 'face': (face, 2000), 'lids': (lids, 1700), 'hand': (hand, 2400)}
+def cranium(p): return skull(p, 1)
+def jaw(p): return skull(p, 2)
+def heart(p):   # torn out with its vessels still on it; the point hangs down
+    q = p.copy(); q[..., 0] = p[..., 0] + 0.22 * (p[..., 2]); d = ell(q, (0.02, 0, -0.10), (0.27, 0.23, 0.36)); d = smin(d, ell(p, (-0.13, 0.05, 0.13), (0.20, 0.19, 0.20)), 0.09); d = smin(d, ell(p, (0.15, 0.02, 0.16), (0.18, 0.18, 0.17)), 0.07)
+    tubes = [((-0.02, 0.0, 0.18), (-0.04, 0.02, 0.42), 0.085, 0.075), ((-0.04, 0.02, 0.42), (0.14, -0.03, 0.55), 0.075, 0.06), ((0.14, -0.03, 0.55), (0.27, -0.10, 0.42), 0.06, 0.05), ((0.10, 0.08, 0.2), (0.17, 0.13, 0.47), 0.06, 0.05), ((-0.2, -0.02, 0.16), (-0.27, -0.03, 0.50), 0.055, 0.045), ((-0.04, 0.02, 0.44), (-0.10, 0.03, 0.64), 0.035, 0.026)]
+    for a, b, r0, r1 in tubes: d = smin(d, cap(p, a, b, r0, r1), 0.05)
+    for a, b, r in (((-0.04, 0.02, 0.6), (-0.115, 0.035, 0.72), 0.015), ((0.165, 0.125, 0.42), (0.185, 0.14, 0.56), 0.032), ((-0.262, -0.03, 0.42), (-0.28, -0.03, 0.58), 0.028)): d = smax(d, -cap(p, a, b, r), 0.01)
+    for pts in ([(0.02, 0.26, 0.12), (0.06, 0.25, -0.05), (0.10, 0.2, -0.22), (0.12, 0.12, -0.36)], [(0.06, 0.25, -0.05), (0.18, 0.18, -0.14), (0.24, 0.08, -0.22)], [(0.02, 0.26, 0.10), (-0.10, 0.23, -0.06), (-0.06, 0.2, -0.25)], [(0.1, 0.2, -0.2), (0.0, 0.18, -0.32)]):
+        for a, b in zip(pts, pts[1:]): d = smin(d, cap(p, a, b, 0.02, 0.014), 0.022)   # the veins that stand out on it
+    return d + 0.010 * noise(p, 15) + 0.005 * noise(p, 37, 2) - 0.012 * np.abs(np.sin(p[..., 0] * 21 + p[..., 2] * 13 + 3 * p[..., 1]))
+def vert(p):   # one bone of a spine: the spike points up, the spine runs along y
+    s = sym(p); d = cap(p, (0, -0.17, -0.12), (0, 0.17, -0.12), 0.17); d = smax(d, -(np.linalg.norm(p[..., [0, 2]] - np.array((0, 0.09)), axis=-1) - 0.075), 0.02)
+    d = np.maximum(d, np.abs(p[..., 1]) - 0.24); d = smin(d, cap(s, (0.10, 0, 0.0), (0.0, -0.02, 0.22), 0.055, 0.05), 0.05); d = smin(d, cap(p, (0, -0.02, 0.2), (0, -0.24, 0.62), 0.062, 0.022), 0.05); d = smin(d, cap(s, (0.12, 0, 0.0), (0.42, -0.13, 0.10), 0.055, 0.032), 0.05); d = smin(d, cap(s, (0.10, 0.02, 0.08), (0.13, 0.22, 0.14), 0.045, 0.03), 0.04)
+    return d + 0.006 * noise(p, 27) + 0.004 * noise(p, 61, 1)
+def crow(p):   # the bird that waits: a long split beak, holes for eyes
+    s = sym(p); d = ell(p, (0, -0.30, 0.05), (0.21, 0.26, 0.20)); d = smin(d, ell(s, (0.09, -0.12, 0.06), (0.09, 0.14, 0.11)), 0.06)
+    up = [(0, -0.05, 0.09), (0, 0.25, 0.09), (0, 0.50, 0.02), (0, 0.66, -0.12)]; R = [0.115, 0.085, 0.052, 0.010]
+    for i in range(3): d = smin(d, cap(p, up[i], up[i + 1], R[i], R[i + 1]), 0.04)
+    low = cap(p, (0, -0.10, -0.12), (0, 0.24, -0.14), 0.062, 0.05); low = smin(low, cap(p, (0, 0.24, -0.14), (0, 0.52, -0.21), 0.05, 0.010), 0.03); low = smin(low, cap(s, (0.05, -0.1, -0.12), (0.16, -0.34, -0.06), 0.045, 0.04), 0.04); d = np.minimum(d, low)
+    d = smax(d, -ell(s, (0.17, -0.13, 0.08), (0.11, 0.105, 0.098)), 0.02); d = smax(d, -cap(s, (0.075, 0.10, 0.12), (0.055, 0.26, 0.105), 0.030, 0.018), 0.012); d = smax(d, -ell(p, (0, -0.30, 0.05), (0.17, 0.22, 0.155)), 0.01)
+    return d + 0.004 * noise(p, 41) + 0.003 * noise(p, 83, 1)
+KIT = {'skull': (skull, 2600), 'face': (face, 2000), 'lids': (lids, 1700), 'hand': (hand, 2400), 'cranium': (cranium, 3400), 'jaw': (jaw, 1300), 'heart': (heart, 3000), 'vert': (vert, 700), 'crow': (crow, 1800)}
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 40; w = bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = 0.35; made = []
 N = 150; L = 0.75; ax = np.linspace(-L, L, N); G = np.stack(np.meshgrid(ax, ax, ax, indexing='ij'), -1)
 for i, (name, (f, tris)) in enumerate(KIT.items()):
