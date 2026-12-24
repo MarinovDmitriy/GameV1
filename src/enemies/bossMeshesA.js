@@ -7,6 +7,7 @@
 // colours, not tone-mapped), beam (additive, bell light column only).
 import * as THREE from 'three';
 import { grungeTexture } from '../combat/vmNoir.js';
+import { bellLook } from './bellLooks.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const BOSS_MESH_A = {
@@ -688,9 +689,11 @@ function bellMaterial() {
   };
   return m;
 }
-export function buildBell() {
-  const OAK = 0x3a2a20, OAK2 = 0x5a4232, IRON = 0x2e2a32, STONE = 0x4a4650, STONE2 = 0x34303a, BRONZE = 0x7a5a30, BRONZE2 = 0x4e5a48;
-  const RUNE = E(0xffd060, 1.3), RUNE2 = E(0xffb030, 1.0);
+/** The Bell of a world: one frame, eight castings (bellLooks.js). */
+export function buildBell(place = 'monastery') {
+  const L = bellLook(place), P = { OAK: 0x3a2a20, OAK2: 0x5a4232, IRON: 0x2e2a32, STONE: 0x4a4650, STONE2: 0x34303a, BRONZE: 0x7a5a30, BRONZE2: 0x4e5a48, ...L.pal };
+  const { OAK, OAK2, IRON, STONE, STONE2, BRONZE, BRONZE2 } = P, K = { Box, Sph: (r, w, h) => new THREE.SphereGeometry(r, w, h), Oct, Dod, Ico, Cyl, Cone, Tor, E, P };
+  const RUNE = E(L.rune ?? 0xffd060, 1.3), RUNE2 = E(L.rune ?? 0xffb030, 1.0);
   const group = new THREE.Group(); group.name = 'bell_shrine';
   const AX = 5.75; // axle height
   const bell = node(group, [0, AX, 0], 'bell');
@@ -725,6 +728,7 @@ export function buildBell() {
     b.sym((s) => b.add(Tor(0.32, 0.03, 3, 8, Math.PI * 1.5), { p: [s * 1.25, 5.85, 0], r: [0, 0, s > 0 ? Math.PI : -Math.PI / 2], c: IRON }));
     // light column (additive)
     b.add(new THREE.CylinderGeometry(1.3, 0.75, 40, 10, 8, true), { p: [0, 7.0 + 20, 0], c: BEAM(0xffffff) });
+    L.frame?.(b, K);
   });
   b.into(bell, () => {
     b.add(Cyl(0.08, 0.08, 3.5, 6), { r: [0, 0, Math.PI / 2], c: IRON }); // axle
@@ -733,7 +737,7 @@ export function buildBell() {
     const prof = [[0.001, -0.45], [0.55, -0.48], [0.8, -0.62], [0.9, -0.95], [0.95, -1.5], [1.05, -2.05], [1.25, -2.55], [1.48, -2.88], [1.52, -3.0], [1.38, -3.0], [1.15, -2.7], [0.92, -2.2], [0.8, -1.4], [0.72, -0.75], [0.001, -0.62]];
     b.add(Lathe(prof, 40), { c: BRONZE });
     for (const [y, r, w] of [[-0.98, 0.91, 0.035], [-1.08, 0.92, 0.02], [-1.92, 1.02, 0.025], [-2.68, 1.34, 0.03]]) b.add(Tor(r, w, 6, 40), { p: [0, y, 0], r: [Math.PI / 2, 0, 0], c: BRONZE });   // cast ribs
-    for (let i = 0; i < 6; i++) {   // the nailed: six cast figures round the waist
+    if (L.nailed) for (let i = 0; i < 6; i++) {   // the nailed: six cast figures round the waist
       const a = (i / 6) * Math.PI * 2;
       b.frame([Math.sin(a) * 0.96, -1.5, Math.cos(a) * 0.96], [0, a, 0], () => {
         b.add(Box(0.07, 0.62, 0.07), { c: BRONZE2 }); b.add(Box(0.4, 0.07, 0.07), { p: [0, 0.14, 0], c: BRONZE2 });
@@ -754,8 +758,9 @@ export function buildBell() {
     // clapper
     b.seg([0, -0.6, 0], [0, -2.5, 0], 0.05, 0.05, 4, IRON);
     b.add(Dod(0.22), { p: [0, -2.6, 0], s: [1, 1.3, 1], c: IRON });
+    L.bell?.(b, K);
   });
-  b.finish();
+  b.finish(); bell.scale.setScalar(L.size ?? 1);
   const mat = bellMaterial(), metals = [BRONZE, BRONZE2, IRON].map((h) => new THREE.Color(h));
   group.traverse((o) => {
     if (!o.isMesh || o.material !== bossMaterialsA().body) return;
@@ -766,7 +771,7 @@ export function buildBell() {
   // fade the column: bright gold at the base → transparent at the top (vertex colours, additive)
   group.traverse((o) => {
     if (o.isMesh && o.name === 'beam') {
-      const pos = o.geometry.attributes.position, col = o.geometry.attributes.color, c = new THREE.Color(0xffc860);
+      const pos = o.geometry.attributes.position, col = o.geometry.attributes.color, c = new THREE.Color(L.light);
       for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), k = Math.max(0, 1 - (y - 7) / 40) ** 2 * 0.24 * (y < 7.5 ? 0.35 : 1); col.setXYZ(i, c.r * k, c.g * k, c.b * k); }
       col.needsUpdate = true;
     }

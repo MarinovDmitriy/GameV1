@@ -2,7 +2,7 @@
 
 > Читать ВМЕСТЕ с `HANDOFF.md` (там правила, карта кода, механики, ассет-пайплайн). Этот файл — что сделано
 > в последней большой сессии, все требования пользователя дословно-по-смыслу, где остановился и что дальше.
-> Ветка: `claude/sayo-dev` (репо MarinovDmitriy/GameV1). Версия 0.29.3 (карточки в хорроре, проверка кода: HANDOFF «v0.29»; узы стволов, закалка, 11 новых стволов: HANDOFF «v0.28»). Ждём отзыв по балансу.
+> Ветка: `claude/sayo-dev` (репо MarinovDmitriy/GameV1). Версия 0.29.4 (карточки в хорроре, проверка кода: HANDOFF «v0.29»; узы стволов, закалка, 11 новых стволов: HANDOFF «v0.28»). Ждём отзыв по балансу.
 
 ## 0. Как работать (требования пользователя к процессу)
 - Пользователь занят и экран не смотрит. **Без вопросов — делай, проверяй, пушь, и сразу дальше.** «Ты тут главный».
@@ -87,6 +87,6 @@
 - Монеты с боссов по картам 1/3/10/15/20/25/30, на 8-й 40 за колокол → сундуки карт (15 монет) и рулетка интерфейсов (60). Души с мобов = `mob.cost / 8` → оружие.
 - Перед забегом 1 дальнее (пистолеты там же) + 1 ближнее; старт: sayo и katana. 777 в забеге: карты, реликвии, ствол взаймы. Урон стволов почти выровнять.
 - Оружейный кейс: без дублей, 800 душ + 60 за каждую прошлую, тиры 62/28/8.5/1.5%. Купить конкретный = 3 цены, цена = 800 / (4 × шанс тира) ±20% за силу.
-- Скины без силы: обычные 86.5, редкие 10.5, золото 2 (2 на карту), смертник 1 (1 на карту); гарантии 60 и 150. Интерфейсы 90/8.5/1.5, гарантия 60. Магазин и в забеге, на боссе закрыт.
+- Скины без силы: обычные 86.5, редкие 10.5, золото 2 (2 на карту), смертник 1 (1 на карту, в Coven 2: victoria и sayonara; всего 9); гарантии 60 и 150. Интерфейсы 90/8.5/1.5, гарантия 60. Магазин и в забеге, на боссе закрыт.
 - Имена: SaYo→First Toll, Katana→Old Oath, Gravemaul→The Woodcutter, Wave Blade→Riptide, Gemini Edge→Blood Twins, Gravecaller→The Doorman, Bolt Thrower→Crucifier, Censer Arc→Lightning Rod, Ossuary→Glutton, Runebreaker→Bell Breaker, Monstrance→Evil Eye, Requiem→Dies Irae.
-- Карты и стволы: monastery sayo katana carillon* flail* absolver · ossuary skullmg* digger* waveblade harpoon · cathedral autodafe* cinder beam* martyr crossbow · cloister nocturne* stormcrow* censer vesper daggers · hangedwood reaper* widow* maul chakram locust · foundry rifle* doomsday* runecannon butcher smg · throne organ* rail* shotgun pallbearer sunday · coven victoria* sayonara* twinkatana midwife hexnail (* золото; смертники: carillon skullmg autodafe nocturne reaper doomsday organ victoria).
+- Карты и стволы: monastery sayo katana carillon* flail* absolver · ossuary skullmg* digger* waveblade harpoon · cathedral autodafe* cinder beam* martyr crossbow · cloister nocturne* stormcrow* censer vesper daggers · hangedwood reaper* widow* maul chakram locust · foundry rifle* doomsday* runecannon butcher smg · throne organ* rail* shotgun pallbearer sunday · coven victoria* sayonara* twinkatana midwife hexnail (* золото; смертники: carillon skullmg autodafe nocturne reaper doomsday organ victoria sayonara).

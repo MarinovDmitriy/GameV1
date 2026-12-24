@@ -12,8 +12,13 @@ export function makeBossRender(scene, env = {}) {
   let cur = null, curId = null;
 
   // --- bell
-  const bell = buildBell(); bell.group.visible = false; scene.add(bell.group);
-  const beams = []; bell.group.traverse((o) => { if (o.name === 'beam') beams.push(o); });
+  let bell = null, bellPlace = null; const beams = [];
+  function setPlace(id) {   // every world has its own Bell; only the one in use is kept
+    if (bellPlace === id) return; bellPlace = id;
+    if (bell) { scene.remove(bell.group); const ms = new Set(); bell.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.name === 'bell') ms.add(o.material); } }); for (const m of ms) m.dispose(); }
+    bell = buildBell(id); bell.group.visible = false; scene.add(bell.group); beams.length = 0; bell.group.traverse((o) => { if (o.name === 'beam') beams.push(o); });
+  }
+  setPlace('monastery');
 
   // --- projectile pools by kind (clones, tiny counts)
   const orbProto = buildHeadOrb(); for (const m of orbProto.userData.tintMats) m.color.set(0xffd27a);
@@ -107,6 +112,7 @@ export function makeBossRender(scene, env = {}) {
         for (const o of beams) o.visible = bs.phase === 'ready';
       }
     },
+    setPlace, get _bell() { return bell.group; },
     reset() { hide(); wyrm.reset(); },
   };
 }
