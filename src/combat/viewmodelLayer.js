@@ -11,6 +11,7 @@ import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmo
 import { tickBlood } from './vmNoir.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
+import { judged, JUDGE } from './judge.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
@@ -333,7 +334,7 @@ export function makeViewmodelLayer() {
     },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) st.gem = count % weapon.verdict.every || weapon.verdict.every;
+      if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
       if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t;
@@ -521,7 +522,7 @@ export function makeViewmodelLayer() {
           u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
         }
         if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; }
-        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
+        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.3 + 0.7 * judged.n / JUDGE.full, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
         // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {
           const fl = 0.78 + 0.14 * Math.sin(st.t * 31) + 0.1 * Math.sin(st.t * 57 + 1.3) + Math.random() * 0.12, on = st.firing > 0 ? 1 : 0;

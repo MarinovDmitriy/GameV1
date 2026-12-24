@@ -1,5 +1,6 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
+import { judge, judgeMul, streakOf, landed, JUDGE } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -75,7 +76,7 @@ function fireOnce(cb, w, ctx) {
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
     const knell = w.knell && ramp === magSize(run, w) - 1 ? w.knell : 1;   // SaYo: the last round of the drum
-    const verdict = w.verdict && cb.shotCount % w.verdict.every === 0;   // Victoria: every Nth round is a golden lance through the whole line
+    const J = w.judge ? judgeMul(streakOf(run)) : 1, verdict = w.verdict && cb.shotCount % w.verdict.every === 0 && (!w.judge || streakOf(run) >= JUDGE.verdict);   // Victoria: every Nth round is a golden lance through the whole line
     const sting = w.sting && cb.shotCount % w.sting.every === w.sting.every - 1, sure = !!sting || (knell > 1 && !!w.knellPierce);   // Widowmaker's needle, SaYo's awakened knell
     const open = w.opening && cb.open > 0 ? (cb.open--, w.opening.mul) : 1;
     for (let p = 0; p < n; p++) {
@@ -88,10 +89,11 @@ function fireOnce(cb, w, ctx) {
         const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < wallD) hits.push([t, m]);
       }
       hits.sort((a, b) => a[0] - b[0]);
+      if (w.judge) judge(run, pd >= 0 ? 1 : landed(eye, dir, hits[0]?.[1] ?? null));
       const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
-        const { dmg, crit } = hitDamage(run, w, ramp, rng, sure);
+        const { dmg: dmg0, crit } = hitDamage(run, w, ramp, rng, sure), dmg = dmg0 * J;
         const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * open * traitMul(w, m, h, run);
         damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         weaponHit(ctx, m, w, dmg, t, dir, cb);
@@ -105,7 +107,7 @@ function fireOnce(cb, w, ctx) {
         const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
         ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
         const { dmg } = hitDamage(run, w, ramp, rng);
-        splash(ctx, bx, by, bz, w.verdict.r, dmg * w.verdict.mul, null, 0xffd060);
+        splash(ctx, bx, by, bz, w.verdict.r, dmg * J * w.verdict.mul, null, 0xffd060);
       }
       if (w.blast && endD < 120) {   // Runebreaker: the shell detonates wherever it lands (enemy or wall)
         const bx = eye.x + dir[0] * (endD - 0.3), by = eye.y + dir[1] * (endD - 0.3), bz = eye.z + dir[2] * (endD - 0.3);

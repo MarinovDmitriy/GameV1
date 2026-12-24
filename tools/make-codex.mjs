@@ -127,7 +127,7 @@ w(`- Угроза = (1 + ${B.SCALING.timeK} × сложность × минут�
   `- Твой уровень даёт только +${pct(B.SCALING.playerDmgPerLevel)} урона и +${pct(B.SCALING.playerHpPerLevel)} HP. Остальное должны дать карты, оружие и реликвии.`,
   `- Опыт до 2-го уровня ${xpToNext(1)}, каждый следующий дороже на ${pct(B.XP.growth - 1)}. Броня: урон × 100 / (100 + броня).`, `- Врагов на карте одновременно не больше ${MAX_ALIVE}.`);
 w('### Броня врагов', `- Проходит урон × 100 / (100 + броня). Содранная ниже нуля (до ${B.ARMOR.floor}) броня пускает чуть больше полного урона.`, `- Растёт на ${pct(B.ARMOR.perLevel)} за уровень врагов; элита +${B.ARMOR.elite}. Во второй фазе с босса лопается ${pct(B.ARMOR.phase2)} того, что осталось.`,
-  `- Босс не тает мгновенно: его «стойкость» выпускает HP не быстрее чем примерно за 50 с на Vigil, 107 с на Requiem, 157 с на Damnation; с голого босса уходит в ${1 + BOSS_FORT.bare} раза быстрее. Поэтому срывать броню важнее, чем копить урон.`);
+  `- Босс не тает мгновенно: его «стойкость» выпускает HP не быстрее чем примерно за 50 с на Vigil, 107 с на Requiem, 157 с на Damnation, 193 с на Perdition, 227 с на Open Grave; с голого босса уходит в ${1 + BOSS_FORT.bare} раза быстрее. Поэтому срывать броню важнее, чем копить урон.`);
 head('Кто', ...Object.values(B.DIFFICULTIES).map((d) => d.name)); row('**Босс**', ...Object.keys(B.DIFFICULTIES).map((d) => Math.round(B.ARMOR.boss * B.ARMOR.diff[d]))); for (const k in B.ARMOR.mob) if (B.ARMOR.mob[k]) row(MOBS[k].name, ...Object.keys(B.DIFFICULTIES).map((d) => Math.round(B.ARMOR.mob[k] * B.ARMOR.diff[d]))); out.push('');
 w('Пример: во сколько раз враги сильнее (HP / урон), если убивать босса каждые 6 минут:');
 const mins = [0, 5, 10, 20, 30]; head('Сложность', ...mins.map((m) => `${m} мин`));

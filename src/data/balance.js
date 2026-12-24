@@ -3,6 +3,8 @@ export const DIFFICULTIES = {
   vigil:     { id: 'vigil',     name: 'Vigil',     D: 1 },
   requiem:   { id: 'requiem',   name: 'Requiem',   D: 2 },
   damnation: { id: 'damnation', name: 'Damnation', D: 3 },
+  perdition: { id: 'perdition', name: 'Perdition', D: 5 },
+  grave:     { id: 'grave',     name: 'Open Grave', D: 8 },
 };
 export const SCALING = {
   timeK: 0.0506, stageMul: 1.15, levelPerCoeff: 0.33,
@@ -21,7 +23,7 @@ export const ELITE_CAP = 0.45, GUARD = { normal: 0.1, elite: 0.4 };
 // Armour (src/combat/armor.js): 100 lets half a blow in. `floor`: how far below zero a flayed body can be torn; `phase2`: share of what is left that bursts off when a boss turns
 export const ARMOR = {
   mob: { imp: 0, ghoul: 12, acolyte: 8, bloater: 0, juggernaut: 60, wraith: 0, shieldbearer: 45, warden: 70, flayed: 35, priest: 15, gazer: 20, weeper: 10, champion: 30 },
-  elite: 25, boss: 60, perLevel: 0.035, cap: 120, bossCap: 160, diff: { vigil: 0.45, requiem: 1, damnation: 1.6 }, floor: -25, flayCap: 0.6, penCap: 1, phase2: 0.4,
+  elite: 25, boss: 60, perLevel: 0.035, cap: 120, bossCap: 160, diff: { vigil: 0.45, requiem: 1, damnation: 1.6, perdition: 2, grave: 2.4 }, floor: -25, flayCap: 0.6, penCap: 1, phase2: 0.4,
 };
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 420, gap: 110 };   // elites +1%; never two random ones within `gap` s (a third of that under The Gilded Hour / Avarice); none for 7 min → next kill drops one

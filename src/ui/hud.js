@@ -11,6 +11,7 @@ const CSS = `
 #hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:${BOOK};color:#eadfce;text-shadow:0 1px 2px #000;--gold:#c79a4e;--blood:#b01020}
 #hud.on{display:block}
 #hud .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0}
+#hud .aim{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;letter-spacing:.1em;color:#e6d4bc;text-shadow:0 0 3px #000,0 1px 2px #000;display:none}#hud .aim.lo{color:#9a8c82}#hud .aim.hi{color:#ff5a40}#hud .aim i{font-style:normal;font-size:12px;opacity:.8}
 #hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
 #hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#f3e6d4;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #f3e6d4}
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
@@ -205,7 +206,7 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="xh"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="xh"></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -244,7 +245,7 @@ export function makeHud(root) {
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
   const byMob = new Map();
-  let lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
+  const aimEl = $('.aim'); let lastAim = '', lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
   return {
     showDamage: true,
     show(v) { el.classList.toggle('on', v); },
@@ -278,6 +279,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
+      { const a = g.aim ? `${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.n < 8 ? ' lo' : g.aim?.n >= 24 ? ' hi' : ''); } }   // Victoria: rounds landed in a row
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }

@@ -10,7 +10,7 @@ export const WEAPONS = {
   rifle:     { name: 'Iron Psalm', slot: 3, tier: 2, kind: 'ray',    dmg: 28, rate: 9,   mag: 30, spread: 1.0, pierce: 2, crescendo: 0.4 },
   waveblade: { name: 'Wave Blade', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.8, range: 30, width: 2.8, speed: 34, big: 1.5, fan: 0.24 }, finisher: { mul: 1.6, arc: 140, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'cleave', mul: 2.4 } },
   skullmg:   { name: 'Ossuary',    slot: 3, tier: 3, kind: 'ray',    dmg: 34, rate: 12,  mag: 100,spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
-  victoria:  { name: 'Victoria',   slot: 3, tier: 4, kind: 'ray',    dmg: 70, rate: 10,  mag: 45, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 } },
+  victoria:  { name: 'Victoria',   slot: 3, tier: 4, kind: 'ray',    dmg: 70, rate: 10,  mag: 45, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 }, judge: true },
   sayonara:  { name: 'SAYONARA',   slot: 1, tier: 4, kind: 'ray',    dmg: 60, rate: 12,  mag: 30, spread: 0, dual: true, pierce: 1, farewell: { below: 0.3, mul: 1.4 } },
   // ---- v0.8 arsenal
   // Gravemaul: slow overhead slam; the head hits the arc, then a ground shockwave rolls out in front of you
@@ -122,7 +122,7 @@ export const TRAIT = {
   reaper: 'Harvest: whatever drops below 18% HP dies on the blade and gives you back 1.2% HP. Bosses are not wheat.',
   rail: 'Hold to charge, release to loose: up to ×3.2, through every body and every wall.',
   beam: 'The longer the beam stays on one body, the hotter it burns: ×0.6 to ×1.6.',
-  victoria: 'VERDICT: every 8th round is a burning lance, ×3 through the whole line.',
+  victoria: 'She feeds on rounds that land in a row: ×0.15 to ×1.2 at 30. A miss halves the streak. Under 8 there is no VERDICT. VERDICT: every 8th round is a burning lance, ×3 through the whole line.',
   midwife: 'What it bites takes 6% more damage from you. Every 20 kills with it hatch a blood-eye.',
   sunday: 'Opening: the first 14 rounds after a weapon swap or a dash hit for ×1.8.',
   widow: 'Every 4th round is a sure crit.',

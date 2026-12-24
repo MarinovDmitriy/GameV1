@@ -43,7 +43,7 @@ export function recordRun(m, run, outcome = 'abandoned') {
   m.covenants += Object.values(run.cov ?? {}).filter((t) => t >= 2).length;
   m.bestTime = Math.max(m.bestTime, run.t); m.bestCombo = Math.max(m.bestCombo, run.bestCombo ?? 0, run.comboNow ?? 0);
   m.topHit = Math.max(m.topHit, run.topHit); m.bestLocs = Math.max(m.bestLocs, run.locsVisited ?? 0);
-  if (run.difficulty === 'damnation') m.damnBosses = Math.max(m.damnBosses, run.bossKills ?? 0);
+  if (run.D >= 3) m.damnBosses = Math.max(m.damnBosses, run.bossKills ?? 0);
   const fresh = DEEDS.filter((d) => !m.done.includes(d.id) && d.get(m) >= d.need);
   m.done.push(...fresh.map((d) => d.id)); return fresh;
 }

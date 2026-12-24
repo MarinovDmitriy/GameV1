@@ -39,7 +39,7 @@ export const PHASE2 = { at: 0.5, turn: 2.6, dmg: 1.2, packDmg: 1.08, speed: 1.3,
 const CD = [1.5, 1.1];   // rest between attacks: base + random
 // Fortitude: a bucket of 5% refilling maxHp/minT per s (+ a half-rate overflow bucket): a fight lasts ≥ ~minT/1.5 s however hard you hit.
 // The hide holds it shut: with all armour torn off it refills (1 + bare) times faster. A boss of a pack is melted sooner, there are others behind it.
-export const BOSS_FORT = { minT: { vigil: 75, requiem: 160, damnation: 235 }, cap: 0.05, bare: 0.6, pack: { 1: 1, 2: 0.7, 4: 0.55, 6: 0.48, 8: 0.42 } };
+export const BOSS_FORT = { minT: { vigil: 75, requiem: 160, damnation: 235, perdition: 290, grave: 340 }, cap: 0.05, bare: 0.6, pack: { 1: 1, 2: 0.7, 4: 0.55, 6: 0.48, 8: 0.42 } };
 export function refillFort(m, dt, run, n = 1) {
   const cap = m.fortCap = m.maxHp * BOSS_FORT.cap, per = m.maxHp / ((BOSS_FORT.minT[run.difficulty] ?? 160) * (BOSS_FORT.pack[n] ?? 0.42)) * (1 + BOSS_FORT.bare * (1 - hideLeft(m))) * dt;
   m.fort = Math.min(cap, (m.fort ?? cap) + per); m.fort2 = Math.min(cap * 0.6, (m.fort2 ?? cap * 0.6) + per * 0.5);

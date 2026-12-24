@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { judged, judgeMul, streakOf } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -104,7 +105,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.31.0 — the open eye';
+const VERSION = '0.31.1 — the open eye';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -301,7 +302,7 @@ function refreshArmoury() {
     { label: 'Back', action: () => menus.open('title') },
   ];
 }
-const DIFF_DESC = { vigil: 'GENTLE · FOES GROW SLOWLY WITH TIME', requiem: 'AS INTENDED · FOES GROW TWICE AS FAST', damnation: 'MERCILESS · THREE TIMES AS FAST' };
+const DIFF_DESC = { vigil: 'GENTLE · FOES GROW SLOWLY WITH TIME', requiem: 'AS INTENDED · FOES GROW TWICE AS FAST', damnation: 'MERCILESS · THREE TIMES AS FAST', perdition: 'NO MERCY LEFT · FIVE TIMES AS FAST', grave: 'IT IS ALREADY DUG · EIGHT TIMES AS FAST' };
 // Modifiers (the Bloodmoon Mask's bargains) taken before the run even starts. Shown beside the difficulty and in the co-op lobby (host decides).
 const startPacts = () => (settings.pacts ?? []).filter((id) => PACTS[id] && !PACTS[id].secret);
 const pactSide = {
@@ -1767,7 +1768,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {
-      run, player, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)) } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
