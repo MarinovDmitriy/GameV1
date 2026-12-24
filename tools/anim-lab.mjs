@@ -6,6 +6,7 @@
 //   CLIPS=a,b … clips ^type$                                          contact sheet of raw clips, spare ones included (FROM / TO seconds, N frames, A angle)
 //   EVAL='js' before any mode: change __SK (configs) or __MANNER on the page
 //   CLIP=a,b … speeds boss_choir                                      speed of the hands, weapon, head in every frame of a clip
+//   DIST=5,9 … eye ^type$                                              the moments around the damage from the player's eye
 //   … info [regex]                                                     bones and clips of every rig
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -35,14 +36,15 @@ if (mode === 'strides') for (const r of await page.evaluate(() => window.__strid
 if (mode === 'speeds') for (const cl of process.env.CLIP.split(',')) { const r = await page.evaluate(([t, c]) => window.__speeds(t, c), [rx, cl]); if (r) row(cl.padEnd(10), 'blow at', r.imp.toFixed(2), ' per 1/30 s:', r.v.join(' ')); }
 if (mode === 'soles') for (const [i, q] of (await page.evaluate(([t, c]) => window.__soles(t, c), [rx, process.env.CLIP])).entries()) row(String(i).padStart(3), ...q.map((v) => v.map((x) => f(x, 3)).join('')));
 if (mode === 'walk') {
-  row('creature       case   clip        speed   slip%  step/s   rate  footY');
-  const line = (n, c, r) => r && row(n.padEnd(14), c.padEnd(6), r.clip.padEnd(9), f(r.spd), f(r.slip == null ? null : r.slip * 100, 0), f(r.sps, 1), f(r.rate), f(r.footY));
-  for (const t of mobs.filter((x) => !/gazer|weeper/.test(x))) for (const [c, o] of [['', {}], ...(process.env.ALL ? [['slow', { slow: 0.35 }], ['fast', { fast: 1.7 }]] : [])]) line(t, c, await page.evaluate(([t, o]) => window.__walk(t, o), [t, o]));
+  row('creature       case   clip        speed   slip%  step/s   rate  footY  plant%  on%   (slip% also counts a sole that skims; plant% only one that lies on the floor, on% = how often one does)');
+  const line = (n, c, r) => r && row(n.padEnd(14), c.padEnd(6), r.clip.padEnd(9), f(r.spd), f(r.slip == null ? null : r.slip * 100, 0), f(r.sps, 1), f(r.rate), f(r.footY), f(r.plant == null ? null : r.plant * 100, 0), f(r.duty * 100, 0));
+  for (const t of mobs.filter((x) => !/gazer|weeper/.test(x))) for (const [c, o] of [['', {}], ...(process.env.ALL ? [['slow', { slow: 0.35 }], ['fast', { fast: 1.7 }], ['chill', { fast: 0.55 }]] : [])]) line(t, c, await page.evaluate(([t, o]) => window.__walk(t, o), [t, o]));
   for (const t of bosses) for (const [c, o] of [['I', {}], ['II', { phase: 2 }]]) line(t, c, await page.evaluate(([t, o]) => window.__walk(t, { ...o, boss: true }), [t, o]));
 }
 if (mode === 'strikes') {
   row('creature       move            hits   pop  top   offset of the visual strike from the planned blow, s (speed, heights/s; nearest hazard from it)');
   const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
+  if (only.test('wraith')) await page.evaluate(() => { window.__eye = 1; });
   const REACH = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 };
   for (const t of mobs) for (let s = 1; s <= +(process.env.N ?? 3); s++) line(t, '#' + s, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { dist: REACH[t] ?? 1.6, seed: s * 7, sec: 2.6 }]));
   for (const t of bosses) for (const ph of (process.env.PHASE ?? '1,2').split(',').map(Number)) for (const mv of [...await page.evaluate(([t, ph]) => window.__moves(t, ph), [t, ph]), ...(ph === 2 ? ['turn'] : [])]) line(`${t} ${ph}`, mv, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { boss: true, phase: mv === 'turn' ? 1 : ph, move: mv, dist: 8, sec: 6 }]));
@@ -69,6 +71,17 @@ if (mode === 'clips') {
   for (const c of process.env.CLIPS.split(',')) { const i = await page.evaluate(([t, c]) => window.__pose(t, c, 0), [t, c]); if (!i) { console.log('no clip', c); continue; } const a = +(process.env.FROM ?? 0), b = Math.min(i[0], +(process.env.TO ?? 99)), r = []; for (let k = 0; k < n; k++) { await page.evaluate(([t, c, x, v]) => { window.__pose(t, c, x); window.__shot(v); }, [t, c, a + (b - a) * k / (n - 1), { a: +(process.env.A ?? 0.75), d: +(process.env.D ?? 2.1) }]); const p = `${OUT}/_c${rows.length}_${k}.png`; await page.screenshot({ path: p }); r.push(p); } rows.push([`${c} ${a.toFixed(2)}-${b.toFixed(2)} imp ${i[1]?.toFixed(2)}`, r]); }
   sheet(rows, `${OUT}/clips_${t}.jpg`);
 }
+if (mode === 'eye') {   // DIST=8 SEEDS=3: the third of a second before and after a blow that is dealt on contact, from the player's eye (− / + = s from the damage)
+  const rows = []; await page.evaluate(() => { window.__eye = 1; });
+  for (const t of mobs) for (let s = 1; s <= +(process.env.SEEDS ?? 3); s++) for (const d of (process.env.DIST ?? '7').split(',').map(Number)) {
+    const go = async () => { await page.evaluate(([t, o]) => window.__spawn(t, o), [t, { dist: d, seed: s * 7 }]); await page.evaluate(() => { window.__run(0.33); window.__set({ mob: { cd: 0 } }); }); }, now = () => page.evaluate(() => window.__state().t);
+    await go(); let hit = null; for (let i = 0; i < 150 && hit === null; i++) { await page.evaluate(() => window.__run(1 / 60)); const e = await page.evaluate(() => window.__ev()); if (e.length) hit = e[0][0]; } if (hit === null) { console.log(t, 'seed', s, 'dist', d, 'no hit'); continue; }
+    await go(); while (await now() < hit - 0.31) await page.evaluate(() => window.__run(1 / 60)); const r = [], log = [];
+    for (let i = 0; i < 12; i++) { const p = `${OUT}/_e${rows.length}_${i}.png`; await page.evaluate(() => window.__shotEye()); await page.screenshot({ path: p }); r.push(p); const q = await page.evaluate(() => window.__state()); log.push(`${(q.t - hit).toFixed(2)}:${q.ct}`); await page.evaluate(() => window.__run(3 / 60)); }
+    rows.push([`d ${d} hit at frame ${log.findIndex((x) => parseFloat(x) >= -0.005) + 1}`, r]); console.log(t, 'seed', s, 'dist', d, 'hit', hit.toFixed(2), 'clip time at', log.join(' '));
+  }
+  sheet(rows, `${OUT}/eye.jpg`);
+}
 if (mode === 'film') {
   let shotN = 0; const snap = async (view) => { await page.evaluate((v) => window.__shot(v), view); const p = `${OUT}/_f${shotN++ % 400}.png`; await page.screenshot({ path: p }); return p; };
   const run = (s, chase = false) => page.evaluate(([s, c]) => window.__run(s, c), [s, chase]), set = (o) => page.evaluate((o) => window.__set(o), o), spawn = (t, o) => page.evaluate(([t, o]) => window.__spawn(t, o), [t, o]);
@@ -78,6 +91,7 @@ if (mode === 'film') {
     const rows = [], fly = /gazer|weeper/.test(t), wide = /bloater/.test(t) ? { d: 2.6 } : fly ? { d: 3.4, up: 0.9 } : {}, reach = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 }[t] ?? 1.6;
     await spawn(t, {}); await run(1, true); rows.push(['walk', await strip(N, 0.1, wide, true)]);
     await spawn(t, {}); await run(0.8, true); rows.push(['walk front', await strip(N, 0.1, { ...wide, a: 0.12 }, true)]);
+    if (process.env.RAMP) for (const [f, g] of [[0.5, 1], [1, 0.5]]) { await spawn(t, { fast: f, dist: 40 }); await run(1.2, true); await page.evaluate((k) => window.__set({ mob: { speed: window.__speedOf() * k } }), g / f); rows.push([`gait change ${f} > ${g}`, await strip(14, 0.05, wide, true)]); }   // RAMP=1: from one gait into the other
     await spawn(t, { dist: 5 }); await page.evaluate(() => { const L = 0; window.__set({ mob: { rootT: 99 } }); }); await run(1); rows.push(['idle', await strip(N, 0.35, { ...wide, a: 0.3 })]);
     await spawn(t, { dist: reach }); await run(0.3); await set({ mob: { cd: 0 } }); rows.push(['attack', await strip(N, { warden: 0.17, acolyte: 0.18, priest: 0.15, champion: 0.14, juggernaut: 0.17, weeper: 0.17, bloater: 0.1 }[t] ?? 0.09, { ...wide, y: fly || t === 'wraith' ? undefined : 0, ...(t === 'wraith' ? { d: 2.8 } : {}) })]);
     await spawn(t, { dist: 5 }); await page.evaluate(() => window.__set({ mob: { rootT: 99 } })); await run(1); await page.evaluate(() => window.__hit()); rows.push(['hit', await strip(5, 0.05, { ...wide, a: 0.6 })]);

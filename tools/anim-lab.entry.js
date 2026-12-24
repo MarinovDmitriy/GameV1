@@ -68,9 +68,11 @@ function step(dt = DT, chase = false) {
   if (chase) { P.z = m.z + (L.b ? Math.max(L.b.cfg.keep[1] + 6, 12) : 16); P.x = m.x; }
   if (b) { L.mobs.update(dt, L.ctx); if (chase) { b.cx = m.x; b.cz = m.z; b.t = 0; } tickBoss(b, dt, L.ctx); } else L.mobs.update(dt, L.ctx);
   tickHazards(L.hz, dt, { player: P, world, hurt: (d, k) => {}, fx: null, slow: nop, pull: nop });
+  if (window.__eye) { window.__eyeAt(); cam.updateMatrixWorld(); }
   sk.update(dt, L.mobs, world, window.__far ? FAR.copy(cam.position).setX(cam.position.x + 24 * (L.m?.scale ?? 1)) : cam.position); eyes.update(dt, L.mobs, P, L.hz);
 }
 window.__run = (sec, chase) => { for (let i = 0; i < Math.round(sec / DT); i++) step(DT, chase); return { state: L.m.state, move: L.b?.move ?? null, x: L.m.x, z: L.m.z, clip: sk._st[L.m.i].clip }; };
+window.__speedOf = () => L.m.speed;
 window.__set = (o) => { if (o.boss) Object.assign(L.b, o.boss); if (o.mob) Object.assign(L.m, o.mob); };
 window.__kill = () => { if (/gazer|weeper/.test(L.m.type)) eyes.burst(L.m, 0); L.m.hp = 0; L.mobs.kill(L.m); };
 window.__hit = (k = 1) => { L.m.hitFlash = k; };
@@ -82,12 +84,12 @@ window.__walk = (type, o) => {
   window.__spawn(type, o); for (let i = 0; i < 60; i++) step(DT, true);
   const m = L.m, S = sk._st[m.i], T = TYPE(); if (!T) return null; const N = 240, feet = [], pos = []; let t0 = S.t, rateN = 0, rate = 0;
   for (let i = 0; i < N; i++) { step(DT, true); const f = sk.debugFeet(m); feet.push(f?.length ? f : null); pos.push([m.x, m.z]); if (S.t > t0 && S.t - t0 < 0.3) { rate += (S.t - t0) / DT; rateN++; } t0 = S.t; }
-  const n = feet.find(Boolean)?.length ?? 0, spd = med(pos.slice(1).map((p, i) => Math.hypot(p[0] - pos[i][0], p[1] - pos[i][1]) / DT)), slip = [], minY = []; let steps = 0;
+  const n = feet.find(Boolean)?.length ?? 0, spd = med(pos.slice(1).map((p, i) => Math.hypot(p[0] - pos[i][0], p[1] - pos[i][1]) / DT)), slip = [], down = [], minY = []; let steps = 0;
   for (let k = 0; k < n; k++) minY.push(Math.min(...feet.filter(Boolean).map((f) => f[k][1])));
   const amp = Array.from({ length: n }, (_, k) => Math.max(...feet.filter(Boolean).map((f) => f[k][1])) - minY[k]);
   for (let k = 0; k < n; k++) { let down = false; for (const f of feet) { if (!f) continue; const h = f[k][1] - minY[k]; if (!down && h < amp[k] * 0.25) { down = true; steps++; } else if (down && h > amp[k] * 0.55) down = false; } }
-  for (let i = 0; i + 1 < N; i++) { const a = feet[i], b = feet[i + 1]; if (!a || !b) continue; let j = 0; for (let k = 1; k < n; k++) if (a[k][1] + b[k][1] - 2 * minY[k] < a[j][1] + b[j][1] - 2 * minY[j]) j = k; if ((a[j][1] + b[j][1]) / 2 - minY[j] < amp[j] * 0.2) slip.push(Math.hypot(b[j][0] - a[j][0], b[j][2] - a[j][2]) / DT); }
-  return { spd, slip: slip.length ? med(slip) / Math.max(0.1, spd) : null, sps: n ? steps / (N * DT) * 2 / n : null, rate: rateN ? rate / rateN : 0, clip: S.clip, footY: n ? Math.min(...minY) - (m.y ?? 0) : null };
+  for (let i = 0; i + 1 < N; i++) { const a = feet[i], b = feet[i + 1]; if (!a || !b) continue; let j = 0; for (let k = 1; k < n; k++) if (a[k][1] + b[k][1] - 2 * minY[k] < a[j][1] + b[j][1] - 2 * minY[j]) j = k; if ((a[j][1] + b[j][1]) / 2 - minY[j] < amp[j] * 0.2) slip.push(Math.hypot(b[j][0] - a[j][0], b[j][2] - a[j][2]) / DT); if ((a[j][1] + b[j][1]) / 2 - minY[j] < 0.012 * m.height) down.push(Math.hypot(b[j][0] - a[j][0], b[j][2] - a[j][2]) / DT); }
+  return { spd, slip: slip.length ? med(slip) / Math.max(0.1, spd) : null, plant: down.length ? med(down) / Math.max(0.1, spd) : null, duty: down.length / N, sps: n ? steps / (N * DT) * 2 / n : null, rate: rateN ? rate / rateN : 0, clip: S.clip, footY: n ? Math.min(...minY) - (m.y ?? 0) : null };
 };
 /** Extremities: hands, weapon tips, head, tail, feet: everything a blow can be struck with. */
 const EXT = /hand|weapon|axe|scythe|head$|tail.*\d|foot|jaw|leg_fore_2|^bone_wing.*(14|06)$|s\.[lr]\.00[23]|bone\.005\.[lr]|tailbone\.030|crystal|ball-root/i, NOT = /ik|twist|end$|thumb|finger|index|middle|ring|pinky|toga|chain|colchuga/i;
@@ -121,6 +123,10 @@ window.__shot = (view = {}) => {
   const m = L.m, h = view.h ?? m.height ?? 2, d = (view.d ?? 2.1) * h, a = (view.a ?? 0.75) + (view.rel === false ? 0 : m.yaw); L.cx ??= m.x; if (!view.still || L.cy === undefined) { L.cx = m.x; L.cy = view.y ?? m.y; L.cz = m.z; }
   cam.position.set(L.cx + Math.sin(a) * d, L.cy + h * (view.up ?? 0.75), L.cz + Math.cos(a) * d); cam.lookAt(L.cx, L.cy + h * (view.look ?? 0.5), L.cz); renderer.render(scene, cam);
 };
+/** From the player's own eye; __eye = 1 also hands that eye to the renderer (what a mob does may depend on where you are). */
+window.__eyeAt = () => { const { m, P } = L; cam.position.set(P.x, P.y + 1.62, P.z); cam.lookAt(m.x, m.y + m.height * 0.5, m.z); };
+window.__shotEye = () => { window.__eyeAt(); renderer.render(scene, cam); };
+window.__ev = () => L.ev.map((e) => [...e]);
 window.__state = () => ({ t: L.t, st: L.m.state, mt: L.b?.mt, mv: L.b?.move, clip: sk._st[L.m.i].clip, ct: +sk._st[L.m.i].t.toFixed(2), h: L.m.height });
 /** Locomotion clips on their own: ground speed the feet really ask for (m/s at scale 1) by median / mean over the contact frames. */
 window.__strides = () => {

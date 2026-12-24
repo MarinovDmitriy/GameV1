@@ -67,6 +67,12 @@ export function windUp(left, i, wind, quick = 1.15) {
 export const newBody = () => ({ ch: new Float32Array(CH), tw: 1, th: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, sp: 2, cp: 0, cpv: 0, cr: 0, crv: 0, cy: 0, cyv: 0, fl: 0, tilt: 0, tiltT: 0, lk: 0, lp: 0, vf: 0, vs: 0, mv: 0, legs: 0, w: 0, wo: 0, wl: 0, pp: 0, pv: 0, qp: 0, qv: 0, by: 0, byv: 0, bx: 0, bxv: 0, bz: 0, bzv: 0, foot: 0, ovf: 0, t: 0 });
 export function resetBody(B) { for (const k in B) if (typeof B[k] === 'number') B[k] = 0; B.ch.fill(0); B.tw = 0.3 + Math.random() * 2; B.sp = 1 + Math.random() * 3; B.tilt = Math.random() < 0.5 ? -1 : 1; B.t = Math.random() * 100; }
 
+/** Seconds until a diver reaches you: ahead / side = you from where it is, along and across its flight, t since it took off. Somebody else's dive (you are
+ *  not in its way): the usual moment. 0 = now, and it has missed or arrived at the latest after half a second. */
+export function diveEta(ahead, side, t, speed, hitR) {
+  if (t > 0.5) return 0; if (Math.abs(side) > 1.8 || ahead < -hitR) return Math.max(0, 0.32 - t);
+  return Math.max(0, Math.hypot(Math.max(0, ahead), side) - hitR) / speed;
+}
 /** How full a bloater is, 0 … 1, for the share s of its wind-up: three heaves, each one bigger, each overshoots and settles. */
 export function heave(s) {
   let g = 0; for (let i = 0; i < 3; i++) { const u = (s - HV[i]) / 0.2; if (u > 0) g += HW[i] * (1 - Math.exp(-3.2 * u) * Math.cos(4.2 * u)); }

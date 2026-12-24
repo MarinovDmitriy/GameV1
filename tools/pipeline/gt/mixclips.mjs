@@ -1,5 +1,6 @@
 // Build new clips of a game mob GLB out of poses of the clips it already has: a wind-up that is held, a blow that lands at an exact moment.
-//   node mixclips.mjs <in.glb> <out.glb> <spec.json>       spec: { "mix": { name: [key, key, …] }, "drop": [clips to throw out afterwards] }
+//   node mixclips.mjs <in.glb> <out.glb> <spec.json>       spec: { "mix": { name: [key, key, …] }, "drop": [clips to throw out afterwards], "loop": [clips] }
+// loop: a limb that ends its round somewhere else than it began (it would snap back every time) is led home, a little in every frame
 // key = [t, clip, src, ease?, { bone: [x, y, z] degrees }?]: at t seconds the new clip shows the pose `clip` has at `src` seconds. Between two keys of
 // the same clip that clip is played through (time bent by the ease of the second key), otherwise one pose turns into the other.
 // ease: s soft (default) · i slow then fast (a blow) · o fast then slow (hauled up, then held) · l even
@@ -18,7 +19,12 @@ const cache = new Map();   // clip → [{ node, path, T, V }]
 const chans = (n) => { if (!cache.has(n)) { const a = anims.get(n); if (!a) throw new Error('no clip ' + n); cache.set(n, a.listChannels().filter((c) => c.getTargetNode() && c.getTargetPath() !== 'scale').map((c) => { const s = c.getSampler(), V = s.getOutput(); return { node: c.getTargetNode(), path: c.getTargetPath(), T: s.getInput().getArray(), V: Array.from({ length: V.getCount() }, (_, i) => V.getElement(i, [])) }; })); } return cache.get(n); };
 const at = (c, t) => { const { T, V } = c; if (t <= T[0]) return V[0]; if (t >= T[T.length - 1]) return V[T.length - 1]; let i = 1; while (T[i] < t) i++; const k = (t - T[i - 1]) / (T[i] - T[i - 1]); return c.path === 'rotation' ? slerp(V[i - 1], V[i], k) : V[i - 1].map((x, q) => x + (V[i][q] - x) * k); };
 const rest = (n, p) => (p === 'rotation' ? n.getRotation() : n.getTranslation());
-for (const [name, keys] of Object.entries(spec.mix)) {
+for (const n of spec.loop ?? []) for (const c of anims.get(n).listChannels()) {
+  if (c.getTargetPath() !== 'rotation') continue; const s = c.getSampler(), V = s.getOutput(), N = V.getCount(), T = s.getInput().getArray(); if (N < 3) continue; const a = V.getElement(0, []), b = V.getElement(N - 1, []), inv = [-b[0], -b[1], -b[2], b[3]]; let d = mulQ(inv, a); if (d[3] < 0) d = d.map((x) => -x); const deg = 2 * Math.acos(Math.min(1, d[3])) * 180 / Math.PI; if (deg < 1.5) continue;
+  const o = new Int16Array(N * 4); let p = null; for (let i = 0; i < N; i++) { let q = mulQ(V.getElement(i, []), slerp([0, 0, 0, 1], d, (T[i] - T[0]) / (T[N - 1] - T[0]))); if (p && p.reduce((x, y, k) => x + y * q[k], 0) < 0) q = q.map((x) => -x); p = q; q.forEach((x, k) => { o[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, x)) * 32767); }); }
+  s.setOutput(D.createAccessor().setBuffer(buf).setType('VEC4').setArray(o).setNormalized(true)); console.log(n, 'closed', c.getTargetNode().getName(), deg.toFixed(1) + '°');
+}
+for (const [name, keys] of Object.entries(spec.mix ?? {})) {
   anims.get(name)?.dispose();
   const N = Math.round(keys[keys.length - 1][0] * FPS) + 1, tracks = new Map(), used = [...new Set(keys.map((k) => k[1]))];
   for (const u of used) for (const c of chans(u)) { const id = c.node.getName() + '|' + c.path; if (!tracks.has(id)) tracks.set(id, { node: c.node, path: c.path, src: {} }); tracks.get(id).src[u] = c; }

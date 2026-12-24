@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CH, MANNER, IN, windUp, newBody, resetBody, drive, bodyMatrices, RT } from '../../src/enemies/bodyLanguage.js';
+import { CH, MANNER, IN, windUp, diveEta, newBody, resetBody, drive, bodyMatrices, RT } from '../../src/enemies/bodyLanguage.js';
 import { MOBS } from '../../src/data/enemies.js';
 import { BOSS_CFG } from '../../src/enemies/bossAI.js';
 
@@ -33,4 +33,9 @@ test('a hanging body lags behind its flight, swings on after the stop and never 
   const B = newBody(); resetBody(B); const o = { ...IN, mv: 1, vf: 1 }; let last = null, lo = 9, hi = -9;
   for (let i = 0; i < 600; i++) { if (i === 300) { o.vf = 0; o.mv = 0; } drive(B, MANNER.choir, o, 1 / 60); const p = B.ch[RT.pitch]; if (last !== null) assert.ok(Math.abs(p - last) < 0.02, `${i}`); last = p; if (i > 300) { lo = Math.min(lo, B.pp); hi = Math.max(hi, B.pp); } }
   assert.ok(hi > 0.1 && lo < -0.02, `${lo} ${hi}`);
+});
+
+test('diveEta: the claws close when the dive arrives, a dive past you closes at its usual moment, none stays open', () => {
+  for (const d of [4, 7, 10]) { let last = 9; for (let t = 0; t < 0.6; t += 1 / 60) { const e = diveEta(d - 19 * t, 0, t, 19, 1.3), real = Math.max(0, (d - 1.3) / 19 - t); if (t <= 0.5) assert.ok(Math.abs(e - real) < 1e-6, `${d} m at ${t}`); assert.ok(e <= last); last = e; if (e === 0) break; } }   // 0 = they have closed, for good
+  assert.ok(Math.abs(diveEta(7, 5, 0.1, 19, 1.3) - 0.22) < 1e-9); assert.equal(diveEta(30, 0, 0.51, 19, 1.3), 0); assert.ok(diveEta(-6, 0, 0.1, 19, 1.3) > 0);
 });
