@@ -125,7 +125,7 @@ export const SKINNED_BOSS = {
   unlit: { glb: demonGlb, forge: 'demon', bakeH: 1, yaw: 0, idle: 'idle', height: 5.6, girth: 1, veins: 1.0, rim: [0.5, 0.05, 0.05, 0.2], variants: [[1, 1, 1]], pat: 8, veinC: [0.2, 0.2, 0.25],
     mats: { Demon: { tint: [0.13, 0.11, 0.12], rough: 0.55 }, Ball: { tint: [1.6, 0.45, 0.15], rough: 0.3, veins: 0 } },
     move: { idle: 'l_idle', run: ['l_walk', 5.1], sprint: ['l_walk', 5.1] },
-    moves: { douse: 'l_cast', teleportStrike: ['l_c', 'l_a'], swipe: 'l_b', voidWell: { c: 'u_draw', h: [1.0, 1.9], out: 'u_rend' }, umbral: ['l_ult', 'l_c', 'l_b'], crescents: ['l_b', 'l_c', 'l_mark'], bloodCage: 'l_mark', turn: { c: 'l_rec', h: [0.02, 0.6], out: 'l_cast' } }, die: ['l_dieB'], hit: 'hit' },
+    moves: { douse: 'l_cast', teleportStrike: ['l_c', 'l_a'], swipe: 'l_b', voidWell: { c: 'u_draw', h: [1.0, 1.5], out: 'u_rend' }, umbral: ['l_ult', 'l_c', 'l_b'], crescents: ['l_b', 'l_c', 'l_mark'], bloodCage: 'l_mark', turn: { c: 'l_rec', h: [0.02, 0.6], out: 'l_cast' } }, die: ['l_dieB'], hit: 'hit' },
   // The Bellwarden: bone-white plate streaked with blood (knight): shoulder-charge dash, riposte throw, full combo
   bellwarden: { ...KNIGHT, height: 5.0, girth: 1.12, veins: 1.0, rim: [0.55, 0.1, 0.08, 0.18], variants: [[1, 1, 1]], pat: 5, veinC: [0.55, 0.02, 0.09],
     mats: { Body: { tint: [0.78, 0.72, 0.66] }, Helmet: { tint: [0.7, 0.62, 0.55] }, Gauntlet: { tint: [0.55, 0.2, 0.18] }, Longsword: { tint: [0.6, 0.55, 0.5] } },
@@ -136,7 +136,7 @@ export const SKINNED_BOSS = {
     mats: { Body: { tint: [0.82, 0.76, 0.62] }, Helmet: { tint: [0.9, 0.82, 0.62] }, Gauntlet: { tint: [0.6, 0.45, 0.2] }, Staff: { tint: [0.7, 0.55, 0.25] },
       LipRim: { tint: [0.4, 0.1, 0.1] }, Mouth: { tint: [0.4, 0.1, 0.1] } },
     move: { idle: 'b_idle', run: ['b_glide', 3.0], sprint: ['b_glide', 3.0] },
-    moves: { lanceMarch: ['b_slam', 'b_thrust'], bloodCage: 'b_thrust', thorns: 'b_rift', holyBeams: 'b_rift', orbs: 'b_cast', requiem: { c: 'b_hole', h: [0.1, 2.1], out: 'b_rift' }, halo: ['w_halo', 'b_slam'], turn: { c: 'b_hole', h: [0.1, 1.6], out: 'b_rift' } }, die: ['b_die'], hit: 'hit', gripClip: 'b_idle', stride: false },
+    moves: { lanceMarch: ['b_slam', 'b_thrust'], bloodCage: 'b_thrust', thorns: 'b_rift', holyBeams: 'b_rift', orbs: 'b_cast', requiem: { c: 'w_mass', h: [1.0, 1.55], out: 'b_rift' }, halo: ['w_halo', 'b_slam'], turn: { c: 'w_mass', h: [1.0, 1.55], out: 'b_rift' } }, die: ['b_die'], hit: 'hit', gripClip: 'b_idle', stride: false },
   // Lady Verdigris: a poisoner in tarnished copper-green and black (witch): brewing idle, curse, sweeping fling, ritual
   verdigris: { ...WITCH, height: 4.8, girth: 1, veins: 1.0, rim: [0.3, 0.5, 0.4, 0.18], variants: [[1, 1, 1]], pat: 1, veinC: [0.15, 0.45, 0.25],
     mats: { Body: { tint: [0.2, 0.32, 0.27] }, Helmet: { tint: [0.4, 0.55, 0.45] }, Gauntlet: { tint: [0.15, 0.2, 0.18] }, Staff: { tint: [0.3, 0.42, 0.33] },

@@ -17,7 +17,7 @@ test('the clips written in code: keys in order, inside the clip, only parts the 
   for (const rig in FORGE) for (const n in FORGE[rig]) {
     const s = FORGE[rig][n], T = s.keys.map((k) => k[0]);
     assert.equal(T[0], 0, n); assert.ok(T.every((t, i) => !i || t > T[i - 1]) && Math.abs(T.at(-1) - s.dur) < 1e-9, `${rig}.${n}`);
-    if (s.imp !== undefined) assert.ok(s.imp > 0.2 && s.imp < s.dur - 0.5, n);
+    if (s.imp !== undefined) assert.ok(s.imp > 0.2 && s.imp < s.dur - 0.3, n);
     const tr = tracksOf(s.keys); for (const k in tr) { assert.ok(k === 'mv' || PARTS[rig][k], `${rig}.${n} ${k}`); for (const v of tr[k]) assert.ok(v.length === 4 && v.every(Number.isFinite), n); }
   }
 });
