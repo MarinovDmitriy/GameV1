@@ -38,24 +38,24 @@ export function at(tr, t, out) {
   }
   return out;
 }
-/** Returns bend(t), which bends the skeleton as it stands now, and undo(), due before the next pose is set. norm: world → model. */
+/** Returns bend(t), which bends the skeleton as it stands now (world matrices are left to the caller), and undo(), due before the next pose is set. norm: world → model. */
 export function forger(spec, rig, bones, norm) {
   const P = PARTS[rig], tr = tracksOf(spec.keys), find = (n) => bones.find((b) => b.name === n), D = Math.PI / 180;
   const R = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(norm)), Ri = R.clone().invert(), s = new THREE.Vector3().setFromMatrixScale(norm).x;
   const jobs = ['UL', 'UR', 'FL', 'FR', 'HL', 'HR', 'jaw', 'hd', 'nk', 'WL', 'WR', 'VL', 'VR', 'TL', 'TR', 'tl', 'sp', 'body'].filter((n) => tr[n] && P[n]).map((n) => ({ tr: tr[n], aim: AIM.test(n), side: n[1] === 'R' ? -1 : 1, b: P[n].map(find) }));
   for (const n in tr) if (n !== 'mv' && !P[n]) throw new Error(`forge: ${rig} has no ${n}`); for (const j of jobs) if (j.b.some((b) => !b)) throw new Error('forge: bone missing');
   const v = [0, 0, 0], q = new THREE.Quaternion(), pq = new THREE.Quaternion(), e = new THREE.Euler(), a = new THREE.Vector3(), b = new THREE.Vector3(), root = find(P.body[0]);
-  const turn = (bone, Q) => { bone.parent.getWorldQuaternion(pq); const w = pq.clone().invert().multiply(Ri).multiply(Q).multiply(R).multiply(pq); bone.quaternion.premultiply(w); bone.updateWorldMatrix(false, true); };
+  const turn = (bone, Q) => { bone.parent.getWorldQuaternion(pq); const w = pq.clone().invert().multiply(Ri).multiply(Q).multiply(R).multiply(pq); bone.quaternion.premultiply(w); };   // (what hangs on it is not brought up to date: whoever reads a joint asks for its own line of parents)
   const all = [...new Set([root, ...jobs.flatMap((j) => (j.aim ? [j.b[0]] : j.b))])], was = all.map((x) => [x.position.clone(), x.quaternion.clone()]); let bent = false;
   const undo = () => { if (bent) all.forEach((x, i) => { x.position.copy(was[i][0]); x.quaternion.copy(was[i][1]); }); bent = false; };   // the mixer only writes what changes: without this the turns would add up from frame to frame
   const bend = (t) => {
     all.forEach((x, i) => { was[i][0].copy(x.position); was[i][1].copy(x.quaternion); }); bent = true;
     for (const j of jobs) {
       at(j.tr, t, v);
-      if (j.aim) { a.setFromMatrixPosition(j.b[0].matrixWorld); b.setFromMatrixPosition(j.b[1].matrixWorld).sub(a).applyQuaternion(R).normalize(); a.set(v[0] * j.side, v[1], v[2]).normalize(); turn(j.b[0], q.setFromUnitVectors(b, a)); }
+      if (j.aim) { j.b[0].getWorldPosition(a); j.b[1].getWorldPosition(b).sub(a).applyQuaternion(R).normalize(); a.set(v[0] * j.side, v[1], v[2]).normalize(); turn(j.b[0], q.setFromUnitVectors(b, a)); }
       else { const n = j.b.length; q.setFromEuler(e.set(v[0] * D / n, v[1] * D / n, v[2] * D / n, 'YXZ')); for (const x of j.b) turn(x, q); }
     }
-    if (tr.mv) { at(tr.mv, t, v); a.set(v[0], v[1], v[2]).applyQuaternion(Ri).divideScalar(s); b.setFromMatrixPosition(root.matrixWorld).add(a); root.parent.worldToLocal(b); root.position.copy(b); root.updateWorldMatrix(false, true); }
+    if (tr.mv) { at(tr.mv, t, v); a.set(v[0], v[1], v[2]).applyQuaternion(Ri).divideScalar(s); root.getWorldPosition(b).add(a); root.parent.worldToLocal(b); root.position.copy(b); }
   };
   return { bend, undo };
 }
@@ -117,6 +117,12 @@ export const FORGE = {
     // its own leap and sting, with a coil that goes on until the blow
     s_leap: { from: 'leap', dur: 1.87, imp: 1.5, keys: [[0, { body: [0, 0, 0], tl: [0, 0, 0] }], [0.35, { body: [7, 0, 0], tl: [-24, 0, 0] }], [0.9, { body: [-10, 0, 0], tl: [30, 0, 0] }], [1.36, { body: [-26, 0, 0], tl: [58, 0, 0] }], [1.54, { body: [9, 0, 0], tl: [-24, 0, 0] }], [1.87, { body: [0, 0, 0], tl: [0, 0, 0] }]] },
     s_sting: { from: 'sting', dur: 1.49, imp: 0.65, keys: [[0, { body: [0, 0, 0], tl: [0, 0, 0] }], [0.3, { body: [-7, 0, 0], tl: [22, 0, 14] }], [0.54, { body: [-14, 0, 0], tl: [46, 0, 22] }], [0.66, { body: [6, 0, 0], tl: [-6, 0, 0] }], [0.78, { body: [9, 0, 0], tl: [-10, 0, 0] }], [1.49, { body: [0, 0, 0], tl: [0, 0, 0] }]] },
+    // up on its hind legs with the scythes spread, then all of it onto the ground
+    s_pound: { from: 'idle', dur: 1.7, imp: 0.84, keys: [[0, { ...CLAW, body: [0, 0, 0] }], [0.4, { body: [-14, 0, 0], U: [0.7, 0.6, 0.4], F: [0.4, 0.9, 0.2], tl: [16, 0, 0], hd: [-6, 0, 0] }], [0.74, { body: [-26, 0, 0], U: [0.65, 0.9, 0], F: [0.3, 0.95, -0.3], tl: [34, 0, 0], hd: [-12, 0, 0] }], [0.9, { body: [12, 0, 0], U: [0.35, -0.5, 0.9], F: [0.1, -1, 0.3], tl: [-24, 0, 0], hd: [8, 0, 0] }], [1.02, { body: [15, 0, 0], U: [0.45, -0.6, 0.8], tl: [-32, 0, 0] }], [1.7, { ...CLAW, body: [0, 0, 0] }]] },
+    // the tail winds down behind it like a catapult and flings
+    s_lob: { from: 'idle', dur: 1.8, imp: 0.93, keys: [[0, { ...CLAW, body: [0, 0, 0] }], [0.45, { body: [8, 0, 0], tl: [46, 0, 16], U: [0.4, -0.5, 0.8], F: [0.1, -0.95, 0.3] }], [0.82, { body: [13, 0, 0], tl: [80, 0, 24], hd: [6, 0, 0] }], [1.0, { body: [-9, 0, 0], tl: [-34, 0, 0], hd: [-8, 0, 0] }], [1.14, { body: [-11, 0, 0], tl: [-50, 0, 0] }], [1.8, { ...CLAW, body: [0, 0, 0] }]] },
+    // the wheel: scythes held wide, body and tail reeling round
+    s_wheel: { from: 'idle', dur: 1.9, keys: [[0, { ...CLAW, body: [0, 0, 0] }], [0.5, { U: [1, 0.25, 0.3], F: [1, 0.3, 0.1], body: [-8, 0, 0], tl: [0, 0, 0] }], [0.9, { UL: [0.9, 0.6, 0.2], FL: [0.8, 0.8, 0], UR: [1, -0.2, 0.5], FR: [1, -0.3, 0.4], body: [-7, 10, 9], tl: [10, 0, 44], hd: [0, 0, 8] }], [1.6, { UR: [0.9, 0.6, 0.2], FR: [0.8, 0.8, 0], UL: [1, -0.2, 0.5], FL: [1, -0.3, 0.4], body: [-7, -10, -9], tl: [10, 0, -44], hd: [0, 0, -8] }], [1.9, {}]] },
     s_ram: { from: 'charge', dur: 1.8, at: 0.03, imp: 0.85, keys: [[0, CLAW], [0.4, { U: [0.5, 0.1, 0.7], F: [0.2, 0.5, -0.8], tl: [-24, 0, 0], hd: [10, 0, 0] }], [0.68, { U: [0.6, 0.1, 0.5], F: [0.3, 0.6, -0.9], tl: [-50, 0, 0], hd: [14, 0, 0] }], [0.85, { U: [0.2, 0.05, 1], F: [0.15, 0.15, 1], tl: [-70, 0, 0], hd: [-10, 0, 0] }], [1.2, { U: [0.25, 0.05, 1], F: [0.2, 0.05, 1], tl: [-60, 0, 0] }], [1.8, CLAW]] },
   },
 };

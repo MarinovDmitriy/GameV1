@@ -20,11 +20,11 @@ const quick = (i) => (i < 0.2 ? 1 : 0.8);   // big things swing slower than smal
 // the whole wind-up: gathers itself, goes on drawing, and pulls back hard at the end. Returns what is left of the old pose (1 … 0), as the
 // running value of a smoothstep fade.
 const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-function drawn(left, i, wind) {
+function drawn(left, i, wind, soft) {   // soft: the last swing is still going on, so there is no need to be off at once
   if (wind < 0.46) return -1;   // no time for it: a plain short fade
   const f = Math.min(i, 0.3), rest = wind - Math.min(wind * 0.8, f / quick(i)), span = Math.max(Math.min(0.34, wind * 0.75), i - f > 0.35 ? rest * 0.5 : rest);   // a clip with a wind-up of its own takes over sooner
   const x = Math.min(1, Math.max(0, (wind - left) / span)), p = 0.24 * Math.min(1, Math.max(0, wind - 0.5));
-  return 0.5 - Math.sin(Math.asin(2 * (0.5 * sm(x / 0.6) + (0.5 - p) * x + p * sm((x - 0.65) / 0.35)) - 1) / 3);
+  return 0.5 - Math.sin(Math.asin(2 * (0.5 * sm(x / 0.6) + (0.5 - p) * (soft ? x * sm(0.25 + x / 0.4) : x) + p * sm((x - 0.65) / 0.35)) - 1) / 3);
 }
 export const after = (x) => (x < 0.12 ? x : 0.12 + (x - 0.12) * 0.82);   // and take their time to come out of it
 /** clips: name → { dur, imp }; impacts: overrides. Returns a shared object { clip, t, k (beat), done (clip is over), left (seconds to the
@@ -51,7 +51,7 @@ export function bossPose(spec, move, mt, red, clips, impacts) {
     else {
       const n = bt ? bt[red ? 2 : 1] : 1, k = n > 1 ? Math.max(0, Math.min(n - 1, Math.ceil((mt - h0) / bt[0] - 0.3))) : 0;
       const c = list ? list[k % list.length] : spec, at = h0 + k * (bt ? bt[0] : 0), wind = k ? bt[0] * 0.7 : h0, i = imp(c);
-      OUT.clip = c; OUT.k = k; OUT.more = k < n - 1 && mt > at; OUT.left = at - mt; OUT.wu = wind; OUT.t = mt < at ? windUp(at - mt, i, wind, quick(i)) : i + after(mt - at); if (mt < at) OUT.fade = drawn(at - mt, i, wind);
+      OUT.clip = c; OUT.k = k; OUT.more = k < n - 1 && mt > at; OUT.left = at - mt; OUT.wu = wind; OUT.t = mt < at ? windUp(at - mt, i, wind, quick(i)) : i + after(mt - at); if (mt < at) OUT.fade = drawn(at - mt, i, wind, k > 0);
     }
   }
   OUT.done = OUT.t >= (clips[OUT.clip]?.dur ?? 0) - 0.03;

@@ -29,7 +29,7 @@ test('an arm points where it is told in a turned and scaled model, and undo give
   root.updateMatrixWorld(true);
   const norm = new THREE.Matrix4().makeRotationY(1.1).multiply(new THREE.Matrix4().makeScale(2, 2, 2)), list = Object.values(bones), q0 = list.map((b) => b.quaternion.toArray());
   const f = forger({ keys: [[0, { U: [1, 0, 0.5], mv: [0, 0.25, 0] }], [1, {}]] }, 'witch', list, norm), pos = (n) => new THREE.Vector3().setFromMatrixPosition(bones[n].matrixWorld).applyMatrix4(norm), y0 = pos('pelvis').y;
-  f.bend(0.5);
+  f.bend(0.5); root.updateMatrixWorld(true);
   for (const [s, x] of [['l', 1], ['r', -1]]) { const d = pos('lowerarm_' + s).sub(pos('upperarm_' + s)).normalize(); assert.ok(d.distanceTo(new THREE.Vector3(x, 0, 0.5).normalize()) < 1e-5, s); }
   assert.ok(Math.abs(pos('pelvis').y - y0 - 0.25) < 1e-6);
   f.undo(); list.forEach((b, i) => assert.deepEqual(b.quaternion.toArray(), q0[i]));

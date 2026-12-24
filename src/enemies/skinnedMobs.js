@@ -164,7 +164,7 @@ export const SKINNED_BOSS = {
   // (all authored procedurally with IK in tools/blender/stalker_anim.py; stride measured there: 2.5 model-m/s at bakeH)
   stalker: { glb: stalkerGlb, forge: 'stalker', bakeH: 1, yaw: Math.PI, idle: 'idle', height: 7, girth: 1, veins: 0.4, rim: [0.9, 0.5, 0.18, 0.3], variants: [[1, 1, 1]], pat: 6, veinC: [0.9, 0.45, 0.1],
     mats: { Body: { tint: [1.5, 1.38, 1.25] }, 'Tail Teeth and gear.002': { tint: [1.6, 1.45, 1.25] } }, stride: false,
-    move: { idle: 'idle', run: ['walk', 4.0], sprint: ['walk', 4.0] }, moves: { tailSting: 's_sting', swipe: 's_reap', leapSlam: 's_leap', glaiveDash: 's_ram', shockwave: ['roar'], mortar: 'roar', cleave: ['s_hewL', 's_hewR', 's_sting'], crescents: ['s_hewL', 's_hewR'], bloodWheel: 'roar', turn: 'roar' },
+    move: { idle: 'idle', run: ['walk', 4.0], sprint: ['walk', 4.0] }, moves: { tailSting: 's_sting', swipe: 's_reap', leapSlam: 's_leap', glaiveDash: 's_ram', shockwave: ['s_pound'], mortar: 's_lob', cleave: ['s_hewL', 's_hewR', 's_sting'], crescents: ['s_hewL', 's_hewR'], bloodWheel: { c: 's_wheel', h: [0.9, 1.6], out: 's_pound' }, turn: 'roar' },
     die: ['die'], hit: 'hit', feet: /^(LegBone1L003|LegBone2L003|Leg3L003|RegBone1031R|RegBone2003R|RegBone3R)$/ },
   // Herald of the Last Bell: the winged scythe-reaper, hovering on beating wings (Serath clips retargeted onto its rig)
   herald: { glb: reaperGlb, forge: 'reaper', bakeH: 1, yaw: 0, idle: 'idle', height: 6.5, girth: 1, veins: 0.9, rim: [0.7, 0.12, 0.08, 0.25], variants: [[1, 1, 1]], pat: 8, veinC: [0.85, 0.06, 0.04],
@@ -480,7 +480,7 @@ function treadOf(c, { cyc, duty, reach, lift }, { data, W, feet, H, bones, joint
   return reach * H * cyc / (duty * c.dur);
 }
 /** Bake every clip of a parsed glTF into one RGBA float texture. Returns { tex, clips: {name: {row, n, dur}}, bones, norm }. */
-function bake(gltf, cfg) {
+function bake(gltf, cfg, pool = null) {   // pool: the creatures whose clips it holds (null: all that wear this rig)
   const root = gltf.scene;
   const subs = []; root.traverse((o) => { if (o.isSkinnedMesh) subs.push(o); });
   const mesh = subs[0];
@@ -512,7 +512,7 @@ function bake(gltf, cfg) {
   // only what is played: rigs carry spare clips, and every baked frame costs texture memory. A bake may be shared by all the
   // types on the same rig, so the list is theirs together
   const used = new Set();
-  for (const c of [...Object.values(SKINNED), ...Object.values(SKINNED_BOSS), cfg]) if (c.glb === cfg.glb) {
+  for (const c of pool ?? [...Object.values(SKINNED), ...Object.values(SKINNED_BOSS), cfg]) if (c.glb === cfg.glb) {
     for (const n of [c.boss && !c.hold ? null : c.idle, c.gripClip, c.block, c.hit, c.hold?.from, ...(c.die ?? []), ...(c.atk ?? []), ...Object.values(c.move).flat(), ...Object.values(c.moves ?? {}).flatMap((x) => (typeof x === 'object' && !Array.isArray(x) ? [x.c, x.out] : x))]) used.add(n);
   }
   const anims = globalThis.__allClips ? [...gltf.animations] : gltf.animations.filter((a) => used.has(a.name));
@@ -664,7 +664,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   const uNow = { value: 0 };
   const CAP = MAX_MOBS + 160;
   const loader = gltfLoader();
-  const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, loop: true, pclip: '', pt: 0, ploop: true, pr: 1, fade: 0, ft: 0.16, atk: 0, dead: false, last: '', tail: 0, px: null, pz: null, vx: 0, vz: 0, spd: 0, back: false, warp: 1, btail: 0, going: 0, lw: 0, lk: 1, ph: 0, sw: 0, legs: 0, at: 0, rate: 1, dbg: null, em: null, bmove: null, bmt: 0, bk: 0, sprint: false, body: newBody() }));
+  const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, loop: true, pclip: '', pt: 0, ploop: true, pr: 1, fade: 0, ft: 0.16, atk: 0, dead: false, last: '', tail: 0, px: null, pz: null, vx: 0, vz: 0, spd: 0, back: false, warp: 1, btail: 0, going: 0, lw: 0, lk: 1, ph: 0, sw: 0, legs: 0, at: 0, due: 0, same: false, rate: 1, dbg: null, em: null, bmove: null, bmt: 0, bk: 0, sprint: false, body: newBody() }));
   // body language: a row of five matrices per creature near the camera, bosses always
   const ROWS = [24, 64, 160][Math.min(2, GFX.mobDetail ?? 1)] + 40, poseA = new Float32Array(ROWS * POSE_W * 4), poseTex = new THREE.DataTexture(poseA, POSE_W, ROWS, THREE.RGBAFormat, THREE.FloatType);
   poseTex.minFilter = poseTex.magFilter = THREE.NearestFilter; poseTex.needsUpdate = true; let rowN = 0; const PV = new Float32Array(12);
@@ -764,10 +764,14 @@ export function makeSkinnedMobs(scene, fx = null) {
     types[type] = { cfg, baked, sets };
   }
 
-  const BAKES = new Map();   // glb → Promise<baked>, one parse + bake per shared rig
+  // Phones cannot hold every boss at once: there only the ones the Bell is about to call are loaded, and let go when they are dead (want()).
+  const lazy = (GFX.texMax ?? 4096) < 2048, asked = new Map();
+  // one parse + bake per shared rig. On a phone the horde's rigs carry only the clips of the horde, and a boss on the same rig brings its own along when it is called
+  const BAKES = new Map(), keyOf = (cfg) => (lazy && cfg.boss ? cfg : cfg.glb);
   const bakeOf = (cfg) => {
-    if (!BAKES.has(cfg.glb)) BAKES.set(cfg.glb, assetBuffer(cfg.glb).then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(bake(g, cfg)), rej))));
-    return BAKES.get(cfg.glb);
+    const key = keyOf(cfg), pool = !lazy ? null : cfg.boss ? [cfg] : Object.values(SKINNED);
+    if (!BAKES.has(key)) BAKES.set(key, assetBuffer(cfg.glb).then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(bake(g, cfg, pool)), rej))));
+    return BAKES.get(key);
   };
   const lods = {};
   const LODS = new Map();
@@ -780,20 +784,17 @@ export function makeSkinnedMobs(scene, fx = null) {
     return LODS.get(cfg.lod);
   };
   const ALL = [...Object.entries(SKINNED), ...Object.entries(SKINNED_BOSS).map(([id, c]) => ['boss_' + id, c])];
-  // Phones cannot hold every boss at once: there only the ones the Bell is about to call are loaded, and let go when they are dead (want()).
-  const lazy = (GFX.texMax ?? 4096) < 2048, asked = new Map(), shared = new Set(Object.values(SKINNED).map((c) => c.glb));
   function load(type, cfg) {
     const job = {}; asked.set(type, job);
     Promise.all([bakeOf(cfg), lodOf(cfg)]).then(([baked, lod]) => {
       if (asked.get(type) !== job) return;   // no longer wanted
       try { if (lod) { if (!lod.normed) { lod.geo.attributes.restPos.applyMatrix4(baked.norm); lod.normed = true; } lods[type] = lod; } buildType(type, cfg, baked); } catch (e) { console.warn('skinned mob', type, e); }
-    }).catch((e) => { console.warn('skinned mob', type, e); BAKES.delete(cfg.glb); if (lazy && cfg.boss) asked.delete(type); });   // a bad connection: asked for again
+    }).catch((e) => { console.warn('skinned mob', type, e); BAKES.delete(keyOf(cfg)); if (lazy && cfg.boss) asked.delete(type); });   // a bad connection: asked for again
   }
   function drop(type) {
     const T = types[type], cfg = SKINNED_BOSS[type.slice(5)]; asked.delete(type); delete types[type]; delete lods[type]; if (!T) return;
     for (const set of T.sets.flatMap((x) => (x.lod ? [x, x.lod] : [x]))) { for (const o of [set.im, set.line]) if (o) { scene.remove(o); o.dispose(); for (const m of [].concat(o.material)) m?.dispose(); } set.im.geometry.dispose(); }
-    if (shared.has(cfg.glb) || Object.keys(types).some((k) => types[k].cfg.glb === cfg.glb)) return;   // the rig is worn by someone else too
-    T.baked.tex.dispose(); for (const m of T.baked.mats) for (const k in m) if (m[k]?.isTexture) { m[k].dispose(); m[k].image?.close?.(); } BAKES.delete(cfg.glb); if (cfg.lod) LODS.delete(cfg.lod);
+    T.baked.tex.dispose(); for (const m of T.baked.mats) for (const k in m) if (m[k]?.isTexture) { m[k].dispose(); m[k].image?.close?.(); } BAKES.delete(keyOf(cfg)); if (cfg.lod) LODS.delete(cfg.lod);
   }
   for (const [type, cfg] of ALL) if (typeof document !== 'undefined' && !(lazy && cfg.boss)) load(type, cfg);
 
@@ -831,7 +832,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   }
   function setClip(S, name, loop = true, ft = 0.16) {
     if (S.clip === name) { S.loop = loop; return; }
-    if (S.fade <= 0.5 || !S.pclip) { S.pclip = S.clip; S.pt = S.t; S.ploop = S.loop; S.pr = S.rate ?? 1; S.fade = S.pclip ? 1 : 0; }   // cut short while the last fade had hardly begun: go on from what is on the screen
+    if (S.fade > 0.5 && S.pclip) S.fade = 1; else { S.pclip = S.clip; S.pt = S.t; S.ploop = S.loop; S.pr = S.rate ?? 1; S.fade = S.pclip ? 1 : 0; }   // cut short while the last fade had hardly begun: what is on the screen is still the clip before
     S.clip = name; S.t = 0; S.loop = loop; S.ft = ft; S.lk = 1;
   }
   const again = (S) => { S.pclip = S.clip; S.pt = S.t; S.ploop = false; S.pr = 1; S.fade = 1; };   // the same clip starts over
@@ -842,8 +843,8 @@ export function makeSkinnedMobs(scene, fx = null) {
     // out of a blow it first goes on in the gait the legs kept under it
     const mid = Math.sqrt(nr * ns), under = S.clip !== r && S.clip !== q && S.lw > 0.5; if (under) S.sprint = S.pclip === q && q !== r; else if (!(S.lk < 0.5 && S.fade > 0)) S.sprint = v > (S.sprint ? mid * 0.88 : mid); const nm = S.sprint ? q : r, n = S.sprint ? ns : nr, c = baked.clips[nm], [lo, hi, k] = cfg.cad ?? [0.72, 1.5, 0.5];
     if (S.clip !== nm) {
-      const o = baked.clips[S.clip], was = S.clip === r || S.clip === q, from = was ? S.t / o.dur * o.cyc - o.p0 : S.lw > 0.5 && baked.clips[S.pclip] ? S.pt / baked.clips[S.pclip].dur * baked.clips[S.pclip].cyc - baked.clips[S.pclip].p0 : null, lw = was ? 0 : S.lw;
-      setClip(S, nm, true, was ? 0.22 : cfg.fade ?? 0.18); S.t = from == null ? Math.random() * c.dur : (from + c.p0) / c.cyc * c.dur; S.lk = 1 - lw; S.lw = 0;   // the next gait goes on in the same step
+      const o = baked.clips[S.clip], was = S.clip === r || S.clip === q; let from = was ? S.t / o.dur * o.cyc - o.p0 : S.lw > 0.5 && baked.clips[S.pclip] ? S.pt / baked.clips[S.pclip].dur * baked.clips[S.pclip].cyc - baked.clips[S.pclip].p0 : null; const lw = was ? 0 : S.lw;
+      setClip(S, nm, true, was ? 0.22 : cfg.fade ?? 0.18); if (from == null && S.last) from = (S.ph || 0) / 6.2831853; S.t = from == null ? Math.random() * c.dur : (from + c.p0) / c.cyc * c.dur; S.lk = 1 - lw; S.lw = 0;   // the next gait goes on in the same step
     }
     const x = v / Math.max(0.05, n), [w0, w1] = cfg.warp ?? [0.5, 1.5]; if (cfg.stride === false || !(c.stride > 0.02)) { S.warp = 1; return Math.min(1.6, Math.max(0.6, x)); }
     let rate = Math.min(hi, Math.max(lo, x ** k)); const w = Math.min(w1, Math.max(w0, x / rate)); rate = x / w; S.warp += (w - S.warp) * Math.min(1, dt * 10); return rate;
@@ -922,7 +923,7 @@ export function makeSkinnedMobs(scene, fx = null) {
           }
           continue;
         }
-        if (S.dead || S.px == null) { S.dead = false; S.hv = 0; S.gt = 0; S.clip = ''; S.pclip = ''; S.last = ''; S.tail = 0; S.px = null; S.vx = S.vz = S.spd = S.fade = S.lw = S.sw = 0; S.legs = 0; S.warp = 1; S.back = S.sprint = false; S.bmove = null; S.btail = 0; resetBody(S.body); }
+        if (S.dead || S.px == null) { S.dead = false; S.hv = 0; S.gt = 0; S.clip = ''; S.pclip = ''; S.last = ''; S.tail = 0; S.px = null; S.vx = S.vz = S.spd = S.fade = S.lw = S.sw = 0; S.legs = 0; S.warp = 1; S.back = S.sprint = false; S.bmove = null; S.ph = m.i * 2.4 % 6.2831853; S.btail = S.due = 0; S.same = false; resetBody(S.body); }
         if (m.hidden) continue;
         // the ground it really covers: slows, haste, pushes, bosses moved by position and mirrored mobs of a co-op game are all in there
         const mdx = S.px == null ? 0 : m.x - S.px, mdz = S.px == null ? 0 : m.z - S.pz; S.px = m.x; S.pz = m.z;
@@ -931,14 +932,14 @@ export function makeSkinnedMobs(scene, fx = null) {
         // the legs go where it goes, the chest and the head stay with you (bodyLanguage.js); more than sideways = steps backwards
         let legs = 0, dir = 1; const heads = baked.rig.chest && cfg.stride !== false, moving = spd > Math.min(0.14 * top, 0.6); if (moving) S.going = 0.12; else S.going -= dt;   // a boss that turns back passes through standstill: no flicker into the idle
         if (heads && moving) { legs = Math.atan2(vs, vf); const a = Math.abs(legs); S.back = S.back ? a > 1.35 : a > 1.8; if (S.back) { legs -= Math.PI * Math.sign(legs || 1); dir = -1; } legs = Math.min(1.6, Math.max(-1.6, legs)) - (baked.clips[S.clip]?.crab ?? 0); }
-        let rate = 1, spawnK = 0, y = m.y + (cfg.yOff ?? 0), bossK = 1, warp = 1, walk = false, left = NaN, wu = 1, more = false, hold = 0;
+        let own = false, rate = 1, spawnK = 0, y = m.y + (cfg.yOff ?? 0), bossK = 1, warp = 1, walk = false, left = NaN, wu = 1, more = false, hold = 0;
         const calm = cfg.fade ?? 0.18, run = cfg.move.run[0];
         if (isBoss && B) {
           if (B.intro > 0) bossK = 1 - (B.intro / 1.6) * 0.6;
           const mv = B.turn > 0 && cfg.moves.turn ? 'turn' : B.move, mt = mv === 'turn' ? 2.6 - B.turn : B.mt, P = mv && cfg.moves[mv] ? bossPose(cfg.moves[mv], mv, mt, B.phase === 2, baked.clips, cfg.impacts) : null;
           if (P) { left = P.left; wu = P.wu; more = P.more; hold = P.hold; }
           if (P && !P.done) {
-            const fresh = S.bmove !== mv || S.bmt > mt; if ((fresh || S.bk !== P.k) && S.clip === P.clip) again(S); setClip(S, P.clip, false, P.k ? (Array.isArray(cfg.moves[mv]) ? Math.min(0.3, P.wu * 0.7) : 0.15) : P.hold > 0 ? 0.4 : 0.22); S.t = P.t; rate = 0; if (S.bk !== P.k && P.k) S.pr = 0.82; S.bk = P.k; if (P.fade >= 0 && S.pclip) { S.fade = P.fade; S.pr *= Math.exp(-5 * dt); } S.btail = P.left <= 0 ? 0.55 : 0;
+            const fresh = S.bmove !== mv || S.bmt > mt; if ((fresh || S.bk !== P.k) && S.clip === P.clip) again(S); setClip(S, P.clip, false, P.k ? (Array.isArray(cfg.moves[mv]) ? Math.min(0.3, P.wu * 0.7) : 0.15) : P.hold > 0 ? 0.4 : 0.22); S.t = P.t; rate = 0; if (S.bk !== P.k && P.k) S.pr = 0.82; S.bk = P.k; if (P.fade >= 0 && S.pclip) { S.fade = P.fade; own = true; S.pr *= Math.exp(-5 * dt); } S.btail = P.left <= 0 ? 0.55 : 0;
           } else if (!P && S.btail > 0 && !S.loop && S.t < (baked.clips[S.clip]?.dur ?? 0) - 0.03) { S.btail -= dt; S.t += dt * 0.82; rate = 0;   // the move is over, the arm still swings out
           } else if (moving || (S.going > 0 && (S.clip === run || S.clip === cfg.move.sprint[0]))) { rate = gait(S, T, bossK, spd, dt) * dir; walk = true; } else setClip(S, cfg.move.idle, true, 0.34);   // the swing is over, the effect may still last: stand ready, don't freeze in the last frame
           S.bmove = P ? mv : null; S.bmt = mt;
@@ -946,8 +947,12 @@ export function makeSkinnedMobs(scene, fx = null) {
         } else if (m.state === 'windup' || m.state === 'recover' || S.tail > 0) {
           // the wind-up comes at once and is held, the last stretch runs at full speed and hits on the sim's hit; then the follow-through
           // plays out (up to ~1.1 s, faster if longer) even after the sim is moving again
-          if (m.state === 'windup' && S.last !== 'windup') { const was = S.atk; S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length; S.tail = 0; if (S.clip === cfg.atk[was] && S.atk === was && cfg.atk[was] !== cfg.move.idle) again(S); }
+          if (m.state === 'windup' && S.last !== 'windup') { const was = S.atk; S.atk = (S.atk + 1 + Math.floor(Math.random() * (cfg.atk.length - 1))) % cfg.atk.length; S.tail = 0; S.at = 0; S.same = S.clip === cfg.atk[was] && S.atk === was && cfg.atk[was] !== cfg.move.idle; S.due = xfade && S.clip && (S.fade > 0.05 || (S.lw > 0.1 && S.clip !== run)) ? Math.min(0.1, (AI[m.type]?.windup ?? an.windup) * 0.25) : 0; }
           const name = cfg.atk[S.atk % cfg.atk.length], c = baked.clips[name], imp = cfg.impacts?.[name] ? c.dur * cfg.impacts[name] : c.imp; wu = AI[m.type]?.windup ?? an.windup;
+          // only two clips can be on the screen: legs that still walk under the last blow, or a fade that is half done, are brought home first, or they would jump
+          if (S.due > 0 && m.state === 'windup' && ((S.fade > 0.03 && S.fade < 0.97) || S.lw > 0.03)) { S.due -= dt; more = true; left = Math.max(1e-3, wu - m.t); S.t += dt * 0.6; }
+          else {
+          S.due = 0; if (S.same) { again(S); S.same = false; }
           setClip(S, name, false, Math.min(calm, wu * (wu < 0.3 ? 0.65 : 0.4)));   // a quick one glides into the cocked arm: a snap looked like the blow itself
           if (m.state === 'windup') { left = Math.max(1e-3, wu - m.t); S.t = windUp(left, imp, wu, cfg.quick); S.tail = 0; S.at = 0; }
           else {
@@ -961,6 +966,7 @@ export function makeSkinnedMobs(scene, fx = null) {
             if (m.state === 'recover') { S.at = cfg.grab ? (S.gt ? m.t - S.gt : 0) : m.t; S.tail = 1; } else S.at += dt;
             if (!cfg.grab || S.gt || m.state !== 'recover') S.t = from + S.at * k; left = -S.at; if (S.t >= c.dur - 0.02 || (m.state !== 'recover' && spd > 1.5 && S.at * k > 0.55 * rest)) S.tail = 0;
           }
+          }
           rate = 0;
           if (S.tail === 0 && m.state === 'move') { if (moving) { rate = gait(S, T, sc, spd, dt) * dir; walk = true; } else setClip(S, cfg.move.idle, true, calm * 1.4); }
         } else if (m.state === 'spawn') { setClip(S, cfg.move.idle); spawnK = Math.min(1, Math.max(0, m.spawnT / 0.6)); y -= 0.25 * spawnK; }
@@ -969,7 +975,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         // strikes while it moves: the legs go on walking under the blow
         const loco = (n) => n === run || n === cfg.move.sprint[0], lay = !walk && rate === 0 && xfade && heads && moving && spd < top * 2.2 && m.vy > -1 && m.vy < 1;
         if (!walk) {
-          S.lw += (lay && !more ? (1 - S.lw) * Math.min(1, dt * 9) : -S.lw * Math.min(1, dt * (more ? 16 : 9)));   // before the next clip of a move the legs come back into the clip, or they would jump with it
+          S.lw += (lay && !more ? (1 - S.lw) * Math.min(1, dt * 9) : -S.lw * Math.min(1, dt * (S.due > 0 ? 22 : more ? 16 : 9)));   // before the next clip of a move the legs come back into the clip, or they would jump with it
           if (S.lw < 0.02) S.lw = 0;
           if (lay && S.fade <= 0 && !loco(S.pclip)) { const w = baked.clips[run]; S.pclip = run; S.pt = ((S.ph ?? 0) / 6.2831853 + w.p0) / w.cyc * w.dur; S.ploop = true; S.lw = 0; }   // the legs ease into the walk, they don't jump into it
           if (S.lw > 0 && loco(S.pclip)) { const n = native(T, S.pclip, cfg.move.run[1], sc), x = spd / Math.max(0.05, n), r = Math.max(0.6, Math.min(1.5, Math.sqrt(x))); S.pr = r * dir; warp = Math.min(1.5, x / r); }
@@ -980,7 +986,7 @@ export function makeSkinnedMobs(scene, fx = null) {
         if (cfg.swell) S.sw = fuse ? Math.min(1, S.sw + dt * 2.6) : m.state === 'windup' ? Math.min(1, m.t / wu) : Math.max(0, S.sw - dt * 3);
         const swK = cfg.swell ? 1 + cfg.swell * heave(S.sw) : 1;
         S.last = m.state; S.rate = rate;
-        S.t += dt * rate; S.pt += dt * S.pr; S.fade = xfade ? Math.max(0, S.fade - dt / S.ft) : 0;
+        S.t += dt * rate; S.pt += dt * S.pr; S.fade = !xfade ? 0 : own ? S.fade : S.due > 0 ? Math.min(1, Math.max(0, S.fade + (S.fade > 0.5 ? dt : -dt) * 7)) : Math.max(0, S.fade - dt / S.ft);
         rowsOf(baked, S.clip, S.t, S.loop, RA, 0);
         const fd = S.fade * S.fade * (3 - 2 * S.fade), lf = walk ? fd * S.lk : Math.max(fd, loco(S.pclip) ? S.lw : 0);
         A4[0] = RA[0]; A4[1] = RA[1]; A4[2] = RA[2]; A4[3] = fd + 2 * Math.round(lf * 64);

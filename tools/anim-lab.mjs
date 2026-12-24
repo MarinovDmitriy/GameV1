@@ -47,8 +47,8 @@ if (mode === 'walk') {
   for (const t of bosses) for (const [c, o] of [['I', {}], ['II', { phase: 2 }]]) line(t, c, await page.evaluate(([t, o]) => window.__walk(t, { ...o, boss: true }), [t, o]));
 }
 if (mode === 'strikes') {
-  row('creature       move            hits   pop  top   offset of the visual strike from the planned blow, s (speed, heights/s; nearest hazard from it)');
-  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), ...(r.trace.length ? [r.trace.join('\n'), '\n'] : []), ...(process.env.WIND ? [r.wind ? `still ${(r.wind[0] * 100).toFixed(0).padStart(3)}% mean ${r.wind[1].toFixed(2)} blow ${r.wind[2].toFixed(2)}s ` : 'no wind-up'.padEnd(34)] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
+  row('creature       move            hits   pop  top   snap  offset of the visual strike from the planned blow, s (speed, heights/s; nearest hazard from it)');
+  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), ...(r.trace.length ? [r.trace.join('\n'), '\n'] : []), ...(process.env.WIND ? [r.wind ? `still ${(r.wind[0] * 100).toFixed(0).padStart(3)}% mean ${r.wind[1].toFixed(2)} blow ${r.wind[2].toFixed(2)}s ` : 'no wind-up'.padEnd(34)] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), f(r.snap, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
   if (only.test('wraith')) await page.evaluate(() => { window.__eye = 1; });
   const REACH = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 };
   for (const t of mobs) for (let s = 1; s <= +(process.env.N ?? 3); s++) line(t, '#' + s, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { dist: REACH[t] ?? 1.6, seed: s * 7, sec: 2.6 }]));
@@ -116,4 +116,4 @@ if (mode === 'film') {
     }
   }
 }
-console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].slice(0, 6).join(' | ') : 'no page errors'); await browser.close();
+console.log(errs.length ? 'ERRORS ' + [...new Set(errs)].slice(0, +(process.env.ERRS ?? 6)).join(' | ') : 'no page errors'); await browser.close();
