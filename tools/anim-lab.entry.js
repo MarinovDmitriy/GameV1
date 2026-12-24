@@ -65,8 +65,9 @@ window.__spawn = (type, o = {}) => {   // o: { boss, phase, dist, scale }
 const FAR = new THREE.Vector3();   // __far: draw the far models close up
 function step(dt = DT, chase = false) {
   const { m, b, P } = L; dt *= L.scale; L.t += dt;
-  if (chase) { P.z = m.z + (L.b ? Math.max(L.b.cfg.keep[1] + 6, 12) : 16); P.x = m.x; }
-  if (b) { L.mobs.update(dt, L.ctx); if (chase) { b.cx = m.x; b.cz = m.z; b.t = 0; } tickBoss(b, dt, L.ctx); } else L.mobs.update(dt, L.ctx);
+  const way = L.b && chase ? window.__way : '', K = way && L.b.cfg.keep;   // __way: side = it circles you, left / right as WAY says; back = it gives ground
+  if (chase) { P.z = m.z + (way === 'back' ? 14 : way ? K[0] + (K[1] - K[0]) * 0.8 : L.b ? Math.max(L.b.cfg.keep[1] + 6, 12) : 16); P.x = m.x; if (way === 'back' && K[0] < 90) L.b.cfg = { ...L.b.cfg, keep: [98, 99] }; }
+  if (b) { L.mobs.update(dt, L.ctx); if (chase) { b.cx = m.x; b.cz = m.z; b.t = way === 'left' ? 2.618 : way === 'right' ? 7.854 : 0; } tickBoss(b, dt, L.ctx); } else L.mobs.update(dt, L.ctx);
   tickHazards(L.hz, dt, { player: P, world, hurt: (d, k) => {}, fx: null, slow: nop, pull: nop });
   sk.update(dt, L.mobs, world, window.__far ? FAR.copy(cam.position).setX(cam.position.x + 24 * (L.m?.scale ?? 1)) : cam.position); eyes.update(dt, L.mobs, P, L.hz);
 }
@@ -94,7 +95,7 @@ const EXT = /hand|weapon|axe|scythe|head$|tail.*\d|foot|jaw|leg_fore_2|^bone_win
 /** Fight: the moment the body strikes (extremity speed relative to the pelvis peaks) against the moment the blow lands. */
 window.__strikes = (type, o) => {
   window.__spawn(type, o); const m = L.m, T = TYPE(), S = sk._st[m.i]; if (!T) return null;
-  const ids = T.baked.sk.bones.map((b, i) => (EXT.test(b.name) && !NOT.test(b.name) ? i : -1)).filter((i) => i >= 0), sp = [], tm = [], jumps = []; let prev = null, pc = '';
+  const ids = T.baked.sk.bones.map((b, i) => (EXT.test(b.name) && !NOT.test(b.name) ? i : -1)).filter((i) => i >= 0), sp = [], tm = [], jumps = [], trace = []; let prev = null, pc = '';
   for (let i = 0; i < 20; i++) step();
   L.ev.length = 0; if (o.boss) { if (o.move === 'turn') { L.b.phase = 1; m.gate = m.maxHp; m.hp = m.maxHp * 0.4; } else { L.b.move = o.move; L.b.mt = 0; L.b.mv = {}; } } else m.cd = 0;
   const H = m.height, N = Math.round((o.sec ?? 4) / DT);
@@ -105,6 +106,7 @@ window.__strikes = (type, o) => {
       const top = []; for (const j of ids) top.push(Math.hypot(b[j * 3] - prev[j * 3], b[j * 3 + 1] - prev[j * 3 + 1], b[j * 3 + 2] - prev[j * 3 + 2]) / DT / H);
       top.sort((x, y) => y - x); v = (top[0] + (top[1] ?? 0)) / 2; if (S.clip !== pc) jumps.push([+(L.t).toFixed(2), +v.toFixed(1), pc + '>' + S.clip, ids.map((j) => [T.baked.sk.bones[j].name, Math.hypot(b[j * 3] - prev[j * 3], b[j * 3 + 1] - prev[j * 3 + 1], b[j * 3 + 2] - prev[j * 3 + 2]) / DT / H]).sort((x, y) => y[1] - x[1])[0].join(' ').slice(0, 28)]);
     }
+    if (window.__trace) trace.push([+L.t.toFixed(3), S.clip, +S.t.toFixed(3), S.pclip, +S.pt.toFixed(3), +S.fade.toFixed(2), +S.lw.toFixed(2), +S.legs.toFixed(2), +v.toFixed(1), L.b?.move ?? '-', +(L.b?.mt ?? 0).toFixed(2)].join(' '));
     prev = b; pc = S.clip; sp.push(v); tm.push(L.t); if (o.boss && !L.b.move && !(L.b.turn > 0) && i > 30) break; if (!m.active) break;
   }
   // when the body should strike: mobs at the end of the wind-up; bosses at the beats bossPose.js knows; without a table the blows themselves (closer than 0.25 s = one)
@@ -115,7 +117,7 @@ window.__strikes = (type, o) => {
   }
   if (!hits.length) for (const t of ev) if (!hits.length || t - hits[hits.length - 1] > 0.25) hits.push(t);
   const lim = o.boss ? 0.3 : 0.36, off = hits.filter((h) => h < tm[tm.length - 1]).map((h) => { let bi = -1; for (let i = 0; i < sp.length; i++) if (Math.abs(tm[i] - h) < lim && (bi < 0 || sp[i] > sp[bi])) bi = i; if (bi < 0) return null; let near = Infinity; for (const t of ev) if (Math.abs(t - h) < Math.abs(near)) near = t - h; return [+(tm[bi] - h).toFixed(3), +sp[bi].toFixed(2), near === Infinity ? null : +near.toFixed(2)]; });
-  return { jumps, off, top: Math.max(...sp), pop: Math.max(0, ...jumps.map((j) => j[1])), hits: hits.length, dur: tm.length * DT };
+  return { jumps, trace, off, top: Math.max(...sp), pop: Math.max(0, ...jumps.map((j) => j[1])), hits: hits.length, dur: tm.length * DT };
 };
 window.__shot = (view = {}) => {
   const m = L.m, h = view.h ?? m.height ?? 2, d = (view.d ?? 2.1) * h, a = (view.a ?? 0.75) + (view.rel === false ? 0 : m.yaw); L.cx ??= m.x; if (!view.still || L.cy === undefined) { L.cx = m.x; L.cy = view.y ?? m.y; L.cz = m.z; }

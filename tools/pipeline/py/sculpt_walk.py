@@ -10,10 +10,12 @@
 #   drop pelvis under the rest height · bob, lat, surge travel of the pelvis · yaw, list its turns (deg) · knee knees turned out (deg)
 #   lean, cyaw, croll, nod chest: forward, against the pelvis, over the standing leg, thrown forward by every landing (deg) · head share of that the head takes back
 #   arm, elbow swing of the arms (deg) · back upper arms carried further back (one number, or left and right), fold elbows bent more, droop hands hang (deg) · open arms away from the body (deg) · level how much of the rise over the standing leg is taken out · limp the left step is so much shorter and lands harder
+#   run 1 = a run: duty under .5, sinks into the standing leg and leaves the floor between the steps · cloth hip plates and strips follow the thighs
+#   pose {bone: direction} turns a bone of the stance (with all it carries); grip_l / grip_r: the direction a weapon points in that fist
 import math
 from mathutils import Matrix as M4, Vector as V, Quaternion as Q
 D = dict(v=.8, T=1.2, duty=.6, wide=1, toe=6, flat=0, heel=14, push=38, off=.55, give=0, lift=.05, peak=.45, hang=0, drop=.03, bob=.014, lat=.016, surge=.006, yaw=7, list=4, knee=0,
-         lean=0, cyaw=8, croll=4, nod=4, head=.7, arm=16, elbow=10, back=0, fold=0, droop=0, open=0, level=.5, limp=0, belly=0, wing=0)
+         lean=0, cyaw=8, croll=4, nod=4, head=.7, arm=16, elbow=10, back=0, fold=0, droop=0, open=0, level=.5, limp=0, belly=0, wing=0, run=0, cloth=.8, pose=None)
 TAU = 2 * math.pi
 def sm(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 def rot(axis, deg): return Q(axis, math.radians(deg))
@@ -32,9 +34,23 @@ def soles(objs, side):   # every vertex of the foot in the rest pose: (is toe, p
             if n in ('foot_' + side, 'ball_' + side): out.append((n[0] == 'b', o.matrix_world @ v.co))
     return out
 
+def stance(idle, order, par, rest, pose):   # the idle with some limbs put where the walk wants them
+    P = {n: m.copy() for n, m in idle.items()}; kids = {'clavicle': 'upperarm', 'upperarm': 'lowerarm', 'lowerarm': 'hand'}
+    for k, d in pose.items():
+        n, s = k[:-2], k[-2:]; bone = 'hand' + s if n == 'grip' else k
+        if n == 'grip': cur = P['index_01' + s].translation - P['pinky_01' + s].translation
+        elif n in kids: cur = P[kids[n] + s].translation - P[bone].translation
+        else: cur = P[bone].to_3x3() @ V((0, 1, 0))
+        R = M4.Translation(P[bone].translation) @ cur.rotation_difference(V(d)).to_matrix().to_4x4() @ M4.Translation(-P[bone].translation)
+        for b in order:
+            q = b
+            while q and q != bone: q = par[q]
+            if q: P[b] = R @ P[b]
+    return P
+
 def walk(c, idle, order, par, rest, objs):
     """Frames of world matrices {bone: 4×4} at 30 fps, the last one equal to the first. idle: the stance, the same kind of dict."""
-    g = {**D, **c}; N = int(round(g['T'] * 30)); T = N / 30; SUB = 8; RP = {n: rest[n].translation.copy() for n in order}; X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)); feet = {}
+    g = {**D, **c}; idle = stance(idle, order, par, rest, g['pose']) if g['pose'] else idle; soft = lambda n: n.startswith(('kilt', 'fauld')); order = [n for n in order if not soft(n)] + [n for n in order if soft(n)]; N = int(round(g['T'] * 30)); T = N / 30; SUB = 8; RP = {n: rest[n].translation.copy() for n in order}; X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)); feet = {}
     for s, sg, ph in (('l', 1, 0.0), ('r', -1, .5)):
         S = soles(objs, s); bj, an = RP['ball_' + s], RP['foot_' + s]; k = 1 - g['limp'] * (.5 if s == 'l' else -.5); M = N * SUB; duty = g['duty'] * (1 - g['limp'] * .12 * sg); st = int(round(duty * M)); off = g['off']
         A = [(p - bj) for toe, p in S if not toe and p.z < an.z + .02]; B = [(p - bj) for toe, p in S if toe]; out = rot(Z, sg * g['toe'])   # toes out: about the ball joint
@@ -66,6 +82,7 @@ def walk(c, idle, order, par, rest, objs):
     def pelvis(p):
         a = TAU * p; hard = 1 + 1.6 * g['limp']; b = max(hit(p, .10, .05, .12) * hard, hit(p, .60, .05, .12)); q = rot(Z, -g['yaw'] * math.cos(a - .2)) @ rot(Y, -g['list'] * math.cos(a - TAU * .13)) @ rot(X, g['lean'] * .3)
         dx = g['lat'] * (math.cos(a - TAU * .27) + .18 * math.cos(3 * (a - TAU * .27))); dy = -g['surge'] * math.cos(2 * (a - TAU * .02)); dz = -g['drop'] + g['bob'] * (.55 * math.cos(2 * (a - TAU * .33)) - .9 * b)
+        if g['run']: dz = -g['drop'] - g['bob'] * math.cos(2 * (a - TAU * g['duty'] * .5))   # deepest over the standing leg, highest in the air
         return V((dx, dy, dz)), q
     qp0 = idle['pelvis'].to_quaternion(); hipof = lambda d, q, s: RP['pelvis'] + d + q @ (RP['thigh_' + s] - RP['pelvis']); at = [[*pelvis(i / N), {s: foot(s, i / N)[0] for s in 'lr'}] for i in range(N)]
     def reach(mid):   # how far the pelvis must come down, frame by frame, so that no leg would have to be longer than it is
@@ -93,21 +110,26 @@ def walk(c, idle, order, par, rest, objs):
             if g['belly']:   # the little arms at the belly knead the air
                 k = g['belly']; w = 2 * a + (0 if s == 'l' else 2.2); O['clavicleB_' + s] = O['spine_01']; O['upperarmB_' + s] = O['spine_01'] @ rot(X, k * .6 * math.sin(w)) @ rot(Z, sg * k * .4 * math.cos(w)); O['lowerarmB_' + s] = O['upperarmB_' + s] @ rot(X, -k * (.5 + .7 * math.sin(w - .9))); O['handB_' + s] = O['lowerarmB_' + s] @ rot(X, -k * 1.2 * math.sin(w - 1.8))
         for n in order:
-            q0 = par[n]; base = P[q0] @ rest[q0].inverted() @ rest[n] if q0 else rest[n].copy(); loc = base.translation.copy(); s = n[-1]
+            q0 = par[n]; base = P[q0] @ rest[q0].inverted() @ rest[n] if q0 else rest[n].copy(); s = n[-1]
+            if q0 and n[:-2] not in ('thigh', 'calf', 'foot', 'ball'): base = P[q0] @ idle[q0].inverted() @ idle[n]
+            loc = base.translation.copy()
             if n == 'pelvis': loc = RP[n] + d; q = qp @ qp0
+            elif q0 is None: P[n] = idle[n].copy(); continue   # the root stands still
             elif n[:-2] == 'thigh':
                 ank, bj, qf, qt = foot(s, p); la, lb = ab[s]; E = ank - loc; tight = max(tight, E.length / (la + lb)); Le = max(abs(la - lb) + .004, min(la + lb - .0015, E.length)); u = E.normalized()
                 r0 = (RP['foot_' + s] - RP[n]).normalized(); pole0 = RP['calf_' + s] - RP[n]; pole0 = (pole0 - r0 * pole0.dot(r0)).normalized(); sg = 1 if s == 'l' else -1; pole = rot(Z, sg * g['knee'] - g['yaw'] * .5 * math.cos(a)) @ pole0; pole = (pole - u * pole.dot(u)).normalized()
                 x = (la * la - lb * lb + Le * Le) / (2 * Le); kn = loc + u * x + pole * math.sqrt(max(0, la * la - x * x)); an = loc + u * Le
                 def fr(y, z): y = y.normalized(); z = (z - y * z.dot(y)).normalized(); return M4((y.cross(z), y, z)).transposed()
-                q = (fr(kn - loc, pole) @ fr(RP['calf_' + s] - RP[n], pole0).inverted()).to_quaternion() @ rest[n].to_quaternion(); P['_c' + s] = (fr(an - kn, pole) @ fr(RP['foot_' + s] - RP['calf_' + s], pole0).inverted()).to_quaternion() @ rest['calf_' + s].to_quaternion(); P['_f' + s], P['_t' + s] = qf, qt
+                P['_h' + s] = math.degrees(math.atan2(loc.y - kn.y, loc.z - kn.z)); q = (fr(kn - loc, pole) @ fr(RP['calf_' + s] - RP[n], pole0).inverted()).to_quaternion() @ rest[n].to_quaternion(); P['_c' + s] = (fr(an - kn, pole) @ fr(RP['foot_' + s] - RP['calf_' + s], pole0).inverted()).to_quaternion() @ rest['calf_' + s].to_quaternion(); P['_f' + s], P['_t' + s] = qf, qt
             elif n[:-2] == 'calf': q = P['_c' + s]
             elif n[:-2] == 'foot': q = P['_f' + s] @ rest[n].to_quaternion()
             elif n[:-2] == 'ball': q = P['_t' + s] @ rest[n].to_quaternion()
             else:
                 o = O.get(n); 
                 if o is None:   # wings, jaw, … follow their parent; wings give under every landing, tip last
+                    if q0 not in O: P[n] = base; continue   # twist bones of the legs
                     o = O[q0]
+                    if soft(n): side = [t for t in 'lr' if n.endswith(t)]; h = P['_h' + side[0]] if side else 0; w = {'f': max(0, h), 'c': max(0, h) * .7, 'b': min(0, h), 'q': min(0, h) * .8, 's': h * .4}[n.split('_')[1][0]]; o = o @ rot(X, -g['cloth'] * w)
                     if g['wing'] and n.startswith('wing'): j = int(n[-1]); sg = 1 if n[4] == 'l' else -1; o = o @ rot(Y, sg * g['wing'] * (.35 * math.sin(2 * a - .5 * j) + .8 * shock(.05 + .035 * j))) @ rot(Z, sg * g['wing'] * .4 * math.sin(a - .6 * j))
                 O[n] = o; q = o @ idle[n].to_quaternion()
             P[n] = M4.Translation(loc) @ q.to_matrix().to_4x4()

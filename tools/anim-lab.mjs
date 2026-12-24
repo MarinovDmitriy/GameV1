@@ -3,6 +3,7 @@
 //   … strikes [regex]                                                  table: moment of the visual strike against the moment the blow lands
 //   … film [regex]                                                     contact sheets walk / attack / death (bosses: both phases, OUT=dir)
 //   … feet [regex]                                                    large strips of one stride, side / front / low at the soles against the floor grid (PHASE, OUT)
+//   WAY=left|right|back for walk and feet: a boss circling the player or giving ground instead of coming on
 //   CLIPS=a,b … clips ^type$                                          contact sheet of raw clips, spare ones included (FROM / TO seconds, N frames, A angle)
 //   EVAL='js' before any mode: change __SK (configs) or __MANNER on the page
 //   CLIP=a,b … speeds boss_choir                                      speed of the hands, weapon, head in every frame of a clip
@@ -23,6 +24,7 @@ if (mode === 'clips' || process.env.ALLCLIPS) await page.addInitScript(() => { w
 await page.goto('file://' + resolve(`${OUT}/index.html`));
 const need = await page.evaluate(() => window.__need); for (let i = 0; i < 120; i++) { if (await page.evaluate(() => window.__ready()) >= need) break; await page.waitForTimeout(500); }
 if (process.env.EVAL) await page.evaluate(process.env.EVAL);
+if (process.env.TRACE) await page.evaluate(() => { window.__trace = true; });   // strikes: every frame (time, clip t, previous clip t, fade, legs layer, legs yaw, hand speed, move t)
 if (process.env.FAR) await page.evaluate(() => { window.__far = true; });
 const mobs = (await page.evaluate(() => window.__mobs)).filter((t) => only.test(t)), bosses = (await page.evaluate(() => window.__bosses)).filter((t) => only.test(t) && t !== 'wyrm');
 const f = (v, n = 2) => (v == null ? '   –' : v.toFixed(n)).padStart(6), row = (...a) => console.log(a.join(' '));
@@ -34,6 +36,7 @@ if (mode === 'jr') for (const r of await page.evaluate((r) => window.__jr(r), rx
 if (mode === 'strides') for (const r of await page.evaluate(() => window.__strides())) if (only.test(r[0])) row(...r);
 if (mode === 'speeds') for (const cl of process.env.CLIP.split(',')) { const r = await page.evaluate(([t, c]) => window.__speeds(t, c), [rx, cl]); if (r) row(cl.padEnd(10), 'blow at', r.imp.toFixed(2), ' per 1/30 s:', r.v.join(' ')); }
 if (mode === 'soles') for (const [i, q] of (await page.evaluate(([t, c]) => window.__soles(t, c), [rx, process.env.CLIP])).entries()) row(String(i).padStart(3), ...q.map((v) => v.map((x) => f(x, 3)).join('')));
+if (process.env.WAY) await page.evaluate((w) => { window.__way = w; }, process.env.WAY);
 if (mode === 'walk') {
   row('creature       case   clip        speed   slip%  step/s   rate  footY');
   const line = (n, c, r) => r && row(n.padEnd(14), c.padEnd(6), r.clip.padEnd(9), f(r.spd), f(r.slip == null ? null : r.slip * 100, 0), f(r.sps, 1), f(r.rate), f(r.footY));
@@ -42,7 +45,7 @@ if (mode === 'walk') {
 }
 if (mode === 'strikes') {
   row('creature       move            hits   pop  top   offset of the visual strike from the planned blow, s (speed, heights/s; nearest hazard from it)');
-  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
+  const line = (n, mv, r) => r && row(...(process.env.JUMPS ? [JSON.stringify(r.jumps), '\n'] : []), ...(r.trace.length ? [r.trace.join('\n'), '\n'] : []), n.padEnd(14), mv.padEnd(16), String(r.hits).padStart(3), f(r.pop, 1), f(r.top, 1), ' ', r.off.slice(0, 9).map((o) => (o ? `${o[0] >= 0 ? '+' : ''}${o[0].toFixed(2)}(${o[1].toFixed(1)};${o[2] ?? '–'})` : '–')).join(' '));
   const REACH = { acolyte: 16, priest: 15, wraith: 7, gazer: 9, weeper: 15 };
   for (const t of mobs) for (let s = 1; s <= +(process.env.N ?? 3); s++) line(t, '#' + s, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { dist: REACH[t] ?? 1.6, seed: s * 7, sec: 2.6 }]));
   for (const t of bosses) for (const ph of (process.env.PHASE ?? '1,2').split(',').map(Number)) for (const mv of [...await page.evaluate(([t, ph]) => window.__moves(t, ph), [t, ph]), ...(ph === 2 ? ['turn'] : [])]) line(`${t} ${ph}`, mv, await page.evaluate(([t, o]) => window.__strikes(t, o), [t, { boss: true, phase: mv === 'turn' ? 1 : ph, move: mv, dist: 8, sec: 6 }]));
@@ -62,7 +65,7 @@ if (mode === 'feet') for (const t of [...mobs, ...bosses]) for (const ph of (pro
     for (let i = 0; i < 9; i++) { await page.evaluate((s) => window.__run(s, true), +(process.env.STEP ?? 0.15)); await page.evaluate((v) => window.__shot(v), v); const p = `${OUT}/_e${rows.length}_${i}.png`; await page.screenshot({ path: p }); r.push(p); }
     rows.push([nm, r]);
   }
-  sheet(rows, `${OUT}/feet_${t}_${ph}.jpg`, 220, 206); console.log('feet', t, ph);
+  sheet(rows, `${OUT}/feet_${t}_${ph}${process.env.WAY ? '_' + process.env.WAY : ''}.jpg`, 220, 206); console.log('feet', t, ph);
 }
 if (mode === 'clips') {
   const t = mobs[0], rows = [], n = +(process.env.N ?? 10);
