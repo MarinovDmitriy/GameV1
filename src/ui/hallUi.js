@@ -8,6 +8,7 @@ import { faceCss } from './hudSkins.js';
 import { CASKETS } from './caskets.js';
 import { BY, scrapUrl } from './hallPlaces.js';
 import { thumbCss, coatCss, warmThumbs } from './thumbs.js';
+import { makeScare } from './scare.js';
 import { makeReel, tagHtml } from './reelUi.js';
 import { TIER_C, TIER_N } from './tableUi.js';
 import { themeCss } from './hallTheme.js';
@@ -93,7 +94,10 @@ export function makeHallUi(root, H) {
     const x = ui.querySelector('[data-x]'); if (x) x.onclick = () => { done = true; };
   }
   function press(i) { const b = btns[i]; if (!b) return; if (b.off) { if (mode === 'browse') { note = at ? 'Not enough coins. Bosses carry them.' : 'Not enough souls. Go and make some.'; render(); } return; } b.go(); }
-  let roomed = ''; const room = () => { const id = place(); if (roomed === id) return; roomed = id; el.dataset.b = id; el.style.setProperty('--sc', `url('${scrapUrl(id)}')`); };
+  // the lamp fails every 9 to 23 s; now and then it goes out for good, and something comes. Never in the first ones, never twice within a minute and a half
+  const scare = makeScare(el); let fails = 0, calm = 0; api.scare = (k) => scare.show(place(), k);
+  V.onDark = () => { if (!api.open || mode !== 'browse' || !H.scares()) return; fails++; if (fails < 3 || calm > 0 || Math.random() > 0.22) return; calm = 90; scare.show(place()); };
+  let roomed = ''; const room = () => { const id = place(); if (roomed === id) return; roomed = id; el.dataset.b = id; if (H.scares()) scare.preload(id); el.style.setProperty('--sc', `url('${scrapUrl(id)}')`); };
   function go(i) { at = (i + CASKETS.length) % CASKETS.length; room(); note = ''; sel = 0; V.show(null); V.row(true, at); if (at && place() !== 'vestry') warmThumbs([place()]); render(); }
   const step = (d) => go(at + d);
   function look(id, back) { last = { id }; from = back; note = ''; V.row(true, at); V.tension(0); const cl = WARDROBE[id], s = SKINS[id]; if (cl) { V.tone(GRADE[cl.r].c); V.show(cl.kind === 'coat' ? id : null); V.shut(); return set('look'); } V.tone(s ? RARITY[s.r].c : TIER_C[WEAPONS[id].tier]); V.show(s ? s.gun : id, false, s ? s.id : null); if (mode === 'ten' && ten) { ten.drawn = false; ten.back = true; } V.shut(); set('look'); }
@@ -134,10 +138,11 @@ export function makeHallUi(root, H) {
   el.addEventListener('wheel', (e) => { if (mode === 'look') V.zoom(e.deltaY); }, { passive: true });
   el.addEventListener('click', () => { if (mode === 'spin' && late()) reel.press(); });
   api.show = (i = at) => { api.open = true; done = false; ten = null; note = ''; mode = 'browse'; el.classList.add('on'); openedAt = performance.now(); V.tension(0); V.show(null); at = i; view(); go(i); };
-  api.hide = () => { if (!api.open) return; api.open = false; reel.hide(); el.classList.remove('on', 'spin'); ui.innerHTML = ''; V.clear(); };
+  api.hide = () => { if (!api.open) return; api.open = false; scare.hide(); reel.hide(); el.classList.remove('on', 'spin'); ui.innerHTML = ''; V.clear(); };
   api.busy = () => mode === 'spin'; Object.defineProperty(api, 'mode', { get: () => mode });
   /** True when it wants to close. */
   api.update = (dt, inp) => {
+    calm -= dt; if (scare.on) { scare.tick(dt); if (mode !== 'browse' || inp.confirm || inp.back) { scare.hide(); if (mode === 'browse') return false; } }
     reel.update(dt); if (mode === 'ten' && !ten.done) { if (late() && (inp.confirm || inp.back)) tenT = 99; runTen(dt); return false; }
     if (mode === 'spin') { if (late() && (inp.confirm || inp.back || inp.jump)) reel.press(); return false; } if (done) return true; if (!late()) return false;
     if (inp.back) { if (mode === 'browse') return true; if (mode === 'look') leaveLook(); else btns[btns.length - 1].go(); return false; }

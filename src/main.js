@@ -115,7 +115,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.41.0 — who drew this';
+const VERSION = '0.41.1 — the lamp goes out';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -312,7 +312,7 @@ const showcase = makeShowcase();
 const table = makeTableUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, pick: handOf, save: () => { walletDirty = true; flushWallet(); },
   choose: (slot, id) => { meta.pick[slot === 1 ? 'gun' : 'blade'] = id; saveMeta(localStorage, meta); },
   worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); } });
-const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, setFast: (v) => { settings.fastReel = v; saveSettings(); },
+const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, scares: () => settings.scares !== false, setFast: (v) => { settings.fastReel = v; saveSettings(); },
   pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => { vm.redress(); putOn(); } });
 /** What the hunter wears out of the vestry: the interface and the sleeves (the partner gets the coat with every pose). */
 function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); }
@@ -421,6 +421,7 @@ menus.define('settings', {
     { label: 'Brightness', values: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 2], get: () => settings.brightness ?? 1, set: (v) => { settings.brightness = v; applyBrightness(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Jump Scares (One More)', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Aim Assist (gamepad)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
