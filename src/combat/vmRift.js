@@ -281,6 +281,9 @@ export function makeSplinter(env) {
 const LIT = `${FACE} ${SKINS} uniform sampler2D uGr;
   vec4 litFace(vec2 q, float who, float st) { if (q.x < 0.01 || q.y < 0.01 || q.x > 0.99 || q.y > 0.99) return vec4(0.0); float row = floor(st), k = st - row, E = clamp(fwidth(q.y) * 1.2, 0.0065, 0.03); vec3 h = faceAt(q, who, row, k); if (h.r < 0.02) return vec4(0.0); vec2 d = vec2((faceAt(q + vec2(E, 0.0), who, row, k).r - h.r) / ${AX}, -(faceAt(q + vec2(0.0, E), who, row, k).r - h.r)) * 0.80 / E; float r, b; vec3 c = skinOf(texture2D(uGr, q * 0.62 + who * 0.17).rgb, texture2D(uGr, q * 2.3).rgb, h, who, r, b); vec4 ir = irisOf(q, who, st, uGaze, h.b); c = mix(c, ir.rgb, ir.a);
     vec3 N = normalize(vec3(-d, 1.0)); if (h.b > 0.3) N = normalize(mix(N, vec3(0.0, 0.0, 1.0), 0.4)); float k1 = max(0.0, dot(N, normalize(vec3(-0.62, 0.42, 0.50)))), k2 = pow(max(0.0, dot(N, normalize(vec3(0.90, -0.25, 0.12)))), 1.4); c *= k1 * vec3(1.75, 1.50, 1.32) + k2 * vec3(0.70, 0.16, 0.10) + 0.055; c *= (1.0 - min(0.99, h.g * 1.08)) * smoothstep(0.02, 0.24, h.r); return vec4(c, smoothstep(0.035, 0.085, h.r) * smoothstep(1.0, 0.90, q.y)); }`;
+/** The heads for whoever else wants to look through a hole (melee/riftInk.js): litFace(q, who, state). It brings its own uGr. */
+export const FACES = LIT.replace('uniform sampler2D uGr;', '');
+export const faceUniforms = () => ({ uMap: { value: KIT.map }, uGr: { value: grungeTexture() } });
 /** One of the many: the hilt, the broken rim, a few panes, and the window. aK: 0 iron, 1 glass, 2 window. All in one mesh, turned like the sword. */
 export function slitGeometry(iron) {
   const P = [], N = [], K = [], I = [], H = (t, s) => prof(clamp(t)) * 0.088 * jag(t, s), put = (x, y, z, a, b, c, k) => { P.push(x, y, z); N.push(a, b, c); K.push(k); };
