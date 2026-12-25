@@ -1,5 +1,5 @@
-# "The Wound" (src/combat/vmWound.js), all of it that is hard: the retractor that holds it open, the clamps, the needle; and the hand that takes hold of its edge.
-#   python -I wound.py outdir [only=part,part] [preview]
+# "They Are Closer" (src/combat/vmRift.js), all of it that is hard: a bone to hold it by, the iron fingers that hold the break together, and the hand that takes hold of its edge from inside.
+#   python -I rift.py outdir [only=part,part] [preview]
 # Game space: tip -Z, the flat of the blade +-Y, 1 unit = guard to tip. Vertex colour: R = shade in the hollows, G = blood that dried there, B = bare ridge.
 import sys, numpy as np, bpy, bmesh
 from skimage.measure import marching_cubes
@@ -23,51 +23,23 @@ def rust(p, d, s=0.0, a=1.0): n = noise(p, 260, s) + 0.6 * noise(p, 610, s + 3);
 PARTS = {}
 def part(name, f, lo, hi, h, tris, kind='iron', piv=(0, 0, 0)): PARTS[name] = (f, np.array(lo, float), np.array(hi, float), h, tris, kind, np.array(piv, float))
 
-# ---- the shank: a square bar twisted hot, a collar at both ends
-def shank(p):
-    z = p[..., 2]; a = z * 34; c, s = np.cos(a), np.sin(a); x = p[..., 0] * c - p[..., 1] * s; y = p[..., 0] * s + p[..., 1] * c; w = 0.0108 + 0.0016 * np.cos((z - 0.19) * 22); d = (np.maximum(np.maximum(np.abs(x), np.abs(y)) - w * 0.80, (np.abs(x) + np.abs(y)) * 0.7071 - w * 0.93)); d = smax(d, np.maximum(0.030 - z, z - 0.352), 0.002) * 0.8
-    for zc, R, r in ((0.050, 0.0125, 0.0062), (0.064, 0.0105, 0.0045), (0.318, 0.0115, 0.0055), (0.331, 0.0095, 0.0040)): d = smin(d, torus(p, (0, 0, zc), R, r, 2), 0.0025)
-    q = p.copy(); q[..., 1] = np.abs(q[..., 1]); d = smin(d, np.linalg.norm((q - np.array((0, 0.0125, 0.034), np.float32)) * np.array((1, 1.5, 1), np.float32), axis=-1) - 0.0105, 0.002)       # the bolt both arms turn on
-    d = smax(d, -(np.maximum(np.abs(p[..., 0] - (p[..., 2] - 0.034) * 0.5) - 0.0014, 0.0178 - q[..., 1])), 0.0006); return rust(p, d, 1)
-part('shank', shank, (-0.024, -0.024, 0.016), (0.024, 0.024, 0.362), 0.00125, 4600)
-# ---- the rag round it: one long strip, over itself, and an end that got loose
-def rag(p):
-    z = p[..., 2]; an = np.arctan2(p[..., 1], p[..., 0]); r = np.hypot(p[..., 0], p[..., 1]); u = (z + 0.0025 * np.sin(an * 2 + z * 40)) / 0.0165 + an / 6.2832; f = u - np.floor(u); R = 0.0158 + 0.0030 * f + 0.0011 * np.sin(np.floor(u) * 2.4) + 0.0016 * np.sin((z - 0.10) * 20) + 0.0004 * np.sin(z * 2100 + an * 6) * (f > 0.1); d = np.abs(r - R + 0.0022) - 0.0022
-    return smax(d, np.maximum(0.092 + 0.004 * np.sin(an * 2) - z, z - 0.292 + 0.005 * np.sin(an + 1)), 0.0012) * 0.75
-part('rag', rag, (-0.024, -0.024, 0.082), (0.024, 0.024, 0.302), 0.0011, 5200, 'cloth')
-# ---- two rings for the fingers of whoever used it, the ratchet between them
-def rings(p):
-    d = np.full(p.shape[:-1], 9.0, np.float32)
-    for s, R, sz in ((-1, 0.0330, 0.434), (1, 0.0300, 0.424)):
-        d = smin(d, rod(p, [(0.004 * s, 0.004 * s, 0.330), (0.012 * s, 0.004 * s, 0.352), (0.020 * s, 0.0025 * s, 0.375), (0.034 * s, 0, sz - R + 0.004)], 0.0074, 0.0052, k=0.004, flat=0.85), 0.003); q = p - np.array((0.042 * s, 0, sz), np.float32); w = np.hypot(q[..., 0], q[..., 2] * 0.90); d = smin(d, np.hypot(w - R, q[..., 1] * 1.05) - 0.0054 - 0.0010 * np.sin(np.arctan2(q[..., 2], q[..., 0]) * 2 + s), 0.006)
-    for s in (-1, 1): d = smin(d, rod(p, [(0.017 * s, 0.0028 * s, 0.366), (0.004 * s, 0.0032 * s, 0.372), (-0.013 * s, 0.0036 * s, 0.371)], 0.0036, 0.0028, flat=0.7), 0.001)
-    t = np.abs(((p[..., 0] / 0.0032) % 1) - 0.5) * 2; d = smax(d, -np.maximum(np.maximum(np.abs(p[..., 2] - 0.3700) - 0.0045, np.abs(p[..., 0]) - 0.011), 0.0052 - np.abs(p[..., 1]) + 0.0016 * t), 0.0004); return rust(p, d, 4)
-part('rings', rings, (-0.086, -0.016, 0.318), (0.082, 0.016, 0.478), 0.0012, 4200)
-# ---- one arm of the retractor (the other is its mirror): it turns on the bolt, and three claws of it are under the edge
-JP = (0.0, 0.0, 0.034)
-def jaw(p):
-    d = rod(p, [(0.000, 0.0065, 0.036), (0.026, 0.0060, 0.024), (0.054, 0.0030, 0.000), (0.074, 0, -0.045), (0.078, 0, -0.100), (0.071, 0, -0.165)], 0.0092, 0.0052, k=0.004, flat=0.80, n=9)
-    d = smin(d, np.maximum(np.hypot(p[..., 0], p[..., 2] - 0.034) - 0.0135, np.abs(p[..., 1] - 0.0065) - 0.0034), 0.003)
-    for z, L, up in ((-0.062, 0.030, 1), (-0.106, 0.034, -1), (-0.152, 0.030, 1)):   # over one side, over the other, and into the flesh
-        x0 = 0.0765 if z > -0.13 else 0.0735; d = smin(d, rod(p, [(x0, 0, z), (x0 - 0.010, 0.0110 * up, z - 0.002), (x0 - 0.024, 0.0135 * up, z - 0.005), (x0 - L, 0.0060 * up, z - 0.008), (x0 - L - 0.003, -0.0030 * up, z - 0.009)], 0.0046, 0.0007, 1.5, k=0.0012), 0.003)
-    d = smin(d, rod(p, [(0.071, 0, -0.165), (0.078, 0.001, -0.188), (0.094, 0.002, -0.200)], 0.0052, 0.0006, 1.4), 0.003); g = np.abs(((p[..., 2] / 0.0058) % 1) - 0.5); m = (p[..., 2] < -0.012) & (p[..., 2] > -0.050); d = d + np.where(m, 0.0010 * np.clip(0.18 - g, 0, 1) / 0.18, 0); return rust(p, d, 7)
-part('jaw', jaw, (-0.018, -0.020, -0.208), (0.102, 0.020, 0.052), 0.0012, 4800, piv=JP)
-# ---- the bow the arms slide on, toothed
-def bow(p):
-    x = p[..., 0]; zc = -0.012 + 2.6 * x * x; d = np.hypot((p[..., 2] - zc) * 0.95, p[..., 1] * 1.6) - 0.0072; t = np.abs(((x / 0.0060) % 1) - 0.5) * 2; d = smax(d, -(zc - 0.0050 - p[..., 2] + 0.0040 * t), 0.0005); d = smax(d, np.abs(x) - 0.088, 0.002)
-    for s in (-1, 1): d = smin(d, np.linalg.norm(p - np.array((0.088 * s, 0, 0.0085), np.float32), axis=-1) - 0.0094, 0.003); d = smin(d, rod(p, [(0.088 * s, 0, 0.010), (0.097 * s, 0, 0.026), (0.098 * s, 0, 0.050)], 0.0062, 0.0006, 1.3), 0.002)
-    return rust(p, d * 0.9, 11)
-part('bow', bow, (-0.108, -0.014, -0.028), (0.108, 0.014, 0.056), 0.0012, 3600)
-# ---- a small clamp that bites the edge and is left hanging there. Origin: its bite; it hangs along +X
-def clamp(p):
-    d = np.full(p.shape[:-1], 9.0, np.float32)
-    for s in (-1, 1): d = np.minimum(d, rod(p, [(-0.006, -0.0016 * s, 0.0005 * s), (-0.004, 0.0062 * s, 0.0008 * s), (0.008, 0.0088 * s, 0.0015 * s), (0.024, 0.0016 * s, 0.0024 * s), (0.044, -0.0056 * s, 0.0024 * s), (0.056, -0.0080 * s, 0.0010 * s)], 0.0010, 0.0024, 0.4)); q = p - np.array((0.0660, -0.0112 * s, 0.0004 * s), np.float32); d = smin(d, np.hypot(np.hypot(q[..., 0], q[..., 1]) - 0.0085, q[..., 2]) - 0.0021, 0.002)
-    d = smin(d, np.maximum(np.hypot(p[..., 0] - 0.0265, p[..., 1]) - 0.0044, np.abs(p[..., 2]) - 0.0056), 0.001); return d + 0.0002 * noise(p, 400, 2)
-part('clamp', clamp, (-0.012, -0.028, -0.010), (0.084, 0.028, 0.010), 0.0008, 1700)
-# ---- the needle: three quarters of a ring, flat at the eye, three-edged at the point
-def needle(p):
-    a = np.linspace(-2.25, 1.15, 30); C = np.stack([np.sin(a) * 0.030, 0 * a, np.cos(a) * 0.030], -1); t = np.linspace(0, 1, 30); R = 0.0021 * np.interp(t, [0, 0.05, 0.6, 1], [0.8, 1.15, 1.0, 0.10]); d = wire(p, C, R, 0.0004); e = C[2]; q = p - e.astype(np.float32); return smax(d, -(np.hypot(q[..., 0], q[..., 2]) - 0.0010), 0.0002)
-part('needle', needle, (-0.034, -0.005, -0.034), (0.034, 0.005, 0.034), 0.00055, 1500)
+# ---- the hilt: somebody's long arm bone, bound; and where a guard should be, eight iron fingers that hold what is broken together
+def grip(p):
+    z = p[..., 2]; a = np.arctan2(p[..., 1], p[..., 0]); r = np.hypot(p[..., 0], p[..., 1] * 1.12); R = 0.0125 + 0.0030 * np.cos((z - 0.19) * 24) + 0.0010 * np.sin(z * 55 + 1); u = (z + 0.004 * np.sin(a + 0.6)) / 0.0125 + a / 6.2832; f = u - np.floor(u); R = R + (0.0022 * f - 0.0004) * ((z > 0.085) & (z < 0.292)); d = (r - R) * 0.8; d = smax(d, np.maximum(0.018 - z, z - 0.350), 0.004)
+    for s in (-1, 1): d = smin(d, np.linalg.norm((p - np.array((0.0095 * s, 0, 0.356), np.float32)) * np.array((1, 1.05, 0.85), np.float32), axis=-1) - 0.0165, 0.007)      # the head of the bone: two knuckles
+    d = smax(d, -(np.hypot(p[..., 0], p[..., 2] - 0.382) - 0.0075), 0.004)
+    for zc, w in ((0.078, 0.0048), (0.300, 0.0042)): d = smin(d, torus(p, (0, 0, zc), 0.0150, w, 2), 0.002)
+    return rust(p, d, 2)
+part('grip', grip, (-0.036, -0.026, 0.010), (0.036, 0.026, 0.384), 0.00125, 4200)
+def fingers(p):
+    d = smin(np.linalg.norm((p - np.array((0, 0, 0.040), np.float32)) * np.array((0.62, 1.15, 0.80), np.float32), axis=-1) - 0.0215, rod(p, [(-0.026, 0, 0.030), (0, 0, 0.026), (0.026, 0, 0.030)], 0.0125, 0.0125), 0.008)
+    for s in (-1, 1):
+        for k, (x0, x1, x2, z1, z2, up, r) in enumerate(((0.012, 0.020, 0.016, -0.030, -0.128, 1, 0.0066), (0.022, 0.046, 0.044, -0.022, -0.176, -1, 0.0070), (0.030, 0.071, 0.077, -0.010, -0.192, 1, 0.0068), (0.034, 0.090, 0.106, 0.010, -0.140, -1, 0.0058))):
+            x0, x1, x2 = x0 * s, x1 * s + 0.003 * (k % 2), x2 * s - 0.004 * (s > 0) * (k % 3); u = up * s; z2 = z2 - 0.014 * (s > 0) * (k % 2); C = [(x0, 0.004 * u, 0.034), (x1 * 0.80, 0.0150 * u, 0.018 + 0.25 * z1), (x1, 0.0200 * u, z1 - 0.012), (x1 * 0.45 + x2 * 0.55, 0.0215 * u, z1 * 0.45 + z2 * 0.55), (x2, 0.0125 * u, z2 + 0.014), (x2 * 0.97, 0.0030 * u, z2 - 0.012)]
+            q = rod(p, C, r, 0.0008, 1.9, k=0.0015, flat=0.92, n=7); d = smin(d, q, 0.0035)
+            for c, w in ((C[2], 1.32), (C[3], 1.20)): d = smin(d, np.linalg.norm((p - np.array(c, np.float32)) * np.array((1, 1, 0.72), np.float32), axis=-1) - r * w * (0.95 if c is C[2] else 0.82), 0.003)      # the joints are thicker than what is between them: nobody has eaten there for long
+    return rust(p, d, 9, 0.8)
+part('fingers', fingers, (-0.118, -0.034, -0.222), (0.118, 0.034, 0.068), 0.0013, 9000)
 
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 for name, (f, lo, hi, H, tris, kind, piv) in PARTS.items():
@@ -127,7 +99,7 @@ if not only or 'hand' in only:
     for q in new: bpy.data.objects.remove(q)
     print('N hand', len(me.polygons), np.ptp(reach, 0).round(3), np.ptp(grip, 0).round(3))
 bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=out + ('/wound_part.glb' if only else '/wound.glb'), export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_yup=False, export_materials='EXPORT', export_morph=True, export_morph_normal=True)
+bpy.ops.export_scene.gltf(filepath=out + ('/rift_part.glb' if only else '/rift.glb'), export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_yup=False, export_materials='EXPORT', export_morph=True, export_morph_normal=True)
 if 'preview' in args:
     from mathutils import Vector, Matrix
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = False; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.12, .11, .12, 1); sc.view_settings.view_transform = 'Standard'
@@ -138,9 +110,6 @@ if 'preview' in args:
     def dup(n, loc, sc_=(1, 1, 1), rot=0, grip=0):
         q = O[n].copy(); q.data = O[n].data.copy(); q.location = loc; q.scale = sc_; q.rotation_euler = (0, rot, 0); sc.collection.objects.link(q)
         if grip: q.data.shape_keys.key_blocks['grip'].value = grip
-    if 'jaw' in O: dup('jaw', JP, (-1, 1, 1))
-    for n, l in (('clamp', (.16, 0, -.10)), ('needle', (-.16, 0, -.10))):
-        if n in O: O[n].location = l
     if 'hand' in O: O['hand'].location = (.02, 0, -.36); dup('hand', (.24, 0, -.36), grip=1)
     for loc, e, col, sz in (((0.8, 1.4, 0.4), 26, (1, .93, .85), .5), ((-1.2, .5, -.9), 30, (1, .5, .45), .7)):
         L = bpy.data.lights.new('l', 'AREA'); L.energy = e; L.color = col; L.size = sz; q = bpy.data.objects.new('l', L); q.location = loc; q.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(q)

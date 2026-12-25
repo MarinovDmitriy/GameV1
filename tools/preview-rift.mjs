@@ -1,7 +1,7 @@
-// NODE_PATH=$(npm root -g) node tools/preview-wound.mjs <outdir> [whole,close,iron,scare,run]
+// NODE_PATH=$(npm root -g) node tools/preview-rift.mjs <outdir> [whole,close,iron,scare,run]
 import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]), want = (process.argv[3] ?? 'whole').split(','); mkdirSync(out, { recursive: true }); const tag = want.join('_');
-const res = await build({ entryPoints: ['tools/preview-wound.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
+const res = await build({ entryPoints: ['tools/preview-rift.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
 writeFileSync(`${out}/${tag}.html`, `<!doctype html><body style="margin:0"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body>`);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 960, height: 600 } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 700))); p.on('console', (m) => { if (/SHADER|rror|warn/i.test(m.text())) console.log(m.text().slice(0, 1500)); });
 await p.goto(`file://${out}/${tag}.html`); await p.waitForFunction(() => window.__ready(), null, { timeout: 40000 }); const E = (f, a) => p.evaluate(f, a), shot = async (n) => { await E(() => window.__draw()); await p.screenshot({ path: `${out}/${n}.png` }); };

@@ -269,7 +269,7 @@ function biteTex() {
 // ---------------------------------------------------------------- trail ribbon
 const TN = 112;
 /** Whose wake it is: what kind of a trail a body of its own leaves (uThr). */
-export const THREAD = { moon: 1, wound: 2 };
+export const THREAD = { moon: 1, rift: 2 };
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
@@ -286,15 +286,17 @@ void main(){
   float fib = n1 * 0.62 + n2 * 0.38;
   if (uHaze > 0.0) {                                // the wake of the flying sword. 1: a sheet of its own colour one can see through; 2: black haze that rolls off behind it
     float q1 = texture2D(uN, vec2(v * 0.8 + uSeed, age * 0.9 - uSeed * 2.0)).r, side = smoothstep(0.0, 0.10 + 0.25 * q1, v) * (1.0 - smoothstep(0.45 + 0.4 * q1, 1.0, v)), nz = smoothstep(0.3, 0.9, vZ);
-    if (uThr > 1.5) {                               // the wound's: the air itself has been opened. It gapes, it is sewn, it draws shut
+    if (uThr > 1.5) {                               // the rift's: the air it has been through is broken. It stands open, somebody is in it, and it is pressed shut by jerks
       if (uHaze < 1.5) { gl_FragColor = vec4(0.0); return; }
-      float x = uClk - age * uWin, a1 = texture2D(uN, vec2(x * 1.10, uSeed), 1.0).r - 0.5, a2 = texture2D(uN, vec2(x * 3.7, uSeed + 0.4)).g - 0.5, b1 = texture2D(uN, vec2(x * 1.25 + 0.5, uSeed + 0.2), 1.0).r - 0.5, b2 = texture2D(uN, vec2(x * 4.1, uSeed + 0.7)).g - 0.5;
-      float shut = 1.0 - smoothstep(0.30, 0.97, age), wide = 0.30 * smoothstep(0.0, 0.10, age) * (0.10 + 0.90 * shut) * uK, mid = 0.42 + 0.06 * a1, top = v - mid + wide * (1.0 + 0.9 * a1 + 0.7 * a2), low = mid + wide * (1.0 + 0.9 * b1 + 0.7 * b2) - v, in_ = min(top, low), fw = max(fwidth(v), 0.003), fade = (1.0 - smoothstep(0.80, 1.0, age)) * min(1.0, uK * 1.6);
-      float gap = smoothstep(0.0, fw * 1.5, in_) * fade, lip = smoothstep(-0.055 - fw, -0.008, in_) * (1.0 - smoothstep(0.0, 0.045 + fw, in_)) * fade, d1 = texture2D(uN, vec2(x * 0.8, v * 0.9 + uSeed), 1.0).r, d2 = texture2D(uN, vec2(x * 2.6, v * 2.2)).g;
-      float push = smoothstep(0.50, 0.68, d1 * 0.75 + 0.25 * d2) * smoothstep(0.02, 0.14, in_);     // something in there, close behind it
-      vec3 c = mix(vec3(0.0040, 0.0006, 0.0010), vec3(0.060, 0.016, 0.014), push * 0.8) * gap; c = mix(c, vec3(0.150, 0.008, 0.010) * (0.35 + 1.0 * d2), lip * 0.90);
-      float sx = x * 30.0 + (v - mid) * 1.6, id = floor(sx), sf = abs(fract(sx) - 0.5), fx = max(fwidth(sx), 0.004), born = step(0.20 + 0.10 * fract(sin(id * 12.9) * 43.7), age), st = (1.0 - smoothstep(0.7, 1.7, sf / fx)) * step(abs(v - mid), wide + 0.070) * born * fade * smoothstep(0.24, 0.12, fx);
-      c = mix(c, vec3(0.200, 0.010, 0.014), st); float al = clamp(max(max(gap * 0.94, lip * 0.80), st), 0.0, 0.95); gl_FragColor = vec4(c, al) * nz; return;
+      float x = uClk - age * uWin, u1 = x * 26.0, i1 = floor(u1), f1 = u1 - i1; vec3 ha = h3(vec2(i1, uSeed * 9.0)), hb = h3(vec2(i1 + 1.0, uSeed * 9.0)); vec2 w = mix(ha.xy, hb.xy, f1);
+      float ph = clamp((age - 0.34) / 0.60, 0.0, 1.0) * 4.0, st = floor(ph), sf = ph - st, jerk = (st + smoothstep(0.0, 0.30, sf) - 0.22 * smoothstep(0.35, 0.95, sf) * step(st, 2.5)) / 4.0, shut = 1.0 - clamp(jerk, 0.0, 1.0), wide = 0.25 * smoothstep(0.0, 0.07, age) * shut * min(1.0, uK * 1.4), mid = 0.45, in_ = min(v - mid + wide * (0.45 + 0.95 * w.x), mid + wide * (0.45 + 0.95 * w.y) - v), fw = max(fwidth(v), 0.003), fade = (1.0 - smoothstep(0.88, 1.0, age)) * min(1.0, uK * 1.6);
+      float gap = smoothstep(0.0, fw * 1.4, in_) * smoothstep(0.0, 0.05, wide), d1 = texture2D(uN, vec2(x * 0.7, v * 0.7 + uSeed), 1.0).r, d2 = texture2D(uN, vec2(x * 2.2, v * 1.8)).g; vec3 c = vec3(0.0030, 0.0016, 0.0024) + vec3(0.085, 0.010, 0.009) * smoothstep(0.46, 0.72, d1 * 0.65 + d2 * 0.35); c += vec3(0.42, 0.31, 0.27) * (sky(vec2(x * 70.0 + 3.0, v * 8.0), 0.40, 0.0) * 0.8 + sky(vec2(x * 120.0, v * 14.0), 0.35, 0.0) * 0.5); c *= smoothstep(-0.01, 0.09, in_);
+      // two eyes, a good way off, that go along with it
+      { vec2 e = vec2(fract(x * 1.9 + uSeed) - 0.5, v - mid) ; float who = floor(x * 1.9 + uSeed), on = step(0.55, h3(vec2(who, 3.0)).x) * smoothstep(0.09, 0.16, wide) * smoothstep(0.08, 0.2, age); vec2 ex = vec2((abs(e.x) - 0.030) * 11.0, e.y * 5.2); float r = length(ex * vec2(1.0, 1.5)); c = mix(c, vec3(0.30, 0.25, 0.20) * smoothstep(0.03, 0.09, length(ex)), smoothstep(0.24, 0.17, r) * on * gap); }
+      // the panes along it, thrown out and drawn in again
+      float pw = (0.10 + 0.20 * ha.z) * smoothstep(0.0, 0.08, age) * (0.35 + 0.65 * shut), out_ = -in_, tri_ = pw * (1.0 - abs(f1 - 0.5) * 1.7), pane = smoothstep(0.004, 0.004 + fw, out_) * smoothstep(tri_ + fw, tri_, out_) * step(0.25, ha.z) * (1.0 - smoothstep(0.75, 0.97, age)); vec3 gl = mix(vec3(0.020, 0.017, 0.021), vec3(0.120, 0.098, 0.098), smoothstep(0.55, 0.95, abs(f1 - 0.5) * 2.0 + 0.4 * ha.x)) * (0.5 + d2);
+      float line = smoothstep(fw * 2.2, 0.0, abs(in_)) * smoothstep(0.0, 0.03, wide + 0.02); c = mix(c * gap, gl, pane * (1.0 - gap)); c += vec3(0.200, 0.150, 0.145) * line * (0.4 + 0.6 * ha.y) * (0.4 + 0.6 * shut);
+      float al = clamp(max(max(gap * 0.96, pane * 0.92), line * 0.8), 0.0, 0.96) * fade; gl_FragColor = vec4(c * fade, al) * nz; return;
     }
     if (uHaze > 1.5 && uThr > 0.0) {                // the moon's: a torn strip of night sky, hung in the air behind it
       float x = uClk - age * uWin, c1 = texture2D(uN, vec2(x * 0.30, v * 0.35 + uSeed), 2.0).r, c2 = texture2D(uN, vec2(x * 0.9 + 0.3, v * 0.8), 2.0).g, c = c1 * 0.65 + c2 * 0.35, life = pow(1.0 - age, 0.8) * smoothstep(0.0, 0.05, age) * uK;

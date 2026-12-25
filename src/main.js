@@ -129,7 +129,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.54.1 — true size';
+const VERSION = '0.55.0 — they are closer';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -342,6 +342,7 @@ function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficu
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
+swarm.onSlam((k, at) => { if (at?.() !== player) return; rig.shake = Math.max(rig.shake, 0.42 * k); if (k >= 1) player.fovKick = Math.max(player.fovKick, 3); });   // the sky has only just been got shut
 vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
@@ -1100,7 +1101,7 @@ const dirCtx = {
 };
 let artCall = false;   // the art was called in this step: the sword comes to hand at once and cuts the arc
 const artShow = (at, look) => ({
-  crown: (n) => { if (look.moon || look.wound) hud.eclipse(CROWN.loose + CROWN.step * n + 1.5, (at() === player ? 0.8 : 0.35) * (look.wound ? 0.7 : 1)); return swarm.crown(n, at, look); }, loose: (L, i, p, T) => swarm.loose(L, i, p, T), fall: (p, T) => swarm.fall(p, T, look),
+  crown: (n) => { if (look.moon || look.rift) hud.eclipse(CROWN.loose + CROWN.step * n + 1.5, (at() === player ? 0.8 : 0.35) * (look.rift ? 0.7 : 1)); return swarm.crown(n, at, look); }, loose: (L, i, p, T) => swarm.loose(L, i, p, T), fall: (p, T) => swarm.fall(p, T, look),
   land(L, i, p, hit) { swarm.land(L, i, p); if (hit) { fx.im.splash(p.x, p.y, p.z, 1.1, 0x8a0812, 0.4, 0); fx.blood(p.x, p.y, p.z, 7, 0, 1.4, 0, 3, p.y - 1.2); } else fx.im.crack(p.x, p.y, p.z, 0.9, 0x3a060c, 2.5, 1); },
   crash(p) { fx.im.crack(p.x, p.y, p.z, 4.6, 0x7a0812, 4, 1); fx.im.wall(p.x, p.y, p.z, 0.5, 5, 2.6, 0x7a0812, 0.6, 0.92); fx.im.wall(p.x, p.y, p.z, 0.3, 2.8, 1.5, 0x1c1418, 0.7, 1); if (Math.hypot(p.x - player.x, p.z - player.z) < 30) rig.shake = Math.max(rig.shake, 0.5); },
 });
@@ -2018,7 +2019,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swarm.haunt(run && WEAPONS[run.loadout[run.slot]]?.feud && SKINS[coatOf(run.loadout[run.slot])]?.body === 'rift' ? Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100) : 0), swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {

@@ -1,7 +1,7 @@
 // What a Condemned weapon leaves of the ones it kills: real pieces thrown out of the body, dark, never a flash. One small pool of instances a kind,
 // made on the first kill with it. mark(kind, x, y, z, height, floor) from the kill of the local player; looks only.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { chipGeometry } from './vmRift.js';
 import { feather } from './vmCondemned.js';
 import { crystal, kit, tube, V3 } from './vmGrowth.js';
 
@@ -13,8 +13,6 @@ const petal = () => { const g = new THREE.PlaneGeometry(0.34, 1, 2, 6), a = g.at
 const noose = () => tube([V3(0, 5, 0), V3(0, 2, 0), V3(0, 0.62, 0), V3(0.2, 0.36, 0), V3(0.16, 0.06, 0), V3(-0.04, 0, 0), V3(-0.2, 0.2, 0), V3(-0.1, 0.5, 0), V3(0.02, 0.6, 0.02)], 0.028, 5);
 /** A sliver of the moon: a sickle, thick at the back and sharp at both horns. */
 const sickle = () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, -1.35, 1.35, false); s.absarc(-0.19, 0, 0.545, 1.10, -1.10, true); const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 1, curveSegments: 9 }); return plain(g.translate(0, 0, -0.025)); };
-/** A strip of skin torn off along a seam: ragged on both sides, curling, two stitches left in it. */
-const shred = () => { const P = new THREE.PlaneGeometry(0.30, 1, 2, 9), a = P.attributes.position; for (let i = 0; i < a.count; i++) { const k = a.getY(i) + 0.5, x = a.getX(i); a.setX(i, x * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.08 + k * 0.9))) + 0.05 * Math.sin(k * 23 + Math.sign(x) * 2) * Math.abs(Math.sign(x)) + 0.10 * Math.sin(k * 4)); a.setZ(i, 0.42 * (k - 0.5) ** 2 - 0.55 * Math.abs(x) * (1 - k)); } P.computeVertexNormals(); return mergeGeometries([plain(P), ...[0.32, 0.62].map((y) => plain(tube([V3(-0.19, y - 0.5, 0.03), V3(0, y - 0.47, 0.045), V3(0.20, y - 0.46, 0.02), V3(0.27, y - 0.56, 0.05)], 0.013, 4)))]); };
 // n pieces a kill, size, how fast they leave, gravity, life, colours, glow; up: rises instead of falling
 const KIND = {
   bone: { geo: bone, n: 7, s: 0.42, v: 4.5, g: -13, t: 1.5, c: [0x7a6a4e, 0x54452f, 0x3a0c0a], r: 0.6, blood: 0x1c5a3c },
@@ -28,7 +26,7 @@ const KIND = {
   hand: { geo: () => kit?.ghosthand && plain(kit.ghosthand), n: 6, s: 0.42, v: 4.2, g: -10, t: 1.7, c: [0x9a8e80, 0x6a5c54, 0x7a2a22], r: 0.5, blood: 0x5a0408 },
   drown: { geo: () => tube([V3(0, 0.5, 0), V3(0.12, 0.2, 0.05), V3(-0.1, -0.15, 0), V3(0.04, -0.5, 0.06)], 0.02, 4), n: 12, s: 0.8, v: 2.4, g: -5, t: 1.8, c: [0x050607, 0x0c1214, 0x1a2a2e], r: 0.2, smoke: 0x0a1618 },
   moon: { geo: sickle, n: 9, s: 0.36, v: 2.6, g: 0.9, t: 1.9, c: [0x05070d, 0x0a0e1a, 0x5c6a86], m: 0.75, r: 0.16, flat: true, smoke: 0x0a1228 },   // they do not fall: they go up
-  wound: { geo: shred, n: 9, s: 0.40, v: 3.6, g: -9, t: 2.0, c: [0x3a0608, 0x6a4a3e, 0x1c0406], r: 0.42, flat: true, blood: 0x4a0408 },   // skin, with the thread still in it
+  rift: { geo: chipGeometry, n: 11, s: 0.42, v: 3.9, g: -7, t: 1.9, c: [0x16131a, 0x2a252b, 0x3a0608], m: 0.1, r: 0.14, smoke: 0x080406, blood: 0x4a0408 },   // what broke was the place he stood in
   nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
 };
 export function makeDeathMarks(scene, fx, detail = () => 1) {
@@ -58,7 +56,7 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
 export const HITMARKS = {
   moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
-  wound: mk('<path class="slit" fill="currentColor" fill-opacity=".22" stroke-width="1.5" d="M0 -15.5L1.7 -11 1.3 -9 3.6 -5.2 3.1 -2.6 4.6 .6 3.3 4 3.4 6.4 1.6 10 1.5 12 0 15.5 -1.3 11.6 -1.9 9.8 -3.4 6.6 -3 3.4 -4.4 .4 -3.4 -2.4 -3.8 -5.6 -1.8 -9.4 -1.6 -11.4z"/><path class="sew" stroke-width="1.6" d="M-7-8.4L6.4-9.6M-8-2.6L7.8-4M-7.6 3.4L8 2M-6.6 9.2L6.6 7.8"/>'),
+  rift: mk('<g class="p" style="transform-origin:50% 50%"><path fill="currentColor" stroke="none" d="M-1-16.5L1.8-10.6 -1.6-8.2zM11.5-11.8L7.4-5.6 5.6-8.4zM16.2 2L9.6 3 9.4-.8zM9.4 13.2L4.6 8 7.8 6.2zM-3 16.4L-3.2 9.4 .4 9.6zM-13 10.4L-7.4 5.4 -6 8.4zM-16.4-3L-9.4-3.6 -9.8 .2zM-9.8-13.4L-5.2-8 -8.4-6.4z"/></g><path class="eye" style="transform-origin:0 0" stroke-width="1.4" d="M-6 0Q0-4.8 6 0Q0 4.8-6 0M-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/>'),
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),
   hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')), drown: mk(four('<path d="M0-6Q-3-8.4 0-10.6Q3-12.8 0-15.4M2.2-7Q0-9 2.4-11.4"/>')),
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),

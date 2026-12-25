@@ -1,9 +1,9 @@
-# The people inside "The Wound" (src/combat/vmWound.js): six different heads, four states each (asleep, awake, moaning, screaming), and hands.
-#   python -I wound_faces.py <dir with c_*.npy depth maps of heads of the game's own models, h_zb.npy of its hand> <out dir>
-# A head is brought to common landmarks, its eyes and mouth are healed over, and then cut again by hand, each with a pain of its own.
-# Out: wound.webp, lossless: R,G = height (high, low byte), B = how dark it is in there (sockets, throat).
+# The people inside "They Are Closer" (src/combat/vmRift.js): six heads, four states each (asleep, awake, moaning, screaming), and hands.
+#   python -I rift_faces.py <dir with c_*.npy depth maps of heads of the game's own models, h_zb.npy of its hand> <out dir> [states] [who]
+# Every one of them is nearly an ordinary face, and exactly one thing about it is wrong. The eyes are left without a pupil: the game puts it in, turned on whoever is looking.
+# Out: rift.webp, lossless: R and the high half of G = height, the low half of G = how much of an eye it is, B = how dark it is in there; and the places of the eyes, printed.
 import sys, numpy as np; from PIL import Image; from scipy import ndimage as N; from scipy.interpolate import RBFInterpolator
-src, out = sys.argv[1:3]; S = 448; Z = 1; n = S * Z; K = n / 192; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); g = lambda x, y, cx, cy, a, b, p=1.: np.exp(-((((x - cx) / a) ** 2 + ((y - cy) / b) ** 2) ** p))
+src, out = sys.argv[1:3]; S = 256; Z = 1; n = S * Z; K = n / 192; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); g = lambda x, y, cx, cy, a, b, p=1.: np.exp(-((((x - cx) / a) ** 2 + ((y - cy) / b) ** 2) ** p))
 y, x = np.mgrid[0:n, 0:n] / n; x = (x - .5) * .90; y = y * 1.22 - .035      # a cell holds more than a head: these are long, and their jaws come down to the breast
 def seg(ax, ay, bx, by, w, X=None, Y=None):   # a crease from a to b, thin at both ends
     X = x if X is None else X; Y = y if Y is None else Y; dx, dy = bx - ax, by - ay; q = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy), 0, 1); d = np.hypot(X - ax - q * dx, Y - ay - q * dy); return np.exp(-(d / w) ** 2) * np.sin(np.pi * np.clip(q * .9 + .05, 0, 1)) ** .6
@@ -30,10 +30,10 @@ def _base(nm, sm):
     for cx, cy, a, b in ((-EX, EY, .075, .045), (EX, EY, .075, .045), (0, MY, .12, .055)):   # healed over
         k = g(x, y, cx, cy, a, b, 2); w = w * (1 - k) + N.gaussian_filter(w, 15 * K) * k
     return w
-EYE = []; WET = []
+EYE = []; WET = []; AT = []
 def face(nm, st, P):
     """st 0 asleep, 1 awake, 2 moaning, 3 screaming"""
-    EYE.clear(); WET.clear()
+    EYE.clear(); WET.clear(); AT.clear()
     r = np.random.default_rng(P.get('seed', 1)); w0 = base(nm, P.get('sm', 2.4)); J = [0, .040, .135, .235][st] * P.get('jaw', 1); wide = [0, .1, .45, 1][st]; L = MY; tw = P.get('twist', 0) * wide
     Y = np.where(y < L, y, np.where(y < L + J, L + (y - L) / max(J, 1e-6) * .008, y - J + .008)); Y = np.minimum(Y, .999); squash = 1 + (.20 * ss(L - .10, L + J + .12, y) - .05) * wide; X = (x + tw * .10 * ss(.55, .95, y)) * squash + P.get('skew', 0) * (y - .5) * .12
     w = N.map_coordinates(w0, [np.clip(Y, 0, .999) * n, (X * 1.10 + .5) * n], order=1, mode='nearest'); d = np.zeros((n, n)); old = P.get('old', 0); thin = P.get('thin', 0)
@@ -106,8 +106,7 @@ def face(nm, st, P):
         nonlocal w, d
         YY = Y if yy_ is None else yy_; u = (X - cx) / a; v = (YY - cy) / b; lid = np.sqrt(np.clip(1 - u * u, 0, 1)); q = np.where(np.abs(u) < 1, np.abs(v) / np.maximum(lid, .05), 9); inn = ss(1.02, .90, q); br = a * .98; rr0 = np.hypot(X - cx, YY - cy) / br; ball = inn * ss(1.1, .9, rr0)
         up_ = YY - cy + b * lid; w += (.013 * np.exp(-((up_ + .012) / .009) ** 2) - .010 * np.exp(-((up_ + .030) / .007) ** 2)) * np.exp(-(u / 1.05) ** 6) + .009 * np.exp(-((YY - cy - b * lid - .009) / .008) ** 2) * np.exp(-(u / 1.02) ** 6) - .010 * np.exp(-((YY - cy - b * lid - .030) / .008) ** 2) * np.exp(-(u / .9) ** 4) - .014 * inn; w += .030 * np.sqrt(np.clip(1 - (rr0 * .9) ** 2, 0, 1)) * ball; d = d * (1 - inn) + inn * (.10 + .70 * ss(.78, 1.0, q) + .30 * ss(.0, -.9, v) + .16 * np.clip(rr0, 0, 1) ** 3)
-        WET.append(inn); d = np.maximum(d, np.exp(-((q - 1.04) / .13) ** 2) * (np.abs(u) < 1) * np.where(v < 0, .62, .34) * np.sqrt(np.clip(1 - u * u, 0, 1)))
-        for px, py in pup: rr = np.hypot(X - cx - (look[0] + px) * a, YY - cy - (look[1] + py) * a) / br; d = np.maximum(d, inn * np.maximum(.985 * ss(.21 * big, .13 * big, rr), .42 * ss(.44 * big, .36 * big, rr)))
+        WET.append(inn); AT.append((cx, cy, a, b, look)); d = np.maximum(d, np.exp(-((q - 1.04) / .13) ** 2) * (np.abs(u) < 1) * np.where(v < 0, .62, .34) * np.sqrt(np.clip(1 - u * u, 0, 1)))
     if P.get('real'):
         op_ = [.10, .85, 1.0, 1.25][st] * P.get('stare', 1)
         for i_, s_ in enumerate((-1, 1)):
@@ -126,8 +125,6 @@ def face(nm, st, P):
         for s_ in (-1, 1): orb(s_ * EX * .98 + .006, EY + .092, .050, .023 + .006 * wide, look=(-s_ * .10, -.05)); w -= .010 * np.exp(-((Y - EY - .050 + .8 * (X - s_ * EX) ** 2) / .006) ** 2) * np.exp(-((X - s_ * EX) / .055) ** 4)
         for s_ in (-1, 1): w -= .020 * g(X, y, s_ * .022, NY + .066, .012, .007); d += .7 * g(X, y, s_ * .022, NY + .067, .011, .0065)
         w += .020 * g(X, y, 0, NY + .040, .030, .024)
-    if 0:   # two pupils in every eye, and they do not agree
-        for s_ in (-1, 1): orb(s_ * EX * 1.10, EY + .004, .066, .040 + .006 * wide, pup=((-.36, -.05), (.34, .10)) if s_ < 0 else ((-.30, .12), (.38, -.10)), big=.72)
     if P.get('inside'):   # somebody's fingers, between the skin and the skull
         acc = np.zeros((n, n))
         for cx_, cy_, an_, sc_ in ((.285, .60, 3.30, 1.0), (-.10, .10, 1.25, .92)):      # a hand from the side, over the cheek; another over the crown
@@ -136,35 +133,45 @@ def face(nm, st, P):
                 for (xa, ya, xb, yb, r0, r1) in ((bx_, by_, mx_, my_, .0165, .0160), (mx_, my_, ex_, ey_, .0165, .0115)):
                     dx, dy_ = xb - xa, yb - ya; u = np.clip(((X - xa) * dx + (Y - ya) * dy_) / (dx * dx + dy_ * dy_), 0, 1); q = np.hypot(X - xa - u * dx, Y - ya - u * dy_) / ((r0 + (r1 - r0) * u) * 1.35); acc = np.maximum(acc, .034 * np.sqrt(np.clip(1 - q * q, 0, 1)))
                 acc = np.maximum(acc, .040 * np.sqrt(np.clip(1 - (np.hypot(X - mx_, Y - my_) / .025) ** 2, 0, 1)))
-        tent = np.maximum(acc, N.gaussian_filter(acc, 9 * K) * 1.25); w += N.gaussian_filter(tent, 2.2 * K) * (.5 + .7 * wide)      # the skin does not follow them into the gaps
+        tent = np.maximum(acc, N.gaussian_filter(acc, 9 * K) * 1.25); w += N.gaussian_filter(tent, 2.2 * K) * (.85 + .75 * wide)      # the skin does not follow them into the gaps
     # skin that has dried on a scream: it runs in folds toward every hole
     ph = 3 * N.gaussian_filter(r.normal(size=(n, n)), 22 * K) * 22 * K; dry = P.get('dry', 1); mq = np.hypot(X / (mw + .02), yy / (J * .60 + .035)); an = np.arctan2(yy / (J * .6 + .035), X / (mw + .02)); w -= (.0030 + .0100 * wide) * dry * (.5 + .5 * np.sin(an * 21 + ph)) ** 2 * np.exp(-((mq - 1.75) / .62) ** 2) * (P.get('sewn') is None or st < 9)
     for s in (-1, 1): ex, ey2 = X - s * EX, (Y - EY) * 1.35; q2 = np.hypot(ex, ey2) / .075; w -= (.0022 + .0052 * wide) * dry * (.5 + .5 * np.sin(np.arctan2(ey2, ex) * 15 + ph * 1.3)) ** 2 * np.exp(-((q2 - 1.55) / .45) ** 2)
     w -= .0060 * dry * (.4 + .6 * wide) * (.5 + .5 * np.sin(X * 150 + ph * 2 + Y * 9)) ** 2 * ss(.60, .80, y) * ss(.20, .12, np.abs(X)) * ss(1.2, 1.5, mq)
     f = sum(N.zoom(r.normal(size=(int(6 * 2 ** k) + 3,) * 2), n / (6 * 2 ** k + 2), order=3)[:n, :n] * .6 ** k for k in range(5)); w += .0050 * f * (1 + .6 * old); cr = N.gaussian_filter(r.normal(size=(n, n)), 1.7 * K) * 1.7 * K - N.gaussian_filter(r.normal(size=(n, n)), 4 * K) * 2 * K; w += .0058 * dry * cr; w = N.gaussian_filter(w, .9 * K)
+    hd = np.zeros((n, n)); rh = np.random.default_rng(P.get('seed', 1) + 7)
+    for _ in range(P.get('hair', 0)):      # wet, and there is not much of it left
+        s_ = rh.choice((-1, 1)); x0_ = s_ * (.02 + .24 * rh.random() ** .7); y1_ = .20 + .75 * rh.random() ** 1.6 * (.25 + .75 * abs(x0_) / .26); t = np.clip((y - .02) / (y1_ - .02), 0, 1); c_ = x0_ * (.35 + .75 * np.sqrt(t)) + .012 * np.sin(y * (9 + 9 * rh.random()) + 6 * rh.random()) + s_ * .02 * t * rh.random(); hd = np.maximum(hd, np.exp(-((x - c_) / ((.0022 + .0045 * rh.random()) * (1.15 - t))) ** 2) * (y < y1_))
     e = np.sqrt((X / (.290 - (.010 + .035 * thin) * ss(.42, .72, y))) ** 2 + ((y - .455) / np.where(y < .455, .40, .420 + J * .92)) ** 2); e = e + .05 * N.gaussian_filter(r.normal(size=(n, n)), 9 * K) * 9 * K; k = 1 - ss(.70, 1.10, e); w = np.clip(w + .40, 0, None) * k
     for s in (-1, 1): w += .030 * (.4 + .6 * wide) * seg(s * .150, .80 + J * .5, s * .070, .995, .020, x, y) * (1 - k * .8)      # the neck strains
     w = np.clip(w, 0, .46); ao = np.clip((N.gaussian_filter(w, 11 * K) - w) / .050, 0, 1) * .75 + np.clip((N.gaussian_filter(w, 3.2 * K) - w) / .014, 0, 1) * .45      # what lies lower than what is round it gets no light
     D = 1 - (1 - np.clip(d, 0, 1)) * (1 - np.clip(ao, 0, .9))
     for lit, rr in EYE: D = D * (1 - lit) + lit * np.maximum(.12, np.maximum(.96 * ss(.27, .15, rr), .34 * ss(.62, .30, rr)))
-    return w, D * k
-Z0_ = ((0, 0), (0, 0))
-WHO = [('count', dict(seed=3, small=1.95, knit=.0, jaw=.10, mouth=.8, strings=0, gone=1, thin=.15, real=(1, 1), stare=1.15, pin=.8, dry=.2)),
-       ('ghost', dict(seed=5, thin=.35, real=(1, 1), stare=1.35, gap=1.12, pin=.62, pup=(((-.42, -.04), (.40, .08)), ((-.36, .10), (.44, -.08))), knit=.1, mouth=.62, jaw=.30, strings=0, gone=1, sm=3.4, dry=.3)),
-       ('hunter', dict(seed=8, holes=1, old=.7, thin=.35, real=(1, 0), stare=1.2, pin=.7, mouth=.80, jaw=.40, gone=.5, strings=0, sm=3.6, dry=.4)),
-       ('demon', dict(seed=13, real=(0, 0), throat=1, thin=.10, mouth=1.10, jaw=.92, knit=.0, strings=0, gone=1, sm=5, dry=.35)),
-       ('witch', dict(seed=21, inside=1, real=(1, 1), stare=1.3, look=((.30, .10), (-.02, .34)), pin=.75, knit=.3, mouth=.8, jaw=.02, thin=.2, sm=3.8, dry=.3)),
-       ('partner', dict(seed=34, twice=1, real=(1, 1), stare=1.05, knit=.1, mouth=.72, jaw=.45, thin=.3, gone=.6, strings=0, sm=3.2, dry=.35))]
-def show(w, D, seed, wet, P):   # skin by one low lamp
-    if P.get('small'):
-        cy = .56; rad = np.hypot(x / .30, (y - cy) / .36); f = 1 + (P['small'] - 1) * ss(1.12, .55, rad); mp = lambda a, m='nearest': N.map_coordinates(a, [np.clip((cy + (y - cy) * f + .035) / 1.22, 0, .999) * n, np.clip(x * f / .90 + .5, 0, .999) * n], order=1); lo = N.gaussian_filter(w, 24 * K); in_ = ss(.78, .50, np.hypot(x * f / .33, (y - cy) * f / .44)); w = N.gaussian_filter(w, 34 * K) * 1.12 * ss(.0, .10, w) + (mp(w) - mp(lo)) * in_ * .85; D = mp(D) * in_; wet = mp(wet) * in_
-    r = np.random.default_rng(seed); fb = lambda f, o=5: sum(N.zoom(r.normal(size=(int(f * 2 ** k) + 3,) * 2), n / (f * 2 ** k + 2), order=3)[:n, :n] * .55 ** k for k in range(o)); px = .90 / n; py = 1.22 / n; pore = N.gaussian_filter(r.normal(size=(n, n)), .8) * .00028; h = N.gaussian_filter(w, .9) * .95 + pore; gy, gx = np.gradient(h, py, px); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); nx, ny = -gx * nz, -gy * nz
-    lam = lambda v, wr=0: np.clip((nx * v[0] + ny * v[1] + nz * v[2]) / np.linalg.norm(v) + wr, 0, None) / (1 + wr); key = lam((-.75, -.45, .55)); soft = lam((-.75, -.45, .55), .35); rim = lam((.95, .1, .12)); fill = lam((.1, .6, .8)); H = np.array((-.75, -.45, .55)) / np.linalg.norm((-.75, -.45, .55)) + np.array((0, 0, 1.)); sp = lam(H) ** 38
-    m1 = ss(-.6, 1.2, fb(3)); m2 = ss(.1, 1.3, fb(6)); vein = np.exp(-(fb(4) / .09) ** 2) * ss(.0, .8, fb(3)); base = np.array((.50, .43, .385)) * (1 - m1[..., None]) + np.array((.40, .335, .335)) * m1[..., None]; base = base * (1 - .45 * m2[..., None]) + np.array((.30, .12, .11)) * .45 * m2[..., None]; base = base * (1 - .30 * vein[..., None]) + np.array((.17, .15, .22)) * .30 * vein[..., None]
-    ew = np.array((.66, .61, .52)) * (1 - .35 * ss(.1, .5, D))[..., None] + np.array((.20, .02, .015)) * (.55 * np.exp(-(fb(16, 3) / .13) ** 2))[..., None]; base = base * (1 - wet[..., None]) + ew * wet[..., None]
-    red = np.array((.34, .035, .025)); mid = (np.exp(-((D - .45) / .22) ** 2) * (1 - .75 * wet))[..., None]; base = base * (1 - .55 * mid) + red * .55 * mid; L = key[..., None] * np.array((1.35, 1.12, .92)) * .72 + soft[..., None] * np.array((.55, .16, .10)) * .30 + fill[..., None] * np.array((.05, .06, .085)) + rim[..., None] ** 1.5 * np.array((.30, .10, .08)); c = base * L + sp[..., None] * .16 + (wet * lam(H) ** 160)[..., None] * .55
-    c = c * (1 - np.clip(D * 1.08, 0, .992))[..., None] * ss(.03, .20, w)[..., None]; return np.clip(c, 0, 1) ** .4545
+    wet = np.max(WET, axis=0) if WET else np.zeros((n, n)); D = D * k; wet = wet * (1 - .8 * hd); D = np.maximum(D, .93 * hd * ss(0, .1, w)); w = w + .010 * hd * ss(0, .1, w)
+    pl = [(cx / (1 - .05 * wide * (cy < .6)), cy + (my - MY - J * .5) * 0, a) for cx, cy, a, _, _ in AT]
+    if P.get('small'):      # a small face in the middle of a great deal of head
+        cy = .56; z_ = P['small']; f = z_; mp = lambda a: N.map_coordinates(a, [np.clip((cy + (y - cy) * f + .035) / 1.22, 0, .999) * n, np.clip(x * f / .90 + .5, 0, .999) * n], order=1); lo = N.gaussian_filter(w, 22 * K); wob = 1 + .10 * np.sin(np.arctan2(y - cy, x) * 3 + 1) + .05 * np.sin(np.arctan2(y - cy, x) * 7); in_ = ss(.86, .36, np.hypot(x * f / .33, (y - cy) * f / .44) * wob)
+        w = N.gaussian_filter(w, 26 * K) * 1.10 * ss(.0, .10, w) + (mp(w) - mp(lo)) * in_ * .85 + .0035 * N.gaussian_filter(r.normal(size=(n, n)), 5 * K) * 5 * K * ss(.05, .2, w); D = np.maximum(mp(D) * in_, .93 * hd * ss(0, .1, w)); wet = mp(wet) * in_; w = np.clip(w, 0, .46); pl = [(a / z_, cy + (b - cy) / z_, c / z_) for a, b, c in pl]
+    PLACE[:] = [(round(a / .90 + .5, 4), round((b + .035) / 1.22, 4), round(c / .90, 4)) for a, b, c in pl]; return w, D, wet
+PLACE = []
+WHO = [('count', dict(seed=3, small=1.95, knit=.0, jaw=.10, mouth=.8, strings=0, gone=1, thin=.15, real=(1, 1), stare=1.15, pin=.8, dry=.2, hair=9)),
+       ('ghost', dict(seed=5, thin=.35, real=(1, 1), stare=1.35, gap=1.12, pin=.62, pup=(((-.42, -.04), (.40, .08)), ((-.36, .10), (.44, -.08))), knit=.1, mouth=.62, jaw=.30, strings=0, gone=1, sm=3.4, dry=.3, hair=46)),
+       ('hunter', dict(seed=8, holes=1, old=.7, thin=.35, real=(1, 0), stare=1.2, pin=.7, mouth=.80, jaw=.40, gone=.5, strings=0, sm=3.6, dry=.4, hair=16)),
+       ('demon', dict(seed=13, real=(0, 0), throat=1, thin=.10, mouth=1.10, jaw=.92, knit=.0, strings=0, gone=1, sm=5, dry=.35, hair=12)),
+       ('witch', dict(seed=21, inside=1, real=(1, 1), stare=1.3, look=((.30, .10), (-.02, .34)), pin=.75, knit=.3, mouth=.8, jaw=.02, thin=.2, sm=3.8, dry=.3, hair=60)),
+       ('partner', dict(seed=34, twice=1, real=(1, 1), stare=1.05, knit=.1, mouth=.72, jaw=.45, thin=.3, gone=.6, strings=0, sm=3.2, dry=.35, hair=26))]
 if __name__ == '__main__':
-    st = int(sys.argv[3]); O = [];
-    for nm, P in [WHO[int(q)] for q in sys.argv[4].split(',')]: w, D = face(nm, st, P); wet = np.max(WET, axis=0) if WET else np.zeros((n, n)); O.append(show(w, D, P['seed'], wet, P))
-    im = [Image.fromarray((o * 255).astype('uint8')).resize((520, 705), 1) for o in O]; W = Image.new('RGB', (520 * len(im), 705)); [W.paste(q, (520 * i, 0)) for i, q in enumerate(im)]; W.save(out + f'/f_{sys.argv[4].replace(",", "")}_{st}.png')
+    A = np.zeros((4 * S, 7 * S, 3)); dn = lambda a: a.reshape(S, Z, S, Z).mean((1, 3)); states = [int(c) for c in (sys.argv[3] if len(sys.argv) > 3 else '0123')]; who = [int(c) for c in (sys.argv[4] if len(sys.argv) > 4 else '012345')]
+    if len(sys.argv) > 3:      # a part of it, to be put together by a run without states
+        for i in who:
+            for st in states: a = face(*WHO[i][:1], st, WHO[i][1]); np.save(f'{out}/part_{i}{st}.npy', np.stack(a, -1)); print(i, st, PLACE, flush=True)
+        sys.exit()
+    for i in who:
+        for st in states: A[st * S:(st + 1) * S, i * S:(i + 1) * S] = np.load(f'{out}/part_{i}{st}.npy')
+    # the hands, fingers up: pressed flat, spread, clawing, slipping down
+    h = np.load(src + '/h_zb.npy'); h = np.where(np.isfinite(h), h, np.nanmin(h)) - np.nanmin(h); h = N.zoom(np.rot90(h, 1), n / 300, order=1)[:n, :n]; h = N.gaussian_filter(h, 1.2 * K); h = h / h.max() * .30; top = h.max(1); a0 = int(np.argmax(top > .06))
+    y, x = np.mgrid[0:n, 0:n] / n; x = x - .5
+    for st, (fan, curl, drag) in enumerate(((0, 0, 0), (.34, .10, 0), (.22, .52, 0), (.12, .20, .30))):
+        r = np.random.default_rng(st); Y = y; X = x; up = ss(.62, .20, Y); X = X / (1 + fan * up) ; Y1 = np.where(Y < .5, .5 - (.5 - Y) / (1 - .42 * curl), Y); Y1 = Y1 - drag * .10 * np.sin(X * 34 + 1) * up; w = N.map_coordinates(h, [np.clip(Y1, 0, 1) * n, (X + .5) * n], order=1, mode='constant'); w = w * (1 + curl * 1.1 * g(X, Y, 0, .34, .5, .10)); 
+        k = ss(.99, .72, Y) * ss(.5, .42, np.abs(x)) * ss(.0, .03, y); w = N.gaussian_filter(w, .8 * K) * k; A[st * S:(st + 1) * S, 6 * S:] = np.stack([dn(np.clip(w, 0, .46)), np.zeros((S, S)), np.zeros((S, S))], -1)
+    q = np.round(np.clip(A[..., 0] / .5, 0, 1) * 4095).astype(int) << 4; lo = (q & 255) | np.round(np.clip(A[..., 2], 0, 1) * 15).astype(int); Image.fromarray(np.stack([q >> 8, lo, np.round(np.clip(A[..., 1], 0, 1) * 63) * 4], -1).astype('uint8')).save(out + '/rift.webp', lossless=True, method=6); np.save(out + '/atlas3.npy', A); print('heights', [round(float(A[:, i * S:(i + 1) * S, 0].max()), 3) for i in range(7)])

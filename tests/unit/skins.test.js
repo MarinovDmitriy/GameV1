@@ -22,5 +22,5 @@ test('skins survive the disk, garbage does not', () => {
   const q = loadWallet(store({ [WALLET_KEY]: JSON.stringify({ skins: ['sayo.a', 'nope', 5], wear: { sayo: 'sayo.b', katana: 'sayo.a', rail: 7 }, luck: { coven: { n: 'x', g: 3 }, hell: 1 }, log: [{ id: 'nope' }, null, { id: 'sayo.a', d: -4 }] }) })); assert.deepEqual(q.skins, ['sayo.a']); assert.deepEqual(q.wear, {}); assert.deepEqual(q.luck, { coven: { n: 0, g: 3, c: 0 } }); assert.deepEqual(q.log, [{ id: 'sayo.a', d: 0 }]); assert.equal(wornOn(q, 'sayo'), null);
 });
 test('the Condemned of the flying sword lies in every coffin, and wearing it changes no odds of the grades', () => {
-  for (const place in PLACES) { assert.ok(skinsIn(place).some((s) => s.id === 'unburied.x'), place); assert.ok(skinOdds(place).condemned > 0); }
+  for (const place in PLACES) { for (const id of ['unburied.x', 'unburied.y']) assert.ok(skinsIn(place).some((s) => s.id === id), place + id); assert.ok(skinOdds(place).condemned > 0); }
 });

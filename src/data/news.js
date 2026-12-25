@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.55.0', name: 'They Are Closer', lines: [
+    '**The second Condemned of The Unburied.** Not a blade but a break in the world, and a sky behind it. It lies in every coffin.',
+    '**Somebody is in there.** The more you kill in a row, the nearer he comes. He watches you, not the foe.',
+    '**Where it cuts, the air stays broken** and is pressed shut by jerks. He is holding it from the other side.',
+    '**The Procession breaks the sky,** and it only just closes.',
+    '**On a long streak** small cracks open beside you. Something in them is looking for you.',
+    '**Look the sword over, and do not look away.**',
+  ], ru: { name: 'Они ближе', lines: [
+    '**Второй смертник The Unburied.** Не клинок, а пролом в мире, и за ним чужое небо. Лежит во всех гробах.',
+    '**Там кто-то есть.** Чем длиннее серия убийств, тем он ближе. Смотрит он на тебя, а не на врага.',
+    '**Где меч прошёл, воздух остаётся разбитым** и закрывается рывками: с той стороны держат.',
+    '**Процессия ломает небо,** и закрыться оно едва успевает.',
+    '**На длинной серии** рядом с тобой открываются трещины. Из них тебя ищут.',
+    '**Осмотри меч и не отводи глаз.**',
+  ] } },
   { v: '0.54.1', name: 'True Size', lines: [
     '**The Unburied no longer grows as it flies.** It is as long at the foe as it is at your hand, so you see it leave, strike and come back. True for every skin.',
     '**The Moon They Never Buried** now tears a strip of night sky open behind it, and the stars stay hanging where it passed.',
