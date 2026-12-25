@@ -1,4 +1,5 @@
 // The arsenal: what you own, what you walk in with and what it wears. DOM over showcase.js (the 3D behind it). Boxes live in hallUi.js.
+import { TIER_C } from '../data/balance.js';
 import { WEAPONS, TRAIT } from '../data/weapons.js';
 import { BONDS } from '../progression/bonds.js';
 import { COVENANTS } from '../progression/covenants.js';
@@ -9,7 +10,7 @@ import { LOCATIONS } from '../world/locations.js';
 import { thumbCss, warmThumbs } from './thumbs.js';
 import { SERIF, BOOK, GORE } from './fonts.js';
 
-export const TIER_C = ['#a89a86', '#d8cbb2', '#8a6ad8', '#d8202c', '#ffae3a', '#ff2436'], TIER_N = ['Heirloom', 'Common', 'Rare', 'Cursed', 'Unholy', 'Signature'];
+export { TIER_C } from '../data/balance.js'; export const TIER_N = ['Heirloom', 'Common', 'Rare', 'Cursed', 'Unholy', 'Signature'];
 const CSS = `
 #tbl{position:absolute;inset:0;display:none;pointer-events:auto;font-family:${SERIF};color:#e8dcc6;--pw:clamp(250px,31vw,430px)}
 #tbl.on{display:block}#tbl.spin>.ui{opacity:0;pointer-events:none}#tbl>.ui{position:absolute;inset:0;transition:opacity .3s}

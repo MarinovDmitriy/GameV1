@@ -1,5 +1,6 @@
 // HUD v3 "reliquary": runic level sigil + blood vial, kill tally, clock + candles, weapon plaques, skill seals, ornate boss bar,
 // hitmarkers, aggregated damage numbers (one number per enemy per burst), low-HP vignette, debug overlay.
+import { TIER_C } from '../data/balance.js';
 import { makeBloodBar } from './bloodBar.js';
 import { skinCss, skinArt, corner, ORN_CSS } from './hudSkins.js';
 import { HITMARKS } from '../combat/deathMarks.js';
@@ -206,7 +207,7 @@ const CSS = `
 #hud .dbg{position:absolute;left:10px;top:130px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
-const TIER_C = ['#8a8580', '#d8c8a8', '#c8d0e0', '#d0142a', '#f0c060', '#ff2436'];
+
 // Writing the same value into the page still costs the browser a style pass; these write only what changed.
 const memo = (el) => (el._m ??= {});
 const sty = (el, k, v) => { const m = memo(el); if (m[k] !== v) { m[k] = v; if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; } };

@@ -1,6 +1,7 @@
 // "Reliquary 777" slot-machine reveal. The outcome is decided by the caller; reels are cosmetic.
 // All timing is driven by update(dt) (the game is paused in a SPIN state while this is open).
 // Hold-guard like cardsUi: confirm is ignored until confirm + fire have been released once after opening.
+import { TIER_C } from '../data/balance.js';
 import { RARITY } from '../data/balance.js';
 
 import { BOOK, GORE } from './fonts.js';
@@ -68,7 +69,7 @@ const CSS = `
 const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7', '✸'];
 const TIER_FACE = ['', s1, s2, s3, s4, s5];   // crossed bones, a skull, a horned skull with live eyes, a crowned one in gold
 const TIER_NAME = ['', 'Tier I · old bones', 'Tier II · a head', 'Tier III · a horned head', 'Tier IV · the crowned one', 'Tier V · somebody who knows your name'];
-const TIER_COLOR = ['', '#b9ab94', '#e8d8bc', '#e8202c', '#ffb040', '#ff2436'];   // the signs say how good it is: bone, bone, blood, gold
+const TIER_COLOR = TIER_C;   // the signs say how good it is: bone, bone, blood, gold
 const FILLER = ['✠', '☩', '♰', '☠'];
 const SLOT_ROMAN = ['', 'I', 'II'];
 const STOP_T = [1.0, 1.5, 2.2];

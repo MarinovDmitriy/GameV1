@@ -1,3 +1,4 @@
+import { TIER_C } from '../data/balance.js';
 import { UNIONS, UNION_AT } from '../progression/unions.js';
 import { weaponIconUrl } from './hudArt.js';
 import { mobHpMul, mobDmgMul, label } from '../progression/difficulty.js';
@@ -24,7 +25,7 @@ import { magSize as magOf } from '../progression/run.js';
 import { handsOf } from '../combat/reload.js';
 import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
-const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e', '#ff2a3c'];
+const TIER_COL = TIER_C;
 const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'SIGNATURE'];
 const SLOT_NAME = { 1: 'I · FIREARMS', 2: 'II · BLADES' };
 const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING', rail: 'CHARGED LANCE', beam: 'FOCUSED BEAM' };

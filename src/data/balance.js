@@ -52,3 +52,6 @@ export const PLAYER = {
   cdFloor: 0.30,
 };
 export const INPUT = { deadzone: 0.13, lookCurve: 2.0, lookSpeedYaw: 3.2, lookSpeedPitch: 2.4, chordMs: 70, confirmHoldGuardMs: 250 };
+
+/** The colour of a weapon's tier, the same in every menu: heirloom, common, rare, cursed, unholy, signature. The fifth is the only cold one, so nobody takes it for a cursed one. */
+export const TIER_C = ['#a89a86', '#d8cbb2', '#8a6ad8', '#d8202c', '#ffae3a', '#86d0ff'];

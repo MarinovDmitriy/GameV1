@@ -1,4 +1,5 @@
 // Trials: any weapon, any card. Opened from the pause menu over the frozen world; whoever takes something here plays a vigil that does not count.
+import { TIER_C } from '../data/balance.js';
 import { RARITY } from '../data/balance.js';
 import { WEAPONS, TRAIT } from '../data/weapons.js';
 import { CARDS, CURSED } from '../data/cards.js';
@@ -8,7 +9,7 @@ import { SERIF, BOOK } from './fonts.js';
 import { skinsOf, RARITY as GRADE, TIERS } from '../progression/skins.js';
 import { thumbCss, warmThumbs } from './thumbs.js';
 
-const TIER = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e', '#ff2a3c'], RAR = ['white', 'blue', 'purple', 'gold'];
+const TIER = TIER_C, RAR = ['white', 'blue', 'purple', 'gold'];
 const CSS = `
 #tri{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;padding:2.4vh 3vw;box-sizing:border-box;font-family:${SERIF};color:#efe6d6;background:radial-gradient(ellipse at center,rgba(20,5,8,.86),rgba(0,0,0,.97))}
 #tri.on{display:flex}#tri>*{flex:none}
