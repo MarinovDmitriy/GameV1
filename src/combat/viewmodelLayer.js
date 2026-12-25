@@ -431,7 +431,7 @@ export function makeViewmodelLayer() {
     },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
+      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.rage > 0 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);

@@ -46,7 +46,7 @@ export function tickSkills(sk, dt, input, ctx) {
   }
 }
 
-// Vampiric Wave: damages everything in radius and heals 2% max HP per enemy hit.
+// Vampiric Wave: damages everything in radius and heals 1.4% max HP per enemy hit.
 export function castWave(ctx, power) {
   const { run, player, mobs } = ctx;
   const R = waveRadius(run), dmg = WAVE_BASE_DMG * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0)) * power;

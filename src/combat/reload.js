@@ -1,7 +1,7 @@
 // The magazine. A gun holds what it holds: rounds are counted per weapon in run.mag, an empty gun loads itself, a full hand of cards can load it in other ways.
 // Pure: no rendering here, the hands do their part in vmReload.js. There is no damage ramp any more: what a round does comes from the weapon, the cards and the moment.
 import { magSize, maxHp, weaponOf } from '../progression/run.js';
-import { newMag, DUEL } from './judge.js';
+import { DUEL } from './judge.js';
 
 export const RELOAD = {
   beat: [0.40, 0.56], jam: 0.55,   // Steady Hands: the window of the second press (share of the reload), seconds lost by missing it
@@ -27,7 +27,7 @@ export function startReload(cb, run, w, fx) {
 }
 export function stopReload(cb, fx) { if (cb.reload) { cb.reload = null; fx?.reloadStop?.(); } }
 function finish(cb, run, w, ctx, hot) {
-  const spent = cb.reload.spent; cb.reload = null; setRounds(run, w, 1e9); if (w.judge) newMag(run);
+  const spent = cb.reload.spent; cb.reload = null; setRounds(run, w, 1e9);
   run.hotMag = hot ? run.stats.steady ?? 0 : 0; ctx.fx?.reloadDone?.(w, hot);
   if (run.stats.reloadBlast) cb.burst = run.stats.reloadBlast * spent;   // Empty Shells: combat.js lets it go
 }

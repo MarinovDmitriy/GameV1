@@ -1,9 +1,9 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazines (reload.js), crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
-import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
+import { roundsOf, setRounds, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, farewellMul, makeMarks, plant, slip, tickMarks } from './judge.js';
+import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, farewellMul, makeMarks, plant, slip, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -58,6 +58,7 @@ export function tickCombat(cb, dt, input, ctx) {
     const { dmg, crit } = hitDamage(run, v.weapon, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
   }, (v) => ctx.fx?.waveEnd?.(v));
   if (cb.marks.map.size || run.petals) run.petals = tickMarks(cb.marks, dt, !!cb.reload, ctx.mobs.list);   // SAYONARA's flowers
+  tickJudge(run, dt);   // VICTORIA's VIOLENCE
   const w = weaponOf(run); if (!w) return;
   if (cb.openId !== w.id || (run.dashT ?? -9) > (cb.openDash ?? -9)) { cb.open = w.opening?.n ?? 0; cb.openId = w.id; cb.openDash = run.dashT ?? -9; }   // Black Sunday: a swap or a dash opens it again
   const held = tickReload(cb, dt, input, ctx, w);   // empty or in the middle of a reload
@@ -82,16 +83,18 @@ export function tickCombat(cb, dt, input, ctx) {
   }
 }
 
+function fed(ctx, w, kill) { if (judge(ctx.run, kill)) { setRounds(ctx.run, w, 1e9); ctx.fx?.violence?.(); } }
 function fireOnce(cb, w, ctx) {
   const { run, rng, mobs, world, eye, yaw, pitch } = ctx;
   const d = viewDir(yaw, pitch);
+  if (w.judge && raging(run)) setRounds(run, w, 1e9);   // VIOLENCE needs no rounds
   const { left, k: magK } = spend(run, w, rng); run.shotK = magK;   // left: rounds that were in the gun, this one included
   ctx.fx?.shot?.(w, cb.shotCount);
   if (w.tithe) { run.hp = Math.max(1, run.hp * (1 - w.tithe.cost)); run.titheUp = true; }   // Martyr: the powder is you
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
     const knell = w.knell && left === 1 ? w.knell : 1;   // SaYo: the last round of the drum
-    const J = w.judge ? judgeMul(streakOf(run)) : 1, verdict = w.verdict && cb.shotCount % w.verdict.every === 0 && (!w.judge || streakOf(run) >= JUDGE.verdict);   // Victoria: every Nth round is a golden lance through the whole line
+    const J = w.judge ? judgeMul(run) : 1, verdict = w.verdict && cb.shotCount % verdictEvery(run, w) === 0;   // Victoria: every Nth round is a golden lance through the whole line
     const sting = w.sting && cb.shotCount % w.sting.every === w.sting.every - 1, sure = !!sting || (knell > 1 && !!w.knellPierce);   // Widowmaker's needle, SaYo's awakened knell
     const open = w.opening && cb.open > 0 ? (cb.open--, w.opening.mul) : 1;
     for (let p = 0; p < n; p++) {
@@ -104,7 +107,7 @@ function fireOnce(cb, w, ctx) {
         const t = rayMob(eye.x, eye.y, eye.z, dir[0], dir[1], dir[2], m); if (t >= 0 && t < wallD) hits.push([t, m]);
       }
       hits.sort((a, b) => a[0] - b[0]);
-      if (w.judge) judge(run, pd >= 0 ? 1 : landed(eye, dir, hits[0]?.[1] ?? null));
+      if (w.judge && (pd >= 0 || hits.length)) fed(ctx, w, false);
       const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
@@ -537,7 +540,7 @@ function plungeLand(cb, w, ctx) {
 function leech(ctx, dealt, cut, drink = 1) {
   if (dealt <= 0) return;
   const { run } = ctx, st = run.stats, h0 = run.hp;
-  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)) * drink, maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0)) * (1 + (drink - 1) * 0.6)));
+  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)) * drink, maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.014 : 0)) * (1 + (drink - 1) * 0.6)));
   const got = run.hp - h0;
   if (got > 0.05) { const m = cut[0]; ctx.fx?.leech?.(got, m?.x ?? ctx.eye.x, (m ? m.y + m.height * 0.6 : ctx.eye.y), m?.z ?? ctx.eye.z); }
 }
@@ -622,6 +625,7 @@ export function killProcs(ctx, m, opts = {}) {
   const kw = opts.weapon ?? weaponOf(run), wd = kw?.dmg ?? 20;
   if (kw) {   // what the weapon itself gets out of a kill
     if (kw.feud) feudKill(run, kw);
+    if (kw.judge) fed(ctx, kw, true);
     if (kw.dashCdr) ctx.dashRefund?.(kw.dashCdr);
     if (kw.skillCdr) shaveRelic(run, kw.skillCdr);
     if (kw.wallKill) plate(run, kw.wallKill);
