@@ -4,7 +4,7 @@ import { makeViewmodelLayer } from '../src/combat/viewmodelLayer.js';
 import { glbTemplate } from '../src/combat/vmGlb.js'; import { WEAPONS } from '../src/data/weapons.js';
 import { SKIN } from '../src/combat/vmTime.js'; import { judged } from '../src/combat/judge.js';
 const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.setClearColor(0x46434c); document.body.appendChild(r.domElement);
-const L = window.L = makeViewmodelLayer(), P = { onGround: true, speedNow: 0, bobT: 0 }; let coat = null; L.skins(() => coat, () => {}); window.SKIN = SKIN; window.judged = judged;
+window.R = r; const L = window.L = makeViewmodelLayer(), P = { onGround: true, speedNow: 0, bobT: 0 }; let coat = null; L.skins(() => coat, () => {}); window.SKIN = SKIN; window.judged = judged;
 const run = window.__run = (t) => { for (let i = 0; i < Math.round(t * 40); i++) L.update(1 / 40, P, 0, 0, W / H); };
 window.__has = (id) => !!glbTemplate(id);
 window.__wear = (id, skin) => { coat = null; L.equip('katana'); run(0.6); coat = skin; L.equip(id); L.redress(); run(5); };

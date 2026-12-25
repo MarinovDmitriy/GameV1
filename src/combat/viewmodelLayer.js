@@ -409,6 +409,7 @@ export function makeViewmodelLayer() {
     get current() { return pendingId ?? curId; },
     /** A coat of the wardrobe on the sleeves, or null. */
     wear(c) { arms.wear(c); },
+    hands(id) { arms.hands(id); },   // which hands he wears: a row of handFx.js, null his own
     /** The hand turns it over to look: key V. */
     get looking() { return st.insT > -1 && !st.insSkip; },
     inspect() { if (cur && pendingId == null && !(st.insT > -1)) startInspect(curId); },
