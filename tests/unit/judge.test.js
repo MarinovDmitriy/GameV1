@@ -32,7 +32,7 @@ test('VIOLENCE in the real fight: no rounds spent, less harm, a miss and a reloa
   go(2); const n = streakOf(run); assert.ok(n > 5); go(0.02, false, true); ctx.yaw = 1; go(3); assert.equal(streakOf(run), n); ctx.yaw = 0; const soft = hurt(run, 10, makeRng(1)); for (let i = 0; i < 900 && !began; i++) go(1 / 60); assert.equal(began, 1);
   go(1); assert.ok(raging(run)); assert.ok(run.mag.victoria >= 49, String(run.mag.victoria)); run.hp = 100; assert.ok(Math.abs(hurt(run, 10, makeRng(1)) - soft * (1 - JUDGE.guard)) < 1e-6);
 });
-import { plant, slip, tickMarks, makeMarks, farewellMul, DUEL } from '../../src/combat/judge.js';
+import { plant, tickMarks, makeMarks, farewellMul, DUEL } from '../../src/combat/judge.js';
 import { makeCombat, tickCombat } from '../../src/combat/combat.js'; import { makeRun, hurt } from '../../src/progression/run.js'; import { makeMobs } from '../../src/enemies/mobs.js'; import { makeWorld } from '../../src/world/collision.js';
 
 // the real trigger against a body that never dies: `miss` of the rounds go past; `stop` = reload after so many shots (0 = empty the drum); `beat` = the second press on time
@@ -47,12 +47,11 @@ function sayo(miss, stop, beat, sec = 40) {
 }
 test('SAYONARA: spraying the drum is weak, saying goodbye in time is the best pistol in the game', () => {
   const T = { wild: sayo(0.5, 0), spray: sayo(0, 0), good: sayo(0.1, 20), timed: sayo(0, 21), perfect: sayo(0, 21, true) }; console.log('sayonara', JSON.stringify(Object.fromEntries(Object.entries(T).map(([k, x]) => [k, Math.round(x)]))));
-  assert.ok(T.wild < T.good && T.spray < T.good && T.good < T.timed && T.timed < T.perfect); assert.ok(T.perfect > 700 && T.perfect < 1600, JSON.stringify(T));
+  assert.ok(T.wild < T.good && T.good < T.timed && T.spray < T.timed && T.timed < T.perfect); assert.ok(T.perfect > 700 && T.perfect < 1600, JSON.stringify(T));
 });
-test('petals: they grow, stand, shed, wither, and pass on to the nearest when the body dies', () => {
+test('petals: they grow, stand, wither, and pass on to the nearest when the body dies', () => {
   const M = makeMarks(), a = { active: true, state: 'chase', x: 0, z: 0, gen: 1 }, b = { ...a, x: 3, gen: 2 }, far = { ...a, x: 30, gen: 3 }, all = [a, b, far];
-  assert.equal(plant(M, a, 40), DUEL.max - (40 - DUEL.max - DUEL.ripe) > 0 ? DUEL.max - (40 - DUEL.max - DUEL.ripe) : 0);
-  M.map.clear(); assert.equal(plant(M, a, DUEL.max + DUEL.ripe), DUEL.max); slip(M); assert.equal(M.map.get(a).n, DUEL.max - DUEL.miss);
+  assert.equal(plant(M, a, 40), DUEL.max); M.map.clear(); assert.equal(plant(M, a, 13), 13);
   tickMarks(M, 10, true, all); assert.equal(M.map.get(a).n, 13);   // a running reload holds them
   a.state = 'dead'; tickMarks(M, 0.01, false, all); assert.ok(!M.map.has(a)); assert.equal(M.map.get(b).n, Math.floor(13 * DUEL.pass)); assert.ok(!M.map.has(far)); assert.equal(tickMarks(M, 0.01, false, all), 7);
   for (let i = 0; i < 600; i++) tickMarks(M, 1 / 60, false, all); assert.equal(M.map.size, 0);

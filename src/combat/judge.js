@@ -1,7 +1,7 @@
 // Victoria (Vika's gun). Nothing is ever taken from the hand that holds her: every round that lands and every kill fills her, a miss, a reload or a swap costs nothing.
-// Full, she stops asking: VIOLENCE. For a few seconds she hits more than twice as hard, needs no rounds, passes a VERDICT twice as often and lets less through to you; kills prolong it.
+// Full, she stops asking: VIOLENCE. For a few seconds she hits about twice as hard, needs no rounds, passes a VERDICT twice as often and lets less through to you; kills prolong it.
 // Then she is empty and it starts over, so the peak is a moment and not a state: no endless top damage on a boss.
-export const JUDGE = { base: 0.45, warm: 0.65, max: 1, full: 30, hit: 0.6, kill: 0.6, rage: 5, more: 0.2, most: 9, guard: 0.25 };
+export const JUDGE = { base: 0.55, warm: 0.75, max: 1.05, full: 30, hit: 0.6, kill: 0.6, rage: 5, more: 0.2, most: 9, guard: 0.25 };
 /** What the viewmodel reads: how full she is (0..30, running out during VIOLENCE), the seconds of VIOLENCE left. */
 export const judged = { n: 0, rage: 0, petals: 0, load: 1 };   // load: how full the magazine in the hand is, 0..1
 
@@ -21,10 +21,10 @@ export function judge(run, kill = false) {
 export function tickJudge(run, dt) { if (!raging(run)) return; run.rage = Math.max(0, run.rage - dt); run.streak = JUDGE.full * Math.min(1, run.rage / JUDGE.rage); show(run); }
 
 // SAYONARA says goodbye. A round is a scratch, but every hit plants a petal on the one it struck; the reload tears them all off at once, and that is what kills.
-// A flower is in full bloom at DUEL.max petals. For DUEL.ripe more hits it stands, after that every hit knocks one off again: who empties the drum into one body has nothing left to say.
-// A miss tears two off the last one struck; left alone they wither. Whoever dies with petals on hands a share of them to the nearest: see you in the next one.
+// A flower is in full bloom at DUEL.max petals and stays so; a miss costs nothing, only one left alone withers. The goodbye bursts: those who stand close hear a share of it.
+// Whoever dies with petals on hands a share of them to the nearest: see you in the next one.
 // The second press of the reload on the beat (reload.js) makes the goodbye heavier.
-export const DUEL = { body: 0.3, bye: 18, curve: 1.6, max: 15, ripe: 6, keep: 3, wither: 0.15, miss: 2, pass: 0.6, near: 7, beat: 1.25 };
+export const DUEL = { body: 0.4, bye: 22, curve: 1.15, max: 15, keep: 4, wither: 0.15, pass: 0.6, near: 7, beat: 1.25, burst: 0.8, r: 4 };
 export const petalsOf = (run) => run.petals ?? 0;
 /** What n petals do when they are torn off, in rounds of this gun. */
 export const farewellMul = (n) => DUEL.bye * (Math.min(n, DUEL.max) / DUEL.max) ** DUEL.curve;
@@ -32,10 +32,9 @@ export const farewellMul = (n) => DUEL.bye * (Math.min(n, DUEL.max) / DUEL.max) 
 export const makeMarks = () => ({ map: new Map(), last: null });
 const alive = (m, k) => m.active && m.state !== 'dead' && (m.gen ?? 0) === k.gen;
 export function plant(M, m, n = 1) {
-  m = m.linkTo ?? m; let k = M.map.get(m); if (!k || !alive(m, k)) M.map.set(m, k = { n: 0, over: 0, t: 0, gen: m.gen ?? 0, x: m.x, z: m.z }); M.last = m; k.t = 0;
-  for (; n > 0; n--) if (k.n < DUEL.max && !k.over) k.n++; else if (++k.over > DUEL.ripe) k.n = Math.max(0, k.n - 1); return k.n;
+  m = m.linkTo ?? m; let k = M.map.get(m); if (!k || !alive(m, k)) M.map.set(m, k = { n: 0, t: 0, gen: m.gen ?? 0, x: m.x, z: m.z }); M.last = m; k.t = 0;
+  return k.n = Math.min(DUEL.max, k.n + n);
 }
-export function slip(M) { const k = M.map.get(M.last); if (k) k.n = Math.max(0, k.n - DUEL.miss); }
 /** One step. held: a reload is running, nothing withers. */
 export function tickMarks(M, dt, held, bodies) {
   for (const [m, k] of M.map) {

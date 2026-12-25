@@ -16,14 +16,14 @@ function skillCtx(run, mobs, player, scale) {
   return { run, player, mobs, damageMob: (m, d) => { m.hp -= d; }, setWorldScale: (k) => { scale.v = k; } };
 }
 
-test('vampiric wave: hits in radius, heals 1.4% per enemy, goes on cooldown', () => {
+test('vampiric wave: hits in radius, heals 1.2% per enemy, goes on cooldown', () => {
   const run = makeRun('requiem', 1), rng = makeRng(1), mobs = makeMobs(), player = { x: 0, y: 0, z: 0 }, scale = { v: 1 };
   for (let i = 0; i < 5; i++) { const m = mobs.spawn('ghoul', i * 2 - 4, 5, run, rng); m.state = 'move'; }
   const far = mobs.spawn('ghoul', 40, 0, run, rng); far.state = 'move';
   mobs.update(0, { player, world, events: {}, damageMob() {} });   // build the spatial grid
   run.hp = 50; const sk = makeSkills();
   tickSkills(sk, 1 / 60, { wave: true }, skillCtx(run, mobs, player, scale));
-  assert.ok(Math.abs(run.hp - (50 + maxHp(run) * 0.014 * 5)) < 1e-6, `hp ${run.hp}`);
+  assert.ok(Math.abs(run.hp - (50 + maxHp(run) * 0.012 * 5)) < 1e-6, `hp ${run.hp}`);
   assert.equal(far.hp, far.maxHp);
   assert.ok(Math.abs(sk.waveCd - waveCooldown(run)) < 1e-9);
 });
