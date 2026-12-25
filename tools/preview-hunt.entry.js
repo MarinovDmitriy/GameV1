@@ -11,7 +11,7 @@ window.__at = (x) => { run(x - t); t = x; L.camera.aspect = W / H; L.camera.upda
 // Hands audit: a long random fight at 120 frames a second. How fast every joint turns, how hard it starts, how far the wrist and the knuckles bend.
 window.__audit = (sec = 60) => {
   const D = window.__VM.arms._dbg, B = D.bones, F = window.__VM.cur.fly, dt = 1 / 120, R = {}, q = new THREE.Quaternion(), pe = new THREE.Vector3(), pw = new THREE.Vector3(), pf = new THREE.Vector3(), prev = {}, vel = {}, deg = 180 / Math.PI; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const names = ['slash', 'back', 'reap', 'scythe', 'gallows', 'exhume', 'hatchet', 'raven', 'pendulum', 'roll', 'cross', 'scoop'], ways = ['hook', 'dive', 'drill', 'loop', 'rise', 'fang', 'serpent', 'bolt', 'rings', 'needle'];
+  const names = F.style ? [...F.style.combo, ...F.style.fin] : ['slash', 'back', 'reap', 'scythe', 'gallows', 'exhume', 'hatchet', 'raven', 'pendulum', 'roll', 'cross', 'scoop'], ways = ['hook', 'dive', 'drill', 'loop', 'rise', 'fang', 'serpent', 'bolt', 'rings', 'needle'];
   const put = (k, v, tag) => { const r = (R[k] ??= { max: 0, tag: '' }); if (v > r.max) { r.max = v; r.tag = tag; } }; let next = 0, tag = '', since = 0;
   for (let i = 0; i < sec / dt; i++) {
     const t = i * dt; if (t >= next) { since = 0; const r = rnd(), g = mobs[Math.floor(rnd() * 6)]; if (r < 0.45) { tag = names[Math.floor(rnd() * names.length)]; F.strike(tag, 1, { at: g, reach: 14 }); next = t + 0.55 + rnd() * (rnd() < 0.3 ? 1.2 : 0.1); } else { tag = ways[Math.floor(rnd() * ways.length)]; const both = rnd() < 0.4, T = F.hunt(tag, both ? [g, mobs[0], mobs[2]] : [g], 1, { both, rnd }); if (both) tag += '+2'; next = t + T[T.length - 1] + 0.15 + rnd() * 0.8; } }

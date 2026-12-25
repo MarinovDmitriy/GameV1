@@ -268,6 +268,8 @@ function biteTex() {
 
 // ---------------------------------------------------------------- trail ribbon
 const TN = 112;
+/** Whose wake it is: what kind of a trail a body of its own leaves (uThr). */
+export const THREAD = { moon: 1, wound: 2 };
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
@@ -284,6 +286,16 @@ void main(){
   float fib = n1 * 0.62 + n2 * 0.38;
   if (uHaze > 0.0) {                                // the wake of the flying sword. 1: a sheet of its own colour one can see through; 2: black haze that rolls off behind it
     float q1 = texture2D(uN, vec2(v * 0.8 + uSeed, age * 0.9 - uSeed * 2.0)).r, side = smoothstep(0.0, 0.10 + 0.25 * q1, v) * (1.0 - smoothstep(0.45 + 0.4 * q1, 1.0, v)), nz = smoothstep(0.3, 0.9, vZ);
+    if (uThr > 1.5) {                               // the wound's: the air itself has been opened. It gapes, it is sewn, it draws shut
+      if (uHaze < 1.5) { gl_FragColor = vec4(0.0); return; }
+      float x = uClk - age * uWin, a1 = texture2D(uN, vec2(x * 1.10, uSeed), 1.0).r - 0.5, a2 = texture2D(uN, vec2(x * 3.7, uSeed + 0.4)).g - 0.5, b1 = texture2D(uN, vec2(x * 1.25 + 0.5, uSeed + 0.2), 1.0).r - 0.5, b2 = texture2D(uN, vec2(x * 4.1, uSeed + 0.7)).g - 0.5;
+      float shut = 1.0 - smoothstep(0.30, 0.97, age), wide = 0.30 * smoothstep(0.0, 0.10, age) * (0.10 + 0.90 * shut) * uK, mid = 0.42 + 0.06 * a1, top = v - mid + wide * (1.0 + 0.9 * a1 + 0.7 * a2), low = mid + wide * (1.0 + 0.9 * b1 + 0.7 * b2) - v, in_ = min(top, low), fw = max(fwidth(v), 0.003), fade = (1.0 - smoothstep(0.80, 1.0, age)) * min(1.0, uK * 1.6);
+      float gap = smoothstep(0.0, fw * 1.5, in_) * fade, lip = smoothstep(-0.055 - fw, -0.008, in_) * (1.0 - smoothstep(0.0, 0.045 + fw, in_)) * fade, d1 = texture2D(uN, vec2(x * 0.8, v * 0.9 + uSeed), 1.0).r, d2 = texture2D(uN, vec2(x * 2.6, v * 2.2)).g;
+      float push = smoothstep(0.50, 0.68, d1 * 0.75 + 0.25 * d2) * smoothstep(0.02, 0.14, in_);     // something in there, close behind it
+      vec3 c = mix(vec3(0.0040, 0.0006, 0.0010), vec3(0.060, 0.016, 0.014), push * 0.8) * gap; c = mix(c, vec3(0.150, 0.008, 0.010) * (0.35 + 1.0 * d2), lip * 0.90);
+      float sx = x * 30.0 + (v - mid) * 1.6, id = floor(sx), sf = abs(fract(sx) - 0.5), fx = max(fwidth(sx), 0.004), born = step(0.20 + 0.10 * fract(sin(id * 12.9) * 43.7), age), st = (1.0 - smoothstep(0.7, 1.7, sf / fx)) * step(abs(v - mid), wide + 0.070) * born * fade * smoothstep(0.24, 0.12, fx);
+      c = mix(c, vec3(0.200, 0.010, 0.014), st); float al = clamp(max(max(gap * 0.94, lip * 0.80), st), 0.0, 0.95); gl_FragColor = vec4(c, al) * nz; return;
+    }
     if (uHaze > 1.5 && uThr > 0.0) {                // the moon's: a torn strip of night sky, hung in the air behind it
       float x = uClk - age * uWin, c1 = texture2D(uN, vec2(x * 0.30, v * 0.35 + uSeed), 2.0).r, c2 = texture2D(uN, vec2(x * 0.9 + 0.3, v * 0.8), 2.0).g, c = c1 * 0.65 + c2 * 0.35, life = pow(1.0 - age, 0.8) * smoothstep(0.0, 0.05, age) * uK;
       float rim = smoothstep(0.0, 0.16 + 0.22 * c1, v) * (1.0 - smoothstep(0.60 + 0.25 * c2, 1.0, v)), body = rim * smoothstep(age * 0.9 - 0.30, age * 0.9 + 0.12, c + 0.15) * life, cloud = smoothstep(0.42, 0.72, c) * (0.55 + 0.45 * sin(v * 5.0 + c1 * 7.0));
@@ -581,7 +593,7 @@ if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when t
       if (S.cur.fly) {
         const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); f.update(adt, S.sprintK, S.chargeShown);
         if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
-        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], sky = i && SKINS[S.cur.skin]?.body, win = Math.min(0.99, (sky ? 0.72 : i ? 0.46 : 0.26) * f.span), k = f.trail(tr, TN, win, f.still, sky ? 0.9 : i ? 0.35 : 0); tr.mat.uniforms.uClk.value = (tr.mat.uniforms.uClk.value + adt) % 600; tr.mat.uniforms.uWin.value = win; if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = SKINS[S.cur.skin]?.body ? 1 : 0; } tr.mesh.visible = k > 0; }
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], sky = i && SKINS[S.cur.skin]?.body, win = Math.min(0.99, (sky ? 0.72 : i ? 0.46 : 0.26) * f.span), k = f.trail(tr, TN, win, f.still, sky ? 0.9 : i ? 0.35 : 0); tr.mat.uniforms.uClk.value = (tr.mat.uniforms.uClk.value + adt) % 600; tr.mat.uniforms.uWin.value = win; if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = THREAD[SKINS[S.cur.skin]?.body] ?? 0; } tr.mesh.visible = k > 0; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way

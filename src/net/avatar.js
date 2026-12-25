@@ -11,7 +11,7 @@ import { LONE } from '../combat/melee/course.js';
 import { makePartnerPose, BONES } from './partnerPose.js';
 import { GRIPS } from '../combat/vmArms.js';
 import { dress } from '../combat/vmSkin.js';
-import { loadMoon, moonReady, makeMoon } from '../combat/vmMoon.js';
+import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
 import { WARDROBE } from '../progression/wardrobe.js';
 import { ready } from '../combat/vmSignature.js';
@@ -57,10 +57,10 @@ function makeHeld(parent, prep) {
     g.updateMatrix(); cur.updateMatrix(); const q = cur.userData.gun; q.updateMatrix(); GM.copy(g.matrix).multiply(cur.matrix).multiply(q.matrix); A.set(-0.5, 1.62, -1.6); HOV.p.set(fam ? -0.05 : -0.02, 1.62, -0.62); soul.update(t, dt, { gun: GM, eye: A, hover: HOV, n: shot < 2 ? 26 : 14, shot });
   }
   // a sword with a body of its own (vmMoon.js) stands in the place of the bare one
-  let moon = null; const MA = new THREE.Matrix4(), look = new THREE.Vector3(), lookL = new THREE.Vector3(); let mt = 0;
+  const moons = {}; let moon = null; const MA = new THREE.Matrix4(), look = new THREE.Vector3(), lookL = new THREE.Vector3(); let mt = 0;
   function embody(dt) {
-    const on = !!SKINS[id?.split('|')[1]]?.body && !!fly; if (!on) { if (moon?.on) { moon.on = false; moon.dispose(); for (const c of steel.children) c.visible = true; } return; }
-    if (!moonReady()) { loadMoon(); return; } if (!moon) { moon = makeMoon(Object.values(glbTemplate('unburied')?.set.mats ?? {}).find((m) => m.envMap)?.envMap, { few: true }); prep?.(moon.root); prep?.(moon.loose); moon.loose.children[0].onBeforeRender = (r, s, c) => look.setFromMatrixPosition(c.matrixWorld); }
+    const kind = SKINS[id?.split('|')[1]]?.body, B = BODY[kind], on = !!B && !!fly; if (moon && moon.kind !== kind) { if (moon.on) { moon.on = false; moon.dispose(); } if (on) moon = null; } if (!on) { if (moon?.on) { moon.on = false; moon.dispose(); for (const c of steel.children) c.visible = true; } return; }
+    if (!B.ready()) { B.load(); return; } if (!moon) moon = moons[kind] ?? null; if (!moon) { moon = moons[kind] = B.make(Object.values(glbTemplate('unburied')?.set.mats ?? {}).find((m) => m.envMap)?.envMap, { few: true }); prep?.(moon.root); prep?.(moon.loose); moon.loose.children[0].onBeforeRender = (r, s, c) => look.setFromMatrixPosition(c.matrixWorld); }
     if (!moon.on || moon.root.parent !== steel) { moon.on = true; steel.add(moon.root); air.add(moon.loose); moon.fresh(); } for (const c of steel.children) c.visible = c === moon.root;
     moon.loose.position.copy(fly.still.cp); moon.loose.quaternion.copy(fly.still.cq); moon.loose.updateWorldMatrix(true, false); lookL.copy(look).applyMatrix4(MA.copy(moon.loose.matrixWorld).invert()); moon.update(mt += dt, dt, { fly, fed: 0.4, lotus: null, eye: lookL });
   }

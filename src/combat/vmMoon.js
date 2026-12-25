@@ -21,12 +21,12 @@ let KIT = null, wait = null;
 export function loadMoon() { return (wait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(moonGlb).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))).then((r) => { const K = {}; r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = { g: o.geometry, p: o.position.clone() }; }); return (KIT = K); }).catch((e) => { console.warn('moon glb', e); return null; })); }
 export const moonReady = () => !!KIT;
 
-const NOISE = `
+export const NOISE = `
   uniform sampler2D uGr; uniform float uT;
   float mh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } vec2 mh2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
   vec3 tri(vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; return texture2D(uGr, p.zy).rgb * w.x + texture2D(uGr, p.zx).rgb * w.y + texture2D(uGr, p.xy).rgb * w.z; }
   vec2 cell(vec2 x) { vec2 n = floor(x), f = fract(x); float a = 8.0, b = 8.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), r = g + mh2(n + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return vec2(sqrt(b) - sqrt(a), a); }`;
-const BUMP = (amp) => `{ vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt2 = dot(sX, r1) * faceDirection, am = ${amp} * length(sX) / (length(dFdx(vOb)) + 1e-7); vec3 gr = sign(dt2) * (dFdx(mBump) * r1 + dFdy(mBump) * r2) * am; normal = normalize(abs(dt2) * normal - gr); }`;
+export const BUMP = (amp) => `{ vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt2 = dot(sX, r1) * faceDirection, am = ${amp} * length(sX) / (length(dFdx(vOb)) + 1e-7); vec3 gr = sign(dt2) * (dFdx(mBump) * r1 + dFdy(mBump) * r2) * am; normal = normalize(abs(dt2) * normal - gr); }`;
 /** By moonlight: whatever colour the lamps have, on these things little of it is left. */
 const MOONLIT = (keep, gain = 1) => ['#include <opaque_fragment>', `{ vec3 em = totalEmissiveRadiance, l = outgoingLight - em; float y = dot(l, vec3(0.30, 0.50, 0.20)); outgoingLight = (mix(y * vec3(0.90, 0.98, 1.16), l, ${keep.toFixed(2)})) * ${gain.toFixed(2)} + em; }\n#include <opaque_fragment>`];
 /** A phase of the moon on a disc: q in its radii, a = 0 new .. pi full .. 2 pi new. */
@@ -104,7 +104,7 @@ export const crownMaterial = (U, o = {}) => new THREE.ShaderMaterial({ name: 'cr
     float ray = pow(max(0.0, 1.0 - max(x, 0.0) / L), 2.4) * (0.35 + 0.9 * smoothstep(0.35, 0.8, m)), lip = exp(-pow(x / 0.018, 2.0)), on = smoothstep(-0.02, 0.012, x), s = (ray * 0.42 + lip * 0.60) * on * uCrown; float dark = uDark * (1.0 - smoothstep(-0.012, 0.0, x)) + uDark * 0.55 * pow(max(0.0, 1.0 - max(x, 0.0)), 2.0) * on; vec3 c = mix(vec3(0.62, 0.70, 0.86), vec3(0.12, 0.20, 0.46), smoothstep(0.0, 0.55, x)) * s; gl_FragColor = vec4(c, clamp(dark + 0.35 * s, 0.0, 1.0));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
 
 /** One skinned mesh of stiff parts: list = [geometry, place, bone number, [x, y, z, w] of aM or a function of the vertex]. */
-function weld(list, bones, mat) {
+export function weld(list, bones, mat) {
   let n = 0, k = 0; for (const [g] of list) { n += g.attributes.position.count; k += g.index ? g.index.count : g.attributes.position.count; }
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 4), SI = new Uint8Array(n * 4), SW = new Float32Array(n * 4), I = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let a = 0, b = 0; const v = V();
   for (const [g, at, bone, aM] of list) { const c = g.attributes.position.count, col = g.attributes.color, w = typeof aM === 'function' ? aM : null; for (let i = 0; i < c; i++) { const j = a + i; v.fromBufferAttribute(g.attributes.position, i).add(at); v.toArray(P, j * 3); v.fromBufferAttribute(g.attributes.normal, i).toArray(N, j * 3); if (col) { C[j * 3] = col.getX(i); C[j * 3 + 1] = col.getY(i); C[j * 3 + 2] = col.getZ(i); } else C.fill(1, j * 3, j * 3 + 3); M.set(w ? w(i) : aM, j * 4); SI[j * 4] = bone; SW[j * 4] = 1; } if (g.index) for (let i = 0; i < g.index.count; i++) I[b + i] = g.index.getX(i) + a; else for (let i = 0; i < c; i++) I[b + i] = a + i; b += g.index ? g.index.count : c; a += c; }
@@ -145,7 +145,7 @@ const auraMaterial = (U) => new THREE.ShaderMaterial({ name: 'moonaura', transpa
   }` });
 function band(n, cols, attr, size, mat) { const g = new THREE.BufferGeometry(), I = []; for (let i = 0; i < n - 1; i++) for (let j = 0; j < cols - 1; j++) { const o = i * cols + j; I.push(o, o + cols, o + 1, o + 1, o + cols, o + cols + 1); } return { g, I, n, cols, attr, size, mat }; }
 /** Several bands in one mesh. */
-function bands(count, n, cols, uvOf, uvN, name, mat) {
+export function bands(count, n, cols, uvOf, uvN, name, mat) {
   const g = new THREE.BufferGeometry(), I = [], U = [], one = n * cols, P = new Float32Array(count * one * 3), N = new Float32Array(count * one * 3); for (let b = 0; b < count; b++) { for (let i = 0; i < n; i++) for (let j = 0; j < cols; j++) { U.push(...uvOf(i / (n - 1), j / (cols - 1) * 2 - 1, b)); if (i < n - 1 && j < cols - 1) { const o = b * one + i * cols + j; I.push(o, o + cols, o + 1, o + 1, o + cols, o + cols + 1); } } }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute(name, new THREE.Float32BufferAttribute(U, uvN)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.userData.noSkin = true; return { mesh: m, P, N, one, n, cols, done() { g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; } };
 }

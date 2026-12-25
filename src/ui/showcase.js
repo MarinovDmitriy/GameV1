@@ -10,7 +10,8 @@ import { ready } from '../combat/vmSignature.js';
 import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
 import { SKIN } from '../combat/vmTime.js';
-import { loadMoon, moonReady, makeLotus, makeMoon, stillFlyer } from '../combat/vmMoon.js';
+import { stillFlyer } from '../combat/vmMoon.js';
+import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
 import { makeAvatar } from '../net/avatar.js';
@@ -91,13 +92,13 @@ export function makeShowcase() {
     if (T > 1.3 && T - dt <= 1.3) soul.fly(5.2); soul.guns.forEach((g, i) => { g.updateWorldMatrix(true, false); PM[i].copy(g.matrixWorld); }); HP.p.set(rack.position.x, 1.10, 1.7); SKIN.fold.value = 0.35 - 0.35 * Math.sin(soulT * 0.7); soul.update(t, dt, { guns: PM, eye: EY, hover: PH, n: 0.5 + 0.4 * Math.sin(soulT * 0.4), thick: 1.8 });
   }
   // a coat that is a sword of its own (vmMoon.js) hangs in the place of the bare one, with its flower beside it: grey, then awake, then grey again
-  let moon = null, lotus = null, inside = null; const HANG = stillFlyer(), mA = new THREE.Vector3(), mU = new THREE.Vector3(0, 1, 0), mD = new THREE.Vector3(0, 0, -1);
+  const moons = {}, charms = {}; let moon = null, lotus = null, inside = null; const HANG = stillFlyer(), mA = new THREE.Vector3(), mU = new THREE.Vector3(0, 1, 0), mD = new THREE.Vector3(0, 0, -1);
   const clothe = (o, id) => dress(o, coat?.body ? null : coat, WEAPONS[id].slot === 2, id);
   function embody(dt) {
-    const one = coat?.body && cur?.userData.one || null; if (inside && inside !== one) { for (const c of inside.children) c.visible = true; moon.dispose(); lotus.root.removeFromParent(); inside = null; }
-    if (!one) return; if (!moonReady()) { loadMoon(); return; } const env = Object.values(glbTemplate(coat.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap ?? scene.environment; moon ??= makeMoon(env); lotus ??= makeLotus(env);
+    const one = coat?.body && cur?.userData.one || null; if (inside && (inside !== one || moon.kind !== coat?.body)) { for (const c of inside.children) c.visible = true; moon.dispose(); lotus.root.removeFromParent(); inside = null; }
+    if (!one) return; const B = BODY[coat.body]; if (!B.ready()) { B.load(); return; } const env = Object.values(glbTemplate(coat.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap ?? scene.environment; moon = moons[coat.body] ??= B.make(env); lotus = charms[coat.body] ??= B.charm(env);
     if (!inside) { inside = one; for (const c of one.children) c.visible = false; one.add(moon.root, moon.loose, lotus.root); moon.fresh(); } one.updateWorldMatrix(true, false); G4.copy(one.matrixWorld).invert(); camera.getWorldPosition(EY).applyMatrix4(G4);
-    const k = 0.5 - 0.5 * Math.cos(Math.max(0, showT - 1) * 0.55); mA.set(0.27, 0.02, 0.30); lotus.update(t, dt, { at: mA, up: mU, along: mD, k, scale: 2.6 }); moon.update(t, dt, { fly: HANG, fed: k, lotus: mA, eye: EY });
+    const k = 0.5 - 0.5 * Math.cos(Math.max(0, showT - 1) * 0.55); mA.set(0.27, 0.02, 0.30); lotus.update(t, dt, { at: mA, up: mU, along: mD, k, scale: 2.6 }); moon.update(t, dt, { fly: HANG, fed: k, lotus: lotus.eye ?? mA, eye: EY });
   }
   const drop = () => { if (soul) { scene.remove(soul.root); soul = null; } if (cur) rack.remove(cur); cur = null; curId = null; };
   const api = {

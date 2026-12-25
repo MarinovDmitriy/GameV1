@@ -99,6 +99,7 @@ const CONDEMNED = [
   ['coven', 'sayonara', 'She Never Left the Water', { glow: 0x4a8a94, mid: 0x0a1418, hi: 0x56686c, lo: 0x020506, mm: 0.4, mr: 0.14, hm: 0.7, hr: 0.18, coat: 1, coatR: 0.06, env: 2.6, base: 0.1, live: 1.0, burst: 'drown', creature: 'drowned', grow: { root: { any: true, c: 0x08090a, coils: [[0.50, 0.97, 0, 3.1, 0.0022], [0.5, 0.9, 160, 1.7, 0.0018]] }, wisps: { any: true, n: 8, from: 0.55, to: 0.95, len: 0.09, wide: 40, a: 180, dir: [0, -1, 0.15], c: 0x060607 } } }, 'y'],
   // the Condemned of the flying sword: a body of their own (combat/vmMoon.js), and they may lie in any coffin
   ['monastery', 'unburied', 'The Moon They Never Buried', { body: 'moon', roams: true, glow: 0x24407e, burst: 'moon' }],
+  ['throne', 'unburied', 'The Wound', { body: 'wound', roams: true, glow: 0x6a0a10, burst: 'wound' }, 'y'],
 ];
 for (const [place, gun, name, o, end = 'x'] of CONDEMNED) add({ place, art: place, scale: PLACES[place].scale, ...doom, ...o, id: `${gun}.${end}`, gun, name, r: 'condemned' });
 /** What a coffin costs and how long luck may stay away: after `gilded` coffins of one place without a Gilded or better, or `condemned` without a Condemned, the next one is. */
@@ -124,8 +125,8 @@ export const skinsOf = (gun) => Object.values(SKINS).filter((s) => s.gun === gun
 export const skinsIn = (place) => Object.values(SKINS).filter((s) => s.place === place || s.roams);
 
 // The wake of the flying sword: a colour of its own for every coat. Kept dark on purpose, the black haze round it does the rest.
-const WAKE = { 'unburied.a': 0xb8480e, 'unburied.b': 0x8f8058, 'unburied.c': 0x6a22a8, 'unburied.x': 0x1a2848 };
+const WAKE = { 'unburied.a': 0xb8480e, 'unburied.b': 0x8f8058, 'unburied.c': 0x6a22a8, 'unburied.x': 0x1a2848, 'unburied.y': 0x4a0a0e };
 // The copies the art calls: a plain dark body and chaotic lines, both taken from the skin on the blade.
-const ECHO = { 'unburied.a': [0x14100e, 0xc04a10], 'unburied.b': [0x7a6a4c, 0x1e100a], 'unburied.c': [0x0c0814, 0x7a2ec0], 'unburied.x': [0x07090e, 0x7484a8] };
-export const echoLook = (id) => { const [body, line] = ECHO[id] ?? (SKINS[id]?.glow ? [0x0d0a0c, SKINS[id].glow] : [0x1a1518, 0xb8842c]); return { body, line, smoke: wakeOf(id), moon: SKINS[id]?.body === 'moon' }; };
+const ECHO = { 'unburied.a': [0x14100e, 0xc04a10], 'unburied.b': [0x7a6a4c, 0x1e100a], 'unburied.c': [0x0c0814, 0x7a2ec0], 'unburied.x': [0x07090e, 0x7484a8], 'unburied.y': [0x120405, 0x7a1218] };
+export const echoLook = (id) => { const [body, line] = ECHO[id] ?? (SKINS[id]?.glow ? [0x0d0a0c, SKINS[id].glow] : [0x1a1518, 0xb8842c]); return { body, line, smoke: wakeOf(id), moon: SKINS[id]?.body === 'moon', wound: SKINS[id]?.body === 'wound' }; };
 export const wakeOf = (id) => WAKE[id] ?? SKINS[id]?.glow ?? 0xb00c1c;

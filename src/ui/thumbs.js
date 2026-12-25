@@ -5,7 +5,7 @@ import vestry from '../assets/skins/t_vestry.webp';
 import { assetUrl } from '../core/assets.js';
 import monastery from '../assets/skins/t_monastery.webp'; import ossuary from '../assets/skins/t_ossuary.webp'; import cathedral from '../assets/skins/t_cathedral.webp'; import cloister from '../assets/skins/t_cloister.webp';
 import hangedwood from '../assets/skins/t_hangedwood.webp'; import foundry from '../assets/skins/t_foundry.webp'; import throne from '../assets/skins/t_throne.webp'; import coven from '../assets/skins/t_coven.webp';
-const SHEET = { monastery, ossuary, cathedral, cloister, hangedwood, foundry, throne, coven }, COL = ['', 'a', 'b', 'c', 'g', 'x', 'y'], WIDE = (p) => (p === 'coven' ? 7 : 6), TALL = (p) => Math.max(5, GUNS_OF[p].length);   // the two signature guns have a second Condemned
+const SHEET = { monastery, ossuary, cathedral, cloister, hangedwood, foundry, throne, coven }, COL = ['', 'a', 'b', 'c', 'g', 'x', 'y'], WIDE = (p) => (p === 'coven' || p === 'monastery' ? 7 : 6), TALL = (p) => Math.max(5, GUNS_OF[p].length);   // the signature weapons have a second Condemned
 /** CSS for a box of 320:150 showing the gun, bare or in a coat ('sayo' or 'sayo.c'). */
 export function thumbCss(id) { const [gun, k = ''] = id.split('.'), p = PLACE_OF[gun], n = WIDE(p); return `background:url('${assetUrl(SHEET[p])}') ${COL.indexOf(k) * 100 / (n - 1)}% ${GUNS_OF[p].indexOf(gun) * 100 / (TALL(p) - 1)}%/${n * 100}% ${TALL(p) * 100}% no-repeat`; }
 /** The same for a coat of the wardrobe ('c.ash'): 6 across, 2 down, in the order of wardrobe.js. */

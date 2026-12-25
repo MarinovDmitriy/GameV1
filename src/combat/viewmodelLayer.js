@@ -17,7 +17,7 @@ import { hasFamiliar, makeFamiliar } from './vmFamiliars.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
-import { loadMoon, moonReady, makeMoon, makeLotus } from './vmMoon.js';
+import { BODY } from './vmBody.js';
 import { judged, JUDGE } from './judge.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
@@ -270,24 +270,24 @@ export function makeViewmodelLayer() {
   let skinOf = () => null, onSkin = null;
   function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); }
   // The Condemned of the flying sword are not worn over it, they stand in its place (vmMoon.js). The lotus belongs to the hand and stays there whatever the hand holds
-  let moon = null, lotus = null, bloom = () => -1; const few = () => GFX.particles != null && GFX.particles < 0.6;
+  const moons = {}, charms = {}; let moon = null, lotus = null, bloom = () => -1, charmOf = () => 'moon'; const few = () => GFX.particles != null && GFX.particles < 0.6;
   function embody(s) {
-    const F = cur?.fly; if (!F) return; if (!s?.body || !moonReady() || !hasDom) { if (moon?.of === F) { moon.dispose(); moon.of = null; F.style = null; } for (const c of F.sword.children) c.visible = true; if (s?.body && hasDom) loadMoon().then((K) => { if (K && cur?.fly === F && cur.skin === s.id) embody(s); }); return; }
-    moon ??= makeMoon(envTex(), { few: few() }); if (moon.of === F) return; for (const c of F.sword.children) c.visible = false; moon.of = F; F.style = 'moon'; F.sword.add(moon.root); cur.group.add(moon.loose); moon.fresh();
+    const F = cur?.fly; if (!F) return; if (moon?.of && moon.kind !== s?.body) { moon.dispose(); moon.of = null; F.style = null; } const B = BODY[s?.body]; if (!B?.ready() || !hasDom) { if (moon?.of === F) { moon.dispose(); moon.of = null; F.style = null; } for (const c of F.sword.children) c.visible = true; if (B && hasDom) B.load().then((K) => { if (K && cur?.fly === F && cur.skin === s.id) embody(s); }); return; }
+    moon = moons[s.body] ??= B.make(envTex(), { few: few() }); if (moon.of === F) return; for (const c of F.sword.children) c.visible = false; moon.of = F; F.style = s.body; F.sword.add(moon.root); cur.group.add(moon.loose); moon.fresh();
   }
   const lA = new THREE.Vector3(), lB = new THREE.Vector3(), lC = new THREE.Vector3(), lU = new THREE.Vector3(), lD = new THREE.Vector3(), lE = new THREE.Vector3(), lM = new THREE.Matrix4();
   /** After the arms have settled: the flower beside the finger, then the blade with its thread. */
   function tickMoon(dt) {
-    const k = bloom(), B = arms._dbg.bones, on = k >= 0 && moonReady() && B && arms.shown; if (k >= 0 && !moonReady() && hasDom) loadMoon();
-    if (on) { lotus ??= makeLotus(envTex(), { few: few() }); if (!lotus.root.parent) scene.add(lotus.root); B.R_point1.getWorldPosition(lA); B.R_point2.getWorldPosition(lB); B.R_wrist.getWorldPosition(lC); B.R_pink1.getWorldPosition(lE); lD.subVectors(lB, lA).normalize(); lU.subVectors(lE, lC).cross(lD).normalize(); lU.addScaledVector(lD, -lU.dot(lD)).normalize(); if (cur?.fly) lA.lerp(lB, 0.52).addScaledVector(lU, 0.0185); else { camera.getWorldPosition(lE).sub(lA).normalize(); lU.multiplyScalar(0.35).addScaledVector(lD, -0.25).addScaledVector(lE, 0.35); lU.y += 0.9; lU.normalize(); lA.addScaledVector(lU, 0.052); } /* over a gun it stands higher: the steel must not hide it */ lotus.update(st.t, dt, { at: lA, up: lU, along: lD, k }); }
+    const k = bloom(), B = arms._dbg.bones, kind = charmOf() ?? 'moon', Y = BODY[kind], on = k >= 0 && Y.ready() && B && arms.shown; if (k >= 0 && !Y.ready() && hasDom) Y.load(); if (lotus && lotus !== charms[kind]) lotus.root.visible = false; if (on) lotus = charms[kind] ??= Y.charm(envTex(), { few: few() });
+    if (on) { if (!lotus.root.parent) scene.add(lotus.root); B.R_point1.getWorldPosition(lA); B.R_point2.getWorldPosition(lB); B.R_wrist.getWorldPosition(lC); B.R_pink1.getWorldPosition(lE); lD.subVectors(lB, lA).normalize(); lU.subVectors(lE, lC).cross(lD).normalize(); lU.addScaledVector(lD, -lU.dot(lD)).normalize(); if (cur?.fly) lA.lerp(lB, 0.52).addScaledVector(lU, 0.0185); else { camera.getWorldPosition(lE).sub(lA).normalize(); lU.multiplyScalar(0.35).addScaledVector(lD, -0.25).addScaledVector(lE, 0.35); lU.y += 0.9; lU.normalize(); lA.addScaledVector(lU, 0.052); } /* over a gun it stands higher: the steel must not hide it */ lotus.update(st.t, dt, { at: lA, up: lU, along: lD, k }); }
     if (lotus) lotus.root.visible = !!on;
-    if (moon?.of && cur?.fly === moon.of) { const S = cur.fly.still; moon.loose.position.copy(S.cp); moon.loose.quaternion.copy(S.cq); cur.group.updateMatrixWorld(true); lM.copy(moon.loose.matrixWorld).invert(); camera.getWorldPosition(lE).applyMatrix4(lM); if (on) lB.copy(lA).applyMatrix4(lM); moon.update(st.t, dt, { fly: cur.fly, fed: Math.max(0, k), lotus: on ? lB : null, eye: lE }); }
+    if (moon?.of && cur?.fly === moon.of) { const S = cur.fly.still; moon.loose.position.copy(S.cp); moon.loose.quaternion.copy(S.cq); cur.group.updateMatrixWorld(true); lM.copy(moon.loose.matrixWorld).invert(); camera.getWorldPosition(lE).applyMatrix4(lM); if (on) lB.copy(lotus.eye ?? lA).applyMatrix4(lM); moon.update(st.t, dt, { fly: cur.fly, fed: Math.max(0, k), lotus: on ? lB : null, eye: lE }); }
   }
   // the two signature weapons have a creature of their own (vmSignature.js), the other Condemned something that comes out to perform (vmFamiliars.js). Each is built once
   const souls = {};
   function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature ? makeCreature(s.creature, envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind ??= 'fam'; return (souls[k] = o); }
   /** Builds what lives in these weapons before it is needed: at the start of a run, not in the middle of a fight. */
-  function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; if (s?.body) { loadMoon().then((K) => { if (!K) return; moon ??= makeMoon(envTex(), { few: few() }); lotus ??= makeLotus(envTex(), { few: few() }); renderer?.compile?.(moon.root, camera, scene); renderer?.compile?.(moon.loose, camera, scene); renderer?.compile?.(lotus.root, camera, scene); }); return; } if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
+  function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; const B = BODY[s?.body]; if (B) { B.load().then((K) => { if (!K) return; const o = moons[s.body] ??= B.make(envTex(), { few: few() }), c = charms[s.body] ??= B.charm(envTex(), { few: few() }); renderer?.compile?.(o.root, camera, scene); renderer?.compile?.(o.loose, camera, scene); renderer?.compile?.(c.root, camera, scene); }); return; } if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
   function ensoul(s) {
     const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } const fam = s?.r === 'condemned' && !s.creature && hasFamiliar(curId); if (!fam && (!s?.creature || !c.glb) || !hasDom) return;
     if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
@@ -400,7 +400,7 @@ export function makeViewmodelLayer() {
   const api = {
     scene, camera, equip, warmUp, foresee, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
-    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn) { bloom = fn; }, get moon() { return moon; }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
+    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn, kind) { bloom = fn; if (kind) charmOf = kind; }, get moon() { return moon; }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
     /** The eye of the world: what the flying sword is laid under (melee/flying.js). */
     set eye(cam) { const e = { p: cam.position, q: cam.quaternion, k: 1 }; mel.eye = () => { e.k = Math.tan(camera.fov * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); return e; }; },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */

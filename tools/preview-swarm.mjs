@@ -5,5 +5,6 @@ const r = await build({ entryPoints: ['tools/preview-swarm.entry.js'], bundle: t
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 800, height: 450 } }); p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 300))); p.on('console', (m) => m.type() === 'error' && console.log('CON', m.text().slice(0, 600)));
 await p.goto('file://' + `${OUT}/p.html`); await p.waitForFunction(() => window.__ready?.(), null, { timeout: 40000 });
 const go = async (tag, skin, n, last, ts) => { await p.evaluate((a) => window.__call(...a), [skin, n, last]); for (const [i, t] of ts.entries()) { await p.evaluate((t) => window.__at(t), t); await p.screenshot({ path: `${OUT}/${tag}${i}.png` }); } };
+if (process.env.WOUND) { await go('w', 'unburied.y', 13, true, [0.30, 0.62, 0.95, 1.35, 1.7, 2.1, 2.5, 2.9, 3.3]); await b.close(); process.exit(0); }
 if (process.env.MOON) { await go('m', 'unburied.x', 13, true, [0.35, 0.75, 1.1, 1.6, 2.1, 2.6]); await b.close(); process.exit(0); }
 await go('n', null, 9, false, [0.35, 0.7, 0.9, 1.1, 1.4]); await go('g', null, 17, true, [0.7, 1.3, 1.95, 2.2, 2.5]); for (const k of ['a', 'b', 'c']) await go(k, `unburied.${k}`, 9, false, [0.72]); await b.close(); console.log('ok');
