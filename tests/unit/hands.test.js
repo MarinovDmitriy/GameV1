@@ -19,6 +19,7 @@ test('the forearm never jumps: a new answer far away is walked to', () => {
 });
 test('every key of every swing is fitted, and is still the drawn swing', () => {
   for (const [id, sp] of Object.entries(M.SPEC)) {
+    if (id === 'unburied') continue;   // not held: melee/flying.js, tests/unit/flying.test.js
     const off = sp.off ?? [0, 0, 0]; assert.ok(SOLVED[id]?.rest && SOLVED[id].charge, `${id}: run tools/swing-solve.mjs`);
     for (const n of M.shapesOf(id)) {
       const keys = M.SHAPES[n]().filter((k) => k.p !== 'REST'), S = SOLVED[id][n]; assert.equal(S?.length, keys.length, `${id} ${n}: run tools/swing-solve.mjs`);

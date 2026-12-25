@@ -7,12 +7,13 @@ renderer.setSize(S, S); renderer.setClearColor(0x000000, 0);
 document.body.appendChild(renderer.domElement);
 const L = makeViewmodelLayer();
 const P = { onGround: true, speedNow: 0, bobT: 0 };
-window.__equip = (id) => { L.equip(id); for (let i = 0; i < 30; i++) L.update(1 / 60, P, 0, 0, 1); return !!window.__VM.cur?.glb || window.__VM.cur?.kind === 'melee'; };
+window.__equip = (id) => { L.equip(id); for (let i = 0; i < 30; i++) L.update(1 / 60, P, 0, 0, 1); return !!window.__VM.cur?.glb || (id === 'unburied' ? window.__VM.cur?.fly.chains.length > 0 : window.__VM.cur?.kind === 'melee'); };
 window.__icon = (id, melee) => {
   L.equip(id); for (let i = 0; i < 5; i++) L.update(1 / 60, P, 0, 0, 1);
   const c = window.__VM.cur;
   const src = melee ? c.blades[0].model : (c.hands ? c.hands[0].children[0] : c.pivot.children[0]);
-  const obj = src.clone(true); obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.scale.set(Math.abs(obj.scale.x), Math.abs(obj.scale.y), Math.abs(obj.scale.z));
+  const obj = id === 'unburied' ? new THREE.Group() : src.clone(true); if (id === 'unburied') { const q = new THREE.Group(); c.group.traverse((m) => { if (m.isSkinnedMesh) q.add(new THREE.Mesh(m.geometry, m.material)); }); q.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))); obj.add(q); }   // the flying sword: a stiff copy, tip up
+  obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.scale.set(Math.abs(obj.scale.x), Math.abs(obj.scale.y), Math.abs(obj.scale.z));
   if (c.chain) {   // Penance: lay chain and head out hanging from the (horizontal) handle
     const S0 = obj.scale.x, dy = 0.45, dz = -0.89, p = 0.0246, tip = 0.262;
     for (let i = 0; i < 5; i++) { const l = c.chain.links[i].clone(true); l.scale.setScalar(1); l.position.set(0, tip + dy * p * (i + 0.5), dz * p * (i + 0.5)); l.rotation.set(Math.atan2(dz, dy), i % 2 ? Math.PI / 2 : 0, 0, 'XYZ'); obj.add(l); }

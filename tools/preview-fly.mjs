@@ -1,0 +1,10 @@
+// NODE_PATH=$(npm root -g) node tools/preview-fly.mjs <outdir> [0,1,2,h]  → summon s_*.png, rest i_*.png, strike c_*.png
+import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { build } from 'esbuild';
+const { chromium } = createRequire(import.meta.url)('playwright'), [out, cut = '0,1,2,h'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const res = await build({ entryPoints: ['tools/preview-fly.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
+writeFileSync(`${out}/p.html`, `<!doctype html><body style="margin:0"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body>`);
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 400)));
+await p.goto('file://' + resolve(`${out}/p.html`)); await p.waitForFunction(() => window.__ready(), null, { timeout: 60000 }); await p.waitForTimeout(500);
+const strip = async (n, ts) => { for (const [i, t] of ts.entries()) { await p.evaluate((s) => window.__at(s), t); await p.screenshot({ path: `${out}/${n}_${i}.png` }); } };
+await p.evaluate(() => window.__equip()); await strip('s', [0.12, 0.25, 0.45]); await strip('i', [1.6]); if (process.env.SKIN) { for (const s of process.env.SKIN.split(',')) { await p.evaluate((x) => window.__coat(x), s); await strip('k' + s.split('.')[1], [2]); } await p.evaluate(() => window.__coat(null)); }
+for (const c of cut.split(',')) { await p.evaluate((s) => window.__at(s), 9); await p.evaluate((c) => window.__strike(c), c); await strip('c' + c, [0.14, 0.21, 0.25, 0.29, 0.33, 0.48]); } console.log('ok'); await b.close();

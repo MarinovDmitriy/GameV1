@@ -223,6 +223,7 @@ const CAM = {
 // rest: hand position + blade direction; charge (spin|cleave); set: combo shapes; fin; heavy; off: key offset; dur: strike length ×1/rate
 const R = (p, d) => ({ p, d });
 export const SPEC = {
+  unburied: { rest: R([0.2, -0.2, -0.5], [0, 0.6, -0.8]), set: ['slashDown'], fin: 'slashDown', heavy: 'cleave', trail: [0x7a0a14, 0xd8a050], width: 1.2 },
   katana: { rest: R([0.25, -0.2, -0.56], [-0.26, 0.88, -0.4]),
     set: ['slashDown', 'slashUp'], fin: 'iai', heavy: 'cleave', trail: [0xc01024, 0xffe0d8], width: 1 },
   daggers: { dual: true, rest: R([0.23, -0.18, -0.5], [-0.22, 0.86, -0.46]),
@@ -444,6 +445,7 @@ export function makeMeleeAnim(scene) {
       if (!cur || cur.kind !== 'melee') { S.cur = null; return; }
       S.cur = cur; S.spec = SPEC[cur.id]; S.charge = S.chargeShown = 0; S.hsT = 0; S.hsPend = 0;
       S.rate = S.rateMap[cur.id] ?? 2.5;
+      if (cur.fly) { cur.fly.summon(); return; }
       cur.group.updateMatrixWorld(true);
       if (cur.id === 'chakram') for (const b of cur.blades) (b.ring ??= makeRingHand(b)).cancel();
       cur.blades.forEach((ch, i) => {
@@ -475,6 +477,7 @@ export function makeMeleeAnim(scene) {
     setCharge(k) { S.charge = k; },
     /** Returns the seconds until the current strike's blade connects (the world freeze starts then). */
     hitstop(ms) {
+      if (S.cur?.fly) { const d = Math.max(0, S.cur.fly.contact); S.hsPend = Math.max(S.hsPend, ms / 1000); S.hsAt = d; return d; }
       const h = hands.find((x) => x.seq && x.seq.contact >= 0 && x.seq.t <= x.seq.contact + 0.02) ?? null;
       const delay = h ? Math.max(0, h.seq.contact - h.seq.t) : 0;
       S.hsPend = Math.max(S.hsPend, ms / 1000); S.hsAt = delay;
@@ -485,6 +488,7 @@ export function makeMeleeAnim(scene) {
       if (!S.cur) return;
       const sp = S.spec, dual = !!sp.dual, mode = info.mode;
       if (info.weapon?.rate) { S.rate = info.weapon.rate; S.rateMap[S.cur.id] = S.rate; }
+      if (S.cur.fly) { if (mode !== 'charged' && mode !== 'uncharge') { if (mode === 'plunge') return; S.cur.fly.strike(mode === 'heavy' || mode === 'plungeLand' ? 'cleave' : mode === 'dash' || info.fin ? 'pierce' : info.combo % 2 ? 'back' : 'slash', Math.min(1, 1.4 / S.rate)); trailColors(hands[0]); } return; }
       const main = dual ? (info.hand ? 0 : 1) : 0;     // combat toggles hand 1,0,1,0 -> right, left, right...
       const sideOf = (i) => (i === 1 ? -1 : 1);
       const go = (i, name, dur, o = {}) => { const h = hands[i]; const seq = play(h, name, dur, sideOf(i), { hit: info.hit, ...o }); trailColors(h); return seq; };
@@ -529,7 +533,10 @@ export function makeMeleeAnim(scene) {
       S.sprintK += (spd - S.sprintK) * Math.min(1, dt * 6);
       S.chargeShown += (S.charge - S.chargeShown) * Math.min(1, dt * (S.charge > S.chargeShown ? 14 : 20));
       g.updateMatrix();
-      for (let i = 0; i < S.cur.blades.length; i++) {
+      if (S.cur.fly) {
+        const f = S.cur.fly, tr = trails[0]; f.update(adt, S.sprintK, S.chargeShown); const k = f.trail(tr, TN, 0.11, g);
+        if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; } tr.mesh.visible = k > 0;
+      } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way
         const o = S.cur.blades.length > 1 ? hands[1 - i].seq : null;

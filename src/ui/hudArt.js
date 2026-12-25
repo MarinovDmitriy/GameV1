@@ -28,6 +28,7 @@ import ic_censer from '../assets/icons/censer.png';
 import ic_runecannon from '../assets/icons/runecannon.png';
 import ic_daggers from '../assets/icons/daggers.png';
 import ic_twinkatana from '../assets/icons/twinkatana.png';
+import ic_unburied from '../assets/icons/unburied.png';
 import ic_nocturne from '../assets/icons/nocturne.png';
 import ic_organ from '../assets/icons/organ.png';
 import ic_hexnail from '../assets/icons/hexnail.png';
@@ -104,7 +105,7 @@ export const SKILL = {
 
 // ---- weapon icons: side-view outline of each weapon's own model (tools/icons.mjs + tools/icons_outline.py),
 // used as a CSS mask so the UI tints them (bone at rest, gold when equipped)
-const ICONS = { midwife: ic_midwife, sunday: ic_sunday, widow: ic_widow, locust: ic_locust, butcher: ic_butcher, martyr: ic_martyr, pallbearer: ic_pallbearer, digger: ic_digger, autodafe: ic_autodafe, stormcrow: ic_stormcrow, doomsday: ic_doomsday, reaper: ic_reaper, absolver: ic_absolver, vesper: ic_vesper, hexnail: ic_hexnail, carillon: ic_carillon, flail: ic_flail, chakram: ic_chakram, harpoon: ic_harpoon, cinder: ic_cinder, rail: ic_rail, beam: ic_beam, sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
+const ICONS = { unburied: ic_unburied, midwife: ic_midwife, sunday: ic_sunday, widow: ic_widow, locust: ic_locust, butcher: ic_butcher, martyr: ic_martyr, pallbearer: ic_pallbearer, digger: ic_digger, autodafe: ic_autodafe, stormcrow: ic_stormcrow, doomsday: ic_doomsday, reaper: ic_reaper, absolver: ic_absolver, vesper: ic_vesper, hexnail: ic_hexnail, carillon: ic_carillon, flail: ic_flail, chakram: ic_chakram, harpoon: ic_harpoon, cinder: ic_cinder, rail: ic_rail, beam: ic_beam, sayo: ic_sayo, katana: ic_katana, shotgun: ic_shotgun, smg: ic_smg, rifle: ic_rifle, waveblade: ic_waveblade, skullmg: ic_skullmg, victoria: ic_victoria, sayonara: ic_sayonara, maul: ic_maul, crossbow: ic_crossbow, censer: ic_censer, runecannon: ic_runecannon, daggers: ic_daggers, twinkatana: ic_twinkatana, nocturne: ic_nocturne, organ: ic_organ };
 export const weaponIconUrl = (id) => assetUrl(ICONS[id] ?? ICONS.sayo);
 export function weaponSvg(id) {
   return `<i class="wsil wico" style="--ico:url('${weaponIconUrl(id)}')"></i>`;

@@ -1,6 +1,7 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazines (reload.js), crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
 import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
+import { feudMul, feudKill, tickFeud } from './feud.js';
 import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
@@ -39,7 +40,7 @@ function spreadDir(d, deg, rng) {
 export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool = Math.max(cb.cool - dt, -dt);   // no debt: a silent gun used to pay back every round it had not fired in one tick
-  cb.swap -= dt; cb.sinceShot += dt;
+  cb.swap -= dt; cb.sinceShot += dt; tickFeud(run, dt);
   if ((input.cycle || (input.slot && input.slot !== run.slot)) && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
     for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; stopReload(cb, ctx.fx); cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
@@ -363,7 +364,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
     if (!inArc && !onLine && !onSeg) continue;
     const { dmg, crit } = hitDamage(run, w, rng);
-    let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1);
+    let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1) * (w.feud ? feudMul(run, w, m.boss || !!m.linkTo) : 1);
     const body = m.linkTo ?? m;
     if (w.brand && fin?.confess && body.brand > 0) { dd *= 1 + fin.confess * body.brand; body.brand = 0; body.brandT = 0; ctx.fx?.blast?.(m.x, m.y + m.height * 0.5, m.z, 1.6, 0xff3a2a); }   // Penance: CONFESSION burns the brands
     else if (w.brand) { body.brand = Math.min(w.brand.max, (body.brand ?? 0) + 1); body.brandT = w.brand.t; body.brandPer = w.brand.per; }
@@ -378,7 +379,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
   if (hs) ctx.fx?.hitstop?.(hs);
   if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w);
   if (heavy) ctx.fx?.heavy?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, heavy, w);
-  leech(ctx, dealt, cut);
+  leech(ctx, dealt, cut, w.drink);
   if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }
   // ---- weapon specials
   if (fin?.flurry) {   // Twin Fangs: a flurry of extra cuts on everything in front
@@ -510,10 +511,10 @@ function plungeLand(cb, w, ctx) {
 }
 
 // Blades always drink: innate lifesteal (Blooded Edge stacks on top), capped per swing so crowds can't make you immortal.
-function leech(ctx, dealt, cut) {
+function leech(ctx, dealt, cut, drink = 1) {
   if (dealt <= 0) return;
   const { run } = ctx, st = run.stats, h0 = run.hp;
-  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)), maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0))));
+  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)) * drink, maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.02 : 0)) * (1 + (drink - 1) * 0.6)));
   const got = run.hp - h0;
   if (got > 0.05) { const m = cut[0]; ctx.fx?.leech?.(got, m?.x ?? ctx.eye.x, (m ? m.y + m.height * 0.6 : ctx.eye.y), m?.z ?? ctx.eye.z); }
 }
@@ -597,6 +598,7 @@ export function killProcs(ctx, m, opts = {}) {
   if (s.killMaxHp && run.chaliceHp < s.killMaxHp) { run.chaliceHp++; run.hp++; }
   const kw = opts.weapon ?? weaponOf(run), wd = kw?.dmg ?? 20;
   if (kw) {   // what the weapon itself gets out of a kill
+    if (kw.feud) feudKill(run, kw);
     if (kw.dashCdr) ctx.dashRefund?.(kw.dashCdr);
     if (kw.skillCdr) shaveRelic(run, kw.skillCdr);
     if (kw.wallKill) plate(run, kw.wallKill);

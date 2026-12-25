@@ -24,6 +24,7 @@ import runeGlb from '../assets/weapons/runecannon.glb';
 import rifleGlb from '../assets/weapons/rifle.glb';
 import skullGlb from '../assets/weapons/skullmg.glb';
 import shotGlb from '../assets/weapons/shotgun.glb';
+import unburiedGlb from '../assets/weapons/unburied.glb';
 import katanaGlb from '../assets/weapons/katana.glb';
 import waveGlb from '../assets/weapons/waveblade.glb';
 import noctGlb from '../assets/weapons/nocturne.glb';
@@ -96,6 +97,7 @@ const SRC = {
   skullmg:  { glb: skullGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.12, ei: 2.4, ws: 0.6, wv: 0.8, ms: 0.15, mt: 0x9a98a8, mr: 0.55, c: 1.1 } } },
   // blades (melee/models.js swaps them in): Sword Deceiver, dark-fantasy sword, Vampire Sword, Vampiric Sword pair,
   // the Bloody Mary holy axe, ornate vampire dagger pair
+  unburied:   { glb: unburiedGlb, asset: true, blade: true, finish: { axis: 'z', blood: 0, grime: 0, wear: 0, scratch: 0 }, grade: { default: { cc: 0.3, ccr: 0.2, ei: 2.2, c: 1.15 } } },
   katana:     { glb: katanaGlb, asset: true, blade: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6, ms: 0.6 } } },
   waveblade:  { glb: waveGlb, asset: true, blade: true, grade: { default: { cc: 0.6, ccr: 0.08, ei: 2.6, c: 1.1, mr: 0.6 } } },
   nocturne:   { glb: noctGlb, asset: true, blade: true, grade: { default: { cc: 0.7, ccr: 0.06, ei: 2.6, c: 1.15 } } },
@@ -266,7 +268,7 @@ function assetTemplate(gltf, src, env) {
       const m = new THREE.MeshPhysicalMaterial({ name: m0.name, map: m0.map, normalMap: m0.normalMap, normalScale: m0.normalScale,
         metalnessMap: m0.metalnessMap, roughnessMap: m0.roughnessMap, metalness: m0.metalness, roughness: Math.min(1, m0.roughness * (g.r ?? 1)),
         aoMap: m0.aoMap, color: m0.color.clone().multiplyScalar(g.c ?? 1), envMap: env, envMapIntensity: (g.ei ?? 1.5) * 1.35,
-        clearcoat: g.cc ?? 0, clearcoatRoughness: g.ccr ?? 0.2, side: m0.side });
+        clearcoat: g.cc ?? 0, clearcoatRoughness: g.ccr ?? 0.2, side: m0.side, alphaTest: m0.alphaTest });
       if (m0.emissiveMap && !g.e) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m0.emissiveMap; m.emissiveIntensity = 0.9; }
       if (g.e) { m.emissive = new THREE.Color(g.e); m.emissiveMap = m0.emissiveMap ?? m0.map; }
       // colour grade split by the metalness map: strip rust/dirt off the metal (desaturate, tint, polish),

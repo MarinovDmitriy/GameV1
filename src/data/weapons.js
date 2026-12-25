@@ -77,10 +77,12 @@ export const WEAPONS = {
   stormcrow: { name: 'Stormcrow',  slot: 1, tier: 3, kind: 'ray',    dmg: 55, rate: 9.5, mag: 40, reload: 1.8, spread: 0.9, thunder: { every: 14, mul: 5, r: 3.5 }, tracer: 0xffe0d0 },
   // Doomsday: siege launcher; the blast throws bomblets
   doomsday:  { name: 'Doomsday',   slot: 1, tier: 4, kind: 'ray',    dmg: 665, rate: 1.05, mag: 4, reload: 2.4, spread: 0.2, blast: { r: 6, mul: 0.7 }, cluster: { n: 4, mul: 0.3, r: 3 }, tracer: 0xff5028 },
+  // The Unburied: nobody holds it. Dull at first, sharpened by its own kills (combat/feud.js); reaches as far as it can fly
+  unburied:  { name: 'The Unburied', slot: 2, tier: 5, kind: 'melee', dmg: 110, rate: 2.2, mag: 4, arc: 150, range: 6.5, drink: 2, feud: { every: 10, top: 30 }, finisher: { mul: 2.6, arc: 60, line: 15, lineW: 1.6, name: 'NO GRAVE' }, heavy: { kind: 'cleave', mul: 2.8, line: 11 } },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana' };
 export const SLOTS = [1, 2];
-export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers', 'midwife', 'sunday'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper', 'widow', 'locust', 'butcher'], 3: ['skullmg', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper', 'martyr', 'pallbearer', 'digger', 'autodafe', 'stormcrow'], 4: ['organ', 'nocturne', 'doomsday'], 5: ['victoria', 'sayonara'] };
+export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers', 'midwife', 'sunday'], 2: ['rifle', 'waveblade', 'censer', 'twinkatana', 'hexnail', 'harpoon', 'cinder', 'vesper', 'widow', 'locust', 'butcher'], 3: ['skullmg', 'runecannon', 'carillon', 'flail', 'chakram', 'rail', 'beam', 'absolver', 'reaper', 'martyr', 'pallbearer', 'digger', 'autodafe', 'stormcrow'], 4: ['organ', 'nocturne', 'doomsday'], 5: ['victoria', 'sayonara', 'unburied'] };
 // Firearms: the product of all card damage bonuses counts in full up to ×free, beyond that only to the power k (progression/run.js).
 export const LIMIT = { free: 4.5, k: 0.5 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
@@ -135,5 +137,6 @@ export const TRAIT = {
   autodafe: 'Every 4th round ignites. ×1.5 to anything that burns, whoever lit it.',
   stormcrow: 'Every 14th hit calls down thunder: ×5 across 3.5 m.',
   doomsday: 'The shell takes out 6 m and throws four bomblets around.',
+  unburied: 'It is not held, it is sent, and it drinks twice as deep. Every 10 kills with it sharpen it by 6% for the whole vigil, up to 40 times. Kills in a row feed the feud: +1% each, up to 30. When the Bell brings its master the feud is sworn against him: +2% damage to him for each.',
   organ: 'Spins up while you hold the trigger. Then it does not stop.',
 };

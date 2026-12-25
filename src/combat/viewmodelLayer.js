@@ -64,6 +64,7 @@ const FEEL = {
   doomsday: { kick: 0.2,   rise: 0.5,   up: 0.032, roll: 0.1,  jit: 0.02,  k: 70,  c: 9.5, flash: 0xff5a20, burst: 0xffa050, size: 0.6, stretch: 1.3, light: 3.2, heat: 0, mass: 2.2 },
   maul:     { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.8 },
   reaper:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.4 },
+  unburied: { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 0.6 },
   katana:   { kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 0.9 },
   waveblade:{ kick: 0, rise: 0, up: 0, roll: 0, jit: 0, k: 200, c: 20, flash: 0, mass: 1.3 },
 };
@@ -374,6 +375,7 @@ export function makeViewmodelLayer() {
 
   // The prize of a 777 goes to the GPU a picture at a time while the reels turn: all at once it was a stutter as the machine opened.
   function warmUp(id, renderer) {
+    if (cache[id]?.fly || id === 'unburied') arms.prewarm(renderer, camera, scene);
     const tpl = glbTemplate(id), todo = new Set(); if (!tpl || cache[id] || !renderer?.initTexture) return;
     (tpl.scene ?? tpl.group ?? tpl).traverse?.((o) => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && m[k].image) todo.add(m[k]); });
     const L = [...todo], next = () => { const t = L.shift(); if (!t) return; renderer.initTexture(t); setTimeout(next, 45); }; setTimeout(next, 120);
@@ -500,7 +502,7 @@ export function makeViewmodelLayer() {
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
         if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
-      if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
+      if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap); if (cur.fly) arms.ichor = cur.fly.glow; }
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
           for (let h = 0; h < cur.hands.length; h++) {

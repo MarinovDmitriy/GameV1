@@ -9,6 +9,7 @@ import { wornOn } from './progression/skins.js';
 import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
+import { feudOf, feudMul, swearFeud, endOath } from './combat/feud.js';
 import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
@@ -121,7 +122,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.48.0 — flesh and bone';
+const VERSION = '0.49.0 — the unburied';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -1463,6 +1464,7 @@ const bellCtx = {
 };
 const BODY_R = { matriarch: 3.1, penitent: 2.6, bellwarden: 1.5, unlit: 1.4, verdigris: 1.3, ...NEW_BODY };   // visual body radius, for the shove
 function bossArrives(b) {
+  if (!b.k) swearFeud(run);
   const { x, z } = b.m; if (!b.k) { run.rite = null; if (coop.isHost) coop.send('rite', null); }
   fx.blast(x, b.m.y, z, 6, 0xffd77a); fx.puff(x, b.m.y, z, b.cfg.height, 0x2a1030);
   // arrival cinematic: letterbox, rumble, and the small fry near the Bell drop dead (host decides; clients get it in snapshots)
@@ -1491,6 +1493,7 @@ function bossTurns(b) {
 }
 // Boss down (host via the Bell, client via the host's 'clear'): stage up, death show, rewards, fallen partners rise.
 function bossFallen(boss) {
+  endOath(run);
   run.stage++; run.bossKills = (run.bossKills ?? 0) + 1; run.rerolls++;
   if (run.vow?.done) newVow(run, rng);
   resetHazards(hazards); lighting.setDark(0); darkNow = 0; bell.toll = 3;
@@ -1961,7 +1964,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     hud.update(dt, {
-      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 4, sign: '❀ ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 4, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },

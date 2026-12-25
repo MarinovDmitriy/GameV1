@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.49.0', name: 'The Unburied', lines: [
+    '**A sword nobody holds.** The Unburied, tier V: two dead fingers give the order, the blade flies and obeys.',
+    '**Dull at first, sharpened by its kills:** every 10 kills with it add 6% damage for the whole vigil, up to 40 times.',
+    '**The feud:** kills in a row add 1% each, up to 30. Rest too long and it bleeds away.',
+    '**At the Bell the feud is sworn against the boss:** it stops fading and adds 2% damage to him for each kill in it.',
+    'It drinks twice as deep as other blades and cuts from 6.5 m away. Find it in the weapon case, or try it in Trials.',
+  ], ru: { name: 'Непогребённый', lines: [
+    '**Меч, который никто не держит.** The Unburied, 5 тир: два мёртвых пальца отдают приказ, клинок летит и слушается.',
+    '**Сначала тупой, точится об убитых:** каждые 10 убийств им дают +6% урона на весь забег, до 40 раз.',
+    '**Вражда:** убийства подряд дают по +1%, до 30. Долго отдыхаешь, и она вытекает.',
+    '**У колокола вражда становится клятвой против босса:** больше не тает и даёт +2% урона по нему за каждое убийство в серии.',
+    'Пьёт кровь вдвое жаднее других клинков и достаёт с 6,5 м. Ищи в оружейном кейсе или возьми на пробу в Trials.',
+  ] } },
   { v: '0.48.0', name: 'Flesh and Bone', lines: [
     '**The hunter has hands.** The gloves are off: skin, nails, old scars, and blood that no longer washes out.',
     '**Every grip was set again** for the new hands, on all 39 weapons. Fingers close round the handle, the finger lies on the trigger.',

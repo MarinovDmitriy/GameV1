@@ -38,7 +38,7 @@ export const PLACES = {
 };
 // weapon: the name of its carving
 const CARVED = {
-  monastery: { sayo: 'Unanswered Psalm', katana: 'Vow in the Margin', carillon: 'Vespers for No One', flail: 'Penitent Verse', absolver: 'Confession, Struck Out' },
+  monastery: { unburied: 'Name Scratched Out', sayo: 'Unanswered Psalm', katana: 'Vow in the Margin', carillon: 'Vespers for No One', flail: 'Penitent Verse', absolver: 'Confession, Struck Out' },
   ossuary: { skullmg: 'Ten Thousand Teeth', digger: 'Bone Sexton', waveblade: 'Charnel Tide', harpoon: 'Marrow Hook' },
   cathedral: { autodafe: 'Window of Martyrs', cinder: 'Rose of Embers', beam: 'The Saint Who Watched', martyr: 'Leaded Mercy', crossbow: 'Transept Fire' },
   cloister: { nocturne: 'Orrery of Ice', stormcrow: 'White Migration', censer: 'Frozen Incense', vesper: 'Star Chart', daggers: 'Rime Twins' },

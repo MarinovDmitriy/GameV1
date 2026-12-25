@@ -17,6 +17,7 @@ while True:
 c = lab[k[T[:, 0]]]; ids = np.unique(c); box = {i: (p[np.unique(T[c == i])].min(0), p[np.unique(T[c == i])].max(0)) for i in ids}
 # links and pendants: small loose pieces off the plane of the blade; neighbours that touch make a chain
 small = [i for i in ids if (box[i][1] - box[i][0]).max() < .20 and box[i][1][1] > -.03 and (abs((box[i][0] + box[i][1])[0] / 2) > .13 or (box[i][0] + box[i][1])[2] / 2 > .15) and (c == i).sum() in range(8, 400) and not (box[i][1][1] < .03 and box[i][0][2] < -1)]
+small += [i for i in ids if i not in small and box[i][0][1] > .22]; print('N pendants', [(int((c == i).sum()), np.round(box[i][0], 2).tolist(), np.round(box[i][1], 2).tolist()) for i in ids if box[i][0][1] > .22 and (c == i).sum() >= 300])   # the big cross at the end of the pommel chain
 par = {i: i for i in small}
 def find(a):
     while par[a] != a: a = par[a]
@@ -44,7 +45,7 @@ for bn in range(1, len(bones)):
 P, U, N, W = np.concatenate(P_), np.concatenate(U_), np.concatenate(N_), np.concatenate(B_); P = (P - O) * S; U = U.copy(); U[:, 1] = 1 - U[:, 1]
 key = np.concatenate([np.round(P * 1e5), np.round(U * 8192), np.round(N * 60), W[:, None]], 1).astype(int); _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); F = inv.reshape(-1, 3); P, U, N, W = P[i], U[i], N[i], W[i]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; print('N verts', len(P), 'tris', len(F), 'bones', len(bones), 'box', P.min(0).round(3), P.max(0).round(3))
 # textures: purple silk becomes dried blood, the hole of the ribbon goes to alpha
-f_ = lambda s: os.path.join(TEX, next(x for x in os.listdir(TEX) if s in x)); im = lambda s, m, z: np.asarray(Image.open(f_(s)).convert(m).resize((z, z), Image.LANCZOS)) / 255.; Z = 1024; a = im('Base_color', 'RGB', Z).copy(); al = im('Opacity', 'L', Z); silk = np.clip((np.minimum(a[..., 2], a[..., 0]) - a[..., 1]) * 14 - .25, 0, 1) * (a[..., 2] > a[..., 1]); lum = a.mean(-1, keepdims=True); a = a + (lum * np.array([.92, .17, .15]) * .8 - a) * silk[..., None]
+f_ = lambda s: os.path.join(TEX, next(x for x in os.listdir(TEX) if s in x)); im = lambda s, m, z: np.asarray(Image.open(f_(s)).convert(m).resize((z, z), Image.LANCZOS)) / 255.; Z = 1024; a = im('Base_color', 'RGB', Z).copy(); al = im('Opacity', 'L', Z); silk = np.clip((np.minimum(a[..., 2], a[..., 0]) - a[..., 1]) * 34 - .2, 0, 1) * (a[..., 2] > a[..., 1]); lum = a.mean(-1, keepdims=True); a = a + (lum * np.array([.62, .07, .06]) * .75 - a) * silk[..., None]
 B, views, accs = bytearray(), [], []
 def view(b, target=None):
     while len(B) % 4: B.append(0)

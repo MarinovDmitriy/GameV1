@@ -2,10 +2,12 @@
 // Model space: grip at the origin (the hand), blade along +Y, edge toward -Z, flats facing ±X. Each blade is merged
 // per material (4-7 draw calls). Relief work (vines, bands, studs, collars) is real geometry, never painted neon.
 import * as THREE from 'three';
+import { clone as skinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { makeFlyer } from './flying.js';
 import { glbTemplate } from '../vmGlb.js';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
-export const MELEE_IDS = ['katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne', 'flail', 'chakram', 'reaper'];
+export const MELEE_IDS = ['unburied', 'katana', 'daggers', 'twinkatana', 'waveblade', 'maul', 'nocturne', 'flail', 'chakram', 'reaper'];
 
 // ---- shared parts
 function ricassoBands(m, y, w, d, matName = 'gold') { add(m, box(w, d, y, y + 0.006, 0.0015), matName); }
@@ -237,7 +239,15 @@ function glbHands(id, n) {
   }
   return hands;
 }
+/** The Unburied: the hand and the sword are two things (melee/flying.js). blades[0].obj is the hand. */
+function buildFlying(id) {
+  const group = new THREE.Group(), hand = new THREE.Group(), sword = new THREE.Group(), bones = {}; group.name = `vm-${id}`; group.add(hand, sword);
+  const tpl = glbTemplate(id); if (tpl) { const c = skinned(tpl.scene); sword.add(c); c.traverse((o) => { if (o.isBone) bones[o.name] = o; }); }
+  const model = new THREE.Group(); hand.add(model);
+  return { group, kind: 'melee', id, blades: [{ obj: hand, model, tip: marker(model, 0, 0, -0.2), base: marker(model, 0, 0, 0), centre: new THREE.Vector3() }], fly: makeFlyer(hand, sword, bones) };
+}
 export function buildMeleeViewmodel(id) {
+  if (id === 'unburied') return buildFlying(id);
   const b = BUILD[id](), group = new THREE.Group(); group.name = `vm-${id}`;
   const gh = glbHands(id, b.hands.length); if (gh) b.hands = gh;
   const hands = b.hands.map((h, i) => {

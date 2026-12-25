@@ -12,7 +12,7 @@ export const SOULS_PER_COST = 1 / 8;
 export const GUN_CASE = { cost: 800, per: 60, odds: { 1: 61.5, 2: 28, 3: 8, 4: 1.7, 5: 0.8 }, buy: 3, debtPerKill: 0.6, debtMax: 2600 };
 // How good a gun is beside its own tier (tools: fight() of balance.mjs over 40 000 HP), held to ±20 %
 const WORTH = { crossbow: 0.8, shotgun: 0.82, midwife: 1.09, smg: 1.16, sunday: 1.16, maul: 1, daggers: 1, butcher: 0.8, censer: 0.82, cinder: 1.07, rifle: 1.08, harpoon: 1.09, locust: 1.09, widow: 1.18, twinkatana: 0.92, waveblade: 1.08,
-  rail: 1, carillon: 0.81, runecannon: 0.87, stormcrow: 1.08, skullmg: 1.12, absolver: 1.15, beam: 1.19, autodafe: 1.2, reaper: 0.8, flail: 0.92, chakram: 1.2, sayonara: 1, victoria: 1 };
+  rail: 1, carillon: 0.81, runecannon: 0.87, stormcrow: 1.08, skullmg: 1.12, absolver: 1.15, beam: 1.19, autodafe: 1.2, reaper: 0.8, flail: 0.92, chakram: 1.2, sayonara: 1, victoria: 1, unburied: 1 };
 
 const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0, skins: [], wear: {}, luck: {}, log: [], ward: [], wardN: 0, dress: {} };
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});

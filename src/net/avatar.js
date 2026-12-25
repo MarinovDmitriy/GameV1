@@ -19,6 +19,11 @@ import partnerGlb from '../assets/partner.glb';
 
 const HEIGHT = 1.8;
 
+/** The Unburied is not held: a stiff copy of it stands in the air beside the hand (tip up, as the other blades lie in theirs). */
+function afloat(scene) {
+  const o = new THREE.Group(), q = new THREE.Group(); scene.traverse((m) => { if (m.isMesh) q.add(new THREE.Mesh(m.geometry, m.material)); });
+  q.rotation.x = Math.PI / 2; q.position.set(0.16, 0.34, 0.10); o.add(q); return o;
+}
 const longGun = (w) => !!GRIPS[w]?.L;   // held with both hands
 // The held weapon in world size: geometry of the viewmodel's GLB with plain materials (the physical ones are for a gun 40 cm from the eye)
 function makeHeld(parent, prep) {
@@ -27,7 +32,7 @@ function makeHeld(parent, prep) {
   function build(w, skin) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
     if (tpl) {
-      const c = tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true);
+      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(c); const len = blade ? b.max.y : -b.min.z; c.scale.multiplyScalar(Math.min(1.5, Math.max(0.3, (blade ? 1.22 * len : longGun(w) ? Math.max(0.48, len) : 0.62 * len) / Math.max(0.05, len)))); o.add(c); o.userData.gun = c;   // true to size: a rifle is a rifle
     } else {
       const m = new THREE.MeshStandardMaterial({ color: blade ? 0xb8bcc8 : 0x2a2a30, metalness: 0.5, roughness: 0.4 }), L = blade ? 1 : W.slot === 1 ? 0.3 : 0.7;
