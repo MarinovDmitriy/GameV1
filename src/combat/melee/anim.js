@@ -271,13 +271,26 @@ const TN = 112;
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform float uThr; uniform sampler2D uN; varying vec2 vT; varying float vZ;
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform float uThr; uniform float uClk; uniform float uWin; uniform sampler2D uN; varying vec2 vT; varying float vZ;
+vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+// Stars that hang where the sword has been (p.x is the second it was there). Measured on the screen, so they are round however far the sheet is drawn out.
+float sky(vec2 p, float dens, float big){
+  vec2 c = floor(p), dx = dFdx(p), dy = dFdy(p); vec3 h = h3(c + big * 31.0); float det = dx.x * dy.y - dx.y * dy.x; if (h.x > dens || abs(det) < 1e-9) return 0.0;
+  vec2 d = p - c - 0.5 - (h.yz - 0.5) * 0.6, s = vec2(dy.y * d.x - dy.x * d.y, dx.x * d.y - dx.y * d.x) / det; float room = 1.0 / sqrt(abs(det)), r = length(s), size = (0.55 + 0.75 * h.y) * (1.0 + 0.7 * big), tw = 0.45 + 0.55 * sin(uClk * (3.0 + 6.0 * h.z) + h.y * 40.0);
+  float g = 1.0 - smoothstep(size, size + 1.1, r); vec2 a = abs(s); g += big * 0.7 * (exp(-a.x * 1.1) * exp(-a.y * 0.24) + exp(-a.y * 1.1) * exp(-a.x * 0.24)); return g * tw * smoothstep(2.0, 6.0, room); }
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
   float n1 = texture2D(uN, vec2(v * 2.6 + uSeed, age * 0.42 + uSeed * 3.1)).r, n2 = texture2D(uN, vec2(v * 7.5 + uSeed * 5.0, age * 0.8 - uSeed)).g;
   float fib = n1 * 0.62 + n2 * 0.38;
   if (uHaze > 0.0) {                                // the wake of the flying sword. 1: a sheet of its own colour one can see through; 2: black haze that rolls off behind it
     float q1 = texture2D(uN, vec2(v * 0.8 + uSeed, age * 0.9 - uSeed * 2.0)).r, side = smoothstep(0.0, 0.10 + 0.25 * q1, v) * (1.0 - smoothstep(0.45 + 0.4 * q1, 1.0, v)), nz = smoothstep(0.3, 0.9, vZ);
+    if (uHaze > 1.5 && uThr > 0.0) {                // the moon's: a torn strip of night sky, hung in the air behind it
+      float x = uClk - age * uWin, c1 = texture2D(uN, vec2(x * 0.30, v * 0.35 + uSeed), 2.0).r, c2 = texture2D(uN, vec2(x * 0.9 + 0.3, v * 0.8), 2.0).g, c = c1 * 0.65 + c2 * 0.35, life = pow(1.0 - age, 0.8) * smoothstep(0.0, 0.05, age) * uK;
+      float rim = smoothstep(0.0, 0.16 + 0.22 * c1, v) * (1.0 - smoothstep(0.60 + 0.25 * c2, 1.0, v)), body = rim * smoothstep(age * 0.9 - 0.30, age * 0.9 + 0.12, c + 0.15) * life, cloud = smoothstep(0.42, 0.72, c) * (0.55 + 0.45 * sin(v * 5.0 + c1 * 7.0));
+      vec3 night = mix(vec3(0.010, 0.014, 0.036), vec3(0.092, 0.115, 0.240), cloud) + vec3(0.050, 0.028, 0.085) * smoothstep(0.45, 0.70, c2);
+      float st = sky(vec2(x * 120.0, v * 14.0), 0.62, 0.0) * 0.62 + sky(vec2(x * 70.0 + 3.0, v * 8.0), 0.60, 0.0) * 0.9 + sky(vec2(x * 30.0 + 7.0, v * 4.0), 0.42, 1.0); st *= smoothstep(0.05, 0.4, rim) * life;
+      gl_FragColor = vec4(night * body + vec3(0.66, 0.73, 0.88) * st, clamp(body * 0.80 + st * 0.4, 0.0, 0.92)) * nz; return;
+    }
     if (uHaze > 1.5) { float s = side * smoothstep(0.02, 0.2, age) * pow(1.0 - age, 1.1) * (0.35 + 0.65 * smoothstep(0.30, 0.62, q1 * 0.65 + n2 * 0.35)) * uK; gl_FragColor = vec4(uCol * 0.05 * s, s * 0.62) * nz; return; }
     float edge = 1.0 - smoothstep(0.0, 0.05 + 0.04 * n2, v), s = (1.0 - smoothstep(0.15, 0.95, v)) * smoothstep(age * 1.05 - 0.35, age * 1.05 + 0.1, fib) * pow(1.0 - age, 1.2) * uK, w = edge * pow(1.0 - age, 2.2) * uK;
     if (uThr > 0.0) {                               // the moon's: ink let into water, and one bright thread inside it that is the last to go
@@ -304,7 +317,7 @@ function makeTrail(scene) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uThr: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
+  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uThr: { value: 0 }, uClk: { value: 0 }, uWin: { value: 1 }, uN: { value: trailNoise ??= noiseTexture() } },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh);
   return { mesh, pos, mat, g };
@@ -568,7 +581,7 @@ if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when t
       if (S.cur.fly) {
         const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); f.update(adt, S.sprintK, S.chargeShown);
         if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
-        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, (i ? 0.46 : 0.26) * f.span, f.still, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = SKINS[S.cur.skin]?.body ? 1 : 0; } tr.mesh.visible = k > 0; }
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], sky = i && SKINS[S.cur.skin]?.body, win = Math.min(0.99, (sky ? 0.72 : i ? 0.46 : 0.26) * f.span), k = f.trail(tr, TN, win, f.still, sky ? 0.9 : i ? 0.35 : 0); tr.mat.uniforms.uClk.value = (tr.mat.uniforms.uClk.value + adt) % 600; tr.mat.uniforms.uWin.value = win; if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = SKINS[S.cur.skin]?.body ? 1 : 0; } tr.mesh.visible = k > 0; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way

@@ -21,7 +21,7 @@ const pose = (p, d, n) => ({ s: 1, p: V(...p), q: aimQuat(V(...d), V(...n), new 
 // A cut is a turn in one plane: u(a) = fwd·cos a + side·sin a, the guard on a small circle round c, the tip on a big one. The
 // plane's normal is the flat of the blade, so the edge leads all the way and there is no axis to flip.
 // at(k, o, e): 0 = the edge starts to move, 1 = it is through; a little past 1 is the follow-through. e = where the order sends it:
-// { D: metres to the middle of the cut, S: size of the blade out there (a spirit's sword grows as it goes), L: how far a line may run }.
+// { D: metres to the middle of the cut, S: width of the path out there (the blade itself never grows), L: how far a line may run }.
 const tU = V(0, 0, 0), tF = new THREE.Quaternion(), AXZ = V(0, 0, 1), AXX = V(1, 0, 0);
 /** c: middle of the cut, [x, y] in metres off the line of sight; r: grip radius in blade sizes. */
 const arc = (c, r, side, fwd, a0, a1) => {
@@ -129,7 +129,7 @@ export function makeFlyer(hand, sword, bones) {
   const eye = { p: V(0, 0, 0), q: new THREE.Quaternion(), i: new THREE.Quaternion(), k: 1 }, vA = V(0, 0, 0), vB = V(0, 0, 0), vN = V(0, 0, 0);
   const still = { matrix: new THREE.Matrix4(), i: new THREE.Matrix4(), cp: V(0, 0, 0), cq: new THREE.Quaternion() }, sM = new THREE.Matrix4(), sS = V(1, 1, 1);
   /** 1 on a clean run of the path, 0 where it turns on its heel at sample i (looked at 120 ms to either side): there the band closes to a point instead of folding over itself. */
-  const flow = (i, n) => { const r = Math.min(28, i, n - i); if (r < 3) return 1; const a = wakeU[(wakeAt - i + r + WN) % WN], b = wakeU[(wakeAt - i + WN) % WN], c = wakeU[(wakeAt - i - r + 2 * WN) % WN], ax = a.x - b.x, ay = a.y - b.y, az = a.z - b.z, bx = b.x - c.x, by = b.y - c.y, bz = b.z - c.z, m = Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)); return m < 1e-9 ? 1 : smooth(clamp01(((ax * bx + ay * by + az * bz) / m + 0.2) / 1.18)); };
+  const flow = (i, n) => { const r = Math.min(28, i, n - i); if (r < 3) return 1; const a = wakeU[(wakeAt - i + r + WN) % WN], b = wakeU[(wakeAt - i + WN) % WN], c = wakeU[(wakeAt - i - r + 2 * WN) % WN], ax = a.x - b.x, ay = a.y - b.y, az = a.z - b.z, bx = b.x - c.x, by = b.y - c.y, bz = b.z - c.z, m = Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)); return m < 1e-9 ? 1 : smooth(clamp01(((ax * bx + ay * by + az * bz) / m + 0.25) / 0.85)); };
   const inP = (w, o) => { o.copy(w).sub(eye.p).applyQuaternion(eye.i); o.x *= eye.k; o.y *= eye.k; return o.applyMatrix4(still.i); }, outP = (m, o) => { o.copy(m).applyMatrix4(still.matrix); o.x /= eye.k; o.y /= eye.k; return o.applyQuaternion(eye.q).add(eye.p); };
   const lay = (f, a, o) => { vA.set(0, 0, -a.s).applyQuaternion(a.q).add(a.p); vN.set(0, 0.1 * a.s, 0).applyQuaternion(a.q).add(a.p); f(a.p, vB); f(vA, vA); f(vN, vN); vN.sub(vB); o.p.copy(vB); vA.sub(vB); o.s = vA.length(); aimQuat(vA, vN, o.q); return o; };
   const inn = (a, o) => lay(inP, a, o), outw = (a, o) => lay(outP, a, o), w0 = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), w1 = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]);
@@ -186,8 +186,9 @@ export function makeFlyer(hand, sword, bones) {
   const wasQ = new THREE.Quaternion();
   const goes = (a, t, o) => { a.course.at(t, o); o.s = a.size; vA.set(0, 0, 0.5 * o.s).applyQuaternion(o.q); o.p.add(vA); inn(o, o); return o; };
   const homing = (x) => 0.55 * (1 - (1 - x) ** 2) + 0.45 * smooth(x);   // called back, it does not stand there thinking about it
-  /** The steel at second t of the present order. */
-  function steel(t, o) {
+  /** The steel at second t of the present order. e.S and a course's size only say how wide the path is: the blade itself is always as long as in the hand, so one can see how far it has gone. */
+  const steel = (t, o) => { path(t, o); vA.set(0, 0, (A.act && !A.act.course ? 0.62 : 0.5) * (1 - o.s)).applyQuaternion(o.q); o.p.add(vA); o.s = 1; return o; };   // shortened about the part that goes through them
+  function path(t, o) {
     const a = A.act; if (!a) { o.p.copy(idleS.p); o.q.copy(idleS.q); o.s = idleS.s; return o; }
     if (a.name === 'summon') { const k = clamp01(t / SUMMON), e = k < 0.72 ? 1.06 * (1 - 2 ** (-9 * k / 0.72)) : 1 + 0.06 * (1 - smooth((k - 0.72) / 0.28)); mix(from.s, idleS, Math.min(1, e), o); o.p.z -= Math.max(0, e - 1) * 1.6; return o; }
     const [T1, T2, T3] = a.T, fs = inn(from.w, w0);
@@ -342,7 +343,7 @@ export function makeFlyer(hand, sword, bones) {
       const n = Math.min(wakeN - 1, Math.round(win * 240)); if (n < 4 || wakeK < 0.02) return 0;
       for (let j = 0; j < TN; j++) {
         const x = n * j / (TN - 1), i = Math.floor(x), f = x - i, i0 = (wakeAt - i + WN) % WN, i1 = (wakeAt - Math.min(n, i + 1) + WN) % WN;
-        inP(u.lerpVectors(wakeU[i0], wakeU[i1], f), u); inP(v.lerpVectors(wakeV[i0], wakeV[i1], f), v); const e = smooth(clamp01((j / (TN - 1) - 0.3) / 0.7)); if (cross > 0.02) { const m = tU.addVectors(u, v).multiplyScalar(0.5), q = cross * (1 - Math.min(1, j / (TN * 0.22)) * (1 - e)); u.lerp(m, q); v.lerp(m, q); } else v.lerp(u, 0.94 * e); if (ST) v.lerp(u, 0.96 * (1 - flow(i, n))); const w = fat * (0.4 + j / TN) * (1 - 0.6 * e); hD.subVectors(u, v);   // it thins to a point behind, like a stroke of a brush
+        inP(u.lerpVectors(wakeU[i0], wakeU[i1], f), u); inP(v.lerpVectors(wakeV[i0], wakeV[i1], f), v); const e = smooth(clamp01((j / (TN - 1) - 0.3) / 0.7)); if (cross > 0.02) { const m = tU.addVectors(u, v).multiplyScalar(0.5), q = cross * (1 - Math.min(1, j / (TN * 0.22)) * (1 - e)); u.lerp(m, q); v.lerp(m, q); } else v.lerp(u, 0.94 * e); v.lerp(u, 0.96 * (1 - flow(i, n))); const w = fat * (0.4 + j / TN) * (1 - 0.6 * e); hD.subVectors(u, v);   // it thins to a point behind, like a stroke of a brush
         u.addScaledVector(hD, w * 0.5); v.addScaledVector(hD, -w);
         u.applyMatrix4(g.matrix); v.applyMatrix4(g.matrix); if (u.z > -0.16) u.z = -0.16; if (v.z > -0.16) v.z = -0.16;
         tr.pos[j * 6] = u.x; tr.pos[j * 6 + 1] = u.y; tr.pos[j * 6 + 2] = u.z; tr.pos[j * 6 + 3] = v.x; tr.pos[j * 6 + 4] = v.y; tr.pos[j * 6 + 5] = v.z;

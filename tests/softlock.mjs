@@ -137,9 +137,10 @@ for (const id of await G(() => Object.keys(window.__SAYO.QUESTS))) {
 
 // 10. the Grinning Mask: won, lost, cut short by death; the borrowed gun never sticks where it should not
 const hold = () => G(() => { const S = window.__SAYO; return [S.run.wager?.id ?? '-', S.run.loadout[1] ?? '-', S.run.owned[1].join('+') || '-', S.run.slot].join(); });
-await fresh(); const mine = await G(() => window.__SAYO.run.loadout[1]); await G(() => window.__SAYO.startWager('rifle')); await wait(300); check((await hold()) === `rifle,rifle,${mine},1`, 'the Mask puts its gun in your hands', await hold());
-await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,rifle,${mine}+rifle,1`, 'won: the gun is yours', await hold());
-await fresh(); await G(() => { window.__SAYO.startWager('rifle'); window.__SAYO.run.wager.t = 0.05; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,${mine},${mine},1`, 'lost: the gun is taken back', await hold());
+await fresh(); const mine = await G(() => window.__SAYO.run.loadout[1]), lent = mine === 'rifle' ? 'smg' : 'rifle';   // the first gun came out of the iron box by chance: the Mask must lend another
+await G((lent) => window.__SAYO.startWager(lent), lent); await wait(300); check((await hold()) === `${lent},${lent},${mine},1`, 'the Mask puts its gun in your hands', await hold());
+await G(() => { const W = window.__SAYO.run.wager; W.n = W.need; }); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,${lent},${mine}+${lent},1`, 'won: the gun is yours', await hold());
+await fresh(); await G((lent) => { window.__SAYO.startWager(lent); window.__SAYO.run.wager.t = 0.05; }, lent); check(await until(() => !window.__SAYO.run.wager, 4000) && (await hold()) === `-,${mine},${mine},1`, 'lost: the gun is taken back', await hold());
 await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S.setGod(false); S.run.hp = 0; S.run.stats.revives = 0; }); await wait(1500); await fresh(); check((await hold()) === `-,${mine},${mine},1`, 'a death mid-wager leaves nothing for the next run', await hold());
 
 // 11. the signature Condemned: drawn, looked at (V), fired, put away, taken off again

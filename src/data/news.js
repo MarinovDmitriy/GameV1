@@ -2,6 +2,15 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.54.1', name: 'True Size', lines: [
+    '**The Unburied no longer grows as it flies.** It is as long at the foe as it is at your hand, so you see it leave, strike and come back. True for every skin.',
+    '**The Moon They Never Buried** now tears a strip of night sky open behind it, and the stars stay hanging where it passed.',
+    '**A cleaner wake:** it no longer folds over itself where the sword turns.',
+  ], ru: { name: 'Настоящий размер', lines: [
+    '**The Unburied больше не растёт в полёте.** У врага он той же длины, что у руки, и видно, как он улетает, бьёт и возвращается. Для всех скинов.',
+    '**Луна, которую не похоронили** теперь рвёт за собой полосу ночного неба, и звёзды висят там, где она пролетела.',
+    '**Шлейф чище:** больше не ломается складкой там, где меч разворачивается.',
+  ] } },
   { v: '0.54.0', name: 'The Moon They Never Buried', lines: [
     '**The first Condemned of The Unburied.** Seven long splinters of black glass on a thread of moonlight, and a dead hand closed around an eclipse.',
     '**It lies in every coffin**, whichever place you open.',
