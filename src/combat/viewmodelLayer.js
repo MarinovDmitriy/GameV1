@@ -23,7 +23,7 @@ import { judged, JUDGE } from './judge.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
-import { makeReload, prepare } from './vmReload.js';
+import { makeReload, prepare, rigOf } from './vmReload.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
 
@@ -299,7 +299,7 @@ export function makeViewmodelLayer() {
   /** Builds what lives in these weapons before it is needed: at the start of a run, not in the middle of a fight. */
   function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; const B = BODY[s?.body]; if (B) { B.load().then((K) => { if (!K) return; const o = moons[s.body] ??= B.make(envTex(), { few: few() }), c = charms[s.body] ??= B.charm(envTex(), { few: few() }); renderer?.compile?.(o.root, camera, scene); renderer?.compile?.(o.loose, camera, scene); renderer?.compile?.(c.root, camera, scene); }); return; } if (SHELL[s?.shell]) { SHELL[s.shell].load(); return; } if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
   function ensoul(s) {
-    const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } const fam = s?.r === 'condemned' && !s.creature && hasFamiliar(curId); if (!fam && (!s?.creature || !c.glb) || !hasDom) return;
+    const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } const fam = s?.r === 'condemned' && !s.creature && !s.shell && hasFamiliar(curId); if (!fam && (!s?.creature || !c.glb) || !hasDom) return;
     if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
     c.soul = soulOf(curId, s); root.add(c.soul.root);
     if (c.soul.fly && st.insT > -1) c.soul.fly();
@@ -315,7 +315,7 @@ export function makeViewmodelLayer() {
   }
   const OFF = { p: new THREE.Vector3(), r: new THREE.Vector3() };
   /** The first draw of a Condemned weapon: st.wake runs 1 → 0. */
-  const drawOf = () => cur?.glb?.mag?.parent?.userData.rig?.draw ?? DRAW[curId];      // a shell may have a way of its own
+  const drawOf = () => rigOf(cur)?.draw ?? DRAW[curId];      // a shell may have a way of its own
   function awake(on) { st.wake = st.wake0 = on && DRAW[curId] ? 1 : 0; st.stir = 0; st.ready = 0; }
   function playDraw(D, k0, k, w, g) {
     if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
@@ -521,15 +521,15 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? drawOf() : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 2.7, T = st.show ? SHOW[curId].T : T0;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? drawOf() : null, T0 = st.living && rigOf(cur)?.look ? rigOf(cur).look : D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 2.7, T = st.show ? SHOW[curId].T : T0;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
       const showT = st.show && insK >= 0 ? st.insT : -1, posed = showT >= 0 && !(cur.soul && cur.soul.kind !== 'fam'); ENGRAVE.show = showT >= 0 && !st.insSkip ? waking(curId, showT) : 0;
       if (posed && !cur.hands) poseOne(curId, showT, g, insW);
       else if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
-        const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && drawOf(); if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
-        const plain = plainLook = !own && cur.kind !== 'melee', tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
+        const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && !rigOf(cur)?.look && drawOf(); if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
+        const plain = plainLook = !own && !(st.living && rigOf(cur)?.look) && cur.kind !== 'melee', tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
         if (cur.kind === 'melee' && st.living) { g.position.x += 0.10 * tilt; g.position.y -= 0.13 * tilt; g.rotation.z -= 0.16 * tilt; }   // held aside: the arm must not hide what comes out of the blade
         else if (plain) {   // one flank, then over the back to the other, weighed in the hand on the way; the spring carries it past and home
           const back = smooth(clamp01((insK - 0.40) / 0.20)), l = tilt * (1 - back), q = tilt * back, over = Math.sin(Math.PI * clamp01((insK - 0.40) / 0.22)) * insW, seen = Math.sin(st.t * 1.7) * 0.03 * tilt;
@@ -654,7 +654,7 @@ export function makeViewmodelLayer() {
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
-      { const rig = st.living ? cur.glb?.mag?.parent?.userData.rig : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.look = insK >= 0 && insW > 0.5 ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.look = insK >= 0 && insW > 0.5 ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;
