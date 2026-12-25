@@ -1,10 +1,12 @@
-// The nine boxes of the hall. Each is built of what its place is made of, piece by piece: heads, panes, monks, nailed faces (the sculpted pieces are those of the skins).
+// The boxes of the hall. Each is built of what its place is made of, piece by piece: heads, panes, monks, nailed faces (the sculpted pieces are those of the skins).
 // Nothing on them is a print that repeats. Every one has its own way to open: open(k), k 0..1. Built when first looked at, kept afterwards.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noirFinish } from '../combat/vmNoir.js';
 import { kit, tube, crystal } from '../combat/vmGrowth.js';
 import { glbParts } from '../world/glbProps.js';
+import { makeHandDoll, meatHook } from '../combat/handDoll.js';
+import { pristine } from '../combat/vmArms.js';
 
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, back = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, phase = (k, a, b) => Math.min(1, Math.max(0, (k - a) / (b - a)));
 
@@ -18,7 +20,7 @@ function noise(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.f
 const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-const base = (o) => noirFinish(new THREE.MeshPhysicalMaterial({ color: o.c ?? 0x3a3634, metalness: o.m ?? 1, roughness: o.r ?? 0.5, envMapIntensity: o.ei ?? 1.6, side: o.side ?? THREE.FrontSide }), { wear: o.wear ?? 0.7, scratch: 0.5, grime: 0.7, blood: o.blood ?? 0.7, axis: 'y', from: 0.7, to: -0.2 });
+const base = (o) => noirFinish(new THREE.MeshPhysicalMaterial({ color: o.c ?? 0x3a3634, metalness: o.m ?? 1, roughness: o.r ?? 0.5, envMapIntensity: o.ei ?? 1.6, side: o.side ?? THREE.FrontSide }), { wear: o.wear ?? 0.7, scratch: 0.5, grime: o.grime ?? 0.7, blood: o.blood ?? 0.7, axis: 'y', from: 0.7, to: -0.2 });
 const glowMat = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: true });
 const mesh = (parent, list, mat) => { const g = Array.isArray(list) ? mergeGeometries(list.map((q) => { const o = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'aP'].includes(k)) o.deleteAttribute(k); return o; })) : list; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; parent.add(o); return o; };
 const bar = (w, h, d, m) => plain(new THREE.BoxGeometry(w, h, d), m);
@@ -134,10 +136,33 @@ const MAKE = {
       mesh(q, [...[-0.44, 0.44].flatMap((y) => [bar(w / 2 - 0.05, 0.035, 0.02, M(-s * w / 4, y, 0.06)), bolt(M(-s * 0.06, y, 0.075), 0.016), bolt(M(-s * (w / 2 - 0.08), y, 0.075), 0.016)]), plain(new THREE.TorusGeometry(0.032, 0.008, 7, 16), M(-s * (w / 2 - 0.05), 0, 0.08)), bolt(M(-s * (w / 2 - 0.05), 0.036, 0.07), 0.014)], ir); return q; });
     return (k, t) => { const j = k < 0.24 ? Math.sin(k * 160) * 0.03 * phase(k, 0.02, 0.08) : 0, a = j + phase(k, 0.24, 0.4) * 0.16 + sst(0, 1, phase(k, 0.5, 0.95)) * 1.9; L[0].rotation.y = -a; L[1].rotation.y = a * 0.94; C.forEach((c, i) => { c.rotation.z = Math.sin(t * (1.1 + 0.2 * i) + i) * (0.02 + 0.10 * phase(k, 0.3, 0.5) * (1 - 0.7 * phase(k, 0.6, 1))) + (i === 3 ? 0.03 * Math.sin(t * 7.3) * k : 0); }); inner.glow = phase(k, 0.3, 1) * 0.85; };
   },
+  shambles(g) {   // the butcher's table: end grain, hollowed out by the work. The cleaver is stuck in it, and the hand that swung it last has not let go
+    const wood = base({ c: 0x57483a, m: 0, r: 0.74, wear: 0.8, blood: 1.5 }), wd = base({ c: 0x43372c, m: 0, r: 0.8, wear: 0.7, blood: 1.5 }), leg = base({ c: 0x2e231a, m: 0, r: 0.7, wear: 0.9, blood: 0.6 }), ir = iron(), st = base({ c: 0xa8a49e, r: 0.3, ei: 2.6, wear: 0.35, blood: 0.5, grime: 0.12 }), r = rnd(53), Q = 1.22, w = 1.3, d = 0.7, Y = 0.5, H0 = 0.17;
+    const dip = (x, z) => 0.045 * Math.exp(-((x * 1.9) ** 2 + (z * 2.6) ** 2)) + 0.012 * noise(x * 7, z * 7, 1), top = [-1, 1].map((s) => { const q = new THREE.Group(); q.position.y = Y; g.add(q); return q; });
+    const nx = 14, nz = 7, bw = w / nx, bz = d / nz; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = -w / 2 + bw * (i + 0.5), z = -d / 2 + bz * (j + 0.5), s = x < 0 ? 0 : 1, h = H0 - dip(x, z) - r() * 0.005, q = new THREE.BoxGeometry(bw - 0.0035, h, bz - 0.0035, 1, 1, 1), p = q.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) > 0) p.setY(k, p.getY(k) - dip(x + p.getX(k), z + p.getZ(k)) + dip(x, z)); (top[s].L ??= [[], []])[r() < 0.5 ? 0 : 1].push(plain(q, M(x, h / 2, z))); }
+    top.forEach((q, i) => { const s = i ? 1 : -1; mesh(q, q.L[0], wood); mesh(q, q.L[1], wd); mesh(q, [bar(0.014, 0.05, d + 0.03, M(s * (w / 2 + 0.008), 0.07, 0)), ...[-1, 1].map((e) => bar(w / 2 - 0.02, 0.05, 0.014, M(s * w / 4, 0.07, e * (d / 2 + 0.008)))), ...Array.from({ length: 5 }, (_, k) => bolt(M(s * (0.08 + k * 0.125), 0.07, d / 2 + 0.018), 0.011))], ir); });
+    const prof = [[0.075, 0], [0.085, 0.04], [0.06, 0.08], [0.05, 0.2], [0.072, 0.3], [0.056, 0.33], [0.075, 0.36], [0.075, 0.42]].map(([a, b]) => new THREE.Vector2(a, b)); mesh(g, [...[-1, 1].flatMap((a) => [-1, 1].map((b) => plain(new THREE.LatheGeometry(prof, 12), M(a * (w / 2 - 0.11), 0, b * (d / 2 - 0.1))))), ...[-1, 1].map((e) => bar(w - 0.1, 0.09, 0.04, M(0, Y - 0.045, e * (d / 2 - 0.05)))), ...[-1, 1].map((e) => bar(0.04, 0.09, d - 0.1, M(e * (w / 2 - 0.05), Y - 0.045, 0))), ...Array.from({ length: 6 }, (_, i) => bar(w - 0.24, 0.022, 0.082, M(0, 0.13, -0.24 + i * 0.094, 0, 0.012 * (i % 3 - 1), 0.004 * (i % 2))))], leg);
+    const pit = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.3, d - 0.12), new THREE.MeshBasicMaterial({ color: 0x040304, side: THREE.BackSide })); pit.position.y = Y - 0.145; pit.visible = false; g.add(pit); const inner = inside(g, 1.0, d, Y + 0.02, 0xd89a90);
+    // under it: the bucket, and what hangs on the sides
+    mesh(g, [plain(new THREE.CylinderGeometry(0.135, 0.105, 0.2, 18, 1, true), M(-0.24, 0.245, 0.06)), plain(new THREE.CylinderGeometry(0.104, 0.104, 0.01, 18), M(-0.24, 0.15, 0.06)), plain(new THREE.TorusGeometry(0.136, 0.007, 6, 22), M(-0.24, 0.345, 0.06, Math.PI / 2, 0, 0)), plain(new THREE.TorusGeometry(0.12, 0.005, 6, 18, Math.PI), M(-0.24, 0.345, 0.06, 1.9, 0, 0))], st); mesh(g, [plain(new THREE.CircleGeometry(0.128, 20), M(-0.24, 0.31, 0.06, -Math.PI / 2, 0, 0))], new THREE.MeshPhysicalMaterial({ color: 0x160203, roughness: 0.34, envMapIntensity: 0.4 }));
+    const dolls = [], doll = (tint, wrap = false) => { const D = makeHandDoll(null, { wrap, simple: !wrap }); D.put('five', tint); D.root.scale.setScalar(Q); dolls.push(D); return D; };
+    for (const [x, z, a] of [[0.68, 0.18, 0.4], [0.69, -0.08, -0.3], [-0.68, 0.05, 0.2]]) { const h = meatHook(1); h.scale.setScalar(0.9); h.position.set(x, 0.38, z); h.rotation.y = Math.PI / 2 + a; g.add(h); }
+    // the cleaver, and its hand
+    const cl = new THREE.Group(); g.add(cl); { const s = new THREE.Shape(); [[-0.2, 0.0], [0.17, 0.012], [0.178, 0.15], [0.12, 0.182], [-0.19, 0.196], [-0.215, 0.15]].forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); const h = new THREE.Path(); h.absarc(-0.16, 0.155, 0.014, 0, 6.3); s.holes.push(h); const e = new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 1 }), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0.03) p.setZ(i, 0.003 + (p.getZ(i) - 0.003) * 0.15); if (y < 0.004) p.setY(i, y + 0.004 * Math.sin(p.getX(i) * 90)); } mesh(cl, [plain(e, M(0, 0, -0.003))], st); mesh(cl, [plain(new THREE.CylinderGeometry(0.024, 0.02, 0.24, 10), M(0.29, 0.155, 0, 0, 0, Math.PI / 2, [1, 1, 0.75])), ...[0.21, 0.27, 0.33].map((x) => bolt(M(x, 0.155, 0.015), 0.006))], leg); }
+    const A = doll(0xe0c8b4, true); A.root.position.set(0.262 + 0.01 * Q, 0.155 + 0.245 * Q, 0.035 * Q); A.pose('fist'); cl.add(A.root);
+    const B1 = doll(0xb8b4b0); B1.root.rotation.set(-Math.PI / 2 + 0.05, 0, 0.2); B1.bend = 1.0; g.add(B1.root);
+    const UP = [[-0.13, 0.07, 0xc8a890, 0.3], [0.12, 0.1, 0x9a8c80, -0.5], [-0.02, -0.12, 0xe0cdb8, 1.7], [0.2, -0.1, 0xa88a78, 2.6], [-0.24, -0.08, 0x8a8a86, -2.4]].map(([x, z, c, a], i) => { const D = doll(c); D.root.rotation.set(Math.PI + (i - 2) * 0.05, a, x * 1.2); D.root.visible = false; D.x = x; D.z = z; g.add(D.root); return D; }); let was = null;
+    return (k, t) => { const dt = was === null ? 0 : Math.min(0.1, Math.max(0, t - was)); was = t; const up = sst(0, 1, phase(k, 0.02, 0.2)), dn = phase(k, 0.2, 0.27) ** 2, hit = phase(k, 0.27, 0.42), s = sst(0, 1, phase(k, 0.34, 0.82)), jar = hit > 0 && hit < 1 ? Math.sin(hit * 40) * 0.012 * (1 - hit) : 0, lift = up * (1 - dn);
+      cl.position.set(0.02 + s * 0.34, Y + H0 - 0.075 + lift * 0.3 - s * 0.03 + jar, 0.05); cl.rotation.set(0, 0.22 - s * 0.3, 0.06 + lift * 0.5 - s * 0.35); top.forEach((q, i) => { const e = i ? 1 : -1; q.position.set(e * s * 0.27, Y - s * 0.02 + jar, 0); q.rotation.z = -e * (s * 0.17 + jar * 0.6); }); pit.visible = s > 0; inner.glow = s * 0.8;
+      B1.root.position.set(-0.36 - s * 0.26, Y + H0 + 0.05 - s * 0.065 + jar, 0.10); for (const D of dolls) if (D.root.visible) D.update(dt);
+      A.pose('fist', 'claw', 0.12 * Math.max(0, Math.sin(t * 0.7)) * (1 - up)); { const f = (t * 0.45) % 3, q = f < 1.4 && k === 0 ? 0.5 + 0.5 * Math.sin(f * 13) : 0.4; B1.pose('slack', 'claw', q * 0.8, 1.6); }   // it drums
+      UP.forEach((D, i) => { const u = back(phase(k, 0.44 + i * 0.06, 0.8 + i * 0.05)); D.root.visible = u > 0.02; if (!D.root.visible) return; D.root.position.set(D.x * (1 + s * 0.35), Y - 0.36 + u * (0.5 + 0.09 * Math.sin(i * 2.3)), D.z); D.side = 0.16 * Math.sin(t * 1.7 + i * 2); D.bend = 0.2 * Math.sin(t * 1.3 + i); D.pose('flat', 'claw', 0.45 + 0.45 * Math.sin(t * (2 + i * 0.3) + i * 1.9), 0.8); });
+    };
+  },
 };
-export const CASKETS = ['iron', 'monastery', 'ossuary', 'cathedral', 'cloister', 'hangedwood', 'foundry', 'throne', 'coven', 'vestry'];
+export const CASKETS = ['iron', 'monastery', 'ossuary', 'cathedral', 'cloister', 'hangedwood', 'foundry', 'throne', 'coven', 'vestry', 'shambles'];
 /** → { group, open(k), update(dt) } or null while the sculpted pieces are still loading. */
 export function makeCasket(id) {
-  if (id !== 'iron' && !kit) return null; const group = new THREE.Group(), F = [], fn = MAKE[id](group, F); let k = 0, t = Math.random() * 9; fn(0, 0);
-  return { group, id, get k() { return k; }, open(v) { k = v; fn(k, t); }, update(dt) { t += dt; if (id === 'foundry' || id === 'cathedral' || (id === 'vestry' && k > 0)) fn(k, t); F.forEach((f, i) => { const s = 1 + 0.16 * Math.sin(t * 9 + i * 2.1) + 0.1 * Math.sin(t * 23 + i); f.scale.set(1, 2.4 * s, 1); }); } };
+  if (id !== 'iron' && !kit || id === 'shambles' && !pristine()) return null; const group = new THREE.Group(), F = [], fn = MAKE[id](group, F); let k = 0, t = Math.random() * 9; fn(0, 0);
+  return { group, id, get k() { return k; }, open(v) { k = v; fn(k, t); }, update(dt) { t += dt; if (id === 'foundry' || id === 'cathedral' || id === 'shambles' || (id === 'vestry' && k > 0)) fn(k, t); F.forEach((f, i) => { const s = 1 + 0.16 * Math.sin(t * 9 + i * 2.1) + 0.1 * Math.sin(t * 23 + i); f.scale.set(1, 2.4 * s, 1); }); } };
 }

@@ -27,6 +27,7 @@ HAND=dict(
  blade =dict(w=(1.1,2),v=1.,L=15,j=.03,loop=0,st=.75,b=1),
  tongue=dict(w=(1.6,2.8),v=.62,L=34,j=.06,loop=.02,st=.05,b=5),
  nail  =dict(w=(1.2,2.2),v=.95,L=22,j=.12,loop=0,st=.35,b=3),
+ teeth =dict(w=(1.1,2.1),v=.9,L=19,j=.07,loop=0,st=.12,b=4,gap=1.75),
  coal  =dict(w=(1.8,4.2),v=.75,L=22,j=.35,loop=0,st=.25,b=1))
 def scribble(T,hand,dens=1.):
     """Strokes (list of (k,2) arrays, width, value) that build the tone T (0..1) the way this hand would."""
@@ -53,7 +54,7 @@ def ink(S,x0,y0,box,hand,M=None,k=1.):
     for P,wd,v in S:
         Q=(P-[X0,Y0])*K
         for b in range(B['b']):
-            o=(b-(B['b']-1)/2)*wd*K*.95; q=Q
+            o=(b-(B['b']-1)/2)*wd*K*B.get('gap',.95); q=Q
             if B['b']>1: t=np.gradient(Q,axis=0); t/=np.maximum(1e-3,np.hypot(t[:,0],t[:,1]))[:,None]; q=Q+np.stack([-t[:,1],t[:,0]],1)*o; e=R.randint(0,max(1,len(q)//3)); q=q[e//2:len(q)-e//2]
             if len(q)>1: d.line([tuple(c) for c in q],fill=int(min(255,255*v*k*R.uniform(.75,1))),width=max(1,int(wd*K)),joint='curve')
     a=np.asarray(im.resize((X1-X0,Y1-Y0),Image.LANCZOS),np.float32)/255; return a,X0,Y0
@@ -235,5 +236,5 @@ def finish(name,grain=1.):
     for S,h,l in w.late: S and put(S,h,l)
     g=noise(H,W,2.2,2); b=noise(H,W,90,3); st=noise(H,W,300,4); a=w.ink; a=a*(1-.55*grain*.55*np.clip((g-.42)*3,0,1))*(.66+.5*b); d=nd.gaussian_filter(np.roll(w.ink,(3,6),(0,1)),9)*.30+nd.gaussian_filter(w.ink,28)*.16; a=1-(1-np.clip(a,0,1))*(1-d); a=np.clip(a+.045*np.clip((st-.55)*4,0,1)*(.4+g),0,1)
     h=1-(1-np.clip(w.hot,0,1)*(1-.35*np.clip((g-.45)*4,0,1)))*(1-.55*nd.gaussian_filter(w.hot,7)); a=np.clip(a-h*.7,0,1); k=np.clip(w.dark*(1-.4*np.clip((g-.42)*4,0,1)),0,1); Image.fromarray((np.stack([a,h,k],2)*255).astype(np.uint8)).save(f'{OUT}/wall_{name}.webp',quality=72,method=6); print(name,os.path.getsize(f'{OUT}/wall_{name}.webp')//1024,'KB',flush=True)
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'madauthors.py')).read())   # the ten who drew
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'madauthors.py')).read())   # the eleven who drew
 for n in sys.argv[4:] or AUTHORS: reset(n); AUTHORS[n](); finish(n)

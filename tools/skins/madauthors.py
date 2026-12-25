@@ -167,4 +167,81 @@ def iron():   # above the knee, the two of you. Below it, somebody who was here 
     heads(6,0.22,0.42,'nail')
     filler(['flayed','demon','wing','stag','tyrant','hunter'],'nail',[lambda x,y,r:eye(x,y,r*.75,'nail',.7),lambda x,y,r:face(x,y,r*.65,'nail',.6),lambda x,y,r:maw(x,y,r*1.5,'nail',R.gauss(0,.5)),lambda x,y,r:palm(x,y,r*.7,R.gauss(0,.8))],46)
     fig('mask_gape',0,3.38,2.75,-.03,'nail',1.6,.15,layer='dark')
-AUTHORS=dict(iron=iron,monastery=monastery,ossuary=ossuary,cathedral=cathedral,cloister=cloister,hangedwood=hangedwood,foundry=foundry,throne=throne,coven=coven,vestry=vestry)
+def shambles():   # Matthes, who kept the door, until somebody took his hands for it. He draws with his teeth: every hand he ever let in, and not one of them will turn the handle
+    under(['zombie','mutant','ghost'],'teeth',5); D=(0.,2.95); dw,dh=.56,.98   # the door: its middle, half its width and height
+    def near(x,y): return min(max(x,D[0]-dw),D[0]+dw),min(max(y,D[1]-dh),D[1]+dh)
+    def to(x,y): a,b=near(x,y); a=a*.55; b=D[1]+(b-D[1])*.7; return math.atan2(-(a-x),b-y),math.hypot(near(x,y)[0]-x,near(x,y)[1]-y)
+    def pr(x,y,s,rot,k=.8,layer='ink',drag=0.,lost=None,solid=0.):   # one print of one hand: never the same hand. rot 0: fingers up. s: its length in metres
+        n=int(s*PX*1.9); cx,cy=W/2+x*PX,H-y*PX; X0,Y0=int(cx-n),int(cy-n); yy,xx=np.mgrid[:2*n,:2*n].astype(np.float32); ax,ay=(xx+X0-cx)/(s*PX),-(yy+Y0-cy)/(s*PX); c,q=math.cos(rot),math.sin(rot); m=R.choice([-1,1]); u=(c*ax+q*ay)*m; v=-q*ax+c*ay; w1=noise(2*n,2*n,max(5,n*.3),2)-.5; w2=noise(2*n,2*n,max(5,n*.3),2)-.5; u=u+w1*.05; v=v+w2*.05; T=np.zeros_like(u)
+        fat=R.uniform(.82,1.2); lng=R.uniform(.85,1.25); sp=R.uniform(.5,1.7)
+        def pad(px,py,rx,ry,a=0.,p=1.):
+            du,dv=u-px,v-py; e=np.hypot((du*math.cos(a)+dv*math.sin(a))/rx,(-du*math.sin(a)+dv*math.cos(a))/ry); np.maximum(T,np.clip((1-e)*min(rx,ry)*s*PX/2.2,0,1)*p*(.80+.20*np.clip(e*1.3,0,1)),out=T)
+        pad(-.14*fat,-.24,.115*fat,.20,.45,R.uniform(.7,1)); pad(.15*fat,-.22,.095*fat,.23,-.12,R.uniform(.6,1)); [pad((-.17+.115*i)*fat,.035-.018*abs(i-1.2),.068*fat,.075,0,R.uniform(.6,1)) for i in range(4)]; pad(0,-.12,.23*fat,.27,0,R.uniform(.25,.6)+solid*.3); solid and pad(0,-.40,.12*fat,.16,0,.9)
+        for i,(bx,by,l,a) in enumerate(((-.18,.09,.36,-.13),(-.06,.12,.42,-.03),(.06,.11,.39,.07),(.17,.07,.30,.2))):
+            if lost is not None and i in lost:
+                pad(bx*fat,by+.05,.045,.05,0,.9); continue
+            t=by; a=a*sp+R.gauss(0,.05); px=bx*fat; b=R.gauss(0,.22)
+            q0=R.uniform(.55,.9); pad(px+math.sin(a)*l*lng*.45,t+math.cos(a)*l*lng*.45,.05*fat,l*lng*.52,a+b*.3,q0)
+            for j,f in enumerate((.40,.30,.30)):
+                h=l*lng*f; pad(px+math.sin(a)*h*.5,t+math.cos(a)*h*.5,.056*fat*(1.05-.07*j),h*.60,a*1,R.uniform(.6,1) if R.random()>.05 else .12); px+=math.sin(a)*h; t+=math.cos(a)*h; a+=b*.6
+        a=-.85*R.uniform(.7,1.2); px,py=-.2*fat,-.17; 
+        for j,h in enumerate((.17,.15)): pad(px+math.sin(a)*h*.55,py+math.cos(a)*h*.55,.064*fat,h*.62,a,R.uniform(.65,1)); px+=math.sin(a)*h; py+=math.cos(a)*h; a+=.25
+        if drag:   # it did not come off the wall, it was pulled off
+            Z=np.zeros_like(T); L=int(drag*s*PX/2.5); dx,dy=math.sin(rot),math.cos(rot)
+            for i in range(1,L): Z=np.maximum(Z,nd.shift(T,(dy*i*2.5,dx*i*2.5),order=0)*(1-i/L)**1.4*.55)
+            T=np.maximum(T,Z*(.5+.9*(noise(2*n,2*n,3.,2)-.2)))
+        a0=rot+R.gauss(.6,.5); sc=N.random(4*n+90); sc=np.clip((nd.gaussian_filter1d(sc,.8)-.5)*3.6+.5,0,1); st=np.interp((xx-n)*math.cos(a0)+(yy-n)*math.sin(a0)+w1*30+2*n+40,np.arange(len(sc)),sc); g=noise(2*n,2*n,3.2,2); T=T*(.72+.36*st)*np.clip(1.5-1.35*g*(1.2-solid),.12,1)
+        a,b,cc,d=max(0,-Y0),max(0,-X0),min(2*n,H-Y0),min(2*n,W-X0)
+        if cc-a<4 or d-b<4: return
+        if solid and layer=='ink':
+            M=nd.gaussian_filter((T>.1).astype(np.float32),2); w.ink[Y0+a:Y0+cc,X0+b:X0+d]*=1-.9*np.clip(M[a:cc,b:d]*1.5,0,1)
+        lay((T[a:cc,b:d]*k,X0+b,Y0+a),layer)
+    def limb(P,w0,w1,layer='ink',k=1.,dens=1.3,stump=False):   # an arm that had to grow to get there. P: metres
+        Q=curve(P,2.2); x0,y0=[int(max(0,v)) for v in Q.min(0)-w0*PX*1.3]; x1,y1=int(min(W,Q[:,0].max()+w0*PX*1.3)),int(min(H,Q[:,1].max()+w0*PX*1.3))
+        if x1-x0<9 or y1-y0<9: return
+        Z=np.ones((y1-y0,x1-x0),bool); tt=np.zeros(Z.shape,np.float32); U=np.linspace(0,1,len(Q)*9); qx,qy=[np.interp(U*(len(Q)-1),np.arange(len(Q)),Q[:,i]) for i in(0,1)]; ix,iy=(qx-x0).astype(int),(qy-y0).astype(int); ok=(ix>=0)&(iy>=0)&(ix<Z.shape[1])&(iy<Z.shape[0]); Z[iy[ok],ix[ok]]=0; tt[iy[ok],ix[ok]]=U[ok]
+        if not ok.any(): return
+        d,I=nd.distance_transform_edt(Z,return_indices=True); t=tt[I[0],I[1]]; tx=np.gradient(qx); ty=np.gradient(qy); yy,xx=np.mgrid[:Z.shape[0],:Z.shape[1]]; k0=np.clip((t*(len(U)-1)).astype(int),0,len(U)-1); sd=np.sign((xx-I[1])*ty[k0]-(yy-I[0])*tx[k0]); ph=R.random()*6
+        ww=(w0+(w1-w0)*np.clip(t,0,1)**1.1)*PX*(1-.16*np.exp(-((t-.36)/.07)**2)+.20*np.exp(-((t-.47)/.035)**2)+.26*np.exp(-((t-.62)/.11)**2)-.16*np.exp(-((t-.93)/.08)**2)+.06*np.sin(t*23+ph)); r=d/ww*sd; al=np.clip((1-np.abs(r))*ww/2.5,0,1); T=(.07+.80*np.clip(.42-r*.95,0,1)*np.sqrt(np.clip(1-r*r,0,1))+.35*np.clip(1-np.abs(np.abs(r)-.9)/.1,0,1))*al
+        for e in(R.uniform(-.5,-.2),R.uniform(.1,.5)): T+=.34*np.clip(1-np.abs(r-e-.12*np.sin(t*13+ph))*ww/2.4,0,1)*al*(t>.3)
+        T=np.clip(T,0,1).astype(np.float32); S=[(p+[x0,y0],wq,v) for p,wq,v in scribble(T,'teeth',dens)]; p=ink(S,0,0,(x0,y0,x1,y1),'teeth')
+        if p is None: return
+        a,X,Y=p; a=np.clip(a[:T.shape[0],:T.shape[1]]*(.12+1.35*T)+.20*T,0,1); fr=np.clip(t*7,0,1)
+        if layer=='ink':
+            m=nd.gaussian_filter(al,1.6)*.9*fr
+            for L in(w.ink,w.hot): L[Y:Y+a.shape[0],X:X+a.shape[1]]*=1-m
+        lay((a*k*fr,X,Y),layer); [busy(px,py,w0*PX,1) for px,py in Q[::12]]
+        if stump: x,y=(Q[-1][0]-W/2)/PX,(H-Q[-1][1])/PX; [line([(x+w1*1.0*q*math.cos(b),y+w1*.75*q*math.sin(b)) for b in np.linspace(0,6.3,14)],'teeth',v=.9,rep=2,sh=2,layer=layer) for q in(1.,.62)]; [blob(x+e*w1*.34,y+R.gauss(0,.01),w1*.22,.9,layer) for e in(-1,1)]
+    def bite(x,y,s,rot):   # where he only bit
+        for e in(-1,1):
+            for i in range(R.randint(6,9)): a=math.pi/2+(i-3.5)*.27; q=s*R.uniform(.92,1.06); px,py=math.cos(a)*q*.8,e*(math.sin(a)*q-s*.35); c,z=math.cos(rot),math.sin(rot); X,Y=x+c*px-z*py,y+z*px+c*py; b=rot+a*e+math.pi/2; l=s*R.uniform(.07,.13); line([(X-math.cos(b)*l,Y-math.sin(b)*l),(X+math.cos(b)*l,Y+math.sin(b)*l)],'chalk',wd=s*PX*R.uniform(.09,.16),v=R.uniform(.5,.95),rep=1,sh=.6)
+    # old ones, very large, and then the crowd: thicker and smaller the nearer they get
+    for i in range(22): x,y=R.uniform(-4.4,4.4),R.uniform(1.,4.4); a,d=to(x,y); d>.5 and pr(x,y,R.uniform(.8,1.35),a+R.gauss(0,.25),R.uniform(.16,.3),drag=R.uniform(0,.5))
+    A=[]
+    for i in range(1500):
+        if len(A)>=330: break
+        x=R.uniform(-4.5,4.5); y=R.uniform(.7,4.5); a,d=to(x,y)
+        if d<.05: continue
+        s=min(.72,(.20+.17*min(d,2.6)**.8)*R.uniform(.7,1.45))
+        if d<s*.55+.02: continue
+        if any((x-p)**2+(y-q)**2<((s+z)*(.27 if d<1 else .33))**2 for p,q,z in A): continue
+        A.append((x,y,s)); pr(x,y,s,a+R.gauss(0,.2),min(1.25,R.uniform(.45,1.2)*(1.15 if d<1.2 else 1)),drag=R.choice([0,0,0,0,R.uniform(.3,1.6)]),lost=R.sample(range(4),R.randint(1,2)) if R.random()<.14 else None)
+    # the arms: out of the corners, the ceiling, the floor, all of them for one handle
+    E=[([(-4.6,4.45),(-3.7,3.75),(-3.1,3.52),(-2.95,3.55),(-2.2,3.85),(-1.42,3.62)],.12),([(-4.6,1.35),(-3.5,1.62),(-2.9,1.72),(-2.75,1.85),(-2.1,2.45),(-1.36,2.62)],.11),([(4.6,3.55),(3.6,3.95),(3.05,4.1),(2.88,4.0),(2.2,3.55),(1.42,3.35)],.12),([(4.6,2.2),(3.7,1.85),(3.2,1.72),(3.02,1.8),(2.2,2.2),(1.38,2.35)],.115),([(-1.9,4.7),(-1.75,4.4),(-1.62,4.33),(-1.3,4.3),(-.98,4.27)],.07)]
+    for P,z in E:
+        P=[(x+R.gauss(0,.03),y+R.gauss(0,.03)) for x,y in P]; limb(P,z,z*.50,k=.8); x,y=P[-1]; dx,dy=P[-1][0]-P[-2][0],P[-1][1]-P[-2][1]; a=math.atan2(-dx,dy); L=math.hypot(dx,dy); h=z*5.2; pr(x+dx/L*h*.36,y+dy/L*h*.36,h,a+R.gauss(0,.1),1.1,solid=.9)
+    # the door. Nobody touches it
+    for q in(1.15,1.02): blob(D[0],D[1],.3,1,erase=True)
+    X0,X1,Y0,Y1=[int(v) for v in(W/2-(dw+.03)*PX,W/2+(dw+.03)*PX,H-(D[1]+dh+.03)*PX,H-(D[1]-dh-.03)*PX)]; m=np.zeros((H,W),np.float32); m[Y0:Y1,X0:X1]=1; m=nd.gaussian_filter(m,3); w.ink*=1-.985*m; w.hot*=1-m
+    for a,b in(((-dw,-dh),(-dw,dh)),((-dw,dh),(dw,dh)),((dw,dh),(dw,-dh))): 
+        for o in(0,.05): line([(D[0]+a[0]*(1.035-o),D[1]+a[1]*(1.02-o*.5)),(D[0]+(a[0]+b[0])/2*(1-o)+R.gauss(0,.01),D[1]+(a[1]+b[1])/2*(1-o*.5)),(D[0]+b[0]*(1.035-o),D[1]+b[1]*(1.02-o*.5))],'teeth',v=.95 if not o else .6,rep=4 if not o else 2,sh=2)
+    for i in range(1,5): x=-dw+2*dw*i/5+R.gauss(0,.01); line([(x,D[1]-dh+.03),(x+R.gauss(0,.012),D[1]),(x,D[1]+dh-.06)],'chalk',v=.5,rep=2,sh=2)
+    for y in(.62,-.6): line([(-dw+.05,D[1]+y),(0,D[1]+y+.02),(dw-.06,D[1]+y-.01)],'teeth',v=.55,rep=3,sh=2); [blob(-dw+.12+i*.27,D[1]+y,.017,.9) for i in range(4)]
+    hx,hy=.36,D[1]-.06; [line([(hx-.045+R.gauss(0,.006),hy+.12),(hx-.05+R.gauss(0,.006),hy-.16),(hx+.045+R.gauss(0,.006),hy-.165),(hx+.05,hy+.12),(hx-.045,hy+.125)],'chalk',wd=2,v=.95,rep=1,sh=1) for q in range(5)]; blob(hx,hy+.05,.036,1); [line([(hx+.01,hy+.055+R.gauss(0,.006)),(hx-.09,hy+.06+R.gauss(0,.008)),(hx-.2,hy+.045+R.gauss(0,.008)),(hx-.225,hy+.01)],'chalk',wd=3.4,v=1,rep=1,sh=1.2) for q in range(7)]
+    [line([(hx-.09+(.24+.05*q)*math.cos(t+q),hy+.0+(.23+.045*q)*math.sin(t+q)) for t in np.linspace(0,6.1+R.uniform(-.4,.9),12)],'chalk',wd=1.6,v=.62-.08*q,rep=1,sh=3) for q in range(4)]; line([(hx,hy-.07),(hx+.004,hy-.125)],'chalk',wd=5,v=.9,layer='hot')
+    line([(-dw+.03,D[1]-dh+.01),(0,D[1]-dh+.015),(dw-.03,D[1]-dh+.01)],'chalk',wd=5,v=1,rep=5,sh=1.2,layer='hot'); line([(dw-.012,D[1]-dh+.02),(dw-.016,D[1]-.2),(dw-.012,D[1]+dh-.1)],'chalk',wd=2,v=.75,rep=3,sh=.8,layer='hot')
+    for t,x,y,s,a in(('IT HAS A HANDLE',-3.95,3.02,.21,.05),('MINE WERE HERE',1.75,2.98,.19,-.06),('LEFT LEFT LEFT RIGHT LEFT',-4.3,1.12,.11,.04),('ASK HIM TO KNOCK',1.9,1.02,.12,.07),('I ONLY EVER OPENED IT',-4.2,3.72,.10,-.05),('SOFT ONES FIRST',2.3,4.18,.105,.04),('COUNT THE THUMBS',-3.6,2.02,.11,.1),('SOMEBODY WITH FINGERS PLEASE',1.25,1.62,.075,-.05)): write(t,x,y,s,a,'chalk',1,wd=1.6+s*13,rep=2)
+    for i in range(17): x,y=R.uniform(-4.3,4.3),R.uniform(.8,4.3); a,d=to(x,y); d>.2 and bite(x,y,R.uniform(.05,.12),R.gauss(0,1.2))
+    for i in range(7): x=R.choice([-1,1])*R.uniform(.8,4); drip(x,R.uniform(2.,4.),R.uniform(.2,.8),R.uniform(2,4),.6)
+    keep=R.getstate(); R.seed(int(os.environ.get('FACE',9))); f=badface(); R.setstate(keep); fig('own',0,3.25,2.35,0,'teeth',1.5,.4,flip=False,layer='dark',tone=f,occ=0); [limb([(e*2.0,1.2),(e*1.75,2.0),(e*1.35,2.6),(e*1.22,3.7)],.2,.13,'dark',1.,1.5,True) for e in(-1,1)]
+AUTHORS=dict(iron=iron,monastery=monastery,ossuary=ossuary,cathedral=cathedral,cloister=cloister,hangedwood=hangedwood,foundry=foundry,throne=throne,coven=coven,vestry=vestry,shambles=shambles)

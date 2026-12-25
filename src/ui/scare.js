@@ -3,7 +3,7 @@
 import { FACES } from './faces.js';
 import grin from '../assets/faces/mask_grin.webp'; import gape from '../assets/faces/mask_gape.webp';
 import { assetUrl } from '../core/assets.js';
-const WHO = { iron: ['grin', 'gape'], monastery: ['bellwarden', 'choir'], ossuary: ['matriarch', 'wyrm'], cathedral: ['bishop', 'sixfold'], cloister: ['moths', 'unlit'], hangedwood: ['widow', 'stag'], foundry: ['verdigris', 'clutch'], throne: ['penitent', 'penitent'], coven: ['count', 'tyrant'], vestry: ['wing', 'wing'] };
+const WHO = { iron: ['grin', 'gape'], monastery: ['bellwarden', 'choir'], ossuary: ['matriarch', 'wyrm'], cathedral: ['bishop', 'sixfold'], cloister: ['moths', 'unlit'], hangedwood: ['widow', 'stag'], foundry: ['verdigris', 'clutch'], throne: ['penitent', 'penitent'], coven: ['count', 'tyrant'], vestry: ['wing', 'wing'], shambles: ['clutch', 'horn'] };
 const SRC = { grin: () => assetUrl(grin), gape: () => assetUrl(gape) }, src = (id) => SRC[id]?.() ?? FACES[id];
 export const SCARE_T = { lunge: 2.5, stare: 3.1, peek: 2.7, nothing: 1.9 }, KINDS = Object.keys(SCARE_T);
 const CSS = `#scare{position:absolute;inset:0;z-index:40;display:none;overflow:hidden;background:#000;pointer-events:auto}#scare.on{display:block}
