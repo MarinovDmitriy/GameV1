@@ -279,7 +279,7 @@ export function makeViewmodelLayer() {
   /** After the arms have settled: the flower beside the finger, then the blade with its thread. */
   // what lives between two pistols that grew (vmShell.js)
   const pairs = {};
-  function between(s) { const c = cur; if (c.tie) { root.remove(c.tie.root); c.tie = null; } const S = SHELL[s?.shell]; c.bleeds = !!S?.pair && !!c.hands; if (!c.bleeds || !c.glb || !hasDom) return; if (!S.ready()) { S.load().then((k) => { if (k && cur === c && c.skin === s.id) between(s); }); return; } c.tie = pairs[s.shell] ??= S.pair(envTex()); root.add(c.tie.root); }
+  function between(s) { const c = cur; if (c.tie) { root.remove(c.tie.root); c.tie = null; } const S = SHELL[s?.shell]; c.bleeds = !!S?.pair && !!c.hands; c.dry = !!S?.clear; if (!c.bleeds || !c.glb || !hasDom) return; if (!S.ready()) { S.load().then((k) => { if (k && cur === c && c.skin === s.id) between(s); }); return; } c.tie = pairs[s.shell] ??= S.pair(envTex()); root.add(c.tie.root); }
   const TIE = { guns: null, rl: -1, load: 1, petals: 0 };
   function tickTie(dt) {
     root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert(); for (let h = 0; h < 2; h++) pairM[h].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld);
