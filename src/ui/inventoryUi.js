@@ -41,6 +41,7 @@ body:has(#inv.on) #hud{visibility:hidden}body:has(#inv.on) #hud *{visibility:hid
 #inv .slots{display:flex;gap:1.2vw;width:min(1100px,94vw)}
 #inv .col{flex:1;display:flex;flex-direction:column;gap:6px}
 #inv .col .h{font-size:10px;letter-spacing:.3em;opacity:.55}
+#inv .x0{position:fixed;z-index:3;right:calc(14px + env(safe-area-inset-right));top:12px;padding:11px 18px;font-size:12px;letter-spacing:.18em;color:#e8d4b4;background:#1c0d10ee;box-shadow:0 0 0 1px #000,0 0 0 2px #7a1620,0 0 0 3px #000;cursor:pointer}
 #inv .w{border:1px solid #ffffff22;border-left:3px solid var(--c);padding:7px 10px;cursor:pointer;background:#0d0a10cc;opacity:.78;position:relative}
 #inv .w .wi{display:block;height:clamp(30px,5.5vh,46px);margin:2px 0 5px;-webkit-mask:var(--ico) left center/contain no-repeat;mask:var(--ico) left center/contain no-repeat;background:var(--c);opacity:.9}
 #inv .thr{font-size:12px;letter-spacing:.08em;line-height:1.7;color:#d8ccb8;padding:4px 2px 8px}#inv .thr b{color:#ffcf7a;font-weight:600}#inv .thr .why{opacity:.6;font-size:11px;letter-spacing:.04em;line-height:1.45;margin-top:3px;max-width:900px}
@@ -118,7 +119,7 @@ export function makeInventoryUi(root) {
       }).join('') : '<div class="w empty"><div class="n">—</div><div class="d">EMPTY</div></div>'}</div>`;
     };
     const cards = items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'c');
-    el.innerHTML = `<h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
+    el.innerHTML = `<div class="x0">CLOSE</div><h2>INVENTORY</h2><div class="sub">LEVEL ${run.level} · ${run.picks.length} CARDS · STAGE ${run.stage + 1}</div>`
       + covPanel(run) + threatPanel(run)
       + `<div class="sec">ARSENAL</div><div class="slots">${col(1)}${col(2)}</div>`
       + `<div class="sec">CARDS</div>${cards.length ? `<div class="grid">${cards.map(([it, i]) => {
@@ -126,6 +127,7 @@ export function makeInventoryUi(root) {
         return `<div class="c ${i === sel ? 'sel' : ''}" style="--c:${RARITY.color[r]}" data-i="${i}" title="${c.name}"><div class="i">${ICON[c.stat] ?? (c.cursed ? '☾' : '✦')}</div><div class="x">×${run.stacks[it.id]}</div></div>`;
       }).join('')}</div>` : '<div class="none">NO CARDS YET</div>'}`
       + `<div class="info">${info(items[sel])}</div><div class="hint">D-PAD / STICK / MOUSE — browse · ✕ — equip · TOUCHPAD / TAB / ○ — close</div>`;
+    el.querySelector('.x0').onclick = (e) => { e.stopPropagation(); wantOut = true; };
     el.querySelectorAll('[data-i]').forEach((n) => {
       n.onmouseenter = () => { sel = +n.dataset.i; render(); };
       n.onclick = () => { sel = +n.dataset.i; activate(); };
@@ -156,11 +158,12 @@ export function makeInventoryUi(root) {
     if (dx) sel = c0 + Math.max(0, Math.min(n - 1, k + dx));
     else if (dy) { const nk = k + dy * 12; if (nk < 0) { const w = items.findIndex((o) => o.kind === 'w'); if (w >= 0) sel = w; } else if (nk < n) sel = c0 + nk; }
   }
-  api.show = (r, weapons, equip) => { run = r; WEAPONS = weapons; onEquip = equip; api.open = true; openedAt = performance.now(); el.classList.add('on'); render(); };
+  let wantOut = false;
+  api.show = (r, weapons, equip) => { wantOut = false; run = r; WEAPONS = weapons; onEquip = equip; api.open = true; openedAt = performance.now(); el.classList.add('on'); render(); };
   api.hide = () => { api.open = false; el.classList.remove('on'); };
   // returns true when it wants to close
   api.update = (inp) => {
-    if (inp.back || inp.inventory) return true;
+    if (inp.back || inp.inventory || wantOut) return true;
     if (inp.nav[0] || inp.nav[1]) { move(Math.sign(inp.nav[0]), Math.sign(inp.nav[1])); render(); }
     if (inp.confirm) activate();
     return false;

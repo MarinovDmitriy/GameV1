@@ -18,6 +18,9 @@ import { makeInterp } from './core/interp.js';
 import { makePerf } from './core/perf.js';
 import { warm } from './core/warm.js';
 import { makeInput, PAD } from './input/input.js';
+import { makeTouch } from './input/touch.js';
+import { touchArt } from './input/touchArt.js';
+import { DEFS as HUD_DEFS } from './ui/hudArt.js';
 import { buildArena } from './world/arena.js';
 import { LOCATIONS, buildLocation } from './world/locations.js';
 import { loadGlbProps, glbAllReady } from './world/glbProps.js';
@@ -126,7 +129,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.52.1 — the serpent, loose';
+const VERSION = '0.53.0 — bare hands';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -239,6 +242,8 @@ fpsEl.style.cssText = 'position:fixed;right:10px;bottom:8px;z-index:40;font:600 
 fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; document.body.appendChild(fpsEl);
 let fpsT = 0;
 hud = makeHud(ui); applySettings();
+const touch = makeTouch(ui, touchArt(), HUD_DEFS, () => settings.touch, (l) => { settings.touch = l; saveSettings(); }); input.setScreen(touch);
+const keyName = (pad, key, seal) => ({ gamepad: pad, touch: seal })[input.state.mode] ?? key;
 const menus = makeMenus(ui);
 const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
 // Cutscenes stop the world when you play alone; with a partner they run over it. Automated runs skip them unless they ask.
@@ -433,18 +438,19 @@ menus.define('trials', {
 menus.define('settings', {
   title: 'SETTINGS', onBack: () => fsm.go(settingsReturn), hint: '◂ ▸ — change · ○ / Esc — back',
   items: [
-    { label: 'Controls', values: ['gamepad', 'kbm'], get: () => input.state.mode, set: (v) => { settings.inputMode = v; applySettings(); saveSettings(); }, format: (v) => (v === 'gamepad' ? 'Gamepad' : 'Keyboard + Mouse') },
+    { label: 'Controls', values: ['gamepad', 'kbm', 'touch'], get: () => input.state.mode, set: (v) => { settings.inputMode = v; applySettings(); saveSettings(); }, format: (v) => ({ gamepad: 'Gamepad', kbm: 'Keyboard + Mouse', touch: 'Touch Screen' })[v] },
     { label: 'Look Sensitivity', values: [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2], get: () => settings.sensitivity, set: (v) => { settings.sensitivity = v; applySettings(); saveSettings(); }, format: (v) => v.toFixed(2) },
     { label: 'Brightness', values: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 2], get: () => settings.brightness ?? 1, set: (v) => { settings.brightness = v; applyBrightness(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Jump Scares (One More)', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
-    { label: 'Aim Assist (gamepad)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
+    { label: 'Aim Assist (gamepad, touch)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
     { label: 'Crosshair Color', values: Object.keys(XH_COLORS), get: () => settings.xhColor, set: (v) => { settings.xhColor = v; applySettings(); saveSettings(); }, format: (v) => `<span style="color:${XH_COLORS[v]}">■</span> ${XH_COLOR_NAMES[v]}` },
     { label: 'Crosshair Size', values: [0.75, 1, 1.25, 1.5], get: () => settings.xhSize, set: (v) => { settings.xhSize = v; applySettings(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     ...(canFs && !standalone ? [{ label: 'Fullscreen', values: [false, true], get: () => isFs() || !!settings.fullscreen, set: (v) => setFs(v), format: (v) => (v ? 'On (tap to restore)' : 'Off') }] : []),
+    { label: 'Touch Buttons »', action: () => { menus.close(); touch.edit(() => menus.open('settings')); } },
     { label: 'Weapon & Hands »', action: () => openVmMenu() },
     { label: 'Graphics »', action: () => menus.open('graphics') },
     { label: 'Damage Numbers', values: [true, false], get: () => settings.damageNumbers, set: (v) => { settings.damageNumbers = v; applySettings(); saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
@@ -671,6 +677,11 @@ const CTRL = [
   ['Vampiric Wave', 'R1', 'E'], ['Sandevistan', 'L1 + R1', 'Q'], ['Interact (Bell, Reliquary)', '□', 'F'],
   ['Pause', 'Options', 'Esc'], ['Menu select / back', '✕ / ○', 'Enter / Esc'], ['Debug overlay', 'Create', 'F3'],
 ];
+const CTRL_TOUCH = [
+  ['Move', 'Left thumb, anywhere on the left side'], ['Look', 'Right thumb, anywhere on the right, buttons included'], ['Attack', 'Hold the big seal and drag to aim'],
+  ['Jump, Dash, Skills', 'Their seals. The ring shows the cooldown'], ['Reload / Use', 'One button: it turns into a hand when there is something to use'],
+  ['Switch Weapon', 'Tap the other plaque'], ['Look at the Weapon', 'Tap the plaque of the one you hold'], ['Inventory, Pause', 'Top right'], ['Place, Size, Opacity', 'Settings → Touch Buttons'],
+];
 const ctrlEl = document.createElement('div'); ctrlEl.className = 'menu'; ctrlEl.id = 'menu-controls';
 ui.appendChild(ctrlEl);
 let controlsOpen = false, controlsReturn = null;
@@ -679,6 +690,7 @@ function showControls(on) {
   if (!on) { if (controlsReturn) menus.open(controlsReturn); return; }
   controlsReturn = menus.active; menus.close();
   const pad = input.state.mode === 'gamepad';
+  if (input.state.mode === 'touch') { ctrlEl.innerHTML = `<h2>CONTROLS</h2><table style="border-collapse:collapse;font-size:clamp(11px,2.6vh,15px);letter-spacing:.06em">${CTRL_TOUCH.map(([a, b]) => `<tr style="border-top:1px solid rgba(255,255,255,.08)"><td style="padding:clamp(3px,1vh,7px) 22px;color:#bdb3a6">${a.toUpperCase()}</td><td style="padding:0 22px;color:#fff">${b}</td></tr>`).join('')}</table>`; return; }
   ctrlEl.innerHTML = `<h2>CONTROLS</h2><table style="border-collapse:collapse;font-size:clamp(11px,2.3vh,15px);letter-spacing:.08em">
     <tr style="opacity:.5"><td style="padding:4px 22px"></td><td style="padding:4px 22px;${pad ? 'color:#e8b75a;opacity:1' : ''}">GAMEPAD</td><td style="padding:4px 22px;${!pad ? 'color:#e8b75a;opacity:1' : ''}">KEYBOARD + MOUSE</td></tr>
     ${CTRL.map(([a, g, k]) => `<tr style="border-top:1px solid rgba(255,255,255,.08)"><td style="padding:clamp(2px,.8vh,6px) 22px;color:#bdb3a6">${a.toUpperCase()}</td><td style="padding:0 22px;${pad ? 'color:#fff' : 'opacity:.45'}">${g}</td><td style="padding:0 22px;${!pad ? 'color:#fff' : 'opacity:.45'}">${k}</td></tr>`).join('')}
@@ -1158,11 +1170,11 @@ function equipWeapon(slot, id) {
   run.loadout[slot] = id; combat.railT = 0;
   if (!run.stats.cursed_duel && !run.wager) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
   vm.equip(run.loadout[run.slot]);
-  const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${input.state.mode === 'gamepad' ? 'L1 + R1' : 'Q'} · ${art.brief.toUpperCase()}`, 4);
+  const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${keyName('L1 + R1', 'Q', 'TAP ITS SEAL')} · ${art.brief.toUpperCase()}`, 4);
 }
 function giveRelic(id) {
   const old = run.relic; run.relic = id;   // a running cooldown goes on: swapping at an altar is not a free recharge
-  hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
+  hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${keyName('L2', 'G', 'TAP ITS SEAL')}`, 3.2);
   return old;
 }
 // 777: which cards wake this weapon, and how far you already are
@@ -1726,7 +1738,7 @@ function simulate(dt, wdt, inp) {
   const dead = coop.localDead;   // co-op: a fallen hunter drifts as a spectator until the boss falls
   if (!dead) passives(run, dt, standing);
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
-  aimTarget = inp.mode === 'gamepad'
+  aimTarget = inp.mode !== 'kbm'
     ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire, WEAPONS[run.loadout[run.slot]]?.duel ? 0.72 : 0.55)
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
@@ -1739,7 +1751,7 @@ function simulate(dt, wdt, inp) {
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
-  if (inp.mode === 'gamepad' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
+  if (inp.mode !== 'kbm' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
   if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot], artCall);
   if (artCall) { artCall = false; if (WEAPONS[run.loadout[run.slot]]?.feud) vm.melee?.strike({ mode: 'art' }); }
@@ -1764,7 +1776,7 @@ function simulate(dt, wdt, inp) {
   if (!coop.isClient) { const s = tickShrines(shrines, wdt, shrineCtx); if (s && coop.isHost) coop.send('sh+', s); tickShrinePacks(); }
   const shrine = dead ? null : nearestShrine(shrines, player.x, player.z, 3.2);
   const atPortal = !dead && portal && portal.t > 1 && Math.hypot(player.x - portal.x, player.z - portal.z) < PORTAL.radius + 0.8;
-  const chest = reliq.nearest(player.x, player.z, 2.6), ringable = !run.wager && canRing(bell, player.x, player.z), key = inp.mode === 'gamepad' ? '□' : 'F';
+  const chest = reliq.nearest(player.x, player.z, 2.6), ringable = !run.wager && canRing(bell, player.x, player.z), key = keyName('□', 'F', 'THE HAND');
   const corpse = dead ? null : corpseNear(); tickRaise(corpse, inp.use, dt); if (corpse) inp.interact = false;   // nothing else answers the key over a body
   promptText = dead ? 'FALLEN · YOUR PARTNER CAN RAISE YOU · OR SLAY THE BOSS' : corpse ? (run.hp <= maxHp(run) * RAISE.cost ? 'TOO WEAK TO RAISE THEM · NEEDS OVER 80% HP' : raiseT > 0 ? `RAISING · ${Math.round(raiseT / RAISE.hold * 100)}%` : `HOLD ${key}  RAISE YOUR PARTNER · 80% OF YOUR MAX HP`) : chest ? `${key}  OPEN RELIQUARY` : shrine ? `${key}  ${SHRINE_TYPES[shrine.type].verb} · ${shrine.type === 'relic' ? RELICS[shrine.relic].name.toUpperCase() : shrine.type === 'press' ? `${CARDS.find((c) => c.id === shrine.press.id).name.toUpperCase()} FOR A RANDOM ${shrine.press.rarity.toUpperCase()} CARD` : SHRINE_TYPES[shrine.type].name.toUpperCase()}` : ringable ? `${key}  RING THE LAST BELL · ${bellCtx.packAt(bell.here) > 1 ? `${bellCtx.packAt(bell.here)} BOSSES RESIST` : 'BOSS RESISTS'} ${Math.round(bellArmour(bell, bellCtx) * 100)}%` : atPortal ? `${key}  ENTER THE PORTAL · ${locName(nextLoc()).toUpperCase()}` : '';
   if (!dead && chest && inp.interact && fsm.state === S.PLAYING) {
@@ -1894,7 +1906,7 @@ const loop = makeLoop({
   onError,
   update(dt, wdt) {
     interpP.mark(player); for (const m of mobs.list) if (m.active) interp.mark(m); for (const o of hazards.projs) interp.mark(o);
-    input.poll(dt);
+    input.state.held = run?.slot ?? 1; input.poll(dt);
     if (holding) { frozeAt = simTime; if (coop.active) coop.tick(dt); return; }
     if (!fsm.simulating || invUi.open) frozeAt = simTime;
     { const k = coop.active || !fsm.simulating ? 1 : combatFx.hitstopTick(dt); if (k !== hitstopK) { hitstopK = k; applyScale(); } }   // blade hitstop (local only)
@@ -1913,6 +1925,7 @@ const loop = makeLoop({
     if (news.open) { news.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); inp.anyPressed = false; return; }
     if (callUi.open) { if (fsm.state !== S.TITLE) callUi.hide(); else { callUi.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); inp.anyPressed = false; return; } }
     if (slab.open) { if (slab.update(inp)) openCoop(); inp.anyPressed = false; return; }
+    if (touch.editing) { if (inp.back || inp.confirm) touch.close(); return; }
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
     if (historyOpen) { if (inp.back || inp.confirm) showHistory(false); else if (inp.nav[0]) { histPage += inp.nav[0]; renderHistory(); } return; }
     if (hall.open) { if (fsm.state !== S.TITLE) hall.hide(); else if (hall.update(dt, inp)) closeHall(); inp.anyPressed = false; return; }
@@ -1921,9 +1934,10 @@ const loop = makeLoop({
       if (input.state.padBlocked && titleMenu.sub !== PAD_BLOCKED) { titleMenu.sub = PAD_BLOCKED; menus.open('title'); }
       if (inp.anyPressed) {
         // First device used picks the default control mode (only if the player never chose one in Settings)
-        if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : 'kbm'; }
+        if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : inp.touched ? 'touch' : 'kbm'; }
         titleReady = true; titleMenu.sub = SOFTWARE_GPU ? SOFT_MSG : input.state.padBlocked ? PAD_BLOCKED : '';
-        menus.open('title'); if (joinParam) { const c = joinParam; joinParam = null; startJoin(c); } else if (unread.length) { news.show(unread); unread = []; }
+        if (!menus.active || menus.active === 'title') menus.open('title');   // the first tap may already have gone further
+        if (joinParam) { const c = joinParam; joinParam = null; startJoin(c); } else if (unread.length) { news.show(unread); unread = []; }
       }
       inp.anyPressed = false; return;
     }
@@ -1979,6 +1993,7 @@ function wantBosses(dt) {
 const PACK_NAMES = { 2: 'The Twin Heresies', 3: 'Trio of the Fallen', 4: 'The Four Unforgiven', 5: 'The Last Tribunal', 6: 'The Six Silent Tongues', 8: 'The Violet Conclave' }; let packTop = 0;
 const projectHud = (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95, behind: tmpV.z > 1 }; };
 function draw(dt) {
+    { const m = input.state.mode === 'touch'; touch.show(m, m && fsm.simulating && !invUi.open && !holding); if (m) touch.offer(!!promptText); }
     if (table.open || hall.open) { showcase.update(Math.min(dt, 0.05), innerWidth / innerHeight); renderer.info.reset(); renderer.clear(); renderer.render(showcase.scene, showcase.camera); return; }
     const live0 = fsm.state !== S.TITLE; if (!live0 && (arrival.on || bossFace.on)) { arrival.stop(); bossFace.hide(); }
     if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } if (live0) arrival.apply(camera); }

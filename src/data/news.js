@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.53.0', name: 'Bare Hands', lines: [
+    '**Touch controls.** On a phone without a controller the buttons come by themselves: left thumb walks, right thumb looks. Hold ATTACK and drag to aim while you strike.',
+    '**One button reloads and uses:** it turns into a hand when there is something to take.',
+    '**Tap the other weapon** to switch, tap the one you hold to look at it.',
+    '**Settings → Touch Buttons:** drag every button where you want it, change its size and the opacity.',
+    'A connected controller still takes over at the first press. The inventory has a close button.',
+  ], ru: { name: 'Голыми руками', lines: [
+    '**Сенсорное управление.** На телефоне без геймпада кнопки появляются сами: левый палец ходит, правый смотрит. Зажми атаку и веди пальцем, чтобы бить и целиться сразу.',
+    '**Одна кнопка на перезарядку и действие:** рядом с чем-то полезным превращается в руку.',
+    '**Тап по другому оружию** меняет его, тап по тому, что в руках, запускает осмотр.',
+    '**Settings → Touch Buttons:** любую кнопку можно перетащить, изменить размер и прозрачность.',
+    'Геймпад по-прежнему перехватывает управление с первого нажатия. В инвентаре есть кнопка закрытия.',
+  ] } },
   { v: '0.52.1', name: 'Off the Leash', lines: [
     '**The Unburied flies far more.** It reaches 12 m from the start, 18 with the feud, and goes all the way there. With nobody around it flies out where you look.',
     '**Overhead strikes start high up.** It climbs over the target, hangs, and falls with everything it has. The floor breaks.',

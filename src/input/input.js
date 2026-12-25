@@ -1,5 +1,6 @@
 // Unified action layer. Gameplay reads only `input.state`, never devices.
-// Modes: 'gamepad' | 'kbm' (switched in Settings, no auto-switching mid-play).
+// Modes: 'gamepad' | 'kbm' | 'touch' (Settings). On a phone the last thing touched wins: a pad press takes over from the screen, a finger
+// takes over when there is no pad.
 import { INPUT, PLAYER } from '../data/balance.js';
 import { radialDeadzone, lookCurve, makeDoubleTap, makeChord } from './stick.js';
 
@@ -40,6 +41,10 @@ export function makeInput(canvas) {
     catch { st.padBlocked = true; return null; }
   }
 
+  // ---- the screen (touch.js), handed over once the HUD exists
+  let screen = null; const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; st.touched = false;
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') st.touched = true; }, { capture: true, passive: true });
+
   function poll(dt) {
     read(dt);
     unseen.clear(); for (const c of lift) keys.delete(c); lift.clear(); if (click === 2) mouseDown = false; click = 0;
@@ -51,7 +56,8 @@ export function makeInput(canvas) {
     const pad = getPad(); st.padConnected = !!pad;
     const btn = (i) => !!pad?.buttons[i]?.pressed;
     const edge = (i) => btn(i) && !prevPad[i];
-    if (pad && pad.buttons.some((b) => b.pressed)) st.anyPressed = true;
+    if (pad && pad.buttons.some((b) => b.pressed)) { st.anyPressed = true; st.touched = false; if (st.mode === 'touch') st.mode = 'gamepad'; }
+    if (phone && st.touched && !pad && st.mode !== 'touch') st.mode = 'touch';
 
     if (st.mode === 'gamepad' && pad) {
       st.move = radialDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), INPUT.deadzone);
@@ -87,12 +93,13 @@ export function makeInput(canvas) {
       if ((nx || ny) && navCooldown <= 0) { st.nav = [nx, ny]; navCooldown = 0.18; }
       if (!nx && !ny) navCooldown = 0;
     }
+    else if (st.mode === 'touch') screen?.read(st, st.held);
     if (pad) pad.buttons.forEach((b, i) => { prevPad[i] = b.pressed; });
   }
   const seen = new Set();
   function once(code) { if (keys.has(code)) { if (seen.has(code)) return false; seen.add(code); return true; } seen.delete(code); return false; }
 
   /** Mouse travel not yet taken by a simulation step, in radians: the camera shows it at once. */
-  const pending = () => (st.mode === 'kbm' ? [mouseDX * 0.0022 * st.sensitivity, mouseDY * 0.0022 * st.sensitivity] : null);
-  return { state: st, poll, getPad, pending };
+  const pending = () => (st.mode === 'kbm' ? [mouseDX * 0.0022 * st.sensitivity, mouseDY * 0.0022 * st.sensitivity] : st.mode === 'touch' ? screen?.pending(st.sensitivity) ?? null : null);
+  return { state: st, poll, getPad, pending, setScreen(s) { screen = s; } };
 }
