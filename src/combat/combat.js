@@ -3,7 +3,7 @@
 import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
+import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, farewellMul, makeMarks, plant, slip, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -18,7 +18,7 @@ import { strip, penOf, tearOf } from './armor.js';
 const DEG = Math.PI / 180;
 
 export function makeCombat() {
-  return { cool: 0, swap: 0, reload: null, dashSeen: -9, sinceShot: 9, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true, waves: makeWaves() };
+  return { cool: 0, swap: 0, reload: null, dashSeen: -9, sinceShot: 9, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true, waves: makeWaves(), marks: makeMarks(), bye: 0 };
 }
 
 export function viewDir(yaw, pitch) {
@@ -37,6 +37,14 @@ function spreadDir(d, deg, rng) {
   const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l];
 }
 
+/** SAYONARA: every petal on every body is torn off at once. */
+function goodbye(cb, ctx, w, k) {
+  const all = [...cb.marks.map]; cb.marks.map.clear(); cb.marks.last = null; ctx.run.petals = 0;
+  for (const [m, q] of all) if (q.n > 0 && m.active && m.state !== 'dead') {
+    const { dmg, crit } = hitDamage(ctx.run, w, ctx.rng), y = m.y + m.height * 0.6; ctx.fx?.farewell?.(m, q.n, k > 1);
+    damageMob(ctx, m, dmg * farewellMul(q.n) * k * traitMul(w, m, 0, ctx.run), { crit, proc: 1, weapon: w, x: m.x, y, z: m.z });
+  }
+}
 // ctx: { run, rng, mobs, world, eye:{x,y,z}, yaw, pitch, fx, onKill(m), cycleSlot }
 export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
@@ -49,9 +57,11 @@ export function tickCombat(cb, dt, input, ctx) {
   if (cb.waves.list.length) tickWaves(cb.waves, dt, ctx.mobs, (v, m, L) => {
     const { dmg, crit } = hitDamage(run, v.weapon, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
   }, (v) => ctx.fx?.waveEnd?.(v));
+  if (cb.marks.map.size || run.petals) run.petals = tickMarks(cb.marks, dt, !!cb.reload, ctx.mobs.list);   // SAYONARA's flowers
   const w = weaponOf(run); if (!w) return;
   if (cb.openId !== w.id || (run.dashT ?? -9) > (cb.openDash ?? -9)) { cb.open = w.opening?.n ?? 0; cb.openId = w.id; cb.openDash = run.dashT ?? -9; }   // Black Sunday: a swap or a dash opens it again
   const held = tickReload(cb, dt, input, ctx, w);   // empty or in the middle of a reload
+  if (cb.bye) { const k = cb.bye; cb.bye = 0; goodbye(cb, ctx, w, k); }
   if (cb.burst) { const e = ctx.eye; splash(ctx, e.x, e.y - 0.6, e.z, 6, w.dmg * (w.pellets ?? 1) * w.rate * 0.5 * playerDmgMul(run.level) * cb.burst, null, 0xb01018); ctx.fx?.reloadBlast?.(6); cb.burst = 0; }
   // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
   if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 && !held ? dt / w.spin.t : -dt / (w.spin.t * (held ? 3 : 0.6)))));   // hands full of belt: the rotor coasts
@@ -80,8 +90,6 @@ function fireOnce(cb, w, ctx) {
   if (w.tithe) { run.hp = Math.max(1, run.hp * (1 - w.tithe.cost)); run.titheUp = true; }   // Martyr: the powder is you
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
-    // SAYONARA: `bye` = the last round of the drum is the farewell
-    let bye = false, bloom = 0; if (w.duel) { bye = left === 1; if (bye) bloom = petalsOf(run); }
     const knell = w.knell && left === 1 ? w.knell : 1;   // SaYo: the last round of the drum
     const J = w.judge ? judgeMul(streakOf(run)) : 1, verdict = w.verdict && cb.shotCount % w.verdict.every === 0 && (!w.judge || streakOf(run) >= JUDGE.verdict);   // Victoria: every Nth round is a golden lance through the whole line
     const sting = w.sting && cb.shotCount % w.sting.every === w.sting.every - 1, sure = !!sting || (knell > 1 && !!w.knellPierce);   // Widowmaker's needle, SaYo's awakened knell
@@ -97,12 +105,11 @@ function fireOnce(cb, w, ctx) {
       }
       hits.sort((a, b) => a[0] - b[0]);
       if (w.judge) judge(run, pd >= 0 ? 1 : landed(eye, dir, hits[0]?.[1] ?? null));
-      const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) || (bye && bloom >= DUEL.pierceAt) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
+      const pierce = verdict || (sting && w.sting.pierce) || (knell > 1 && w.knellPierce) ? 99 : 1 + (w.pierce ?? 0); let endD = wallD;
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
-        const head = !!w.duel && isHead(m, eye.y + dir[1] * (t + m.radius * 0.7));
-        const { dmg: dmg0, crit } = hitDamage(run, w, rng, sure), dmg = dmg0 * J * (w.duel ? (head ? 1 : DUEL.body) * (bye ? farewellMul(bloom) : 1) : 1);
-        if (w.duel && h === 0) { duel(run, head ? 1 : 0); if (head) ctx.fx?.headshot?.(m, bye ? bloom : 0); }
+        const { dmg: dmg0, crit } = hitDamage(run, w, rng, sure), dmg = dmg0 * J * (w.duel ? DUEL.body : 1);
+        if (w.duel && h === 0) plant(cb.marks, m);
         const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * open * traitMul(w, m, h, run);
         damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         weaponHit(ctx, m, w, dmg, t, dir, cb);
@@ -110,7 +117,7 @@ function fireOnce(cb, w, ctx) {
         if (w.ricochet && h === 0) ricochet(ctx, m, w);
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
-      if (w.duel && !hits.length && pd < 0) duel(run, -1); if (bye) run.petals = 0;
+      if (w.duel && !hits.length && pd < 0) slip(cb.marks);
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
       ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : sting ? 0xffffff : open > 1 ? 0xffe0a0 : w.tracer);
       if (verdict) {
