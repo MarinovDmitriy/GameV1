@@ -303,7 +303,7 @@ export function makeViewmodelLayer() {
     c.soul = soulOf(curId, s); root.add(c.soul.root);
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
-  const CARRY = { p: new THREE.Vector3(), k: 0 };
+  const CARRY = { p: new THREE.Vector3(), k: 0 }, RIG = {};
   const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
     const o = cur.soul; root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert();
@@ -646,6 +646,7 @@ export function makeViewmodelLayer() {
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
+      { const rig = st.living ? cur.glb?.mag?.parent?.userData.rig : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.look = insK >= 0 && insW > 0.5 ? insK : -1; RIG.carry = rel.clasped(CARRY); rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;
