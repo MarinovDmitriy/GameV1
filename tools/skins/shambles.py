@@ -127,7 +127,7 @@ def clothh(q):
     for i, (a, b) in enumerate(FG): a, b = np.array(a), np.array(b); e = b - a; t = np.clip(((x - a[0]) * e[0] + (z - a[1]) * e[1]) / (e @ e), 0, 1); dd = np.hypot(x - a[0] - t * e[0], z - a[1] - t * e[1]); h = np.maximum(h, h * 0 + 0.150 + (0.060 + 0.007 * np.sin(i * 2.4)) * np.exp(-(dd / 0.0155) ** 2) * (0.72 + 0.28 * np.sin(np.pi * (0.25 + 0.6 * t))) + 0.028 * np.exp(-(dd / 0.05) ** 2))
     return h + 0.004 * (vn(q, 60, 2) - 0.5) + 0.0035 * np.sin(x * 90 + 9 * vn(q, 20, 3))
 def cloth(p):
-    q, a, y, r, R_ = bprof(p); fold = 0.0060 * np.sin(a * 17 + 5 * vn(p, 12, 8)) * sst(0.21, 0.10, y) + 0.0035 * (vn(p, 45, 1) - 0.5); h = clothh(q); d = smax(np.abs(y - h) - 0.0024, r - R_ + 0.002, 0.004); s = sst(0.95, 1.35, a) * sst(3.05, 2.55, a); lo = 0.062 + 0.055 * vn(p, (24, 0, 24), 6) + 0.10 * (1 - s)
+    q, a, y, r, R_ = bprof(p); fold = 0.0060 * np.sin(a * 17 + 5 * vn(p, 12, 8)) * sst(0.21, 0.10, y) + 0.0035 * (vn(p, 45, 1) - 0.5); s = sst(0.95, 1.35, a) * sst(3.05, 2.55, a); h = clothh(q); h = h + (np.maximum(h, 0.2085) - h) * sst(0.1, 0.9, s) * sst(-0.040, -0.008, r - R_); d = smax((np.abs(y - h) - 0.0028) * 0.8, r - R_ + 0.002 - 0.006 * sst(0.1, 0.9, s) * (y > 0.203), 0.003); lo = 0.062 + 0.055 * vn(p, (24, 0, 24), 6) + 0.10 * (1 - s)
     k = smax(np.abs(r - R_ - 0.010 - fold) - 0.0024, np.maximum(lo - y, y - 0.2085), 0.002); over = np.hypot(np.maximum(np.abs(r - R_ - 0.001) - 0.010, 0), np.maximum(np.abs(y - 0.2095) - 0.002, 0)) - 0.0024; flap = np.maximum(np.minimum(k, over), (0.5 - s) * 0.05); return smin(d, flap, 0.004)
 
 # ---- small things of the trade
@@ -156,7 +156,7 @@ def cleaver(p):
     return d
 #        field, box, step, triangles, density of the picture
 PARTS = {'blockL': (half(1), (-0.72, 0.43, -0.41), (0.09, 0.78, 0.41), 0.0032, 5600, 1.0), 'blockR': (half(-1), (-0.09, 0.43, -0.41), (0.72, 0.78, 0.41), 0.0032, 5600, 1.0), 'table': (table, (-0.65, -0.004, -0.35), (0.65, 0.478, 0.35), 0.0038, 7800, 0.72), 'wire': (wiref, (0.43, 0.165, 0.15), (0.63, 0.31, 0.37), 0.0012, 1900, 0.6),
-    'bucket': (bucket, (-1.0, -0.004, 0.08), (-0.69, 0.216, 0.41), 0.0018, 3700, 0.95), 'cloth': (cloth, (-1.0, 0.04, 0.08), (-0.69, 0.251, 0.41), 0.0018, 3400, 1.2), 'trade': (trade, (-0.375, 0.29, 0.24), (0.40, 0.76, 0.345), 0.0011, 4600, 2.2), 'cleaver': (cleaver, (-0.225, -0.006, -0.026), (0.425, 0.205, 0.026), (0.0014, 0.0014, 0.0006), 3600, 1.6)}
+    'bucket': (bucket, (-1.0, -0.004, 0.08), (-0.69, 0.216, 0.41), 0.0018, 3700, 0.95), 'cloth': (cloth, (-1.0, 0.04, 0.08), (-0.69, 0.251, 0.41), 0.0018, 3900, 1.2), 'trade': (trade, (-0.375, 0.29, 0.24), (0.40, 0.76, 0.345), 0.0011, 4600, 2.2), 'cleaver': (cleaver, (-0.225, -0.006, -0.026), (0.425, 0.205, 0.026), (0.0014, 0.0014, 0.0006), 3600, 1.6)}
 
 import bpy, bmesh
 def fresh(): bpy.ops.wm.read_factory_settings(use_empty=True); return bpy.context.scene
@@ -192,6 +192,7 @@ if 'geo' in st:
     for q in O: q.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=0.0022, margin_method='FRACTION', rotate=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); K = {}
     for o in O: me = o.data; uv = np.empty(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', uv); T = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', T); K[o.name + '_u'] = uv.reshape(-1, 3, 2); K[o.name + '_t'] = T.reshape(-1, 3); K[o.name + '_v'] = np.array([v.co for v in me.vertices])
+    only = None   # the sheet is laid out anew: every part has to be painted again
     np.savez(f'{out}/set.npz', **K); u = np.concatenate([K[n + '_u'].reshape(-1, 2) for n in PARTS]); e1, e2 = [np.concatenate([K[n + '_u'][:, j] - K[n + '_u'][:, 0] for n in PARTS]) for j in (1, 2)]; say('sheet', u.min(0), u.max(0), 'filled', np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum() / 2)
 
 # ---- paint: every point of the sheet is looked up on the true surface and coloured there
