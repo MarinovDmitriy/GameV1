@@ -1,4 +1,4 @@
-// NODE_PATH=$(npm root -g) node tools/preview-rift.mjs <outdir> [whole,close,iron,scare,wall,run]
+// NODE_PATH=$(npm root -g) node tools/preview-rift.mjs <outdir> [whole,close,iron,scare,wall,time]
 import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]), want = (process.argv[3] ?? 'whole').split(','); mkdirSync(out, { recursive: true }); const tag = want.join('_');
 const res = await build({ entryPoints: ['tools/preview-rift.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
@@ -10,4 +10,5 @@ if (want.includes('close')) { await E(() => { window.__fed(0.8); window.__run(3)
 if (want.includes('iron')) { await E(() => { window.__fed(0.8); window.__cam([-0.35, 0.75, 0.35], [0, 0, 0.12], [0, 1, 0], 40); window.__run(3); }); await shot('i0'); await E(() => window.__cam([0.42, 0.40, -0.75], [0, 0, -0.55], [0, 1, 0], 40)); await shot('i1'); await E(() => window.__cam([0.32, 0.20, 0.62], [0.25, 0.04, 0.5], [0, 1, 0], 32)); await shot('i2'); }
 if (want.includes('scare')) { await E(() => { window.__fed(0.3); window.__run(2); window.__cam([0, 1.7, -0.45], [0, 0, -0.45], [0, 0, 1], 46); window.__look(0.01); }); let t = 0; for (const [i, x] of [1.6, 3.0, 4.1, 4.6, 5.0, 5.12, 5.4, 5.75, 6.6].entries()) { await E((d) => window.__run(d), x - t); t = x; await shot(`s${i}`); } }
 if (want.includes('wall')) { for (const st of [0, 2]) { await E((v) => window.__wall(-1, v), st); await shot(`a${st}`); } for (let w = 0; w < 6; w++) { await E((v) => window.__wall(v, 1), w); await shot(`f${w}`); } }
+if (want.includes('time')) console.log('ms a frame, the window close', await E(() => { window.__fed(0.8); window.__run(5); window.__cam([0.10, 0.85, -0.42], [0, 0, -0.42], [0, 0, 1], 34); const g = document.querySelector('canvas').getContext('webgl2'), px = new Uint8Array(4), f = () => { window.__draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; f(); const t = performance.now(); for (let i = 0; i < 20; i++) f(); return (performance.now() - t) / 20; }));
 await b.close();

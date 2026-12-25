@@ -8,5 +8,6 @@ await p.goto('file://' + `${out}/p.html` + (E.GFX ? '#' + E.GFX : '')); await p.
 const plan = cuts.map((c) => { const fin = c.endsWith('!'), [n, r] = c.replace('!', '').split('@'), [t, ids] = r.split(':'), L = ids?.split('.').map(Number); return { n, t: +t, at: L?.[0], ids: L && (L.length > 1 || E.HUNT) ? L : null, fin }; });
 await p.evaluate(([q, o]) => window.__plan(q, o), [plan, { wall: E.WALL ? +E.WALL : undefined, near: !!E.NEAR }]); let i = 0; for (let t = a; t <= z + 1e-6; t += d) { await p.evaluate((t) => { window.__at(t); window.__draw(); }, t); await p.screenshot({ path: `${out}/f${String(i++).padStart(2, '0')}.png` }); }
 if (E.VIEW) { await p.evaluate(([q, o, t, v]) => { window.__plan(q, o); window.__at(t); window.__view(...v); window.__world(); }, [plan, {}, +(E.WHEN ?? 0.7), E.VIEW.split(',').map(Number)]); await p.screenshot({ path: `${out}/view.png` }); }
+if (E.NOINK) await p.evaluate(() => window.__noink());
 if (E.TIME) console.log('ms a frame', await p.evaluate(([q, t]) => { window.__plan(q); window.__at(t); return [window.__time(12), window.ink.pool.filter((k) => k.on).length]; }, [plan, +E.TIME]));
 await b.close();

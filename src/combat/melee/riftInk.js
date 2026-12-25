@@ -28,10 +28,14 @@ const SHAPE = `precision highp float; varying vec3 vW; varying vec4 vD; varying 
   void shape() { px = 1.0 / (vPx * uRes.y); float s = vD.x, p = max(vD.y, 1e-4), age = uT - vD.z, sg = vX.x < 0.0 ? -1.0 : 1.0; float pop = smoothstep(0.0, 0.10, age) * (1.0 + 0.22 * exp(-pow((age - 0.13) / 0.06, 2.0)));
     if (vKind > 0.5) { float n = texture2D(uGr, vec2(vKind * 0.137 + uSeed, atan(vX.y, vX.x) * 0.09)).r - 0.5; opn = clamp(uOpen, 0.0, 1.2) * pop; wide = p * opn; dry = 0.0; float tl = vX.y / p; env = in_ = p * (0.92 + 0.9 * n) * opn - length(vec2(vX.x * (1.0 + 0.55 * max(0.0, -tl)), vX.y * (tl > 0.0 ? 0.62 : 0.34))); return; }
     float a = (s - uS0) / (1.5 * uWide), q = clamp((uS1 - s) / uLt, 0.0, 1.0), entry = a < 0.0 ? 0.0 : sqrt(min(a, 1.0)) * (1.0 + 0.62 * exp(-pow((a - 1.0) / 0.75, 2.0)) * (1.0 + 0.45 * sg)), tail = mix(1.0, pow(q, 0.85), uLift), e = abs(2.0 * clamp((s - uS0) / max(0.1, uS1 - uS0), 0.0, 1.0) - 1.0);
-    float n1 = texture2D(uGr, vec2(s * 0.16 + uSeed, 0.23 * sg + uSeed * 3.0)).r - 0.5, n2 = textureLod(uGr, vec2((s - 1.8 * abs(vX.x)) * 0.55 / (4.0 * uWide) + uSeed * 2.0, 0.31 * sg), 1.0).g - 0.5;   /* the frayed hairs lie the way the brush went */ dry = clamp(uLift * smoothstep(0.92, 0.05, q) + 0.45 * n1, 0.0, 1.0) * step(0.0, a);
+    float n1 = texture2D(uGr, vec2(s * 0.16 + uSeed, 0.23 * sg + uSeed * 3.0)).r - 0.5; dry = clamp(uLift * smoothstep(0.92, 0.05, q) + 0.45 * n1, 0.0, 1.0) * step(0.0, a);
     float o = clamp(uOpen * 1.45 - 0.45 * e * e, 0.0, 1.25); o = mix(o, uOpen, step(0.999, uOpen)); opn = o * pop; float lace = mix(1.0, 0.30 + 0.70 * pow(abs(sin(3.14159 * s / (1.9 * uWide) + uSeed)), 0.6), uPinch);
-    float b0 = p * (a < 0.0 ? 0.05 : max(0.02, entry * tail * (1.0 + 1.1 * n1))) * opn, w = b0 * (1.0 + (0.35 + 0.5 * dry) * n2) * lace; wide = b0 * (0.4 + 0.6 * lace); env = w - abs(vX.x); in_ = env;
-    float y = vX.x / p; float f = textureLod(uGr, vec2(s * 0.030 + uSeed * 5.0, y * 0.20 + uSeed), 0.5).b * 0.62 + textureLod(uGr, vec2(s * 0.055, y * 0.48 + uSeed), 0.0).g * 0.38, th = mix(0.05, 0.585, dry); in_ = min(in_, (f - th) * p * 1.6); }   /* the hairs of the brush part */`;
+    float b0 = p * (a < 0.0 ? 0.05 : max(0.02, entry * tail * (1.0 + 1.1 * n1))) * opn; wide = b0 * (0.4 + 0.6 * lace);
+    #ifndef CLOTH   /* it lies under the hole and asks only how wide it is */
+    if (abs(vX.x) > b0 * 1.6 + 0.02) discard; float n2 = textureLod(uGr, vec2((s - 1.8 * abs(vX.x)) * 0.55 / (4.0 * uWide) + uSeed * 2.0, 0.31 * sg), 1.0).g - 0.5;   /* the frayed hairs lie the way the brush went */ float w = b0 * (1.0 + (0.35 + 0.5 * dry) * n2) * lace; env = w - abs(vX.x); in_ = env;
+    float y = vX.x / p; float f = textureLod(uGr, vec2(s * 0.030 + uSeed * 5.0, y * 0.20 + uSeed), 0.5).b * 0.62 + textureLod(uGr, vec2(s * 0.055, y * 0.48 + uSeed), 0.0).g * 0.38, th = mix(0.05, 0.585, dry); in_ = min(in_, (f - th) * p * 1.6);   /* the hairs of the brush part */
+    #endif
+  }`;
 const SKIRT = `${SHAPE}
   void main() { shape(); float drop = step(0.5, vKind), out_ = max(0.0, drop > 0.5 ? -env : abs(vX.x) - wide), R = max(1e-3, drop > 0.5 ? 1.6 * vD.y : vM - wide); float u = clamp(out_ / R, 0.0, 1.0), amt = clamp(wide / max(vD.y, 1e-4), 0.0, 1.2); if (u >= 0.999 || amt < 0.004) discard; vec2 tg = vec2(vSide.y, -vSide.x), dr = vSide * (vX.x < 0.0 ? -1.0 : 1.0); if (vKind > 0.5) dr = normalize(vSide * vX.x + tg * vX.y + 1e-5);
     float k = 1.0 - u, f = 0.62 * R * pow(k, 1.6) * min(1.0, amt * 1.25), s1 = vKind > 0.5 ? atan(vX.y, vX.x) * 0.35 : vD.x;
@@ -40,7 +44,7 @@ const SKIRT = `${SHAPE}
     #else
     float sx = s1 * 0.11 / max(0.25, uWide) + uSeed, sy = 0.17 + 0.02 * u + (vX.x < 0.0 ? 0.4 : 0.0), fold = textureLod(uGr, vec2(sx, sy), 2.0).r, slope = fold - textureLod(uGr, vec2(sx + 0.010, sy), 2.0).r; fold = mix(fold, 0.5, drop); slope *= 1.0 - drop;
     #endif
-    float g = k * k * min(1.0, amt * 1.3); vec2 off = (dr * f * (0.80 + 0.40 * fold) + tg * (fold - 0.5) * R * 0.55 * g) * vPx; float sh = clamp(1.0 + slope * 7.0 * g, 0.45, 1.5) * (1.0 - 0.62 * pow(k, 4.0) * min(1.0, amt * 1.5));
+    float g = k * k * min(1.0, amt * 1.3); vec2 off = (dr * f * (0.80 + 0.40 * fold) + tg * (fold - 0.5) * R * 0.55 * g) * vPx; off *= min(1.0, 0.17 / max(1e-4, length(off))); float sh = clamp(1.0 + slope * 7.0 * g, 0.45, 1.5) * (1.0 - 0.62 * pow(k, 4.0) * min(1.0, amt * 1.5));
     float al = smoothstep(1.0, 0.70, u) * smoothstep(0.0, 0.10, amt) * uFade; if (uWarp > 0.5) gl_FragColor = vec4(worldAt(off) * sh * al, al); else gl_FragColor = vec4(vec3(0.0), 0.42 * pow(k, 5.0) * amt * uFade); }`;
 const HOLE = `${SHAPE} ${FACES} uniform vec3 uO, uR, uU, uF; uniform vec4 uGuest, uGuest2; uniform float uGone;
   vec2 hh(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -60,7 +64,7 @@ const HOLE = `${SHAPE} ${FACES} uniform vec3 uO, uR, uU, uF; uniform vec4 uGuest
     // whoever stands behind the whole sign
     if (uGuest.w > 0.004) { vec2 g = (P(uGuest.z) - uGuest.xy) / uGuest2.x; vec4 fc = litFace(vec2(g.x / 0.738, -g.y) + 0.5, uGuest2.y, uGuest2.z); c = mix(c, pow(max(fc.rgb, 0.0) * 0.70, vec3(0.4545)), fc.a * uGuest.w); }
     // the brink: the cloth goes over it and down
-    float lip = min(0.30 * vD.y, 0.055), k = 1.0 - clamp(in_ / max(lip, 1e-4), 0.0, 1.0); vec2 dr = vSide * (vX.x < 0.0 ? -1.0 : 1.0); if (uWarp > 0.5) c = mix(c, worldAt(dr * (0.62 * vM - (1.0 - k) * lip * 5.0) * vPx) * 0.42, k * k * 0.85); else c *= 1.0 - 0.6 * k;
+    float lip = min(0.30 * vD.y, 0.055), k = 1.0 - clamp(in_ / max(lip, 1e-4), 0.0, 1.0); vec2 dr = vSide * (vX.x < 0.0 ? -1.0 : 1.0); if (uWarp > 0.5) c = mix(c, worldAt(dr * (1.92 * vD.y - (1.0 - k) * lip * 5.0) * vPx) * 0.42, k * k * 0.85); else c *= 1.0 - 0.6 * k;
     float up = 0.5 + 0.5 * dr.y; c = mix(c, vec3(0.42, 0.37, 0.355), rim * (0.10 + 0.50 * up) * (0.45 + 0.55 * texture2D(uGr, vec2(vD.x * 0.7, uSeed)).g)); al = max(al * mix(0.97, 0.90, uGone), rim * 0.75);
     c = mix(c, vec3(0.30, 0.22, 0.19), thr * (1.0 - 0.3 * k)); al = max(al, thr * 0.9); al *= uFade; gl_FragColor = vec4(c * al, al); }`;
 
@@ -81,7 +85,7 @@ export function makeInk(scene, { prep = null, room = null, floor = null, rnd = M
       const g = new THREE.BufferGeometry(), at = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(NV * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; const pos = at('position', 3), tan = at('aTan', 3), d = at('aD', 4); g.setAttribute('aE', E); g.setIndex(I);
       for (let n = 0; n < N; n++) for (let j = 0; j < COLS; j++) d.array[(n * COLS + j) * 4 + 3] = ACROSS[j]; for (let n = 0; n < DROPS; n++) for (let j = 0; j < 4; j++) d.array[(N * COLS + n * 4 + j) * 4 + 3] = j % 2 ? 1 : -1;
       const U = { ...WORLD, ...F, uT: clock, uReach: { value: 3.1 }, uFloor: { value: -99 }, uShift: { value: V() }, uOpen: { value: 0 }, uSeed: { value: 0 }, uS0: { value: 0 }, uS1: { value: 1 }, uLt: { value: 1 }, uLift: { value: 0 }, uPinch: { value: 0 }, uWide: { value: 0.2 }, uFade: { value: 1 }, uGone: { value: 0 }, uO: { value: V() }, uR: { value: V() }, uU: { value: V() }, uF: { value: V() }, uGuest: { value: new THREE.Vector4() }, uGuest2: { value: new THREE.Vector4(4, 0, 1, 0) }, uGaze: { value: new THREE.Vector2() } };
-      const mk = (name, frag, order) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { ...U, uNear: { value: order < 7 ? 0.92 : 0.95 } }, defines: few ? { FEW: 1 } : {}, vertexShader: VERT, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); prep?.(m); return m; };
+      const mk = (name, frag, order) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { ...U, uNear: { value: order < 7 ? 0.92 : 0.95 }, uReach: { value: order > 6 ? 2.5 : few ? 2.5 : 3.1 } }, defines: { ...(few ? { FEW: 1 } : {}), ...(order < 7 ? { CLOTH: 1 } : {}) }, vertexShader: VERT, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); prep?.(m); return m; };
       const cloth = mk('inkcloth', SKIRT, 6), hole = mk('inkhole', HOLE, 7); cloth.onBeforeRender = (r) => { grabWorld(r); };
       pool.push({ g, U, pos, tan, d, RI, cloth, hole, on: false, n: 0, s: 0, step: 0.05, open: 0, from: 1, state: '', t: 0, group: 0, eye: V(), pr: 0, lifted: 0, wide: 0.2, room: 99 });
     }
