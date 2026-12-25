@@ -69,7 +69,7 @@ test('bargains: three on offer, never twice, all of them do something', () => {
   for (const id in PACTS) { assert.ok(strikePact(run, id)); assert.ok(!strikePact(run, id)); assert.ok(Object.values(PACTS[id].K).some((v) => v !== 1), id); }
   assert.equal(offerPacts(run, rng).length, 0);
   run.pacts = ['glass', 'gallop']; assert.ok(Math.abs(maxHp(run) - hp0 * 0.35) < 1e-6); assert.ok(moveBonus(run) > mv0 + 0.25);
-  const hit = (p, hp = 1) => { const r = makeRun('requiem', 1); r.pacts = p; r.hp = maxHp(r) * hp; return hitDamage(r, WEAPONS.sayo, 0, { next: () => 0.999 }).dmg; };
+  const hit = (p, hp = 1) => { const r = makeRun('requiem', 1); r.pacts = p; r.hp = maxHp(r) * hp; return hitDamage(r, WEAPONS.sayo, { next: () => 0.999 }).dmg; };
   assert.ok(Math.abs(hit(['glass']) / hit([]) - 3) < 1e-6); assert.ok(hit(['martyr'], 0.1) > hit(['martyr'], 1) * 2);
   const r = makeRun('requiem', 1); r.pacts = ['thirst']; r.hp = 1; for (let i = 0; i < 100; i++) passives(r, 0.1, false); assert.ok(r.hp >= 1, 'thirst does not kill');
   r.pacts = ['martyr']; r.hp = 10; heal(r, 10); assert.equal(r.hp, 15);

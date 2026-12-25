@@ -1,0 +1,11 @@
+// NODE_PATH=$(npm root -g) node tools/preview-reload.mjs <outdir> id[:skin][,id...] [k,k,...]  → one strip per weapon
+import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { build } from 'esbuild';
+const { chromium } = createRequire(import.meta.url)('playwright'), [out, list, ks = '0.1,0.24,0.38,0.52,0.68,0.8,0.9,0.97,1.08'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+if (!process.env.SKIP) { const res = await build({ entryPoints: ['tools/preview-reload.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
+  writeFileSync(`${out}/p.html`, `<!doctype html><body style="margin:0"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body>`); }
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 400)));
+await p.goto('file://' + resolve(`${out}/p.html`));
+for (const it of list.split(',')) { const [id, skin] = it.split(':'); await p.waitForFunction((i) => window.__has(i), id, { timeout: 60000 }); await p.waitForTimeout(600); await p.evaluate(([i, s]) => window.__prep(i, s), [id, skin ?? null]); if (skin) { await p.waitForTimeout(2500); await p.evaluate(([i, s]) => window.__prep(i, s), [id, skin]); }
+  if (process.env.DRAW) { await p.evaluate(([i, s]) => window.__draw(i, s), [id, skin]); for (const [n, k] of ks.split(',').entries()) { const [t, j] = k.split('@'); await p.evaluate(([a, b]) => window.__sec(a, b), [+t, j ? +j : null]); await p.screenshot({ path: `${out}/${id}_x_${n}.png` }); } console.log(id, 'ok'); continue; }   // DRAW=1: seconds after the draw, @ = the streak held
+  await p.evaluate((i) => window.__go(i), id); for (const [n, k] of ks.split(',').entries()) { await p.evaluate((q) => window.__at(q), +k); await p.screenshot({ path: `${out}/${id}${skin ? '_x' : ''}_${n}.png` }); } console.log(id, 'ok'); }
+await b.close();

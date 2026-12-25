@@ -20,10 +20,12 @@ import { ICON, fmtVal } from './cardsUi.js';
 import { TRAIT } from '../data/weapons.js';
 import { BONDS, bondOf, forge, temperMul, TEMPER } from '../progression/bonds.js';
 import { SERIF, BOOK } from './fonts.js';
+import { magSize as magOf } from '../progression/run.js';
+import { handsOf } from '../combat/reload.js';
 import { COVENANTS, COV_AT, covCount, familyOf } from '../progression/covenants.js';
 
-const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'];
-const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
+const TIER_COL = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e', '#ff2a3c'];
+const TIER_NAME = ['RELIC', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'SIGNATURE'];
 const SLOT_NAME = { 1: 'I · FIREARMS', 2: 'II · BLADES' };
 const KIND = { ray: 'HITSCAN', pellets: 'SCATTER', melee: 'MELEE', cone: 'FLAME CONE', chain: 'CHAIN LIGHTNING', rail: 'CHARGED LANCE', beam: 'FOCUSED BEAM' };
 const RANK = { white: 0, blue: 1, purple: 2, gold: 3, cursed: 4 };
@@ -94,7 +96,7 @@ export function makeInventoryUi(root) {
     if (it.kind === 'w') {
       const w = forge(run, it.id), B = BONDS[it.id], C = COVENANTS[B.f], b = bondOf(run, it.id), up = run.temper?.[it.id] ?? 0, dps = Math.round(w.dmg * w.rate * (w.pellets ?? 1));
       return `<b style="color:${TIER_COL[w.tier]}">${w.name}</b> · ${TIER_NAME[w.tier]} · SLOT ${['', 'I', 'II'][w.slot]}<br>`
-        + `${KIND[w.kind]} · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps} · RAMP ${w.mag} SHOTS`
+        + `${KIND[w.kind]} · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} DMG · ${w.rate}/S · BASE DPS ≈ ${dps}${w.mag && w.kind !== 'melee' ? ` · ${magOf(run, w)} ROUNDS, RELOAD ${w.shells ? `${(w.reload * handsOf(run)).toFixed(2)} S EACH` : `${(w.reload * handsOf(run)).toFixed(1)} S`}` : ''}`
         + `${w.pierce ? ' · PIERCE' : ''}${w.splash ? ' · SPLASH' : ''}${w.wave ? ' · WAVE' : ''}${w.dual ? ' · AKIMBO' : ''}`
         + `<br><span style="color:#e8c78a">${TRAIT[it.id] ?? ''}</span>`
         + `<br><span style="color:${C.color}">${C.icon} ${C.name}</span> <span style="opacity:.6">· ${b.n} cards</span> · ${B.t.map((q, k) => `<span style="${k < b.tier ? `color:${C.color}` : 'opacity:.55'}">${COV_AT[k]}: ${q.text}</span>`).join(' · ')}`

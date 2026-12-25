@@ -2,7 +2,7 @@
 import { isBare } from '../combat/armor.js';
 import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
-import { START_LOADOUT, SLOTS, MAG_RAMP, MELEE } from '../data/weapons.js';
+import { START_LOADOUT, SLOTS, LIMIT, MELEE } from '../data/weapons.js';
 import { coeff, mobLevel } from './difficulty.js';
 import { xpToNext, playerDmgMul, playerHpMul } from './xp.js';
 import { hyperbolic, cooldown } from './cards.js';
@@ -19,7 +19,7 @@ export function makeRun(difficulty = 'requiem', seed = Date.now() >>> 0) {
     owned: Object.fromEntries(SLOTS.map((s) => [s, [START_LOADOUT[s]]])),   // what you walked in with + what is on loan, per slot (inventory)
     kills: 0, killsByType: {}, topHit: 0, damageDealt: 0, dmgBySlot: {}, killsByWeapon: {}, guardT: -1,
     lastCombat: -99, lastHurt: -99,
-    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, temper: {}, temperWins: {}, bossDmg: {}, purse: { souls: 0, coins: 0 }, omen: null, vow: null, vowsKept: 0,
+    slowT: 0, blightT: 0, noCdT: 0, rotPool: 0, elites: 0, chests: 0, rerolls: 2, cov: {}, temper: {}, temperWins: {}, mag: {}, hotMag: 0, shotK: 1, bossDmg: {}, purse: { souls: 0, coins: 0 }, omen: null, vow: null, vowsKept: 0,
     pacts: [], rite: null, bless: null, quest: null, lastQuest: null, questsDone: 0, ritesWon: 0, riteIn: 40, questIn: 55, merchIn: 70, merchHere: 0, wager: null, wagerIn: 170,
   };
 }
@@ -56,11 +56,12 @@ export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?
 export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
 export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (run.buff.censer > 0 ? 1 : 0); }
 
-// Damage for one hit (before enemy-specific conditionals). rampIndex = shots already fired in this magazine.
-export function hitDamage(run, w, rampIndex, rng, sure = false) {   // sure: a guaranteed crit
+// A firearm is held to a limit: what the cards multiply it by counts in full up to LIMIT.free and ever less beyond it.
+export const softCap = (k) => (k <= LIMIT.free ? k : LIMIT.free * (k / LIMIT.free) ** LIMIT.k);
+// Damage for one hit (before enemy-specific conditionals).
+export function hitDamage(run, w, rng, sure = false) {   // sure: a guaranteed crit
   const s = run.stats;
-  let d = w.dmg * playerDmgMul(run.level) * (1 + (s[w.slot === 2 ? 'slotDmg2' : 'slotDmg1'] ?? 0)) * (1 + (s.dmgPct ?? 0));
-  d *= 1 + MAG_RAMP.perShot * rampIndex;
+  let d = (1 + (s[w.slot === 2 ? 'slotDmg2' : 'slotDmg1'] ?? 0)) * (1 + (s.dmgPct ?? 0));
   if (run.buff.opus > 0) d *= 1.4;
   if (run.t < (run.dashBuffT ?? -1)) d *= 1 + (s.dashDmg ?? 0);
   if (s.swapDmg && run.t < (run.swapT ?? -1)) d *= 1 + s.swapDmg;   // Changing of the Guard
@@ -70,6 +71,8 @@ export function hitDamage(run, w, rampIndex, rng, sure = false) {   // sure: a g
   if (s.cursed_duel) d *= 1 + 0.6 * s.cursed_duel;
   if (run.hp / maxHp(run) < 0.25) d *= 1 + (s.lowHpDmg ?? 0);
   if (s.cursed_halo) d *= 2 ** s.cursed_halo;
+  if (w.slot !== 2) d = softCap(d * (run.shotK ?? 1));   // shotK: what the magazine cards make of this round
+  d *= w.dmg * playerDmgMul(run.level);
   const cc = critChance(run);
   const crit = rng.next() < Math.min(1, cc) || sure;
   if (crit) d *= 2 + (s.critDmg ?? 0) + Math.max(0, cc - 1);
@@ -77,12 +80,8 @@ export function hitDamage(run, w, rampIndex, rng, sure = false) {   // sure: a g
 }
 // Conditionals that depend on the target
 export function targetMul(run, mob, dist) {
-  const s = run.stats; let m = 1;
-  if (mob.hp >= mob.maxHp * 0.9) m *= 1 + (s.dmgVsHealthy ?? 0);
-  if (dist <= 10) m *= 1 + (s.dmgClose ?? 0);
-  if (s.bareDmg && isBare(mob.linkTo ?? mob)) m *= 1 + s.bareDmg;   // Open Carcass
-  if (mob.boss || mob.type === 'warden') m *= 1 + (s.dmgBoss ?? 0);
-  return m;
+  const s = run.stats, a = mob.hp >= mob.maxHp * 0.9 ? s.dmgVsHealthy ?? 0 : 0, b = dist <= 10 ? s.dmgClose ?? 0 : 0, c = s.bareDmg && isBare(mob.linkTo ?? mob) ? s.bareDmg : 0, d = mob.boss || mob.type === 'warden' ? s.dmgBoss ?? 0 : 0;
+  return run.slot === 1 ? 1 + a + b + c + d : (1 + a) * (1 + b) * (1 + c) * (1 + d);   // firearms: conditions add up; blades have to walk up to it, theirs multiply
 }
 
 // ---------- incoming damage. Returns damage actually taken by HP (0 if blocked/absorbed).

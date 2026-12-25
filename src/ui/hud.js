@@ -92,7 +92,17 @@ const CSS = `
 #hud .diff .sub{font:600 8px/1 ${SERIF};letter-spacing:.32em;color:#8e7350;margin-top:6px}
 /* ================= bottom dock: weapon plaques + skill seals ================= */
 #hud .dock{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:clamp(14px,2.2vw,34px);align-items:flex-end}
-#hud .slots{display:flex;gap:clamp(4px,.6vw,8px);align-items:flex-end}
+#hud .am{position:absolute;left:4px;bottom:calc(100% + 9px);font:700 clamp(17px,1.7vw,25px)/1 ${SERIF};color:#f0e4cc;text-shadow:0 0 5px #000,0 1px 2px #000;white-space:nowrap}
+#hud .am i{font-style:normal;font-size:.58em;color:#a08c6c}#hud .am.low{color:#ff4a4a}#hud .am.vein{color:#c8101e}
+#hud .rl{position:absolute;left:50%;top:50%;width:84px;height:4px;margin:34px 0 0 -42px;background:rgba(4,2,2,.72);box-shadow:0 0 0 1px rgba(0,0,0,.8);opacity:0}
+#hud .rl b{position:absolute;inset:0;background:#d8c8a8;transform-origin:0 50%;transform:scaleX(0)}
+#hud .rl u{position:absolute;top:-3px;bottom:-3px;left:40%;width:16%;background:rgba(200,16,30,.8);opacity:0}
+#hud .fin{position:absolute;left:50%;top:50%;margin:30px 0 0 -20px;width:40px;height:19px;opacity:0;transition:opacity .18s}
+#hud .fin i{position:absolute;top:0;width:12px;height:16px;background:rgba(6,3,3,.8);clip-path:polygon(82% 0,100% 6%,74% 40%,40% 74%,0 100%,22% 62%,52% 28%);transition:background .1s}
+#hud .fin i:nth-child(1){left:0}#hud .fin i:nth-child(2){left:12px}#hud .fin i:nth-child(3){left:24px;width:15px;height:19px}
+#hud .fin.a i:nth-child(1),#hud .fin.b i:nth-child(-n+2){background:#cfc0a4}#hud .fin.b i:nth-child(3){background:#c0101e}
+#hud .rl.mark u{opacity:1}#hud .rl.jam b{background:#a00c18}
+#hud .slots{position:relative;display:flex;gap:clamp(4px,.6vw,8px);align-items:flex-end}
 #hud .sl{position:relative;width:clamp(92px,10vw,138px);height:clamp(54px,6.4vh,64px);opacity:.5;transition:transform .18s,opacity .18s;
   background:linear-gradient(180deg,rgba(28,22,24,.9),rgba(8,6,7,.92));clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%,0 10px)}
 #hud .sl:before{content:'';position:absolute;inset:1px;clip-path:inherit;box-shadow:inset 0 0 0 1px rgba(199,154,78,.35)}
@@ -197,7 +207,7 @@ const CSS = `
 #hud .dbg{position:absolute;left:10px;top:130px;font:12px/1.4 monospace;color:#9f9;background:rgba(0,0,0,.6);padding:6px 9px;display:none;white-space:pre}
 #hud .dbg.on{display:block}
 `;
-const TIER_C = ['#8a8580', '#d8c8a8', '#c8d0e0', '#d0142a', '#f0c060'];
+const TIER_C = ['#8a8580', '#d8c8a8', '#c8d0e0', '#d0142a', '#f0c060', '#ff2436'];
 // Writing the same value into the page still costs the browser a style pass; these write only what changed.
 const memo = (el) => (el._m ??= {});
 const sty = (el, k, v) => { const m = memo(el); if (m[k] !== v) { m[k] = v; if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; } };
@@ -209,13 +219,13 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="fin"><i></i><i></i><i></i></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
     <div class="vial"><div class="row"><span class="v">100</span><span class="w"></span></div>
     <div class="tube"></div><div class="ward"><div class="b"></div></div></div></div>
-  <div class="dock"><div class="slots">${[1, 2].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}</div>
+  <div class="dock"><div class="slots">${[1, 2].map((i) => `<div class="sl" data-s="${i}"><div class="n">${['I', 'II'][i - 1]}</div><div class="tier"></div><div class="art"></div><div class="nm">—</div><div class="ramp"><i></i></div></div>`).join('')}<div class="am"></div></div>
   <div class="skills">${['dash', 'wave', 'sande', 'relic', 'inv'].map((k) => `<div class="sk" id="sk-${k}"><div class="lbl">${SKILL[k] ?? '✦'}</div><div class="cdv"></div><div class="ring"></div>${k === 'dash' ? '<div class="pips"></div>' : ''}<div class="cdn"></div><div class="key"></div></div>`).join('')}</div></div>
   <div class="lbx t"></div><div class="lbx b"></div><div class="boss"><div class="bn"></div><div class="bs"></div><div class="bw"><svg class="th" viewBox="0 0 660 44" preserveAspectRatio="none"><path/></svg><div class="spire l"></div><div class="hd"><i></i></div><div class="bb"><u></u><i></i><b></b></div><div class="dr">${'<s></s>'.repeat(9)}</div><div class="spire r"></div></div><div class="call"></div></div><div class="resist"><div class="r1"></div><div class="rp"><i></i><i></i><i></i><i></i></div><div class="r2"></div></div><div class="bell"><div class="bi">🔔</div><div class="bd"></div></div><div class="toll"></div><div class="banner"><div class="b1"></div><div class="b2"></div><div class="b3">${FLOURISH}${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div></div><div class="prompt"></div><div class="elite"><span class="en"></span><div class="eb"><i></i></div></div>
   <div class="sande"><svg viewBox="0 0 100 100"><path fill="#9fe0ff" d="M50 8C28 8 14 24 14 44c0 12 5 20 12 25v13c0 4 3 7 7 7h6v-9h6v9h10v-9h6v9h6c4 0 7-3 7-7V69c7-5 12-13 12-25C86 24 72 8 50 8zM34 58a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm32 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM50 72l-5-9h10z"/></svg><div class="bar"><i></i></div></div>
@@ -229,6 +239,7 @@ export function makeHud(root) {
   function wear(f) {
     if ((f?.id ?? null) === faceOn) return; faceOn = f?.id ?? null; s.textContent = (f ? skinCss(CSS, f) : CSS) + ORN_CSS; skinArt(el, f); blood.paint(f?.blood ?? null); const c = f ? corner(f) : ''; $('.orn').innerHTML = f ? `<i>${c}</i><i>${c}</i><i>${c}</i><i>${c}</i>` : '';
   }
+  const amEl = $('.am'), amBar = $('.sl .ramp i'), rlEl = $('.rl'), finEl = $('.fin'), rlBar = $('.rl b'); let amN = -1, amM = -1, amV = false;
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), cands = $('.diff .cands'), subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   { let d = 'M0 30'; for (let i = 0, x = 0; x < 660; i++) { const w = 12 + (i * 7) % 13, h = 6 + (i * 11) % 9; d += `L${x + w * 0.35} ${14 - h}L${x + w} 13`; x += w; } d += 'L660 30'; for (let i = 0, x = 660; x > 0; i++) { const w = 14 + (i * 5) % 15, h = 4 + (i * 13) % 8; d += `L${x - w * 0.6} ${33 + h}L${Math.max(0, x - w)} 31`; x -= w; } $('.boss .th path').setAttribute('d', d + 'Z'); }
@@ -362,10 +373,14 @@ export function makeHud(root) {
       if (sk !== lastSlots) {
         slotEls.forEach((s, i) => { const id = run.loadout[i + 1], w = id ? g.weapons[id] : null; s.classList.toggle('on', run.slot === i + 1); s.classList.toggle('empty', !id);
           if (s.dataset.id !== (id ?? '')) { s.dataset.id = id ?? ''; s.querySelector('.nm').textContent = w ? w.name.toUpperCase() : '—'; s.querySelector('.art').innerHTML = w ? weaponSvg(id, w) : '';
-            const t = w?.tier ?? 0; s.style.setProperty('--tc', TIER_C[t]); s.querySelector('.tier').innerHTML = w ? Array.from({ length: 5 }, (_, k) => `<i class="${k <= t ? 'on' : ''}"></i>`).join('') : ''; } });
+            const t = w?.tier ?? 0; s.style.setProperty('--tc', TIER_C[t]); s.querySelector('.tier').innerHTML = w ? Array.from({ length: 5 }, (_, k) => `<i class="${k < Math.max(1, t) ? 'on' : ''}"></i>`).join('') : ''; } });
         lastSlots = sk;
       }
-      slotEls.forEach((s, i) => sty(s._ramp ??= s.querySelector('.ramp i'), 'width', i === run.slot - 1 ? `${Math.round(Math.min(1, g.rampK) * 100)}%` : '0'));
+      const A = g.ammo; if (A) {   // what the gun holds, and how far the hands are with loading it
+        if (A.n !== amN || A.M !== amM || A.vein !== amV) { amN = A.n; amM = A.M; amV = A.vein; amEl.innerHTML = A.vein ? 'BLOOD' : `${A.n}<i> / ${A.M}</i>`; amEl.classList.toggle('vein', A.vein); amEl.classList.toggle('low', !A.vein && A.n <= A.M / 4); amBar.style.width = `${Math.round(A.n / A.M * 100)}%`; }
+        const on = A.k >= 0; sty(rlEl, 'opacity', on ? 1 : 0); if (on) { sty(rlBar, 'transform', `scaleX(${A.k.toFixed(2)})`); cls(rlEl, 'jam', A.jam); cls(rlEl, 'mark', A.mark); }
+      }
+      { const c = run.slot === 2 && g.chain ? g.chain : 0; sty(finEl, 'opacity', c ? 0.95 : 0); if (c) { cls(finEl, 'a', c === 1); cls(finEl, 'b', c === 2); } }   // two strikes in a row: the third is the finisher
       // timer + difficulty
       const t = Math.floor(run.t); txt(timeEl, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
       if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); lastLabel = g.labelIdx; }

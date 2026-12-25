@@ -494,3 +494,9 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 ## v0.46.0 «read the bargain»
 - Знаки модификаторов: `python -I tools/pipeline/py/pacts_ink.py <outdir> [id]` → `src/assets/pacts`: каждый знак это лицо из `assets/faces`, с которым что-то сделали (монеты в глазницах, гвозди, часы). Реквизит из Blender пользователь забраковал. `pactIcons.js` чистый (для node), картинки подключает `pactArt.js`.
 - `PACTS.plus/minus`: строки «даёт / забирает», `pactDeal()`. Панель `side` в menus.js: наведение меняет только текст (`tell`), пустая панель скрыта; в паузе `pactsNow`.
+
+## v0.47.0 «empty hands»
+- Перезарядка: логика `combat/reload.js` (числа RELOAD, `reload`/`shells` у оружия), движения `combat/vmReload.js` (таблица RELOADS, OWN для Смертников). Смотреть покадрово: `node tools/preview-reload.mjs <outdir> id[:skin],… k,…`; `DRAW=1` вместо долей перезарядки берёт секунды осмотра, `t@n` держит серию n.
+- `carried()` отдаёт место нового магазина в координатах ствола, за ним летит живность скина. Живность тикает ПОСЛЕ перезарядки, иначе отстаёт на кадр.
+- Вторые Смертники: `combat/vmSignature2.js` (makeOvation, makeDrowned, makeCreature), формы `tools/skins/ghost.py` → `assets/skins/ghost.glb`. Лист `t_coven.webp` на 7 колонок (`ui/thumbs.js` WIDE), остальные на 6.
+- Метка финишера: `.fin` в hud.js, `chain` из main.js.

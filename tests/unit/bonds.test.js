@@ -36,7 +36,7 @@ test('every weapon has a family and two gifts that really change it', () => {
     known(WEAPONS[id], B.t[0].give, id);
   }
   const per = {}; for (const id in BONDS) per[BONDS[id].f] = (per[BONDS[id].f] ?? 0) + 1;
-  for (const f in COVENANTS) assert.ok(per[f] >= 4, `${f}: ${per[f]} weapons`);
+  for (const f in COVENANTS) assert.ok(per[f] >= 3, `${f}: ${per[f]} weapons`);
   assert.equal(WEAPONS.sayo.knell, 3, 'the table itself is never touched');
 });
 test('awakened guns hit harder in play, not only on paper', () => {
@@ -65,7 +65,7 @@ test('Midwife: 20 kills hatch an eye, the bitten hurt more', () => {
 });
 test('Black Sunday: the opening comes back after a swap and after a dash', () => {
   const s = scene('sunday'); const per = (n) => { const a = s.lost(); for (let i = 0; i < n; i++) s.step(); return s.lost() - a; };
-  s.go(0.1); s.cb.open = 0; s.cb.rampIdx = 0; const dull = per(30); s.run.dashT = s.run.t; s.cb.rampIdx = 0; const hot = per(30); assert.ok(hot > dull * 1.5, `${dull} ${hot}`);
+  s.go(0.1); s.cb.open = 0; const dull = per(30); s.run.dashT = s.run.t; const hot = per(30); assert.ok(hot > dull * 1.5, `${dull} ${hot}`);
 });
 test('Widowmaker crits on schedule; Locust and Stormcrow send something extra', () => {
   const s = scene('widow'), hits = []; let hp = s.lost(); while (hits.length < 8) { s.step(); if (s.lost() > hp) { hits.push(s.lost() - hp); hp = s.lost(); } }

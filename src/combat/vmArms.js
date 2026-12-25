@@ -40,7 +40,7 @@ export const GRIPS = {
   victoria:  { R: { p: [0.0387, -0.0417, 0.1764], f: [0.021, 0.005, -1], b: [0.977, 0.21, 0.021], c: 'pistol', k: { thumb: [0, -0.35, -0.035], point: [0, -0.2, -0.005], middle: [-0.42, -0.185, -0.02], ring: [-0.18, -0.2, -0.005], pink: [0.015, -0.265, -0.265], thumbAbd: 0.35 } }, L: { p: [-0.0675, -0.0495, -0.1558], f: [0.505, 0.004, -0.863], b: [-0.474, -0.834, -0.282], c: 'fore', k: { thumb: [0.305, 0.045, 0], point: [-0.285, -0.415, -0.205], middle: [-0.45, -0.48, -0.36], ring: [-0.3, -0.28, -0.22], pink: [-0.105, -0.125, -0.065], thumbAbd: 0.35 } } },
   crossbow:  { R: { p: [0.0618, 0.0136, 0.18], f: [-0.138, -0.233, -0.963], b: [0.959, 0.212, -0.188], c: 'pistol', k: { thumb: [-0.35, -0.35, -0.215], point: [-0.15, -0.28, -0.16], middle: [-0.3, -0.2, -0.095], ring: [-0.12, -0.2, -0.08], pink: [0.015, -0.14, -0.02], thumbAbd: 0 } }, L: { p: [-0.0577, -0.008, -0.1005], f: [0.55, 0.08, -0.832], b: [-0.45, -0.811, -0.375], c: 'fore', k: { thumb: [0.245, -0.08, -0.005], point: [-0.15, 0, 0], middle: [-0.06, 0, 0], ring: [0.12, 0.045, 0], pink: [0.57, 0.245, 0.005], thumbAbd: 0.29 } } },
   censer:    { R: { p: [0.0621, -0.0061, 0.1816], f: [-0.102, -0.123, -0.987], b: [0.976, 0.179, -0.123], c: 'pistol', k: { thumb: [-0.29, 0, 0], point: [0, -0.4, -0.145], middle: [0, -0.4, -0.16], ring: [0.105, -0.355, -0.19], pink: [0.225, -0.11, -0.11], thumbAbd: -0.32 } }, L: { p: [-0.064, -0.0009, -0.1034], f: [0.58, 0.018, -0.814], b: [-0.482, -0.799, -0.361], c: 'fore', k: { thumb: [0.35, -0.2, -0.005], point: [-0.105, 0, 0], middle: [-0.075, 0, 0], ring: [0.24, -0.02, -0.125], pink: [0.57, 0.2, 0.14], thumbAbd: 0.26 } } },
-  runecannon:{ R: { p: [0.0545, -0.04, 0.0939], f: [-0.164, 0.009, -0.986], b: [0.979, 0.127, -0.162], c: 'pistol', k: { thumb: [0.245, 0.34, 0.04], point: [0.15, -0.2, -0.11], middle: [-0.06, -0.54, -0.3], ring: [-0.21, -0.46, -0.115], pink: [-0.075, -0.525, -0.255], thumbAbd: -0.26 } }, L: { p: [-0.0491, -0.017, -0.1731], f: [0.575, 0.141, -0.806], b: [-0.276, -0.894, -0.353], c: 'fore', k: { thumb: [0.35, 0, 0], point: [-0.06, -0.03, 0], middle: [-0.105, 0, 0], ring: [-0.06, 0, 0], pink: [0.015, 0, 0], thumbAbd: 0.26 } } },
+  runecannon:{ R: { p: [0.0545, -0.04, 0.0939], f: [-0.164, 0.009, -0.986], b: [0.979, 0.127, -0.162], c: 'pistol', k: { thumb: [0.245, 0.34, 0.04], point: [0.15, -0.2, -0.11], middle: [-0.06, -0.54, -0.3], ring: [-0.21, -0.46, -0.115], pink: [-0.075, -0.525, -0.255], thumbAbd: -0.26 } } },
   // blades (melee/models.js space: grip at the origin, blade +Y, edge -Z)
   katana:    { melee: true, R: { p: [0.0358, 0.0314, 0.1155], f: [0.004, 0.038, -0.999], b: [0.999, 0.034, 0.005], c: 'fist', k: { thumb: [0.11, 0.16, 0.01], point: [0.135, 0, 0], middle: [0.06, 0, 0], ring: [0.03, 0, 0], pink: [0.09, 0.015, 0], thumbAbd: 0 } } },
   waveblade: { melee: true, R: { p: [0.0483, -0.0001, 0.1093], f: [-0.053, 0.083, -0.995], b: [0.996, 0.078, -0.047], c: 'fist', k: { thumb: [-0.245, -0.35, -0.08], point: [0.075, -0.08, -0.02], middle: [0.135, -0.2, -0.02], ring: [0.15, -0.14, -0.005], pink: [0.255, -0.2, -0.08], thumbAbd: 0.26 } } },
@@ -74,6 +74,7 @@ export const GRIPS = {
   doomsday:  { R: { p: [0.0629, -0.0402, 0.1806], f: [-0.035, 0.024, -0.999], b: [0.957, 0.287, -0.026], c: 'pistol', k: { thumb: [0.47, 0.1, 0.04], point: [-0.15, -0.2, -0.005], middle: [-0.285, -0.305, -0.005], ring: [-0.135, -0.31, -0.025], pink: [-0.045, -0.12, 0], thumbAbd: -0.23 } }, L: { p: [-0.0715, -0.0697, -0.0529], f: [0.599, -0.019, -0.8], b: [-0.348, -0.907, -0.238], c: 'fore', k: { thumb: [0.06, 0.06, 0], point: [-0.27, -0.095, -0.05], middle: [-0.36, -0.245, -0.14], ring: [0, -0.2, -0.155], pink: [0.33, -0.08, -0.05], thumbAbd: 0.56 } } },
 };
 
+const GHOST = { p: [-0.06, -0.3, 0.05], f: [0.62, 0.42, -0.66], b: [-0.6, -0.7, -0.38], c: 'fist' };
 let TPL = null;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 // hinge axes in the right hand's bind-aligned bone frames (fingers -X, back +Y, thumb +Z)
@@ -253,6 +254,7 @@ export function makeArms(scene, env) {
         } else {
           const r = cur.pivot.children[0];
           if (G.R) cur.armSockets.R = makeSocket(r, G.R, 'R');
+          if (!G.L) { cur.armSockets.L = makeSocket(r, { ...GHOST, k: {} }, 'L'); cur.armSockets.L.userData.ghost = true; }   // a one-hander's other hand: only there while it loads (vmReload.js)
           if (G.L) { cur.armSockets.L = makeSocket(r, G.L, 'L'); if (G.L.on && cur[G.L.on]) { r.updateWorldMatrix(true, true); cur[G.L.on].attach(cur.armSockets.L); } }   // on: the hand rides a moving part
         }
       }
@@ -269,7 +271,7 @@ export function makeArms(scene, env) {
       for (const s of ['R', 'L']) {
         const sock = sockets[s];
         const A = bones[`${s}_arm`];
-        if (!sock) { A.scale.setScalar(1e-4); continue; }
+        if (!sock || sock.userData.ghost && !sock.userData.show) { A.scale.setScalar(1e-4); if (sock?.userData.fit) sock.userData.fit.px = undefined; continue; }
         A.scale.setScalar(1);
         solve(s, sock, dt);
       }

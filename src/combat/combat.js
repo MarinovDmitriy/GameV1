@@ -1,13 +1,14 @@
-// Player combat: hitscan weapons (ray / pellets / cone / melee), magazine damage ramp, crits, on-hit & on-kill procs.
+// Player combat: hitscan weapons (ray / pellets / cone / melee), magazines (reload.js), crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
-import { judge, newMag, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
+import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
+import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
 import { shaveRelic } from '../progression/relics.js';
 import { rayBlocked, groundAt } from '../world/collision.js';
 import { rayMob } from '../enemies/mobs.js';
-import { weaponOf, fireInterval, magSize, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
+import { weaponOf, fireInterval, hitDamage, targetMul, heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
 import { absorb } from '../enemies/affixes.js';
 import { strip, penOf, tearOf } from './armor.js';
@@ -15,7 +16,7 @@ import { strip, penOf, tearOf } from './armor.js';
 const DEG = Math.PI / 180;
 
 export function makeCombat() {
-  return { cool: 0, swap: 0, rampIdx: 0, sinceShot: 9, cycleT: 0, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true, waves: makeWaves() };
+  return { cool: 0, swap: 0, reload: null, dashSeen: -9, sinceShot: 9, shotCount: 0, lastSlot: 1, combo: 0, lastSwingT: -9, hand: 0, fireHeld: false, holdT: 0, charge: 0, buffer: 0, plunge: null, dashId: -1, dashLive: false, dashEndT: -9, dashUsed: true, waves: makeWaves() };
 }
 
 export function viewDir(yaw, pitch) {
@@ -38,24 +39,25 @@ function spreadDir(d, deg, rng) {
 export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool = Math.max(cb.cool - dt, -dt);   // no debt: a silent gun used to pay back every round it had not fired in one tick
-  cb.swap -= dt; cb.sinceShot += dt; cb.cycleT = Math.max(0, cb.cycleT - dt);
-  if (input.cycle && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
-    for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; cb.rampIdx = 0; cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
+  cb.swap -= dt; cb.sinceShot += dt;
+  if ((input.cycle || (input.slot && input.slot !== run.slot)) && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
+    for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; stopReload(cb, ctx.fx); cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
   if (cb.waves.list.length) tickWaves(cb.waves, dt, ctx.mobs, (v, m, L) => {
-    const { dmg, crit } = hitDamage(run, v.weapon, v.ramp, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
+    const { dmg, crit } = hitDamage(run, v.weapon, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
   }, (v) => ctx.fx?.waveEnd?.(v));
   const w = weaponOf(run); if (!w) return;
   if (cb.openId !== w.id || (run.dashT ?? -9) > (cb.openDash ?? -9)) { cb.open = w.opening?.n ?? 0; cb.openId = w.id; cb.openDash = run.dashT ?? -9; }   // Black Sunday: a swap or a dash opens it again
-  if (cb.sinceShot > 0.6 && cb.rampIdx) cb.rampIdx = 0;   // ramp needs consecutive fire
+  const held = tickReload(cb, dt, input, ctx, w);   // empty or in the middle of a reload
+  if (cb.burst) { const e = ctx.eye; splash(ctx, e.x, e.y - 0.6, e.z, 6, w.dmg * (w.pellets ?? 1) * w.rate * 0.5 * playerDmgMul(run.level) * cb.burst, null, 0xb01018); ctx.fx?.reloadBlast?.(6); cb.burst = 0; }
   // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
-  if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 ? dt / w.spin.t : -dt / (w.spin.t * 0.6))));
+  if (w.spin) cb.spin = Math.max(0, Math.min(1, (cb.spin ?? 0) + (input.fire && cb.swap <= 0 && !held ? dt / w.spin.t : -dt / (w.spin.t * (held ? 3 : 0.6)))));   // hands full of belt: the rotor coasts
   else cb.spin = 0;
-  if (w.kind === 'melee') { tickMelee(cb, dt, input, ctx, w); return; }
-  if (w.kind === 'rail') { tickRail(cb, dt, input, ctx, w); return; }
-  if (w.kind === 'beam') { if (!input.fire) { cb.focus = Math.max(0, (cb.focus ?? 0) - dt * 1.5); cb.focusM = null; } ctx.fx?.focus?.(cb.focus ?? 0, !!input.fire); }
+  if (w.kind === 'melee') { sheathLoad(run, dt); tickMelee(cb, dt, input, ctx, w); return; }
+  if (w.kind === 'rail') { if (held) { cb.railT = 0; cb.fireHeld = !!input.fire; ctx.fx?.railCharge?.(0); } else tickRail(cb, dt, input, ctx, w); return; }
+  if (w.kind === 'beam') { if (!input.fire && !held) { cb.focus = Math.max(0, (cb.focus ?? 0) - dt * 1.5); cb.focusM = null; } ctx.fx?.focus?.(cb.focus ?? 0, !!input.fire && !held); }
   cb.fireHeld = !!input.fire;
-  if (!input.fire || cb.cool > 0 || cb.swap > 0) return;
+  if (!input.fire || cb.cool > 0 || cb.swap > 0 || held) return;
 
   const interval = fireInterval(run, w) / (w.spin ? w.spin.min + (1 - w.spin.min) * cb.spin : 1);
   // fire possibly several times this tick at very high rates
@@ -63,23 +65,21 @@ export function tickCombat(cb, dt, input, ctx) {
     cb.cool += interval;
     fireOnce(cb, w, ctx);
     cb.sinceShot = 0; cb.shotCount++;
-    cb.rampIdx++;
-    if (cb.rampIdx >= magSize(run, w)) { cb.rampIdx = 0; cb.cycleT = 0.25; ctx.fx?.cycle?.(); }   // cosmetic, zero downtime
+    if (roundsOf(run, w) < 1 && !veinOpen(run)) break;   // the last one is out: nothing more until it is loaded
   }
 }
 
 function fireOnce(cb, w, ctx) {
   const { run, rng, mobs, world, eye, yaw, pitch } = ctx;
   const d = viewDir(yaw, pitch);
-  const ramp = cb.rampIdx;
-  if (w.judge) { if ((run.judgeN = (run.judgeN ?? 0) + 1) > magSize(run, w)) { run.judgeN = 1; newMag(run); } }   // Victoria counts her own magazine: a pause or a swap neither feeds nor empties it
+  const { left, k: magK } = spend(run, w, rng); run.shotK = magK;   // left: rounds that were in the gun, this one included
   ctx.fx?.shot?.(w, cb.shotCount);
   if (w.tithe) { run.hp = Math.max(1, run.hp * (1 - w.tithe.cost)); run.titheUp = true; }   // Martyr: the powder is you
   if (w.kind === 'ray' || w.kind === 'pellets') {
     const n = w.kind === 'pellets' ? w.pellets : 1, proc = w.kind === 'pellets' ? 0.5 : 1;
-    // SAYONARA counts his own drum too; `bye` = this round is the farewell
-    let bye = false, bloom = 0; if (w.duel) { bye = (run.duelN = (run.duelN ?? 0) + 1) >= magSize(run, w); if (bye) { run.duelN = 0; bloom = petalsOf(run); } }
-    const knell = w.knell && ramp === magSize(run, w) - 1 ? w.knell : 1;   // SaYo: the last round of the drum
+    // SAYONARA: `bye` = the last round of the drum is the farewell
+    let bye = false, bloom = 0; if (w.duel) { bye = left === 1; if (bye) bloom = petalsOf(run); }
+    const knell = w.knell && left === 1 ? w.knell : 1;   // SaYo: the last round of the drum
     const J = w.judge ? judgeMul(streakOf(run)) : 1, verdict = w.verdict && cb.shotCount % w.verdict.every === 0 && (!w.judge || streakOf(run) >= JUDGE.verdict);   // Victoria: every Nth round is a golden lance through the whole line
     const sting = w.sting && cb.shotCount % w.sting.every === w.sting.every - 1, sure = !!sting || (knell > 1 && !!w.knellPierce);   // Widowmaker's needle, SaYo's awakened knell
     const open = w.opening && cb.open > 0 ? (cb.open--, w.opening.mul) : 1;
@@ -98,13 +98,13 @@ function fireOnce(cb, w, ctx) {
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
         const head = !!w.duel && isHead(m, eye.y + dir[1] * (t + m.radius * 0.7));
-        const { dmg: dmg0, crit } = hitDamage(run, w, ramp, rng, sure), dmg = dmg0 * J * (w.duel ? (head ? 1 : DUEL.body) * (bye ? farewellMul(bloom) : 1) : 1);
+        const { dmg: dmg0, crit } = hitDamage(run, w, rng, sure), dmg = dmg0 * J * (w.duel ? (head ? 1 : DUEL.body) * (bye ? farewellMul(bloom) : 1) : 1);
         if (w.duel && h === 0) { duel(run, head ? 1 : 0); if (head) ctx.fx?.headshot?.(m, bye ? bloom : 0); }
         const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * open * traitMul(w, m, h, run);
         damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         weaponHit(ctx, m, w, dmg, t, dir, cb);
         if (verdict && w.verdict.burn) ignite(m, dmg * w.verdict.burn, FIRE, w);
-        if (w.ricochet && h === 0) ricochet(ctx, m, w, ramp);
+        if (w.ricochet && h === 0) ricochet(ctx, m, w);
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
       if (w.duel && !hits.length && pd < 0) duel(run, -1); if (bye) run.petals = 0;
@@ -113,12 +113,12 @@ function fireOnce(cb, w, ctx) {
       if (verdict) {
         const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
         ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
-        const { dmg } = hitDamage(run, w, ramp, rng);
+        const { dmg } = hitDamage(run, w, rng);
         splash(ctx, bx, by, bz, w.verdict.r, dmg * J * w.verdict.mul, null, 0xffd060);
       }
       if (w.blast && endD < 120) {   // Runebreaker: the shell detonates wherever it lands (enemy or wall)
         const bx = eye.x + dir[0] * (endD - 0.3), by = eye.y + dir[1] * (endD - 0.3), bz = eye.z + dir[2] * (endD - 0.3);
-        const { dmg } = hitDamage(run, w, ramp, rng);
+        const { dmg } = hitDamage(run, w, rng);
         splash(ctx, bx, by, bz, w.blast.r, dmg * w.blast.mul, hits.length ? hits[0][1] : null, w.tracer ?? 0xc090ff, w.blast.burn ? { per: dmg * w.blast.burn, w } : null);
         if (w.cluster) for (let k = 0; k < w.cluster.n; k++) {   // Doomsday: bomblets hop out of the crater
           const a = (k + rng.next()) / w.cluster.n * 6.283, d = 2.2 + rng.next() * w.blast.r * 0.75, cx = bx + Math.sin(a) * d, cz = bz + Math.cos(a) * d, cy = groundAt(world, cx, cz, 0.4, by + 1);
@@ -140,7 +140,7 @@ function fireOnce(cb, w, ctx) {
       const C = w.chain, hit = new Set([first]);
       let cur = first, k = 1;
       for (let j = 0; j <= C.jumps && cur; j++) {
-        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        const { dmg, crit } = hitDamage(run, w, rng);
         damageMob(ctx, cur, dmg * k * targetMul(run, cur, ft), { crit, proc: j ? 0.35 : 1, weapon: w, x: cur.x, y: cur.y + cur.height * 0.6, z: cur.z });
         if (j === C.jumps) break;
         let next = null, bd = C.range;
@@ -153,7 +153,7 @@ function fireOnce(cb, w, ctx) {
         hit.add(next); cur = next; k *= C.falloff;
       }
       if (C.home && cur !== first && alive(first)) {   // awakened Censer: the bolt comes home
-        const { dmg, crit } = hitDamage(run, w, ramp, rng); arcFx(ctx, cur, first, 0xffffff, rng);
+        const { dmg, crit } = hitDamage(run, w, rng); arcFx(ctx, cur, first, 0xffffff, rng);
         damageMob(ctx, first, dmg * 0.8 * targetMul(run, first, ft), { crit, proc: 0.35, weapon: w, x: first.x, y: first.y + first.height * 0.6, z: first.z });
       }
     }
@@ -167,7 +167,7 @@ function fireOnce(cb, w, ctx) {
     else if (body) { cb.focus = (cb.focus ?? 0) * F.keep; cb.focusM = body; }
     else { cb.focus = Math.max(0, (cb.focus ?? 0) - 0.04); cb.focusM = null; }
     if (best) {
-      const { dmg, crit } = hitDamage(run, w, ramp, rng);
+      const { dmg, crit } = hitDamage(run, w, rng);
       damageMob(ctx, best, dmg * (F.min + (F.max - F.min) * cb.focus) * targetMul(run, best, bt), { crit, proc: 0.35, weapon: w, x: eye.x + d[0] * bt, y: eye.y + d[1] * bt, z: eye.z + d[2] * bt });
     }
     if (best && F.drink && cb.focus >= 1) heal(run, maxHp(run) * F.drink);
@@ -228,7 +228,7 @@ function weaponHit(ctx, m, w, dmg, dist, dir, cb) {
     for (const o of near) { ctx.fx?.zap?.(m.x, m.y + m.height * 0.6, m.z, o.x, o.y + o.height * 0.6, o.z, 0xffd080); damageMob(ctx, o, dmg * S.mul * targetMul(run, o, dist), { proc: 0.2, weapon: w, x: o.x, y: o.y + 1, z: o.z }); }
   }
 }
-function ricochet(ctx, first, w, ramp) {   // Carillon: body to body, each time to the nearest one not yet rung
+function ricochet(ctx, first, w) {   // Carillon: body to body, each time to the nearest one not yet rung
   const { run, rng, mobs } = ctx, R = w.ricochet, hit = new Set([first]);
   let cur = first, k = 1;
   for (let j = 0; j < R.jumps; j++) {
@@ -236,7 +236,7 @@ function ricochet(ctx, first, w, ramp) {   // Carillon: body to body, each time 
     for (const o of mobs.near(cur.x, cur.z, R.range + 1)) { if (hit.has(o) || !alive(o)) continue; const dd = Math.hypot(o.x - cur.x, o.z - cur.z); if (dd < bd) { bd = dd; next = o; } }
     if (!next) break;
     k *= R.gain; hit.add(next);
-    const a = { x: cur.x, y: cur.y + cur.height * 0.6, z: cur.z }, b = next, { dmg, crit } = hitDamage(run, w, ramp, rng), kk = k;
+    const a = { x: cur.x, y: cur.y + cur.height * 0.6, z: cur.z }, b = next, { dmg, crit } = hitDamage(run, w, rng), kk = k;
     const go = () => { ctx.fx?.zap?.(a.x, a.y, a.z, b.x, b.y + b.height * 0.6, b.z, w.tracer); if (alive(b)) damageMob(ctx, b, dmg * kk * targetMul(run, b, bd), { crit, proc: 0.5, weapon: w, x: b.x, y: b.y + b.height * 0.6, z: b.z }); };
     if (ctx.later) ctx.later(0.05 * (j + 1), go); else go();
     cur = next;
@@ -248,9 +248,9 @@ function tickRail(cb, dt, input, ctx, w) {
   if (held && cb.cool <= 0 && cb.swap <= 0) cb.railT = Math.min(w.charge.t, (cb.railT ?? 0) + Math.max(dt, 1e-4) * (1 / (w.rate * fireInterval(run, w))));
   const k = (cb.railT ?? 0) / w.charge.t;
   if (!held && cb.railT > 0) {
-    const d = viewDir(yaw, pitch), mul = 1 + (w.charge.mul - 1) * k, ramp = cb.rampIdx;
+    const d = viewDir(yaw, pitch), mul = 1 + (w.charge.mul - 1) * k;
     cb.railT = 0; cb.cool = fireInterval(run, w); cb.sinceShot = 0; cb.shotCount++;
-    if (++cb.rampIdx >= magSize(run, w)) cb.rampIdx = 0;
+    run.shotK = spend(run, w, rng).k;
     ctx.fx?.shot?.(w, cb.shotCount);
     ctx.shootProj?.(eye, d, w.range);
     const wide = w.width * (1 + k);
@@ -260,7 +260,7 @@ function tickRail(cb, dt, input, ctx, w) {
       const t = rayMob(eye.x, eye.y, eye.z, d[0], d[1], d[2], m), mx = m.x - eye.x, my = m.y + m.height * 0.5 - eye.y, mz = m.z - eye.z, al = mx * d[0] + my * d[1] + mz * d[2];
       const off = Math.hypot(mx - d[0] * al, mz - d[2] * al), offY = Math.abs(my - d[1] * al);
       if (!(t >= 0 && t < w.range) && !(al > 0 && al < w.range && off < m.radius + wide && offY < m.height * 0.5 + wide)) continue;
-      const { dmg, crit } = hitDamage(run, w, ramp, rng); n++;
+      const { dmg, crit } = hitDamage(run, w, rng); n++;
       damageMob(ctx, m, dmg * mul * targetMul(run, m, al), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
     }
     ctx.fx?.lance?.(d, w.range, k, n > 0);
@@ -299,7 +299,6 @@ function tickMelee(cb, dt, input, ctx, w) {
     cb.cool = Math.max(cb.cool, 0) + fireInterval(run, w);
     meleeStrike(cb, w, ctx, mode);
     cb.sinceShot = 0; cb.shotCount++;
-    if (++cb.rampIdx >= magSize(run, w)) cb.rampIdx = 0;
   }
 }
 
@@ -309,7 +308,7 @@ const vertOk = (m, ey, pad = 1.2) => Math.abs(m.y + m.height * 0.5 - ey) <= m.he
 // One blade action. mode: 'strike' (combo step) | 'heavy' | 'dash' | 'plunge' (start; damage lands in plungeLand)
 export function meleeStrike(cb, w, ctx, mode = 'strike') {
   const { run, rng, mobs, eye, yaw, pitch } = ctx;
-  const d = viewDir(yaw, pitch), ramp = cb.rampIdx;
+  const d = viewDir(yaw, pitch);
   const st = run.stats, reach = 1 + (st.meleeReach ?? 0), HS = MELEE.hitstop;
   const fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
   if (w.dual) cb.hand = (cb.hand ?? 0) ^ 1;
@@ -363,7 +362,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= cos);
     const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
     if (!inArc && !onLine && !onSeg) continue;
-    const { dmg, crit } = hitDamage(run, w, ramp, rng);
+    const { dmg, crit } = hitDamage(run, w, rng);
     let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1);
     const body = m.linkTo ?? m;
     if (w.brand && fin?.confess && body.brand > 0) { dd *= 1 + fin.confess * body.brand; body.brand = 0; body.brandT = 0; ctx.fx?.blast?.(m.x, m.y + m.height * 0.5, m.z, 1.6, 0xff3a2a); }   // Penance: CONFESSION burns the brands
@@ -390,7 +389,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
           if (!alive(m) || !vertOk(m, eye.y)) continue;
           const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
           if (L > range + 0.6 + m.radius || (L > 0.3 && (mx * fx + mz * fz) / L < fArc)) continue;
-          const { dmg, crit } = hitDamage(run, w, ramp, rng), dd = dmg * fin.flurryMul * targetMul(run, m, L);
+          const { dmg, crit } = hitDamage(run, w, rng), dd = dmg * fin.flurryMul * targetMul(run, m, L);
           damageMob(ctx, m, dd, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
           leech(ctx, dd, [m]);
         }
@@ -409,7 +408,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
         const t = Math.max(0, Math.min(1, ((m.x - ax) * vx + (m.z - az) * vz) / L2));
         if (Math.hypot(m.x - ax - vx * t, m.z - az - vz * t) > T.width / 2 + m.radius) continue;
         seen.add(m);
-        const { dmg, crit } = hitDamage(run, w, ramp, rng), dd = dmg * T.mul * k * (fin ? 1.25 : 1) * targetMul(run, m, Math.hypot(m.x - eye.x, m.z - eye.z));
+        const { dmg, crit } = hitDamage(run, w, rng), dd = dmg * T.mul * k * (fin ? 1.25 : 1) * targetMul(run, m, Math.hypot(m.x - eye.x, m.z - eye.z));
         damageMob(ctx, m, dd, { crit, proc: 0.6, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z }); got += dd; hits.push(m);
       }
       leech(ctx, got, hits);
@@ -431,7 +430,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
         if (!alive(m)) continue;
         const mx = m.x - ox, mz = m.z - oz, al = mx * fx + mz * fz;
         if (al < -1 || al > L0 + 1 || Math.abs(mx * fz - mz * fx) > 1.8 + m.radius) continue;
-        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        const { dmg, crit } = hitDamage(run, w, rng);
         damageMob(ctx, m, dmg * fin.xcut, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
       }
       ctx.fx?.xcut?.(ox, eye.y - 0.4, oz, fx, fz, L0);
@@ -448,7 +447,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
         const mx = m.x - ox, mz = m.z - oz, al = mx * fx + mz * fz;
         const near = Math.hypot(m.x - cx, m.z - cz) < Rf.r + m.radius, line = al > -1 && al < fin.line && Math.abs(mx * fz - mz * fx) < (fin.lineW ?? 1.4) + 0.6 + m.radius;
         if (!near && !line) continue;
-        const { dmg, crit } = hitDamage(run, w, ramp, rng);
+        const { dmg, crit } = hitDamage(run, w, rng);
         taken++; damageMob(ctx, m, dmg * Rf.mul, { crit, proc: 0.5, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z });
       }
       if (Rf.drink && taken) heal(run, Math.min(5, taken) * maxHp(run) * Rf.drink);
@@ -465,12 +464,12 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
   }
   if (w.reap && reaped.length) {   // Soul Reaper: mend per soul cut, wisps from the slain hunt the next victim
     heal(run, Math.min(w.reap.healCap, reaped.length * w.reap.heal));
-    const wd = hitDamage(run, w, ramp, rng).dmg * w.reap.wisp;
+    const wd = hitDamage(run, w, rng).dmg * w.reap.wisp;
     reaped.forEach((m, i) => { if (m.state === 'dead' || m.hp <= 0) ctx.later?.(0.1 + i * 0.05, () => seeker(ctx, m, wd, 0xc08aff)); });
   }
   if (w.quake) {   // Gravemaul: the slam lands a beat later and rolls a shockwave out in front of you
     const bigQ = w._finQuake || heavy; w._finQuake = false;
-    const Q = bigQ ? { ...w.quake, r: w.quake.r * 1.8, dmg: w.quake.dmg * 2.5 } : w.quake, qx = eye.x + fx * Q.ahead, qz = eye.z + fz * Q.ahead, gy = ctx.groundY ?? eye.y - 1.6, qd = hitDamage(run, w, ramp, rng).dmg * Q.dmg;
+    const Q = bigQ ? { ...w.quake, r: w.quake.r * 1.8, dmg: w.quake.dmg * 2.5 } : w.quake, qx = eye.x + fx * Q.ahead, qz = eye.z + fz * Q.ahead, gy = ctx.groundY ?? eye.y - 1.6, qd = hitDamage(run, w, rng).dmg * Q.dmg;
     const go = () => {
       for (const m of mobs.near(qx, qz, Q.r + 1)) {
         if (m.state === 'dead' || m.state === 'spawn' || m.hidden) continue;
@@ -486,7 +485,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     const W = w.wave, all = !!fin || !!heavy, py = Math.max(-0.1, Math.min(0.75, d[1])), pc = Math.sqrt(1 - py * py);   // it skims the floor instead of diving into it
     for (const ang of all ? [0, -W.fan, W.fan] : [0]) {
       const ca = Math.cos(ang), sa = Math.sin(ang), dir = [(fx * ca - fz * sa) * pc, py, (fx * sa + fz * ca) * pc];
-      throwWave(cb.waves, ctx.world, { x: eye.x + dir[0] * 0.5, y: eye.y - 0.45, z: eye.z + dir[2] * 0.5, dir, W, k: all ? W.big : 1, mul: all ? 1.35 : 1, roll: all ? ang * 0.6 : cb.combo % 2 ? 0.5 : -0.42, weapon: w, ramp });
+      throwWave(cb.waves, ctx.world, { x: eye.x + dir[0] * 0.5, y: eye.y - 0.45, z: eye.z + dir[2] * 0.5, dir, W, k: all ? W.big : 1, mul: all ? 1.35 : 1, roll: all ? ang * 0.6 : cb.combo % 2 ? 0.5 : -0.42, weapon: w });
     }
   }
   void big;
@@ -500,7 +499,7 @@ function plungeLand(cb, w, ctx) {
   let dealt = 0; const cut = [];
   for (const m of mobs.near(x, z, r + 1.5)) {
     if (!alive(m) || Math.hypot(m.x - x, m.z - z) > r + m.radius || Math.abs(m.y - y) > 3) continue;
-    const { dmg, crit } = hitDamage(run, w, cb.rampIdx, rng), dd = dmg * PL.mul * (1 + k);
+    const { dmg, crit } = hitDamage(run, w, rng), dd = dmg * PL.mul * (1 + k);
     damageMob(ctx, m, dd, { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.5, z: m.z }); dealt += dd; cut.push(m);
   }
   run.guardT = run.t + MELEE.guardT;
@@ -605,6 +604,7 @@ export function killProcs(ctx, m, opts = {}) {
     if (kw.hatch && (run.hatchN = (run.hatchN ?? 0) + 1) >= kw.hatch.every) { run.hatchN = 0; ctx.spawnGhost?.(m.x, m.y + 1.2, m.z); }   // the Midwife
     if (kw.pyre && m.burnT > 0 && !m.pyred) { m.pyred = true; ctx.later?.(0.05, () => { m.pyred = false; splash(ctx, m.x, m.y + 0.8, m.z, kw.pyre.r, wd * (kw.pellets ?? 1) * 0.35 * playerDmgMul(run.level) * kw.pyre.mul, m, 0xff7020); }); }
   }
+  if (s.killLoad) addShare(run, weaponOf(run, 1), s.killLoad);   // Dead Man's Pockets
   if (s.killBlast) ctx.later?.(0, () => splash(ctx, m.x, m.y + 1, m.z, 4, wd * playerDmgMul(run.level) * s.killBlast, m));
   const base = 30 * playerDmgMul(run.level) * (1 + (s.dmgPct ?? 0));
   for (let k = 0; k < (s.daggers ?? 0); k++) ctx.later?.(0.08 * k, () => seeker(ctx, m, base * 1.5, 0xff5a6a));   // Funeral Daggers
@@ -659,7 +659,7 @@ function chain(ctx, from, dmg) {
 
 export const IMPLEMENTED_CARDS = new Set([
   'brood', 'cruelgaze', 'unblinking', 'longwatch', 'weeping', 'lastlook', 'shepherd',
-  'slot1', 'slot2', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'eye', 'guillotine', 'sin',
+  'slot1', 'slot2', 'hourglass', 'phantom', 'vitality', 'ironvigil', 'litany', 'chamber', 'quickhands', 'thirdhand', 'lastwords', 'pockets', 'runpowder', 'miser', 'wrath', 'steady', 'eye', 'guillotine', 'sin',
   'pact', 'boneplate', 'tide', 'wraith', 'gravepull', 'ashes', 'harvest', 'rites', 'headsman', 'closeq', 'rosary', 'spark',
   'lantern', 'charm', 'boneward', 'saintward', 'feather',   // removed from the pool: moss (stand still), whip (out of combat)
   'chalice', 'aegis', 'burstheart', 'cannon', 'catseye', 'holywater',
@@ -667,5 +667,5 @@ export const IMPLEMENTED_CARDS = new Set([
   'mantle', 'scythe', 'predator', 'pyre', 'bands', 'fuel', 'catalyst', 'razor', 'skyfall', 'momentum', 'dancer', 'bloodedge', 'riposte', 'cleave', 'rite', 'guard',
   'cinderbrand', 'shackle', 'tithe', 'guardchange', 'ninth', 'secondtoll', 'waxseal',   // v0.16
   'coffinnail', 'firstcut', 'judas', 'leper', 'carcass', 'dirge', 'bonesaw', 'naked',   // v0.30: the hide
-  'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture', 'famine', 'duel',   // cursed
+  'halo', 'shroud', 'rot', 'heresy', 'eclipse', 'gesture', 'famine', 'duel', 'vein',   // cursed
 ]);

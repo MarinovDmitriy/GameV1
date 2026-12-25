@@ -11,7 +11,8 @@ import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmo
 import { tickBlood } from './vmNoir.js';
 import { dress, tickSkins, feedSkin, jolt, SKIN } from './vmSkin.js';
 import { GFX } from '../core/gfx.js';
-import { makeAngel, makePair, loadGrowthKit, ready } from './vmSignature.js';
+import { loadGrowthKit, ready } from './vmSignature.js';
+import { makeCreature } from './vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from './vmFamiliars.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
@@ -20,6 +21,7 @@ import { judged, JUDGE } from './judge.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
+import { makeReload, prepare } from './vmReload.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
 
@@ -68,7 +70,7 @@ const FEEL = {
 const HEAT_COL = { smg: [1.0, 0.32, 0.06], skullmg: [1.0, 0.3, 0.12], organ: [1.0, 0.18, 0.12], sunday: [1.0, 0.3, 0.06], pallbearer: [1.0, 0.26, 0.08] };
 const NCH = 5;                 // recoil channels: 0 z-back, 1 y-up, 2 pitch, 3 roll, 4 yaw
 const LOWER_T = 0.09, RAISE_K = 5.2;
-const NCASE = 10;
+const NCASE = 14;
 const NWISP = 28;              // muzzle smoke wisps after a burst (one Points draw)
 const ease3 = (x) => x * x * (3 - 2 * x);
 const INSPECT_T = { victoria: 1.35, sayonara: 1.25 };   // first-draw-per-run flourish (Blender viewmodels)
@@ -161,7 +163,7 @@ export function makeViewmodelLayer() {
   const mel = makeMeleeAnim(scene);
   const eyeLook = new THREE.Vector3();
   const arms = makeArms(scene, hasDom ? envTex() : null);
-  const ars = makeArsenalAnim(scene);
+  const ars = makeArsenalAnim(scene), rel = makeReload(scene);
   const place = { gun: vmPlace(), melee: vmPlace(), dual: vmPlace(), bob: 1 };
   const isPair = () => (cur?.hands?.length ?? cur?.blades?.length ?? 1) > 1, kindOf = () => (isPair() ? 'dual' : cur?.kind === 'melee' ? 'melee' : 'gun');
   const applyPlace = () => {
@@ -213,7 +215,7 @@ export function makeViewmodelLayer() {
   let wispIdx = 0;
   const inspected = new Set();
 
-  const st = { swing: 0, swingDir: 1, cycle: 0, swap: 0, lower: 0, flashF: 0, hand: 0, swayX: 0, swayY: 0, rollV: 0, t: 0,
+  const st = { swing: 0, swingDir: 1, swap: 0, lower: 0, flashF: 0, hand: 0, swayX: 0, swayY: 0, rollV: 0, t: 0,
     heat: 0, firing: 0, pump: -1, pumpDelay: 0, airK: 0, bolt: 0, boltRate: 8, smokeT: 0, ejectDelay: -1,
     reload: 0, reloadRate: 3, charge: 1, chargeRate: 1, rotV: 0, pend: [0, 0], pendV: [0, 0],
     insT: -1, insW: 0, insSkip: false, burst: 0, lastShot: -9, wispT: 0, wispE: 0 };
@@ -225,17 +227,19 @@ export function makeViewmodelLayer() {
 
   function resetFx() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
-    st.heat = 0; st.firing = 0; st.flashF = 0; st.pump = -1; st.cycle = 0; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
+    st.heat = 0; st.firing = 0; st.flashF = 0; st.pump = -1; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
     st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
     st.insT = -1; st.insW = 0; st.burst = 0; st.wispT = 0;
     flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
+    rel.stop();
     if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); }
     cur = cache[id];
     if (!cur) {
       const tpl = glbTemplate(id);
       cur = cache[id] = isMeleeId(id) ? buildMeleeViewmodel(id) : tpl ? buildGlbViewmodel(id, tpl) : buildViewmodel(id);
+      if (cur.glb) prepare(cur, id);
       cur.basePos = cur.group.position.clone(); cur.baseRot = cur.group.rotation.clone();
       if (cur.hands) { cur.handPos = cur.hands.map((h) => h.position.clone()); cur.handRot = cur.hands.map((h) => h.rotation.clone()); }
       if (cur.hands && cur.glb) cur.whirl = cur.hands.map((h, i) => {      // the finger in the guard: the axis of the gunslinger's whirl
@@ -265,7 +269,7 @@ export function makeViewmodelLayer() {
   function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); ensoul(s); }
   // the two signature weapons have a creature of their own (vmSignature.js), the other Condemned something that comes out to perform (vmFamiliars.js). Each is built once
   const souls = {};
-  function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature === 'angel' ? makeAngel(envTex(), { few }) : s.creature ? makePair(envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind = s.creature ?? 'fam'; return (souls[k] = o); }
+  function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature ? makeCreature(s.creature, envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind ??= 'fam'; return (souls[k] = o); }
   /** Builds what lives in these weapons before it is needed: at the start of a run, not in the middle of a fight. */
   function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
   function ensoul(s) {
@@ -274,11 +278,12 @@ export function makeViewmodelLayer() {
     c.soul = soulOf(curId, s); root.add(c.soul.root);
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
+  const CARRY = { p: new THREE.Vector3(), k: 0 };
   const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
     const o = cur.soul; root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert();
     if (o.kind === 'fam') { if (o.S.flight < 0) { o.root.visible = false; return; } if (!o.node?.parent) cur.group.traverse((q) => { if (q.userData.growth) o.node = q.parent; }); gunM.multiplyMatrices(rootI, (o.node ?? cur.group).matrixWorld); camera.getWorldPosition(eyeAt); const look = st.insT > -1; HOVER.s = look ? 1.15 : 0.72; HOVER.p.set(look ? -0.01 : -0.12, look ? 0.035 : -0.085, -0.50).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER }); return; }
-    HOVER.s = 1.15; if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9) }); return; }
+    HOVER.s = 1.15; if (o.kind === 'angel') { gunM.multiplyMatrices(rootI, cur.pivot.children[0].matrixWorld); camera.getWorldPosition(eyeAt); HOVER.p.set(-0.02, 0.035, -0.46).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI); o.update(st.t, dt, { gun: gunM, eye: eyeAt, hover: HOVER, n: judged.n, verdict: st.t - (st.verdictT ?? -99), shot: st.t - (st.lastShot ?? -9), carry: rel.carried(CARRY) }); return; }
     const L = cur.handPos[0].x < 0 ? 0 : 1, ago = (h) => st.t - (st.shotAt?.[h] ?? -9); [L, 1 - L].forEach((h, i) => pairM[i].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld)); camera.getWorldPosition(eyeAt); HOVER.p.set(0, 0.02, -0.50).add(eyeAt).applyMatrix4(rootI); eyeAt.applyMatrix4(rootI);
     SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); o.update(st.t, dt, { guns: pairM, eye: eyeAt, hover: HOVER, n: judged.petals / 15, shots: [ago(L), ago(1 - L)] }); st.join = o.S.join; if (o.S.slam === 1) { o.S.slam = 2; jolt(1.2); feedSkin(0.8); }
   }
@@ -339,6 +344,9 @@ export function makeViewmodelLayer() {
   }
   // extra shove from moving parts (the lance slamming home, a pump stroke): a small velocity impulse on the main spring
   function applyRecoilPulse(back, rise = 0, roll = 0) { const v = rv[0], om = Math.sqrt(feel.k) * E; v[0] += back * om; v[2] += rise * om; v[3] += roll * om; }
+  const RFX = { pulse: applyRecoilPulse, kick(h, back, rise) { const v = rv[h], om = Math.sqrt(feel.k) * E; v[0] += back * om; v[2] += rise * om; }, jolt(k) { if (st.living) jolt(k); },
+    rack(k) { for (let i = 0; i < cur.bolts.length; i++) cur.bolts[i].position.z = Math.max(cur.bolts[i].position.z, cur.boltZ[i] + (cur.boltTravel ?? 0.03) * k); },
+    casing(at, s) { const c = cs[caseIdx]; caseIdx = (caseIdx + 1) % NCASE; c.p.copy(at); c.v.set((Math.random() - 0.5) * 0.3, -0.1 - Math.random() * 0.2, 0.05 + Math.random() * 0.15); c.r.set(Math.random() * 6, Math.random() * 6, 0); c.w.set(8 + Math.random() * 10, 4 * (Math.random() - 0.5), 8 * (Math.random() - 0.5)); c.life = 0.8; c.s = s; } };
   function ejectCase() {
     if (!cur?.eject || !feel.casing) return;
     const c = cs[caseIdx]; caseIdx = (caseIdx + 1) % NCASE;
@@ -413,10 +421,12 @@ export function makeViewmodelLayer() {
     setCharge(k) { ars.setCharge(k); },
     /** Monstrance: beam heat 0..1; `firing` keeps the sun open. */
     setFocus(k, firing) { ars.setFocus(k, firing); },
-    cycle() {
-      st.cycle = 1;
-      for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 2;   // revolvers: full cylinder spin flourish
+    /** The hands start loading: T seconds, `from` rounds still in, M the full magazine. */
+    reload(weapon, T, from, M) {
+      if (!cur || pendingId != null) return; st.insSkip = st.insT > -1; st.wake = Math.min(st.wake ?? 0, 0.12); rel.start(cur, curId, T, from, M, st.living, weapon);
+      if (st.living && cur.soul && cur.soul.S.flight >= 0) cur.soul.land?.(); if (cur.soul?.kind === 'pair') cur.soul.S.talkT = 1.5;   // the halves mutter while they are fed
     },
+    reloadStop() { rel.stop(); }, reloadDone() { rel.done(); }, reloadJam(t) { rel.jam(t); }, shellIn() {},
     swap() { if (cur && pendingId == null) { pendingId = curId; st.lower = 0; } },
     // world-space muzzle position for tracers: muzzle in vm-camera space mapped onto the main camera
     muzzleWorld(mainCam, out) {
@@ -442,7 +452,6 @@ export function makeViewmodelLayer() {
         if (st.lower >= 1) { const id = pendingId; pendingId = null; st.lower = 0; if (id !== curId) doEquip(id); else { st.swap = 1; resetFx(); awake(st.living); } }
       }
       st.swap = Math.max(0, st.swap - dt * RAISE_K);
-      st.cycle = Math.max(0, st.cycle - dt * 3.2);
       st.firing = Math.max(0, st.firing - dt);
       st.heat = Math.max(0, st.heat - dt * (st.firing > 0 ? 0.12 : 0.55));
       stepSprings(dt);
@@ -471,7 +480,7 @@ export function makeViewmodelLayer() {
       // a Condemned weapon comes into the hands in a way of its own, does it again when it is looked at, and stirs when it is left alone (vmDraw.js)
       { const D = st.living ? DRAW[curId] : null; if (D) {
         if (st.wake > 0) playDraw(D, st.wake0 - st.wake, st.wake0 - (st.wake = Math.max(0, st.wake - dt / D.T)), Math.min(1, st.wake / 0.12), g);
-        const quiet = st.wake <= 0 && st.insT <= -1 && st.swap <= 0 && pendingId == null && st.t - (st.lastShot ?? -9) > 4; st.stir = quiet ? (st.stir ?? 0) + dt : 0; if (st.stir > STIR.every) { const k0 = (st.stir - dt - STIR.every) / STIR.T, k = (st.stir - STIR.every) / STIR.T; if (k >= 1) st.stir = -Math.random() * 6; else { OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); STIR.f[curId]?.(k, OFF, st.t); g.position.add(OFF.p); g.rotation.x += OFF.r.x; g.rotation.y += OFF.r.y; g.rotation.z += OFF.r.z; if (k0 < STIR.beat && k >= STIR.beat) jolt(0.8); } }
+        const quiet = st.wake <= 0 && st.insT <= -1 && st.swap <= 0 && pendingId == null && st.t - (st.lastShot ?? -9) > 4; st.stir = quiet && !rel.on ? (st.stir ?? 0) + dt : 0; if (st.stir > STIR.every) { const k0 = (st.stir - dt - STIR.every) / STIR.T, k = (st.stir - STIR.every) / STIR.T; if (k >= 1) st.stir = -Math.random() * 6; else { OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); STIR.f[curId]?.(k, OFF, st.t); g.position.add(OFF.p); g.rotation.x += OFF.r.x; g.rotation.y += OFF.r.y; g.rotation.z += OFF.r.z; if (k0 < STIR.beat && k >= STIR.beat) jolt(0.8); } }
       } }
       // inspect flourish
       let insK = -1, insW = 0;
@@ -498,7 +507,6 @@ export function makeViewmodelLayer() {
             const hd = cur.hands[h]; hd.position.copy(cur.handPos[h]); hd.position.x += Math.sign(cur.handPos[h].x) * spread; hd.rotation.copy(cur.handRot[h]);
             applyRecoil(hd, h);
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
-            if (st.cycle > 0) { const c = Math.sin((1 - st.cycle) * Math.PI); hd.rotation.z += c * 0.5 * (h ? -1 : 1); hd.rotation.x += c * 0.25; }
             const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
             if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
               const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
@@ -512,7 +520,6 @@ export function makeViewmodelLayer() {
           }
         } else {
           applyRecoil(g, 0);
-          if (st.cycle > 0) g.rotation.z += Math.sin((1 - st.cycle) * Math.PI) * 0.35;   // magazine flourish
         }
         // revolver hammer (falls on the shot, re-cocks) + cylinder index
         if (cur.hammers) for (let h = 0; h < cur.hammers.length; h++) {
@@ -598,9 +605,11 @@ export function makeViewmodelLayer() {
           if (on) { g.position.x += (Math.random() - 0.5) * 0.002; g.position.y += (Math.random() - 0.5) * 0.002; }   // stream rumble
         }
       }
-      if (insK < 0) st.join = 0; if (cur.soul) tickSoul(dt);
+      if (insK < 0) st.join = 0; 
       tickBlood(dt); tickSkins(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
+      rel.update(cur, g, dt, st.t, RFX);
+      if (cur.soul) tickSoul(dt);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;

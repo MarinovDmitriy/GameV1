@@ -12,6 +12,7 @@ export function spinTable(stage, boss) {
   const t = { ...(boss ? SPIN_TABLES.boss : SPIN_TABLES.random) };
   if (stage < SPIN_TABLES.unlockT3Stage) t[3] = 0;
   if (stage < SPIN_TABLES.unlockT4Stage) t[4] = 0;
+  if (stage < SPIN_TABLES.unlockT5Stage) t[5] = 0;
   return t;
 }
 // Returns { tier, weapon, equip, consolation }. v0.11: weapons first, never a duplicate.
@@ -42,4 +43,4 @@ export function spin(rng, stage, boss, loadout, owned = null, stacks = null) {
 /** What a 777 holds: 'relic' (chests only), 'gun' (on loan until the vigil ends) or 'card' (its rarity is the tier of the reels). */
 export const REEL = { relic: 0.14, gun: 0.3, bossGun: 0.35 };
 export function reel(rng, boss) { const x = rng.next(), r = boss ? 0 : REEL.relic; return x < r ? 'relic' : x < r + (boss ? REEL.bossGun : REEL.gun) ? 'gun' : 'card'; }
-export const TIER_CARD = ['white', 'white', 'blue', 'purple', 'gold'];
+export const TIER_CARD = ['white', 'white', 'blue', 'purple', 'gold', 'gold'];

@@ -19,7 +19,7 @@ test('eyes: nothing without a card, caps hold, the oath trades your guns for the
   r.stats.ghostChance = 0.04; assert.equal(minionStats(r).on, true);
   r.stats.minionMax = 99; assert.equal(minionStats(r).max, MINION.cap); assert.equal(MINION.cap, 6);
   r.stats.cursed_shepherd = 3; assert.equal(minionStats(r).max, 8, 'eight at the very most'); r.stats.minionMax = r.stats.cursed_shepherd = 0;
-  const hit = () => hitDamage(r, WEAPONS.sayo, 0, { next: () => 0.999 }).dmg, own = hit(), eye = minionStats(r).dmg;
+  const hit = () => hitDamage(r, WEAPONS.sayo, { next: () => 0.999 }).dmg, own = hit(), eye = minionStats(r).dmg;
   r.stats.cursed_shepherd = 1; assert.ok(Math.abs(hit() / own - 0.6) < 1e-9); assert.ok(Math.abs(minionStats(r).dmg / eye - 2.2) < 1e-9); assert.equal(minionStats(r).max, MINION.base + 2);
 });
 test('Weeping Bolts: neighbours take 60%, the far ones nothing', () => {
@@ -41,7 +41,7 @@ test('the mark: what an eye strikes takes more from your gun, not from the eyes,
 test('balance: eyes alone win nothing, a few eye cards in a gun build pay for themselves', () => {
   const avg = (c) => { let s = 0, w = 0; for (const r in c.v) { s += c.v[r] * RARITY.weights[r]; w += RARITY.weights[r]; } return s / w; };
   const build = (lv, wid, seq, n) => { const r = makeRun('requiem', 1); r.level = lv; r.loadout[WEAPONS[wid].slot] = wid; r.slot = WEAPONS[wid].slot; for (let i = 0; i < n; i++) { const c = CARDS.find((k) => k.id === seq[i % seq.length]); if (c.cap && (r.stats[c.stat] ?? 0) >= c.cap) continue; applyCard(r.stats, r.stacks, { id: c.id, rarity: 'white', value: avg(c), card: c }); updateCovenants(r); } return r; };
-  const gun = (r, w) => { const cc = Math.min(1, 0.05 + (r.stats.critChance ?? 0)); return hitDamage(r, w, (magSize(r, w) - 1) / 2, { next: () => 0.999999 }).dmg * (1 + cc * (1 + (r.stats.critDmg ?? 0))) / fireInterval(r, w) * (minionStats(r).on ? 1 + minionStats(r).mark : 1); };
+  const gun = (r, w) => { const cc = Math.min(1, 0.05 + (r.stats.critChance ?? 0)); return hitDamage(r, w, { next: () => 0.999999 }).dmg * (1 + cc * (1 + (r.stats.critDmg ?? 0))) / fireInterval(r, w) * (minionStats(r).on ? 1 + minionStats(r).mark : 1); };
   const eyes = (r) => { const M = minionStats(r); return M.on ? M.max * M.dmg / M.cd : 0; };
   const G = ['slot1', 'sin', 'litany', 'eye', 'slot1', 'guillotine'], S = ['mask', 'cruelgaze', 'longwatch', 'brood', 'unblinking', 'weeping'], MIX = ['slot1', 'sin', 'longwatch', 'litany', 'cruelgaze', 'eye', 'slot1', 'brood', 'guillotine'];
   for (const [lv, n, id] of [[10, 12, 'rifle'], [20, 20, 'skullmg'], [30, 28, 'skullmg']]) {

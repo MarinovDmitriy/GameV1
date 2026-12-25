@@ -9,7 +9,7 @@ import { LOCATIONS } from '../world/locations.js';
 import { thumbCss, warmThumbs } from './thumbs.js';
 import { SERIF, BOOK, GORE } from './fonts.js';
 
-export const TIER_C = ['#a89a86', '#d8cbb2', '#8a6ad8', '#d8202c', '#ffae3a'], TIER_N = ['Heirloom', 'Common', 'Rare', 'Cursed', 'Unholy'];
+export const TIER_C = ['#a89a86', '#d8cbb2', '#8a6ad8', '#d8202c', '#ffae3a', '#ff2436'], TIER_N = ['Heirloom', 'Common', 'Rare', 'Cursed', 'Unholy', 'Signature'];
 const CSS = `
 #tbl{position:absolute;inset:0;display:none;pointer-events:auto;font-family:${SERIF};color:#e8dcc6;--pw:clamp(250px,31vw,430px)}
 #tbl.on{display:block}#tbl.spin>.ui{opacity:0;pointer-events:none}#tbl>.ui{position:absolute;inset:0;transition:opacity .3s}

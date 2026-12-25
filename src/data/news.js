@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.47.0', name: 'Empty Hands', lines: [
+    '**Reloading is back.** Every gun loads in its own way. R, or □ on the pad; an empty gun loads itself. Swap weapons with X, the wheel, 1 and 2, or △.',
+    '**A magazine no longer ramps up damage.** The ramp cards are gone. In their place: bigger magazines, faster hands, a gun that loads itself while your blade is out.',
+    '**VICTORIA and SAYONARA are tier 5**: rarer, dearer, and the strongest in hands that aim.',
+    '**Two new Condemned skins**: A Standing Ovation and She Never Left the Water.',
+    '**The finisher is marked.** Three claws under the crosshair: when the third turns red, the next strike is the heavy one.',
+    'Bell Breaker is held in one hand, like the heavy revolver it is.',
+  ], ru: { name: 'Пустые руки', lines: [
+    '**Перезарядка вернулась.** У каждого ствола своя. R или □ на геймпаде, пустой заряжается сам. Смена оружия: X, колесо, 1 и 2 или △.',
+    '**Урон от обоймы больше не растёт.** Карт на разгон нет, вместо них: магазин больше, руки быстрее, ствол заряжается сам, пока в руке клинок.',
+    '**VICTORIA и SAYONARA теперь 5 тир**: реже, дороже и сильнее всех, если попадать.',
+    '**Два новых скина Смертника**: A Standing Ovation и She Never Left the Water.',
+    '**Финишер видно.** Три когтя под прицелом: третий покраснел, значит следующий удар добивающий.',
+    'Bell Breaker держится одной рукой, как и положено тяжёлому револьверу.',
+  ] } },
   { v: '0.46.0', name: 'Read the Bargain', lines: [
     '**Modifiers have new pictures**, in the hand of the boss portraits. You can tell what each one is about.',
     '**Point at a modifier to read it.** Gold is what it gives, red is what it takes. Nothing is taken until you press.',

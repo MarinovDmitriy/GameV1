@@ -3,11 +3,11 @@
 import { rayBlocked } from '../world/collision.js';
 export const makeWaves = () => ({ list: [] });
 
-/** o: { x, y, z, dir: [x, y, z] (unit), W: weapon.wave, k: size multiplier, mul: damage multiplier, roll, weapon, ramp } */
+/** o: { x, y, z, dir: [x, y, z] (unit), W: weapon.wave, k: size multiplier, mul: damage multiplier, roll, weapon } */
 export function throwWave(st, world, o) {
   const W = o.W, max = W.range, [dx, dy, dz] = o.dir;
   const reach = Math.max(1.2, rayBlocked(world, o.x, o.y, o.z, dx, dy, dz, max));
-  const w = { x: o.x, y: o.y, z: o.z, dx, dy, dz, d: 0, reach, wall: reach < max - 0.05, r: W.width / 2 * o.k, k: o.k, mul: o.mul * W.dmg, v: W.speed, roll: o.roll, weapon: o.weapon, ramp: o.ramp, seen: new Set(), seed: Math.random(), x0: o.x, y0: o.y, z0: o.z };
+  const w = { x: o.x, y: o.y, z: o.z, dx, dy, dz, d: 0, reach, wall: reach < max - 0.05, r: W.width / 2 * o.k, k: o.k, mul: o.mul * W.dmg, v: W.speed, roll: o.roll, weapon: o.weapon, seen: new Set(), seed: Math.random(), x0: o.x, y0: o.y, z0: o.z };
   st.list.push(w); return w;
 }
 /** hit(wave, mob, distance flown). end(wave): it broke on a wall or ran dry. */

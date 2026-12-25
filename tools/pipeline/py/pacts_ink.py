@@ -77,7 +77,7 @@ def build(id):
         B=(.5,.47,.62); a=soft(face('choir',B)); L,R=spot(0,B,(.425,.428)),spot(0,B,(.588,.418)); a=over(a,tears([(L[0]-.02,L[1]+.05,.2,.006),(L[0]+.03,L[1]+.06,.11,.005),(R[0]+.01,R[1]+.05,.24,.007)],2)); return over(over(a,coin(L,.082,1)),coin(R,.079,2,-.2))
     if id=='witch':
         B=(.47,.47,.6); a=soft(face('verdigris',B,tored=True)); L,R=spot(0,B,(.358,.447)),spot(0,B,(.54,.385)); a=over(a,tears([(L[0],L[1]+.07,.17,.006),(R[0]-.02,R[1]+.07,.2,.006),(R[0]+.04,R[1]+.06,.1,.005)],3)); return over(over(a,watch(L,.098,.12,-1.0,.35)),watch(R,.104,.12,2.2,-.5))
-    if id=='martyr':
+    if id=='martyr' or id=='rq_s5':
         B=(.545,.43,.62); a=soft(face('count',B)); c=spot(0,B,(.56,.42)); g=np.random.default_rng(7); K=[]
         for t in (-172,-152,-133,-114,-94,-75,-56,-37,-17): q=math.radians(t+g.normal(0,3)); K.append((c[0]+.165*math.cos(q),c[1]+.02+.225*math.sin(q),q,.15+.05*g.random()))
         K+=[(c[0]-.045,c[1]-.12,math.radians(-118),.17),(c[0]+.06,c[1]-.13,math.radians(-68),.19)]
@@ -113,6 +113,8 @@ def build(id):
         return over(O,o)
 def lone(a,r,f): a=a.copy(); a[...,3]*=np.clip((r+f-np.hypot(xx,yy*.92))/f,0,1); return a
 WALL=dict(crowns='throne',glass='ossuary',legion='hangedwood',powder='iron',gallop='coven',thirst='cloister',avarice='monastery',martyr='cathedral',witch='coven',omenist='hangedwood',hubris='throne',scholar='ossuary',eclipse='iron',titans='cathedral',beggar='cloister',borrowed='monastery')
+if 'rq_s5' in sys.argv[2:]:   # the fifth sign of the 777: the nailed one, a head and nothing around it
+    a=build('rq_s5'); a[...,3]*=np.clip((.4-np.hypot(xx*1.18+.01,(yy+.06)*.93))/.07,0,1); lo=np.clip((yy-.2)/.16,0,1); a[...,3]*=1-lo; a[...,:3]=np.clip(a[...,:3]*1.12,0,1); I(a).crop((40,10,N-40,N-70)).resize((256,256),Image.LANCZOS).save(f'{out}/rq_s5.webp',quality=86,method=6); sys.exit()
 for n,(id,w) in enumerate(WALL.items()):
     if sys.argv[2:] and id not in sys.argv[2:]: continue
     a=build(id); W=Image.open(f'{A}skins/wall_{w}.webp').convert('RGB'); h=W.height; k=int(h*.62); x0=int((W.width-k)*(n*.137%1)); W=F(W.crop((x0,h//6,x0+k,h//6+k)).resize((N,N),Image.LANCZOS)).max(-1)[...,None]; hal=np.clip(1-rr/.66,0,1)[...,None]

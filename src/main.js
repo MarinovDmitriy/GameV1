@@ -34,7 +34,7 @@ function noteThreat(i) {
   threatIdx = run.t < 1 ? i : Math.max(threatIdx, i); return i;
 }
 const fmtClock = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-import { WEAPONS } from './data/weapons.js';
+import { WEAPONS, MELEE } from './data/weapons.js';
 import { makeRng } from './core/rng.js';
 import { makeRun, tickRun, maxHp, addXp, levelUp, hurt, heal, passives, moveBonus, dashCooldownMul, magSize, weaponOf, xpToNext } from './progression/run.js';
 import { killXp } from './progression/xp.js';
@@ -64,6 +64,7 @@ import { makeMobRender } from './enemies/mobRender.js';
 import { makeEyeMobs } from './enemies/eyeMobs.js';
 import { makeSkinnedMobs } from './enemies/skinnedMobs.js';
 import { makeDirector, creditRate, tickDirector, findSpawnPoint } from './enemies/director.js';
+import { roundsOf, veinOpen } from './combat/reload.js';
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, COOP_MOB_HP, TURN_KEY } from './net/coop.js';
 import { makeFriends, readCode, showCode, isFriendCode } from './net/friends.js';
@@ -120,7 +121,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.46.0 — read the bargain';
+const VERSION = '0.47.0 — empty hands';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -661,7 +662,7 @@ refreshTitle(); menus.open('title');
 // Controls overlay: both layouts, current device highlighted. Closed by back / confirm.
 const CTRL = [
   ['Move', 'Left Stick', 'W A S D'], ['Look', 'Right Stick', 'Mouse'], ['Jump', '✕', 'Space'],
-  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / R'], ['Inventory', 'D-pad ↑ / Touchpad', 'Tab / I'], ['Look at the Weapon', 'D-pad ↓', 'V'],
+  ['Dash', 'L1 ×2 (double tap)', 'Shift'], ['Fire / Attack', 'R2', 'Left Mouse'], ['Switch Slot', '△', 'Wheel / 1 / 2 / X'], ['Reload', '□', 'R'], ['Inventory', 'D-pad ↑ / Touchpad', 'Tab / I'], ['Look at the Weapon', 'D-pad ↓', 'V'],
   ['Vampiric Wave', 'R1', 'E'], ['Sandevistan', 'L1 + R1', 'Q'], ['Interact (Bell, Reliquary)', '□', 'F'],
   ['Pause', 'Options', 'Esc'], ['Menu select / back', '✕ / ○', 'Enter / Esc'], ['Debug overlay', 'Create', 'F3'],
 ];
@@ -810,9 +811,14 @@ function styleBias() {
   const share = tot > 0 ? (b[2] ?? 0) / tot : 0;
   // the blood-eyes are a side dish: rare until you take one, then about as common as anything else
   const eyes = run.stats.cursed_shepherd || SUMMON_STATS.some((k) => run.stats[k] > 0);
-  return { melee: share > 0.2 ? 8 * share : 0.15, summon: eyes ? 0.8 : 0 };
+  return { melee: share > 0.2 ? 8 * share : 0.15, summon: eyes ? 0.8 : 0, gun: 0.15 + 0.55 * (1 - share) };
 }
 // Co-op has no pause: whatever a hunter has open (cards, 777, inventory, menu, settings), the world goes on. They stand there and cannot be hurt, and stay so for SAFE_AFTER seconds more.
+const ammoSt = { n: 0, M: 0, k: -1, jam: false, mark: false, vein: false };
+function ammoHud() {   // the gun in slot I, in the hand or on the back
+  const w = weaponOf(run, 1); if (!w) return null; const r = combat.reload;
+  ammoSt.n = Math.floor(roundsOf(run, w)); ammoSt.M = magSize(run, w); ammoSt.k = r ? Math.min(1, r.t / r.T) : -1; ammoSt.jam = !!r && r.jam > 0; ammoSt.mark = !!r && !r.tried && !!run.stats.steady; ammoSt.vein = ammoSt.n < 1 && veinOpen(run); return ammoSt;
+}
 const SAFE_AFTER = 1; let safeT = 0;
 const OPEN = new Set([S.LEVELUP, S.SPIN, S.PAUSE, S.SETTINGS]);
 const openLive = () => coop.active && (OPEN.has(fsm.state) || (fsm.state === S.PLAYING && invUi.open));
@@ -851,7 +857,12 @@ const combatFx = {
     if (bloom >= 4) { fx.im.splash(m.x, y, m.z, 0.8 + bloom * 0.09, 0x9a0a16, 0.45); rig.shake = Math.max(rig.shake, 0.15 + bloom * 0.02); }
   },
   swap() { vm.swap(); },
-  cycle() { vm.cycle(); },
+  reload(w, T, from, M) { vm.reload(w, T, from, M); },
+  reloadStop() { vm.reloadStop(); },
+  reloadDone(w, hot) { vm.reloadDone(); if (hot) hud.banner('', 'ON THE MARK', 0.7); },
+  reloadJam(t) { vm.reloadJam(t); hud.banner('', 'JAMMED', 0.6); rig.shake = Math.max(rig.shake, 0.12); },
+  shellIn() { vm.shellIn(); },
+  reloadBlast(r) { fx.ring(player.x, player.y + 0.15, player.z, 0.6, 0x8a0a14, 0.4, r); fx.blood(player.x, player.y + 0.9, player.z, 16, 0, 0.6, 0); rig.shake = Math.max(rig.shake, 0.2); },
   tracer(dir, len, hit, col) {
     camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV);
     const e = rig.eye ?? camera.position;
@@ -1106,7 +1117,7 @@ function takeCard(pick) {
   }
 }
 function equipWeapon(slot, id) {
-  run.loadout[slot] = id; combat.railT = 0; combat.rampIdx = 0;
+  run.loadout[slot] = id; combat.railT = 0;
   if (!run.stats.cursed_duel && !run.wager) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
   vm.equip(run.loadout[run.slot]);
 }
@@ -1133,7 +1144,7 @@ function doSpin(boss, done) {
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip) {
-    run.loadout[w.slot] = r.weapon; run.slot = w.slot; combat.rampIdx = 0; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
+    run.loadout[w.slot] = r.weapon; run.slot = w.slot; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
     takeCard(c);
@@ -1347,11 +1358,11 @@ function placeSigns() {
 
 // ---------- the Grinning Mask: a borrowed gun, a mad horde, a count to fill (progression/wager.js)
 function beginWager(id) {
-  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; combat.rampIdx = 0; vm.equip(W.id); run.met = (run.met ?? 0) + 1; wagerUi.come(scenesOn(), `${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.off.length ? `${W.off.length} of your cards fall silent. ` : ''}${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`, coop.active ? '' : skipHint()); rig.shake = Math.max(rig.shake, 0.6);
+  const W = startWager(run, rng, id), w = WEAPONS[W.id]; combat.railT = 0; vm.equip(W.id); run.met = (run.met ?? 0) + 1; wagerUi.come(scenesOn(), `${W.need} BODIES IN ${W.t} SECONDS`, `It lends you ${w.name}. ${W.off.length ? `${W.off.length} of your cards fall silent. ` : ''}${W.fresh ? 'Live, and it is yours' : 'Live, and be paid'}`, coop.active ? '' : skipHint()); rig.shake = Math.max(rig.shake, 0.6);
   if (coop.isHost) coop.send('wager', 1);
 }
 function settleWager(won) {
-  const { W, kept } = endWager(run, won), name = WEAPONS[W.id].name.toUpperCase(); combat.railT = 0; combat.rampIdx = 0; vm.equip(run.loadout[run.slot]);
+  const { W, kept } = endWager(run, won), name = WEAPONS[W.id].name.toUpperCase(); combat.railT = 0; vm.equip(run.loadout[run.slot]);
   if (run.hp <= 0 || coop.localDead) return;
   if (scenesOn()) wagerUi.leave(won, won ? (kept ? `${name} is yours` : 'A reliquary rises') : `${W.n} of ${W.need}. It takes ${name} back`, coop.active ? '' : skipHint());
   else hud.banner(won ? 'THE MASK LAUGHS' : 'THE MASK IS BORED', won ? (kept ? `${name} IS YOURS` : 'A RELIQUARY RISES') : `${W.n} OF ${W.need} · IT TAKES ${name} BACK`, 3.2);
@@ -1489,7 +1500,7 @@ function bossFallen(boss) {
   later.push({ t: 1.0, fn: () => { fx.ring(m.x, m.y + 0.1, m.z, 1, 0xffd77a, 0.9, 24); player.fovKick = 8;
     for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, r = Math.random() * m.radius; fx.emit(m.x + Math.cos(a) * r, m.y + Math.random() * H, m.z + Math.sin(a) * r, (Math.random() - 0.5) * 3, 4 + Math.random() * 7, (Math.random() - 0.5) * 3, 0.35, i % 3 ? 0xffc860 : 0xffffff, 1.4, { drag: 0.8, a: 0.9 }); } } });
   const paid = earnCoins(run, wallet, locIndex); walletDirty = true;
-  const grown = temper(run); if (grown && run.loadout[run.slot] === grown) combat.rampIdx = 0;   // the weapon that did it climbs a tier
+  const grown = temper(run);   // the weapon that did it climbs a tier
   hud.banner('ABSOLVED', `${boss.def.name.toUpperCase()} HAS FALLEN${grown ? ` · ${WEAPONS[grown].name.toUpperCase()} DRANK DEEP AND GREW +${run.temper[grown]}` : run.stage <= WAKE.full ? ' · YOUR WEAPONS WAKE' : ` · STAGE ${run.stage + 1}`}${paid ? ` · ◉ +${paid}` : ''}`, 3.8);
   for (let k = 0, extra = (boss.mountain ?? 0) + ({ 2: 1, 4: 1, 6: 2, 8: 3 }[boss.n] ?? 0); k <= extra; k++) rewards.push(() => doSpin(true, nextReward), () => bossCard());
   rewardAt = simTime + 2.4;   // let the death + banner play first
@@ -1684,6 +1695,7 @@ function simulate(dt, wdt, inp) {
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
+  if (inp.mode === 'gamepad' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
   if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot]);
   // world
@@ -1963,7 +1975,7 @@ function draw(dt) {
       toll: bell.phase === 'idle' && !bell.boss && bellWait(bell, bellCtx) < 45 ? `THE BELL WAKES IN ${fmtClock(bellWait(bell, bellCtx))}` : '',
       road: { n: LOCATIONS.length, at: locIndex }, resist: bell.phase === 'ready' && !run.wager ? { k: bellArmour(bell, bellCtx), next: bellArmourNext(bell, bellCtx), auto: Math.max(0, bellWait(bell, bellCtx)), clock: fmtClock, n: bellCtx.packAt(bell.here) } : null,
       cold: run.rite?.id === 'cloister' ? run.rite.cold ?? 0 : 0,
-      elite: (() => { const e = eliteInView(); return e ? { name: `${AFFIXES[e.affix]?.name ?? 'Elite'} ${MOBS[e.type].name}`.toUpperCase(), color: e.eliteColor, k: (e.hp + (e.shield ?? 0)) / (e.maxHp + (e.shieldMax ?? 0)) } : null; })(), rampK: w ? combat.rampIdx / magSize(run, w) : 0, weapons: WEAPONS,
+      elite: (() => { const e = eliteInView(); return e ? { name: `${AFFIXES[e.affix]?.name ?? 'Elite'} ${MOBS[e.type].name}`.toUpperCase(), color: e.eliteColor, k: (e.hp + (e.shield ?? 0)) / (e.maxHp + (e.shieldMax ?? 0)) } : null; })(), ammo: ammoHud(), chain: run.t - (combat.lastSwingT ?? -9) < MELEE.comboWindow ? (combat.combo + 1) % 3 : 0, weapons: WEAPONS,
       project: projectHud,
       debugText: () => {
       const i = renderer.info.render;

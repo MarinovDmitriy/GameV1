@@ -11,6 +11,7 @@ import s1 from '../assets/faces/rq_s1.webp';
 import s2 from '../assets/faces/rq_s2.webp';
 import s3 from '../assets/faces/rq_s3.webp';
 import s4 from '../assets/faces/rq_s4.webp';
+import s5 from '../assets/faces/rq_s5.webp';
 const CSS = `
 #spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:auto;cursor:pointer;
   isolation:isolate;font-family:${GORE};color:#efe6d6;overflow:hidden;
@@ -64,10 +65,10 @@ const CSS = `
 #spin .flash{position:absolute;inset:0;display:none;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(214,24,30,.8),rgba(110,4,12,.4) 45%,rgba(0,0,0,0) 75%)}
 `;
 
-const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7'];
-const TIER_FACE = ['', s1, s2, s3, s4];   // crossed bones, a skull, a horned skull with live eyes, a crowned one in gold
-const TIER_NAME = ['', 'Tier I · old bones', 'Tier II · a head', 'Tier III · a horned head', 'Tier IV · the crowned one'];
-const TIER_COLOR = ['', '#b9ab94', '#e8d8bc', '#e8202c', '#ffb040'];   // the signs say how good it is: bone, bone, blood, gold
+const TIER_GLYPH = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', '7', '✸'];
+const TIER_FACE = ['', s1, s2, s3, s4, s5];   // crossed bones, a skull, a horned skull with live eyes, a crowned one in gold
+const TIER_NAME = ['', 'Tier I · old bones', 'Tier II · a head', 'Tier III · a horned head', 'Tier IV · the crowned one', 'Tier V · somebody who knows your name'];
+const TIER_COLOR = ['', '#b9ab94', '#e8d8bc', '#e8202c', '#ffb040', '#ff2436'];   // the signs say how good it is: bone, bone, blood, gold
 const FILLER = ['✠', '☩', '♰', '☠'];
 const SLOT_ROMAN = ['', 'I', 'II'];
 const STOP_T = [1.0, 1.5, 2.2];
@@ -106,7 +107,7 @@ export function makeSpinUi(root) {
         cells.push(g);
       }
       // near-miss tease: neighbours of the winning cell are other tier glyphs
-      cells[dist] = TIER_GLYPH[tier === 4 ? 3 : 4]; cells[dist + 1] = glyph; cells[dist + 2] = FILLER[i % FILLER.length];
+      cells[dist] = TIER_GLYPH[tier === 5 ? 4 : 5]; cells[dist + 1] = glyph; cells[dist + 2] = FILLER[i % FILLER.length];
       const strip = node.querySelector('.strip');
       strip.innerHTML = cells.map(symHtml).join('');
       return { node, strip, dist, stopped: false };
@@ -123,8 +124,8 @@ export function makeSpinUi(root) {
       r.strip.style.transform = `translateY(calc(var(--ch) * ${(-0.4 - p).toFixed(4)}))`;
       if (!r.stopped && x >= 1) {
         r.stopped = true; r.node.classList.add('stop'); const M = el.querySelector('.machine'); M.classList.remove('hit'); void M.offsetWidth; M.classList.add('hit');
-        flash = Math.max(flash, result.tier === 4 ? 0.35 : 0.12);
-        shake = Math.max(shake, result.tier === 4 ? 0.18 : 0.08);
+        flash = Math.max(flash, result.tier >= 4 ? 0.35 : 0.12);
+        shake = Math.max(shake, result.tier >= 4 ? 0.18 : 0.08);
       }
     });
   }
@@ -132,7 +133,7 @@ export function makeSpinUi(root) {
     resultAt = t;
     const r = result, tier = r.tier;
     sub.textContent = TIER_NAME[tier]; sub.classList.add('tier'); el.classList.toggle('hot', tier >= 3);
-    let h = tier === 4 ? '<div class="jack">JACKPOT</div>' : '';
+    let h = tier >= 4 ? `<div class="jack">${tier === 5 ? 'IT CAME FOR YOU' : 'JACKPOT'}</div>` : '';
     if (r.relic) {
       h += `<div class="l1">Relic: <span>${esc(r.weaponName)}</span></div><div class="l2">${esc(r.relicDesc)} · L2 / G</div>`;
     } else if (r.equip) {
@@ -144,7 +145,7 @@ export function makeSpinUi(root) {
     }
     res.innerHTML = h; res.classList.add('on');
     hint.textContent = '✕ / Enter / click — take';
-    if (tier === 4) { flash = 1; shake = 0.9; } else flash = Math.max(flash, 0.25);
+    if (tier >= 4) { flash = 1; shake = 0.9; } else flash = Math.max(flash, 0.25);
   }
   function finish(skipped = false) { const cb = onDone; api.hide(); cb?.(skipped); }   // skipped: the caller tells what it was in a banner
   el.addEventListener('click', () => {

@@ -8,7 +8,7 @@ import { SERIF, BOOK } from './fonts.js';
 import { skinsOf, RARITY as GRADE, TIERS } from '../progression/skins.js';
 import { thumbCss, warmThumbs } from './thumbs.js';
 
-const TIER = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e'], RAR = ['white', 'blue', 'purple', 'gold'];
+const TIER = ['#b9b2a6', '#d8d4cc', '#4f8dff', '#a24dff', '#ffb52e', '#ff2a3c'], RAR = ['white', 'blue', 'purple', 'gold'];
 const CSS = `
 #tri{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;pointer-events:auto;padding:2.4vh 3vw;box-sizing:border-box;font-family:${SERIF};color:#efe6d6;background:radial-gradient(ellipse at center,rgba(20,5,8,.86),rgba(0,0,0,.97))}
 #tri.on{display:flex}#tri>*{flex:none}
@@ -39,7 +39,7 @@ export function makeTrialsUi(root, H) {
   const api = { open: false }, all = [...CARDS.map((c) => [c, null]), ...CURSED.map((c) => [c, 'cursed'])];
   const rarOf = (c, curse) => curse ?? (c.v[rar] != null ? rar : [...RAR].reverse().find((r) => c.v[r] != null));   // the nearest one the card comes in
   const text = (it) => {
-    if (it?.w) { const w = WEAPONS[it.w]; return `<b style="color:${TIER[w.tier]}">${w.name}</b> · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} damage · ${w.rate}/s · ${Math.round(w.dmg * w.rate * (w.pellets ?? 1))} DPS on paper<br>${TRAIT[it.w] ?? ''}`; }
+    if (it?.w) { const w = WEAPONS[it.w]; return `<b style="color:${TIER[w.tier]}">${w.name}</b> · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} damage · ${w.rate}/s · ${Math.round(w.dmg * w.rate * (w.pellets ?? 1))} DPS on paper${w.reload ? ` · ${w.mag} rounds, reload ${w.reload} s${w.shells ? ' each' : ''}` : ''}<br>${TRAIT[it.w] ?? ''}`; }
     if (it?.s !== undefined) return `<b style="color:${it.s ? GRADE[it.s.r].c : '#b9b2a6'}">${it.s ? it.s.name : 'Bare'}</b> · ${WEAPONS[it.gun].name}<br>${it.s ? 'Yours or not, it is on for this vigil. V turns it in your hands.' : 'No coat on it.'}`;
     if (it?.c) { const r = rarOf(it.c, it.curse); return `<b style="color:${RARITY.color[r]}">${it.c.name}</b> · held ${H.run().stacks[it.c.id] ?? 0}${H.full(it.c) ? ' · FULL' : ''}<br>${it.curse ? it.c.fmt : fmtVal(it.c, it.c.v[r])}`; }
     return it?.tip ?? '';

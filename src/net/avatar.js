@@ -11,7 +11,8 @@ import { GRIPS } from '../combat/vmArms.js';
 import { dress } from '../combat/vmSkin.js';
 import { SKINS } from '../progression/skins.js';
 import { WARDROBE } from '../progression/wardrobe.js';
-import { makeAngel, makePair, ready } from '../combat/vmSignature.js';
+import { ready } from '../combat/vmSignature.js';
+import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
 import { coatable, markCoat, wornOver, loadGrowthKit } from './coatLook.js';
 import partnerGlb from '../assets/partner.glb';
@@ -44,7 +45,7 @@ function makeHeld(parent, prep) {
   function tick(t, dt, act, look) {
     const s = SKINS[id?.split('|')[1]], fam = s?.r === 'condemned' && !s.creature && hasFamiliar(s.gun); if (!fam && !s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
     const env = Object.values(glbTemplate(s.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap;
-    if (!soul) { soul = souls[s.id]; if (!soul) { soul = souls[s.id] = fam ? makeFamiliar(s.gun, env, { few: true }) : s.creature === 'angel' ? makeAngel(env, { few: true }) : makePair(env, { few: true }); prep?.(soul.root); } soul.seen = look; parent.add(soul.root); }
+    if (!soul) { soul = souls[s.id]; if (!soul) { soul = souls[s.id] = fam ? makeFamiliar(s.gun, env, { few: true }) : makeCreature(s.creature, env, { few: true }); prep?.(soul.root); } soul.seen = look; parent.add(soul.root); }
     if (look !== soul.seen) { soul.seen = look; if (look) soul.fly?.(fam ? 3.9 : undefined); else soul.land?.(); }
     if (act) { soul.last = t; (soul.at ??= [-9, -9])[(soul.k = 1 - (soul.k ?? 0))] = t; } const shot = t - (soul.last ?? -9), into = (M, h) => { h.updateMatrix(); const c = h.children[0]; c.updateMatrix(); const q = c.userData.gun ?? c.children[0]; q.updateMatrix(); return M.copy(h.matrix).multiply(c.matrix).multiply(q.matrix); };
     if (soul.halves) { A.set(-0.5, 1.62, -1.6); HOV.p.set(-0.02, 1.62, -0.62); into(PM[0], gl); into(PM[1], g); soul.update(t, dt, { guns: PM, eye: A, hover: HOV, n: 0.4, shots: (soul.at ?? [-9, -9]).map((x) => t - x), thick: 1.6 }); return; }

@@ -7,8 +7,9 @@ export const EYE = { R: 0.0235, tilt: 0.30, open: 0.66, cone: 0.62, blink: 0.15 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ease = (x) => x * x * (3 - 2 * x);
 
-export function eyeMaterial(env) {
-  const U = { uPupil: { value: 0.3 }, uRage: { value: 0 }, uT: { value: 0 } };
+/** dead: 0 the burning eye, 1 a drowned one: milk, a grey iris, a round pupil that does not shine. */
+export function eyeMaterial(env, dead = 0) {
+  const U = { uPupil: { value: 0.3 }, uRage: { value: 0 }, uT: { value: 0 }, uDead: { value: dead } };
   const m = new THREE.MeshPhysicalMaterial({ name: 'eye', color: 0xffffff, metalness: 0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMap: env ?? null, envMapIntensity: 1.1, emissive: 0xffffff, emissiveIntensity: 1 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -16,7 +17,7 @@ export function eyeMaterial(env) {
       .replace('#include <project_vertex>', `#include <project_vertex>
         vEo = normalize(position); { mat3 n3 = mat3(modelViewMatrix); vEv = normalize(transpose(n3) * (-mvPosition.xyz)); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vEo; varying vec3 vEv; uniform float uPupil, uRage, uT;
+      varying vec3 vEo; varying vec3 vEv; uniform float uPupil, uRage, uT, uDead;
       float eh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float en(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(eh(i), eh(i+vec2(1,0)), f.x), mix(eh(i+vec2(0,1)), eh(i+vec2(1,1)), f.x), f.y); }
       float ef(vec2 p){ return en(p)*.55 + en(p*2.1+3.7)*.3 + en(p*4.3+9.1)*.15; }
@@ -50,12 +51,14 @@ export function eyeMaterial(env) {
           eEmit = mask*(1.-pup)*(1.-smoothstep(.7,1.,r))*(vec3(.75,.05,.012)*fib*(.10+1.15*uRage) + vec3(1.,.13,.02)*rim*(.16+1.7*uRage));
           eEmit += mask*pup*vec3(.35,.0,.004)*uRage*smoothstep(.5,0.,px/max(edge,.01));   // something behind the pupil looks back
         }
+        if (uDead > .5) { float q = length(d.xy - v.xy/max(v.z,.35)*.06), ir = 1.-smoothstep(.46,.50,q), pu = 1.-smoothstep(0., .035, q-(.05+.30*uPupil)); vec3 milk = mix(vec3(.62,.60,.55), vec3(.30,.10,.08), clamp(veins*.55+smoothstep(.8,1.4,ang)*.7,0.,1.));
+          col = mix(milk, vec3(.30,.34,.35)*(.55+.6*ef(vec2(a*9.,q*4.)))*(1.-.75*smoothstep(.34,.47,q)), ir); col = mix(col, vec3(.004), pu); eEmit = col*.10; }
         return col;
       }`)
       .replace('#include <map_fragment>', 'diffuseColor.rgb = eyeAt(normalize(vEo), normalize(vEv));')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = eEmit;');
   };
-  m.customProgramCacheKey = () => 'victoria-eye-2';
+  m.customProgramCacheKey = () => 'victoria-eye-3';
   return { m, U };
 }
 

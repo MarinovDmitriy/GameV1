@@ -61,10 +61,14 @@ const CSS = `
 @keyframes cdPick{to{transform:translateY(-30px) scale(1.15);opacity:0;filter:brightness(2)}}
 `;
 const PIC = (d) => `<svg class="pic" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-export const ICON = { dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: '⁍', slotDmg2: PIC('M25 5 11 19M11 19l-4-4M11 19l4 4M9 21l-4 5M25 5l-2 8'),
+export const ICON = {
+  magPct: PIC('M11 4h10v20l-3 4h-7zM11 9h10M11 14h10M11 19h10'), reloadSpeed: PIC('M10 28v-9l-4-5 2-2 4 4V5h3v8M15 13V4h3v9M18 13V5h3v9M21 14V8h3v11l-3 9'), sheathLoad: PIC('M6 22c4-9 7-9 10-3 3-6 6-6 10 3M9 18V9M13 14V6M19 14V6M23 18V9M16 19v9'),
+  lastRounds: PIC('M9 27V14l3-6 3 6v13zM19 27V14l3-6 3 6v13M19 27h6M9 22h6'), killLoad: PIC('M5 10h22l-3 17H8zM10 10c0-8 12-8 12 0M12 18l8 5M20 18l-8 5'), dashLoad: PIC('M3 10h12M3 16h8M3 22h12M18 25V13l4-7 4 7v12zM18 20h8'),
+  freeRound: PIC('M16 3a13 13 0 1 0 .1 0zM13 23V13l3-5 3 5v10zM13 19h6'), reloadBlast: PIC('M16 4v6M16 22v6M4 16h6M22 16h6M7 7l5 5M20 20l5 5M25 7l-5 5M12 20l-5 5M16 13a3 3 0 1 0 .1 0z'), steady: PIC('M16 4a12 12 0 1 0 12 12M16 9v7l5 3M22 4l6 6M28 4l-6 6'),
+  dashBlade: '⟆', slam: '⤓', dashDmg: '⇶', slotDmg1: '⁍', slotDmg2: PIC('M25 5 11 19M11 19l-4-4M11 19l4 4M9 21l-4 5M25 5l-2 8'),
   tear: PIC('M9 5h14l-2 4H11zM13 9l3 18 3-18M6 15l3 2M26 15l-3 2M7 22l3-1M25 22l-3-1'), flay: PIC('M5 9c7-5 15-5 22 0-3 6-2 12 1 17-8-3-16-3-24 0 3-5 4-11 1-17zM22 5 10 28'), pen: PIC('M16 3l3 13-3 13-3-13zM5 11h6M5 21h6M27 11h-6M27 21h-6'),
   rot: PIC('M16 4c8 0 11 5 11 10 0 4-2 6-4 7v5H9v-5c-2-1-4-3-4-7C5 9 8 4 16 4zM11 14l3 3m0-3-3 3M18 14l3 3m0-3-3 3M13 26v3M19 26v3M16 20v2'), critTear: PIC('M4 12h20l4 4v2H4zM6 18l2 5 2-5 2 5 2-5 2 5 2-5 2 5 2-5M4 12V8h6v4'),
-  waveTear: PIC('M16 5c-5 6-5 9 0 12s5 7 0 11M8 8c-4 5-4 8 0 10s4 5 0 8M24 8c-4 5-4 8 0 10s4 5 0 8'), bareDmg: PIC('M16 4v24M16 9c-6-3-10 0-10 3M16 9c6-3 10 0 10 3M16 15c-5-2-9 0-9 3M16 15c5-2 9 0 9 3M16 21c-4-2-7 0-7 3M16 21c4-2 7 0 7 3'), cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', magPct: '⦿', critChance: '◎',
+  waveTear: PIC('M16 5c-5 6-5 9 0 12s5 7 0 11M8 8c-4 5-4 8 0 10s4 5 0 8M24 8c-4 5-4 8 0 10s4 5 0 8'), bareDmg: PIC('M16 4v24M16 9c-6-3-10 0-10 3M16 9c6-3 10 0 10 3M16 15c-5-2-9 0-9 3M16 15c5-2 9 0 9 3M16 21c-4-2-7 0-7 3M16 21c4-2 7 0 7 3'), cdr: '⧗', dashCharges: '»', flatHp: '♥', hpPct: '♥', fireRate: '⁂', critChance: '◎',
   critDmg: '✠', dmgPct: '✶', leech: '♆', armor: '⛨', regen: '✚', movePct: '➶', magnet: '◈', xpPct: '✧', healOnKill: '☠', lowHpDmg: '⚸',
   dmgVsHealthy: '⚔', dmgClose: '⌖', bleedChance: '✟', chainChance: 'ϟ', killBlast: '✹', bombChance: '✦', barrierOnKill: '⬡', block: '⛉',
   burnChance: '♨', rootChance: '⛓', waveBarrier: '≋', swapDmg: '⇄', ninth: '☇', sealCards: '✉', revives: '☥',

@@ -29,9 +29,9 @@ export const ARMOR = {
 export const XP = { base: 150, growth: 1.12 };
 export const CHEST = { X: 5200, cPer: 0.4, elite: 0.01, pity: 420, gap: 110 };   // elites +1%; never two random ones within `gap` s (a third of that under The Gilded Hour / Avarice); none for 7 min → next kill drops one
 export const SPIN_TABLES = {
-  random: { 1: 45, 2: 32, 3: 17, 4: 6 },   // v0.11: richer reels
-  boss:   { 1: 15, 2: 35, 3: 35, 4: 15 },
-  unlockT3Stage: 1, unlockT4Stage: 3,
+  random: { 1: 45, 2: 32, 3: 17, 4: 4.6, 5: 1.4 },   // v0.11: richer reels
+  boss:   { 1: 15, 2: 35, 3: 35, 4: 11.5, 5: 3.5 },
+  unlockT3Stage: 1, unlockT4Stage: 3, unlockT5Stage: 4,
 };
 export const RARITY = {
   order: ['white', 'blue', 'purple', 'gold'],

@@ -4,7 +4,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { COV_AT, covCount } from './covenants.js';
 
 export const BONDS = {
-  sayo:      { f: 'eye',    t: [{ give: { knell: 4 }, text: 'the death knell hits for ×4' }, { give: { knellPierce: true }, text: 'the knell is always a crit and goes through everyone' }] },
+  sayo:      { f: 'powder',    t: [{ give: { knell: 4 }, text: 'the death knell hits for ×4' }, { give: { knellPierce: true }, text: 'the knell is always a crit and goes through everyone' }] },
   sayonara:  { f: 'eye',    t: [{ give: { farewell: { below: 0.45 } }, text: 'the farewell begins below 45% HP' }, { give: { farewell: { mul: 1.8 } }, text: 'the farewell hits for +80%' }] },
   rail:      { f: 'eye',    t: [{ give: { charge: { t: 0.55 } }, text: 'charges in 0.55 s' }, { give: { charge: { mul: 4.2 } }, text: 'a full charge hits for ×4.2' }] },
   absolver:  { f: 'rust',   t: [{ give: { nails: { max: 5 }, tear: 2 }, text: 'the 5th hit carries out the sentence, every hit tears 2 armor off' }, { give: { nails: { mul: 4.5 }, tear: 4 }, text: 'the sentence hits for 450%, every hit tears 4' }] },
@@ -23,9 +23,9 @@ export const BONDS = {
   runecannon:{ f: 'ash',    t: [{ give: { blast: { r: 6 } }, text: 'the blast reaches 6 m' }, { give: { blast: { burn: 0.12 } }, text: 'the blast sets everyone on fire' }] },
   victoria:  { f: 'ash',    t: [{ give: { splash: { r: 4.5 }, verdict: { every: 6 } }, text: 'VERDICT every 6th round, wider splash' }, { give: { verdict: { burn: 0.5 } }, text: 'VERDICT sets the whole line on fire' }] },
   autodafe:  { f: 'ash',    t: [{ give: { vsBurn: 1.8, kindle: { every: 3 } }, text: 'every 3rd round ignites, +80% to the burning' }, { give: { pyre: { r: 4, mul: 5 } }, text: 'burning bodies explode when they die' }] },
-  doomsday:  { f: 'ash',    t: [{ give: { cluster: { n: 7 } }, text: 'seven bomblets' }, { give: { blast: { r: 7.5, burn: 0.08 } }, text: 'the blast reaches 7.5 m and sets everyone on fire' }] },
+  doomsday:  { f: 'powder',    t: [{ give: { cluster: { n: 7 } }, text: 'seven bomblets' }, { give: { blast: { r: 7.5, burn: 0.08 } }, text: 'the blast reaches 7.5 m and sets everyone on fire' }] },
   censer:    { f: 'storm',  t: [{ give: { chain: { jumps: 7 } }, text: 'leaps to seven more bodies' }, { give: { chain: { home: true } }, text: 'the bolt comes back and strikes the first body again' }] },
-  smg:       { f: 'storm',  t: [{ give: { splinter: { p: 0.35, n: 3 } }, text: 'one hit in three splinters, into three neighbours' }, { give: { splinter: { mul: 1, p: 0.5 } }, text: 'every second hit splinters, at full damage' }] },
+  smg:       { f: 'powder',  t: [{ give: { splinter: { p: 0.35, n: 3 } }, text: 'one hit in three splinters, into three neighbours' }, { give: { splinter: { mul: 1, p: 0.5 } }, text: 'every second hit splinters, at full damage' }] },
   organ:     { f: 'storm',  t: [{ give: { spin: { t: 0.6 } }, text: 'spins up in 0.6 s' }, { give: { thunder: { every: 40, mul: 8, r: 4 } }, text: 'every 40th hit calls down thunder' }] },
   carillon:  { f: 'storm',  t: [{ give: { ricochet: { jumps: 5 } }, text: 'rings on to five more bodies' }, { give: { ricochet: { gain: 1.35 } }, text: '+35% louder with every bounce' }] },
   stormcrow: { f: 'storm',  t: [{ give: { thunder: { every: 10 } }, text: 'thunder every 10th hit' }, { give: { thunder: { mul: 7.5, r: 5 } }, text: 'thunder hits for ×7.5 across 5 m' }] },
@@ -38,7 +38,7 @@ export const BONDS = {
   reaper:    { f: 'blood',  t: [{ give: { harvest: { below: 0.23 } }, text: 'harvests below 23% HP' }, { give: { harvest: { over: 0.15 } }, text: 'healing you have no room for becomes barrier, up to 15% of max HP' }] },
   nocturne:  { f: 'blood',  t: [{ give: { finisher: { rift: { r: 8 } } }, text: 'the rift erupts 8 m wide' }, { give: { finisher: { rift: { drink: 0.008 } } }, text: 'every body the rift takes heals 0.8% HP, five at most' }] },
   beam:      { f: 'blood',  t: [{ give: { focus: { t: 1.4 } }, text: 'reaches full heat in 1.4 s' }, { give: { focus: { drink: 0.0006 } }, text: 'at full heat it feeds you a little' }] },
-  butcher:   { f: 'blood',  t: [{ give: { drink: { range: 9 } }, text: 'drinks from 9 m away' }, { give: { pellets: 11 }, text: 'three more pellets' }] },
+  butcher:   { f: 'powder',  t: [{ give: { drink: { range: 9 } }, text: 'drinks from 9 m away' }, { give: { pellets: 11 }, text: 'three more pellets' }] },
   martyr:    { f: 'blood',  t: [{ give: { tithe: { back: 0.055 } }, text: 'a kill gives back 5.5% HP' }, { give: { pierce: 99 }, text: 'goes through everyone' }] },
   hexnail:   { f: 'brood',  t: [{ give: { nails: { mul: 4.5 } }, text: 'the hex hits for 450%' }, { give: { nails: { hatch: 5 } }, text: 'the hex hatches a blood-eye, once in 5 s' }] },
   flail:     { f: 'brood',  t: [{ give: { brand: { per: 0.1 } }, text: 'brands bite for 10% each' }, { give: { brand: { max: 7 } }, text: 'up to seven brands' }] },
@@ -53,10 +53,10 @@ export function bondOf(run, id) {
 }
 
 // Temper: a favourite keeps up, it does not take over. Every second boss a weapon leads on makes it grow, three times at most; the better the weapon, the smaller the step.
-export const TEMPER = { every: 2, max: 3, step: [0.15, 0.15, 0.15, 0.12, 0.08] };
+export const TEMPER = { every: 2, max: 3, step: [0.15, 0.15, 0.15, 0.12, 0.08, 0.08] };
 // The guns wake with the bosses: you keep the one you walked in with, so it grows with the vigil. `power` is what a tier really does (measured), and the vigil
 // moves from tier 1 to tier 4 over four bosses; k < 1 leaves the better gun an edge (about a third between the first revolver and the best).
-export const WAKE = { power: [1, 1.25, 1.9, 2.5, 3.1], from: 1, per: 0.75, k: 0.75, full: 4 };
+export const WAKE = { power: [1, 1.25, 1.9, 2.5, 3.1, 3.1], from: 1, per: 0.75, k: 0.75, full: 4 };
 export function wakeMul(tier, stage = 0) { const P = WAKE.power, x = Math.min(P.length - 1, WAKE.from + WAKE.per * Math.max(0, stage)), i = Math.floor(x), v = P[i] + (x - i) * ((P[i + 1] ?? P[i]) - P[i]); return (v / P[tier]) ** WAKE.k; }
 export const temperMul = (tier, n = 0) => 1 + TEMPER.step[tier] * Math.min(TEMPER.max, n);
 /** A boss fell: the weapon that hurt it most takes the credit. Returns its id when that made it grow, else null. */

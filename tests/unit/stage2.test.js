@@ -11,17 +11,16 @@ import { IMPLEMENTED_CARDS } from '../../src/combat/combat.js';
 
 const noCrit = { next: () => 0.99 };
 
-test('magazine ramp: +2% per consecutive shot', () => {
-  const run = makeRun('requiem', 1), w = WEAPONS.sayo;
-  const d0 = hitDamage(run, w, 0, noCrit).dmg, d5 = hitDamage(run, w, 5, noCrit).dmg;
-  assert.ok(Math.abs(d5 / d0 - 1.10) < 1e-9);
+test('firearms: card damage counts in full up to the limit, then less and less; blades are free of it', () => {
+  const run = makeRun('requiem', 1), k = (w, x) => { run.stats.dmgPct = x - 1; const d = hitDamage(run, w, noCrit).dmg; run.stats.dmgPct = 0; return d / hitDamage(run, w, noCrit).dmg; };
+  assert.ok(Math.abs(k(WEAPONS.sayo, 4) - 4) < 1e-9); assert.ok(k(WEAPONS.sayo, 20) < 12 && k(WEAPONS.sayo, 20) > k(WEAPONS.sayo, 10)); assert.ok(Math.abs(k(WEAPONS.katana, 20) - 20) < 1e-9);
 });
 test('slot damage card only boosts its slot', () => {
   const run = makeRun('requiem', 1);
-  const base1 = hitDamage(run, WEAPONS.sayo, 0, noCrit).dmg, base2 = hitDamage(run, WEAPONS.katana, 0, noCrit).dmg;
+  const base1 = hitDamage(run, WEAPONS.sayo, noCrit).dmg, base2 = hitDamage(run, WEAPONS.katana, noCrit).dmg;
   run.stats.slotDmg1 = 0.3;
-  assert.ok(Math.abs(hitDamage(run, WEAPONS.sayo, 0, noCrit).dmg / base1 - 1.3) < 1e-9);
-  assert.equal(hitDamage(run, WEAPONS.katana, 0, noCrit).dmg, base2);
+  assert.ok(Math.abs(hitDamage(run, WEAPONS.sayo, noCrit).dmg / base1 - 1.3) < 1e-9);
+  assert.equal(hitDamage(run, WEAPONS.katana, noCrit).dmg, base2);
 });
 test('xp: levels queue up and resolve one per card, HP grows', () => {
   const run = makeRun('requiem', 1);

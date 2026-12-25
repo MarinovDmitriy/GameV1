@@ -91,6 +91,7 @@ test('statuses are cleared when a pooled body is reused', () => {
   const again = s.mobs.spawn('ghoul', 0, 0, s.run, makeRng(3), {}); for (const k in NO_STATUS) assert.equal(again[k], NO_STATUS[k], k);
 });
 
+import { reloadTime } from '../../src/combat/reload.js'; import { weaponOf as wOf } from '../../src/progression/run.js';
 // ---------------------------------------------------------------- card audit
 const give = (run, id, rarity, n = 1) => { const c = CARDS.find((k) => k.id === id); const r = rarity ?? Object.keys(c.v)[0]; for (let i = 0; i < n; i++) applyCard(run.stats, run.stacks, { id, rarity: r, value: c.v[r], card: c }); };
 const hitWith = (n, id, o = {}) => { const s = scene(o.w ?? 'sayo', o.at ?? [[0, -6]], { next: o.next ?? 0.99, hp: o.hp ?? 1e6 }); if (n) give(s.run, id, o.r, n); o.pre?.(s); s.go(o.t ?? 0.1); return s; };
@@ -142,6 +143,14 @@ const PROBE = {
   cinderbrand: (n) => { const s = hitWith(n, 'cinderbrand', { next: 0.01 }); return s.list[0].burnN + (n > 1 ? 1 : 0); },
   shackle: (n) => hitWith(n, 'shackle', { next: 0.01 }).list[0].rootT + (n > 1 ? 1 : 0), ninth: dmg('ninth', { t: 2.6 }),
   brood: stat((r) => minionStats(r).max)('brood'), cruelgaze: stat((r) => minionStats(r).dmg)('cruelgaze'), unblinking: stat((r) => minionStats(r).cd, -1)('unblinking'), longwatch: stat((r) => minionStats(r).mark)('longwatch'),
+  quickhands: stat((r) => { r.mag.sayo = 0; return reloadTime(r, wOf(r, 1)); }, -1)('quickhands'),
+  thirdhand: (n) => { const s = scene('sayo'); s.run.slot = 2; s.run.mag.sayo = 0; if (n) give(s.run, 'thirdhand', null, n); s.go(1, false); return s.run.mag.sayo; },
+  lastwords: dmg('lastwords', { pre: (s) => { s.run.mag.sayo = 2; } }),
+  pockets: (n) => { const s = scene('sayo', [[0, -6]], { hp: 1 }); s.run.mag.sayo = 3; if (n) give(s.run, 'pockets', null, n); s.step(1 / 60); return s.run.mag.sayo; },
+  runpowder: (n) => { const s = scene('sayo'); s.run.mag.sayo = 1; if (n) give(s.run, 'runpowder', null, n); s.run.dashT = 1; s.step(1 / 60, false); return s.run.mag.sayo; },
+  miser: (n) => { let k = 0; for (const x of [0.03, 0.09, 0.15]) { const s = scene('sayo', [[0, -6]], { next: x }); if (n) give(s.run, 'miser', null, n); s.step(1 / 60); k += s.run.mag.sayo ?? 9; } return k; },
+  wrath: (n) => { const s = scene('sayo', [[0, -3]]); s.run.mag.sayo = 0; if (n) give(s.run, 'wrath', null, n); s.go(1.4, false); return s.lost(); },
+  steady: (n) => { const s = scene('sayo'); s.run.mag.sayo = 0; if (n) give(s.run, 'steady', null, n); s.go(0.55, false); tickCombat(s.cb, 1 / 60, { reload: true }, s.ctx); s.step(1 / 60); return s.lost(); },
   weeping: stat((r) => minionStats(r).blast)('weeping'), lastlook: stat((r) => minionStats(r).ward)('lastlook'),
 };
 // consumed outside pure combat code (main.js / controller / orbs / cards UI): the stat itself must be what main reads
@@ -172,7 +181,7 @@ test('omens: roll, apply, expire, never over a boss; a hunt is won when every ma
   tickOmens(S, 200, run, cx); assert.equal(run.omen, null); ok = true; tickOmens(S, 200, run, cx); assert.equal(run.omen.id, 'hunt');
   m.state = 'dead'; tickOmens(S, 0.1, run, cx); assert.deepEqual(log, ['hunt', true]); assert.equal(run.omen, null);
   setOmen(run, 'glass'); const base = makeRun('requiem', 1), r = rngK(0.99);
-  assert.equal(hitDamage(run, WEAPONS.sayo, 0, r).dmg, 2 * hitDamage(base, WEAPONS.sayo, 0, r).dmg); assert.equal(hurt(run, 10, r), 15); assert.ok(Object.keys(OMENS).length >= 7);
+  assert.equal(hitDamage(run, WEAPONS.sayo, r).dmg, 2 * hitDamage(base, WEAPONS.sayo, r).dmg); assert.equal(hurt(run, 10, r), 15); assert.ok(Object.keys(OMENS).length >= 7);
 });
 test('vows: every one can be kept, rewarded exactly once', () => {
   const run = makeRun('requiem', 1); run.loadout[1] = 'rifle';
