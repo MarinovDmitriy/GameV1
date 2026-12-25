@@ -27,7 +27,7 @@ def hammered(p, f, s=0.0): n = noise(p, f, s) + 0.6 * noise(p, f * 1.7, s + 2); 
 def grip(p):
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; d = gripbody(p, 0.0026); u = y * 0.95 - (z - 0.07) * 0.28 + 0.0006 * np.sin(z * 130) + 0.0010 * np.sin(y * 60 + 1) * np.sin(z * 90 + x * 60); on = np.clip((u + 0.083) / 0.004, 0, 1) * np.clip((0.030 - u) / 0.004, 0, 1); t = (u / 0.0050) % 1 - 0.5
     r = np.sqrt(np.maximum(0, 1 - (t * 2) ** 2)); d = d - on * (0.0026 * r - 0.0004); return d - (1 - on) * (0.0006 + 0.00022 * noise(p, 300))
-part('grip', grip, (-0.028, -0.104, 0.018), (0.028, 0.046, 0.114), 0.00068, 3000, 'rope')
+part('grip', grip, (-0.028, -0.104, 0.018), (0.028, 0.046, 0.114), 0.00068, 2400, 'rope')
 
 # ---- the frame: hammered out of bar iron, riveted, with a window for the drum and a sill with the place of the name
 WZ, WX, WY = ([-0.32, -0.262, -0.255, -0.095, -0.080, 0.02, 0.05], [0.0160, 0.0180, 0.0196, 0.0196, 0.0176, 0.0170, 0.0150], ([0.048, 0.060, 0.090], [1, 0.90, 0.62]))
@@ -41,7 +41,7 @@ def frame(p):
     out_ = np.clip(pl / 0.003, 0, 1); d = d + 0.00055 * hammered(p, 150, 1) * out_ + 0.00012 * noise(p, 520, 3)
     for zz, yy, rr in ((-0.112, 0.0350, 0.0034), (-0.112, 0.0640, 0.0032), (-0.275, 0.0340, 0.0036), (-0.012, 0.0220, 0.0036), (0.010, 0.0340, 0.0030), (-0.012, 0.0660, 0.0030)): r = np.hypot(z - zz, y - yy); wl = np.interp(yy, *WY) * np.interp(zz, WZ, WX); d = smin(d, np.sqrt(r * r + (ax - wl + 0.0010) ** 2) - rr, 0.0004)      # rivets
     return smin(d, np.maximum(np.hypot(y - 0.0150, z + 0.302) - 0.0052, ax - 0.0212), 0.0008)      # the axle the machine hangs on
-part('frame', frame, (-0.026, -0.027, -0.336), (0.026, 0.091, 0.066), 0.00080, 4200, 'iron')
+part('frame', frame, (-0.026, -0.027, -0.336), (0.026, 0.091, 0.066), 0.00080, 3500, 'iron')
 BY = 0.0670
 def barrel(p):   # eight flats, not one of them true; a band, a throat, a lip
     x, y, z = p[..., 0], p[..., 1] - BY, p[..., 2]; R = np.interp(z, [-0.350, -0.345, -0.334, -0.329, -0.312, -0.306, -0.12, -0.10], [0.0160, 0.0172, 0.0168, 0.0122, 0.0122, 0.0140, 0.0150, 0.0158]); o = np.stack([x * np.cos(k * np.pi / 4 + 0.02 * np.sin(z * 40 + k)) + y * np.sin(k * np.pi / 4 + 0.02 * np.sin(z * 40 + k)) for k in range(8)]).max(0)
@@ -78,7 +78,7 @@ def head(p):
     for z0, a in ((0.225, 0.020), (0.268, 0.026), (0.312, 0.020)): d = d + 0.0075 * np.exp(-((z - z0 - a * np.cos(x * 13)) / 0.0085) ** 2) * (y > 0.12) * np.clip((0.24 - x) / 0.08, 0, 1)      # furrows
     for a in (0.150, 0.200): d = d + 0.004 * np.exp(-((z + 0.045 - (x - a) * 0.8) / 0.006) ** 2) * np.exp(-((x - 0.255) / 0.03) ** 2) * (y > 0)
     return (d + 0.0016 * noise(q, 46) + 0.0010 * noise(q, 110, 2)) * HS
-part('head', head, gunof((-0.39, -0.50, -0.70)), gunof((0.39, 0.50, 0.52)), 0.00050, 5400, 'skin')
+part('head', head, gunof((-0.39, -0.50, -0.70)), gunof((0.39, 0.50, 0.52)), 0.00050, 5000, 'skin')
 def gagline():   # round the head at the height of the mouth, tied at the back; it lies between the teeth
     P = [(0, 0.292, -0.302), (0.085, 0.282, -0.300), (0.165, 0.238, -0.292), (0.235, 0.140, -0.262), (0.262, 0.00, -0.225), (0.262, -0.14, -0.190), (0.20, -0.32, -0.165), (0.0, -0.420, -0.155)]; R = curve(P, 6); return np.vstack([R[::-1] * np.array((-1, 1, 1.0)), R[1:]])
 def gag(p):   # a strip of his own shirt, twisted
@@ -97,7 +97,7 @@ def hair(p):   # cropped with a knife that morning, and wet
     for i in range(34):      # locks: forward and down over the brow, behind the ears, into the neck
         b = g.uniform(-2.9, 2.9) if i > 13 else g.uniform(-0.75, 0.75); h0 = g.uniform(0.30, 0.44); n = np.array((np.sin(b), np.cos(b), 0)); top = np.array((0.27 * np.sin(b) * 0.8, 0.33 * np.cos(b) * 0.8 - 0.07, h0)); e = HAIRL(b) - g.uniform(0.02, 0.09); w = g.uniform(-0.05, 0.05); P = [top, np.array((0.325 * np.sin(b + w), 0.400 * np.cos(b + w) - 0.07, (h0 + e) * 0.5 + 0.05)), np.array((0.330 * np.sin(b + 2 * w), 0.405 * np.cos(b + 2 * w) - 0.065, e))]; C = curve(P, 6); d = smin(d, line(q, C, np.interp(np.linspace(0, 1, len(C)), [0, 0.5, 1], [0.016, 0.017, 0.003]), 0.004) , 0.007)
     return d * HS
-part('hair', hair, gunof((-0.37, -0.53, -0.32)), gunof((0.37, 0.40, 0.53)), 0.00050, 2500, 'hair')
+part('hair', hair, gunof((-0.37, -0.53, -0.32)), gunof((0.37, 0.40, 0.53)), 0.00050, 1900, 'hair')
 part('stitch', stitch, gunof((-0.22, 0.24, -0.43)), gunof((0.22, 0.38, -0.17)), 0.00030, 420, 'thread')
 
 # ---- the hood: one hide, sewn down the middle, bound at the neck, the point pulled back out of the light
@@ -113,7 +113,7 @@ def hood(p):
     sh = np.abs(d + 0.012) - 0.012; sh = smax(sh, HEM(a, y) - z, 0.008)
     ex = s[..., 0] - 0.142; ez = z - 0.020 - 0.13 * ex; eye = np.maximum(np.abs(ez) - 0.052 * np.sqrt(np.clip(1 - (ex / 0.105) ** 2, 0, 1)) - 0.004 * np.sin(s[..., 0] * 90), 0.05 - y); sh = smin(sh, np.maximum(np.maximum(np.abs(eye - 0.006) - 0.011, np.abs(d) - 0.016), 0.05 - y), 0.006); sh = smax(sh, -eye, 0.006)      # two holes cut with a knife, their edges have curled
     return sh * HS
-part('hood', hood, gunof((-0.68, -1.50, -1.08)), gunof((0.68, 0.62, 0.66)), 0.00068, 5400, 'leather')
+part('hood', hood, gunof((-0.68, -1.50, -1.08)), gunof((0.68, 0.62, 0.66)), 0.00068, 4500, 'leather')
 def cord(p):   # what binds it
     q = hq(p); d = np.full(p.shape[:-1], 9.0, np.float32); t = np.linspace(0, 2 * np.pi, 61)
     for k in range(2):
@@ -121,7 +121,7 @@ def cord(p):   # what binds it
     kn = f32((0.09, 0.345, -0.530)); d = smin(d, ell(q, kn, (0.055, 0.040, 0.050)), 0.02)
     for s, l in ((1, 0.27), (-1, 0.20)): C = curve([kn, kn + f32((0.03 * s, 0.040, -0.05)), kn + f32((0.050 * s, 0.075, -l * 0.6)), kn + f32((0.040 * s, 0.110, -l))], 6); d = smin(d, line(q, C, np.linspace(0.021, 0.018, len(C)), 0.004) + 0.003 * np.sin(q[..., 2] * 120 + q[..., 0] * 90), 0.006)
     return d * HS
-part('cord', cord, gunof((-0.42, -0.50, -0.86)), gunof((0.42, 0.52, -0.42)), 0.00050, 1300, 'rope')
+part('cord', cord, gunof((-0.42, -0.50, -0.86)), gunof((0.42, 0.52, -0.42)), 0.00050, 1000, 'rope')
 
 # ---- the stock: two boards on hinges. Shut, they lie along his flanks; open, they hold his hands. Built for the right, x out of the hinge
 HOLE = (0.0245, 0.0010)
@@ -145,7 +145,7 @@ def paw(p):   # a hand hung through the hole: the wrist, the back of it, fingers
         d = smin(d, f, 0.0011); d = smin(d, chain(q, [(x0 * 0.6, 0.0022, 0.0075), (x0, 0.0014, 0.0165)], [0.0003, 0.0008], 0.001), 0.0014)      # sinews
     d = smin(d, chain(q, [(-0.0052, -0.0010, 0.0080), (-0.0088, -0.0032, 0.0130), (-0.0084, -0.0064, 0.0185), (-0.0066, -0.0088, 0.0215)], [0.0027, 0.0021, 0.0018, 0.0012], 0.001), 0.002)
     return d + 0.00010 * noise(p, 600)
-part('paw', paw, (HOLE[0] - 0.020, -0.017, -0.034), (HOLE[0] + 0.011, 0.012, 0.036), 0.00044, 1300, 'skin')
+part('paw', paw, (HOLE[0] - 0.020, -0.017, -0.034), (HOLE[0] + 0.011, 0.012, 0.036), 0.00044, 1000, 'skin')
 
 # ---- the machine: it hangs on an axle under the muzzle, y down from it; folded back it lies under the sill
 FL = 0.1350; IX = 0.0232

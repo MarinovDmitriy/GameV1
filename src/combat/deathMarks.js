@@ -24,7 +24,6 @@ const KIND = {
   petal: { geo: petal, n: 14, s: 0.34, v: 3.2, g: -2.2, t: 2.2, c: [0x6a0410, 0x3a0208, 0x8a0a14], r: 0.5, flat: true, blood: 0x5a0408 },
   verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x1a1010, 0x3a0a0a], m: 0.7, r: 0.35, flat: true, smoke: 0x0a0405, ember: 0x8a1008 },
   hand: { geo: () => kit?.ghosthand && plain(kit.ghosthand), n: 6, s: 0.42, v: 4.2, g: -10, t: 1.7, c: [0x9a8e80, 0x6a5c54, 0x7a2a22], r: 0.5, blood: 0x5a0408 },
-  drown: { geo: () => tube([V3(0, 0.5, 0), V3(0.12, 0.2, 0.05), V3(-0.1, -0.15, 0), V3(0.04, -0.5, 0.06)], 0.02, 4), n: 12, s: 0.8, v: 2.4, g: -5, t: 1.8, c: [0x050607, 0x0c1214, 0x1a2a2e], r: 0.2, smoke: 0x0a1618 },
   moon: { geo: sickle, n: 9, s: 0.36, v: 2.6, g: 0.9, t: 1.9, c: [0x05070d, 0x0a0e1a, 0x5c6a86], m: 0.75, r: 0.16, flat: true, smoke: 0x0a1228 },   // they do not fall: they go up
   rift: { geo: chipGeometry, n: 14, s: 0.15, v: 3.9, g: -7, t: 1.9, c: [0x16131a, 0x2a252b, 0x3a0608], m: 0.1, r: 0.14, smoke: 0x080406, blood: 0x4a0408 },   // what broke was the place he stood in
   nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
@@ -58,7 +57,7 @@ export const HITMARKS = {
   moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
   rift: mk('<g class="p" style="transform-origin:50% 50%"><path fill="currentColor" stroke="none" d="M-1-16.5L1.8-10.6 -1.6-8.2zM11.5-11.8L7.4-5.6 5.6-8.4zM16.2 2L9.6 3 9.4-.8zM9.4 13.2L4.6 8 7.8 6.2zM-3 16.4L-3.2 9.4 .4 9.6zM-13 10.4L-7.4 5.4 -6 8.4zM-16.4-3L-9.4-3.6 -9.8 .2zM-9.8-13.4L-5.2-8 -8.4-6.4z"/></g><path class="eye" style="transform-origin:0 0" stroke-width="1.4" d="M-6 0Q0-4.8 6 0Q0 4.8-6 0M-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/>'),
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),
-  hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')), drown: mk(four('<path d="M0-6Q-3-8.4 0-10.6Q3-12.8 0-15.4M2.2-7Q0-9 2.4-11.4"/>')),
+  hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')),
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),
   petal: mk(four('<path d="M0-6.5Q-3.2-9 -1-13.5Q0-15.5 1.6-15Q3-10 0-6.5"/>')), verdict: mk('<path d="M-14 0Q0-11 14 0Q0 11 -14 0M0-5Q2.6 0 0 5Q-2.6 0 0-5M-9-7.5L-11.5-11M9-7.5L11.5-11M0-9V-14"/>'),
   rope: mk(four('<path d="M0-15V-11.5M0-11.5a2.3 2.7 0 1 0 .1 0"/>')), melt: mk(four('<path d="M0-14.5C-1-11.5-2.4-10.4-2.4-8.6a2.4 2.4 0 0 0 4.8 0C2.4-10.4 1-11.5 0-14.5"/>')), nail: mk(four('<path d="M-2.4-14.6H2.4M0-14.6V-6"/>')),

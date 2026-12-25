@@ -288,6 +288,7 @@ export function makeArms(scene, env) {
           else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L', true), cur.armSockets.L.userData.off = true;
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
+          if (cur.whirl) for (const w of cur.whirl) if (w) { w.o.position.copy(w.p0); w.o.quaternion.identity(); }      // the arms may arrive while the pair is in the air: a grip is measured in the palm
           const roots = cur.hands.map((h) => h.children[0]);
           const right = cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1;
           cur.armSockets.R = makeSocket(roots[right], G.R, 'R');

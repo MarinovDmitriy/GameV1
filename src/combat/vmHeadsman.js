@@ -136,13 +136,13 @@ export function makeGuest(env) {
   return { root, /** now: come at once (previews) */ now() { wait = 0; at = 0; }, update(t, dt, on, asp) {
     if (at < 0) { wait -= on ? dt : 0; if (!on) wait = Math.max(wait, 5); if (wait < 0) at = 0; else if (w < 0.002) { root.visible = false; return; } } else { at += dt; if (at > 6.4 || !on) { at = -1; wait = 16 + Math.random() * 14; } }
     const rise = at < 0 ? 0 : seg(at, 1.5, 2.7) * (1 - seg(at, 5.1, 5.7)), come = at < 0 ? 0 : seg(at, 0, 1.6) * (1 - seg(at, 5.5, 6.3)); w += (Math.max(rise, come * 0.02) - w) * (1 - Math.exp(-dt * (at < 0 ? 12 : 9))); root.visible = true;
-    const x = -0.366 * Math.min(1.9, asp), y = -0.42 + 0.115 * w + 0.004 * Math.sin(t * 1.3), l = at > 2.6 && at < 3.7 ? 1 : 0, g = 1 - Math.exp(-dt * 12); gx += ((l ? 0.55 : 0.18) - gx) * g; gy += ((l ? 0.05 : 0.30) - gy) * g; U.uGaze.value.set(gx, gy, 1).normalize(); const lean = -0.20 + 0.10 * w; put(U.uB.value[B.head], x, y, -0.80, 0.10, 0.35 + gx * 0.4, lean, 1.45); s0.set(0.93, 1, 0.97); U.uB.value[B.hood].copy(U.uB.value[B.head]); U.uB.value[B.head].scale(s0);
+    const x = -0.366 * Math.min(1.9, asp), y = -0.42 + 0.078 * w + 0.004 * Math.sin(t * 1.3), l = at > 2.6 && at < 3.7 ? 1 : 0, g = 1 - Math.exp(-dt * 12); gx += ((l ? 0.55 : 0.18) - gx) * g; gy += ((l ? 0.05 : 0.30) - gy) * g; U.uGaze.value.set(gx, gy, 1).normalize(); const lean = -0.20 + 0.10 * w; put(U.uB.value[B.head], x, y, -0.80, 0.10, 0.35 + gx * 0.4, lean, 1.45); s0.set(0.93, 1, 0.97); U.uB.value[B.hood].copy(U.uB.value[B.head]); U.uB.value[B.head].scale(s0);
     const cr = at < 0 ? w * 20 : come, k = Math.min(1, cr), hump = 0.5 + 0.5 * Math.sin(at * 5.2); a.set(x - 0.06, -0.46, -0.72); b.set(x + 0.05 + 0.125 * k + 0.014 * hump * k, -0.352 - 0.10 * (1 - k) + 0.010 * Math.sin(at * 2.6), -0.72); cord.set(a, b, -0.030 - 0.022 * (1 - hump), k > 0.02 ? 0.0052 : 0, 0);
   } };
 }
 
 // ---- in the air. Two ways to stand: A, the throat of the one in the frame of the other, seen from the side; C, side by side with their backs to the hunter, face beside hood
-const qH = new THREE.Quaternion(), w0 = V(0, 0, 0), SPOT = V(0, -0.262, -1.02);
+const qH = new THREE.Quaternion(), w0 = V(0, 0, 0), SPOT = V(0, -0.285, -1.02);
 function poseA(head, sd, o, sep, sway) { E.set(head ? -0.03 : 0.05 + 0.03 * sway, sd * (head ? 0.98 : 1.72 - 0.40 * sep), head ? 0 : sd * 0.05 * sway); o.q.setFromEuler(E); w0.copy(head ? MOON : THROAT).multiplyScalar(SCALE).applyQuaternion(o.q); o.p.copy(SPOT).sub(w0); o.p.x += sd * (head ? 0.05 : 0.30) * sep; o.p.y += (head ? 0.02 : -0.05) * sep; }
 function poseC(head, sd, o, turn, y = 0) { E.set(0.10, sd * turn, sd * (head ? -0.04 : 0.05)); qH.setFromEuler(E); w0.set(sd * 0.137, -0.252 + y, -0.74); }
 const intoC = (o, k) => { o.p.lerp(w0, k); o.q.slerp(qH, k); };
@@ -199,7 +199,7 @@ export function makeHeadsmanPair(env) {
       ease(p, 'turn', 'tv', turn, 15, dt, 0.75); const g = 1 - Math.exp(-dt * 34); p.gx += (gx - p.gx) * g; p.gy += (gy - p.gy) * g; m.fear += (fear - m.fear) * (1 - Math.exp(-dt * 8)); m.strain += ((head ? 0 : Math.max(n, on ? 0.9 : look > 1.9 ? 0.9 : 0)) - m.strain) * (1 - Math.exp(-dt * 5)); m.wake = wake < 0 || look >= 0 || rl >= 0 ? m.wake + (1 - m.wake) * (1 - Math.exp(-dt * 16)) : wake; m.fold = look >= 0 ? seg(look, 0, 0.16) * (1 - slam(lin(look, 0.90, 1.12))) : m.fold * Math.exp(-dt * 14); m.turn = p.turn; m.blade = p.blade; m.lean = -0.5 * p.turn * 0.4; m.nod = SKIN.shot.value * (still < 0.4 ? 0.9 : 0.4) + (head ? 0 : 0.35 * n); MEN.of[h].uGaze.value.set(p.gx - p.turn * 0.3, p.gy + 0.25, 1).normalize(); lay(h, sd, t);
     }
     if (MEN.q > 0) { if (!shutAt && MEN.q > 0.82) { shutAt = true; jolt?.(1.3); kick?.(W, 0.01, 0.02); }
-      const U = MEN.of[W], o = 1 - W; mA.copy(guns[W]).invert(); mB.multiplyMatrices(mA, guns[o]); U.uOver.value.multiplyMatrices(mB, put(nM, 0, 0.0815, 0.0365, -0.30 + 0.10 * MENS[o].nod, MENS[o].turn, MENS[o].lean)); U.uLift.value.set(0, 0.125, 0.03).transformDirection(mA).multiplyScalar(0.125 / SCALE); }
+      const U = MEN.of[W], o = 1 - W; mA.copy(guns[W]).invert(); mB.multiplyMatrices(mA, guns[o]); U.uOver.value.multiplyMatrices(mB, put(nM, 0, 0.0815, 0.0365, -0.30 + 0.10 * MENS[o].nod, MENS[o].turn, MENS[o].lean)); U.uLift.value.set(0, 0.125, 0.03).transformDirection(mA).multiplyScalar(0.070 / SCALE); }
     noose(guns, 1 - W, W, MEN.q);
     // the ropes. The one between them runs from the wheel of the machine to the ring under his throat
     const q = MEN.q, x = seg(q, 0.16, 0.60), A = guns[W], C = guns[1 - W], si = SIDE[W]; a.set(-si * 0.006, 0.0085, -0.302).applyMatrix4(A); d.set(si * 0.021, 0.0150, -0.302).applyMatrix4(C); if (q > 0) { b.set(si * 0.006, 0.0085, -0.302).applyMatrix4(C); c.set(-si * 0.021, 0.0150, -0.302).applyMatrix4(A); d.lerp(c, x);

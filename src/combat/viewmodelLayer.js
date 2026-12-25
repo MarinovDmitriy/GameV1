@@ -6,7 +6,8 @@
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell). No per-frame allocations.
-import { tickEngrave, ENGRAVE } from './vmEngrave.js'; import { SHOW, waking, poseOne, posePair } from './vmShow.js';
+import { tickEngrave, ENGRAVE } from './vmEngrave.js'; import { SHOW, waking, poseOne, posePair, spinPair } from './vmShow.js';
+const SPIN = { a: 0, open: 0, lift: 0 };
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
@@ -437,6 +438,7 @@ export function makeViewmodelLayer() {
       if (!cur || pendingId != null) return;
       if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
+      if (cur.flies && cur.tie.fly.flying) cur.tie.fly.rest(ctxOf(cur));      // it is fired from the hand: whoever hung in the air is in the palm in this very frame, the recoil covers it
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
       if (cur.kind === 'melee') return;   // blades animate from melee events (mel.strike)
@@ -559,7 +561,10 @@ export function makeViewmodelLayer() {
             else if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
               const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
               hd.position.x += sd * j * (0.035 + 0.02 * q); hd.position.y -= j * (0.045 + 0.02 * q) - 0.012 * home; hd.position.z += 0.03 * j + 0.02 * home; hd.rotation.y -= sd * 0.22 * j; hd.rotation.x += 0.20 * j + 0.16 * home + 0.006 * q * Math.sin(st.t * 47 + h * 2); hd.rotation.z -= sd * 0.30 * j;
-            } else if (posed) posePair(curId, showT, hd, Math.sign(cur.handPos[h].x), insW);
+            } else if (posed) {
+              const sd = Math.sign(cur.handPos[h].x); posePair(curId, showT, hd, sd, insW);
+              if (wh) { const S = spinPair(curId, showT, sd, SPIN), a = insW > 0.6 ? S.a : 0, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; hd.position.y += 0.020 * S.lift * insW; wh.o.rotation.x = a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * S.open, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); if (sock) { sock.userData.open = S.open; sock.userData.spin = true; } }
+            }
             else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
               const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
               hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;
