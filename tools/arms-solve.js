@@ -54,13 +54,15 @@ export function makeSdf(tris, c, half, h) {
 /** Skin samples of one hand: points + normals (bone-local, flat [x y z nx ny nz ...]) per bone. */
 export function handSamples(meshes, side) {
   const out = {}, v = new THREE.Vector3(), nv = new THREE.Vector3(), seen = {};
-  for (const mesh of meshes) {
-    if (!/skin|glove/.test(mesh.material.name)) continue;
+  for (const mesh of meshes) { if (!mesh.visible) continue;
+    if (mesh.material.name !== 'hand' && mesh.material.name !== 'bare') continue;
     const g = mesh.geometry, P = g.attributes.position, Nn = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = mesh.skeleton.bones, inv = mesh.skeleton.boneInverses;
     for (let i = 0; i < P.count; i++) {
       let bk = 0, bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bk = si.getComponent(i, k); } }
       let nm = bones[bk].name; if (!nm.startsWith(side + '_') || bw < 0.5 || /arm|elbow/.test(nm)) continue;
       v.fromBufferAttribute(P, i); nv.fromBufferAttribute(Nn, i);
+      if (nm.endsWith('h')) { nm = nm[nm.length - 2] === '1' ? side + '_wrist' : nm.slice(0, -2) + (nm[nm.length - 2] - 1); bk = bones.findIndex((b) => b.name === nm); }   // a joint's own bone: count it with the piece before it
+      if (/palm/.test(nm)) { nm = side + '_wrist'; bk = bones.findIndex((b) => b.name === nm); }
       if (nm.endsWith('4')) { nm = nm.slice(0, -1) + '3'; bk = bones.findIndex((b) => b.name === nm); }   // finger tips
       v.applyMatrix4(inv[bk]); nv.transformDirection(inv[bk]);
       const key = nm.slice(2), kk = key + [v.x, v.y, v.z].map((x) => Math.round(x * 220)).join(); if (seen[kk]) continue; seen[kk] = 1;
@@ -79,7 +81,7 @@ export function solveHand({ tris, meshes, bones, rest, side, W, base, trigger, o
   const c0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3(); W.decompose(c0, q0, s0);
   const sdf = makeSdf(tris, c0, 0.33, opts.voxel ?? 0.0034);
   const F = new THREE.Vector3(-sgn, 0, 0), UP = new THREE.Vector3(0, 1, 0), KN = new THREE.Vector3(0, 0, 1);   // hand axes in the wrist frame
-  const J = {}; for (const fn of FN) J[fn] = [1, 2, 3].map((j) => ({ p: rest.get(bones[`${side}_${fn}${j}`]).p, S: S[fn + j] ?? [] }));
+  const J = {}; for (const fn of FN) J[fn] = [1, 2, 3].map((j) => ({ p: ((b) => (/palm/.test(b.parent.name) ? rest.get(b).p.clone().add(rest.get(b.parent).p) : rest.get(b).p))(bones[`${side}_${fn}${j}`]), S: S[fn + j] ?? [] }));
   const M = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()], L = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), fq = {};
   void POSES;
   const quats = (fn, a) => { const k = { [fn]: a }; if (fn === 'thumb') k.thumbAbd = a[3] ?? 0; return fingerQuats(base, k, side, fq, fn)[fn]; };

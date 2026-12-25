@@ -2,6 +2,17 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.48.0', name: 'Flesh and Bone', lines: [
+    '**The hunter has hands.** The gloves are off: skin, nails, old scars, and blood that no longer washes out.',
+    '**Every grip was set again** for the new hands, on all 39 weapons. Fingers close round the handle, the finger lies on the trigger.',
+    '**Joints keep their shape** when they bend, and the wrist no longer breaks at the top of a heavy swing.',
+    'The coat sleeve now fits the arm.',
+  ], ru: { name: 'Плоть и кость', lines: [
+    '**У охотника появились руки.** Перчаток больше нет: кожа, ногти, старые шрамы и кровь, которая уже не отмоется.',
+    '**Хват пересобран на всех 39 стволах и клинках.** Пальцы обхватывают рукоять, указательный лежит на спуске.',
+    '**Суставы не сплющиваются** на сгибе, а кисть больше не ломается на пике тяжёлого удара.',
+    'Рукав плаща теперь сидит по руке.',
+  ] } },
   { v: '0.47.0', name: 'Empty Hands', lines: [
     '**Reloading is back.** Every gun loads in its own way. R, or □ on the pad; an empty gun loads itself. Swap weapons with X, the wheel, 1 and 2, or △.',
     '**A magazine no longer ramps up damage.** The ramp cards are gone. In their place: bigger magazines, faster hands, a gun that loads itself while your blade is out.',

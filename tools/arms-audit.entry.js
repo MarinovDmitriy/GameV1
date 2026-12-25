@@ -76,7 +76,7 @@ export function actions(id) {
     A.inspect = { len: 1.7, ev: [[0, () => { L.newRun(); }]] };
     A.shot = { len: 0.9, ev: [[0, () => L.shot(wp)]] };
     const n = Math.max(4, Math.min(24, Math.round(wp.rate * 1.5))); A.burst = { len: n / wp.rate + 0.8, ev: Array.from({ length: n }, (_, i) => [i / wp.rate, () => L.shot(wp, i + 1)]) };
-    A.cycle = { len: 0.6, ev: [[0, () => L.cycle()]] };
+    if (wp.mag && wp.reload) { const w2 = { ...wp, id }, T = wp.shells ? wp.reload * Math.min(3, wp.mag) : wp.reload, n0 = wp.shells ? wp.mag - Math.min(3, wp.mag) : 0; A.reload = { len: T + 0.5, ev: [[0, () => L.reload(w2, T, n0, wp.mag)], [T, () => L.reloadDone()]] }; }
     if (wp.kind === 'rail') A.charge = { len: 1.8, ev: [...Array.from({ length: 60 }, (_, i) => [i / 60, () => L.setCharge(i / 59)]), [1.02, () => { L.setCharge(0); L.shot(wp); }]] };
     if (wp.kind === 'beam') A.focus = { len: 1.6, ev: [...Array.from({ length: 30 }, (_, i) => [i / 30, () => L.setFocus(i / 30, true)]), [1, () => L.setFocus(0, false)]] };
   }

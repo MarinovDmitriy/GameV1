@@ -1,6 +1,7 @@
 // Seat the first-person hands on a weapon: NODE_PATH=$(npm root -g) node tools/arms-fingers.mjs [id ...]
 // Reads a landmark per hand from HINT (or, without one, starts from the weapon's current GRIPS entry), places the authored
 // grip pose there and solves wrist + finger curls against the weapon's surface (tools/arms-solve.js).
+// KEEP=1: do not start again from the landmark, only settle the present grip (the hand got a new skin)
 // Writes tests/out/arms/fingers.json { id: { R: { p, f, b, c, k }, L } } → bake it with tools/arms-apply.mjs, look at it
 // with tools/arms-check.mjs. Landmarks are model-space points: read them off tools/arms-ortho.mjs <id>.
 //   trig = the trigger blade · fore = underside of the fore-end where the palm lies · fist = centre of a handle
@@ -67,9 +68,9 @@ const file = `${OUT}/${process.env.JSON ?? "fingers"}.json`, all = existsSync(fi
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(HINT);
 for (const id of ids) {
   const h = HINT[id] ?? {}, sides = await page.evaluate((id) => Object.keys(window.__GRIPS[id]).filter((k) => k === 'R' || k === 'L'), id); all[id] = {};
-  for (const s of new Set([...sides, ...Object.keys(h)])) {
+  for (const s of process.env.KEEP ? sides : new Set([...sides, ...Object.keys(h)])) {
     const t0 = Date.now(); let c;
-    if (h[s]) c = await page.evaluate(([id, s, h]) => { const g = window.__seed(id, s, h); window.__grip(id, s, g); return g.c; }, [id, s, h[s]]);
+    if (h[s] && !process.env.KEEP) c = await page.evaluate(([id, s, h]) => { const g = window.__seed(id, s, h); window.__grip(id, s, g); return g.c; }, [id, s, h[s]]);
     else c = await page.evaluate(([id, s]) => window.__GRIPS[id][s].c, [id, s]);
     const r = await page.evaluate(([id, s, o]) => window.__solve(id, s, o), [id, s, { trig: h[s]?.trig, ...h[s]?.opt }]); if (!r) { console.log(id, s, 'no hand'); continue; }
     all[id][s] = { p: r.grip.p, f: r.grip.f, b: r.grip.b, c, k: r.grip.k };

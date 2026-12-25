@@ -143,3 +143,4 @@ window.__beauty = (id, dx, dy, dz, dist = 0.75, cy = 0.03, cz = -0.2) => {
   cam.fov = 40; cam.aspect = W / H; cam.updateProjectionMatrix(); cam.position.copy(c).addScaledVector(d, dist * 1.45); cam.lookAt(c); renderer.render(L.scene, cam);
   for (const o of hid) o.visible = true; if (cur.hands) cur.hands[1].visible = true;
 };
+window.__lamp = () => { for (const [x, y, z, k] of [[1, 1, 1, 1.6], [-1, 0.6, 0.6, 1.6], [0, -1, -0.6, 1.0]]) { const l = new THREE.DirectionalLight(0xffffff, k); l.position.set(x, y, z); L.scene.add(l); } };
