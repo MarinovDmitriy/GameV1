@@ -36,12 +36,12 @@ def frame(p):
 part('frame', frame, (-0.026, -0.026, -0.342), (0.026, 0.074, 0.066), 0.00080, 13000, 'iron')
 def chains(p):   # a thin chain round the barrel: she was not meant to come up
     d = np.full(p.shape[:-1], 9.0, np.float32); n = 46; T = np.linspace(0, 1, n)
-    P = [np.array([0.0205 * np.sign(np.cos(a)) * abs(np.cos(a)) ** 0.7 * 1.02, 0.056 + 0.0375 * np.sign(np.sin(a)) * abs(np.sin(a)) ** 0.75, -0.268 + 0.050 * t + 0.004 * np.sin(a * 2)]) for t, a in ((t, 0.4 + t * 4 * np.pi) for t in T)]
+    P = [np.array([0.0205 * np.sign(np.cos(a)) * abs(np.cos(a)) ** 0.7 * 1.02, 0.056 + 0.0375 * np.sign(np.sin(a)) * abs(np.sin(a)) ** 0.75, -0.313 + 0.036 * t + 0.004 * np.sin(a * 2)]) for t, a in ((t, 0.4 + t * 4 * np.pi) for t in T)]
     fine = curve(P, 5); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=1))]; m = int(L[-1] / 0.0062); S = np.stack([np.interp(np.linspace(0, L[-1], m), L, fine[:, k]) for k in range(3)], 1)
     for i in range(1, m - 1):
         e = S[i + 1] - S[i - 1]; e /= np.linalg.norm(e); o = np.array((S[i][0], S[i][1] - 0.056, 0)); o /= np.linalg.norm(o); b = np.cross(e, o); s = b if i % 2 else o * 0.8 + b * 0.6; t = np.linspace(0, 2 * np.pi, 13); d = np.minimum(d, wire(p, S[i] + o * 0.0010 + e * 0.0042 * np.cos(t)[:, None] + s * 0.0023 * np.sin(t)[:, None], np.full(13, 0.00080), 0.0004))
     return d
-part('chain', chains, (-0.027, 0.014, -0.280), (0.027, 0.099, -0.208), 0.00055, 6500, 'iron')
+part('chain', chains, (-0.027, 0.014, -0.325), (0.027, 0.099, -0.268), 0.00055, 6500, 'iron')
 
 # ---- the ice: broken out of a river. Flat faces that do not agree, a ragged mouth, spikes that have run down from it
 _g = np.random.default_rng(11); PL = []

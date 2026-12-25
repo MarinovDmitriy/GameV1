@@ -85,7 +85,7 @@ export function engraving(id) {
 
 // ---- the cut -----------------------------------------------------------------------------------
 /** Where the panel lies on a gun: z of its muzzle end, y of its foot, how far from the middle the flank must be (metres), scale. */
-export const PLACES = { sayonara: { z: -0.2560, y: 0.0275, x: 0.0165, k: 1 }, higan: { z: -0.2520, y: 0.0237, x: 0.0165, k: 0.985 }, victoria: { z: -0.1945, y: 0.0600, x: 0.0165, k: 1 } };
+export const PLACES = { sayonara: { z: -0.2560, y: 0.0275, x: 0.0165, k: 1 }, higan: { z: -0.2520, y: 0.0237, x: 0.0165, k: 0.985 }, drowned: { z: -0.2505, y: 0.0232, x: 0.0150, k: 0.97 }, victoria: { z: -0.1945, y: 0.0600, x: 0.0165, k: 1 } };
 const HEAD = `uniform sampler2D uCutT; uniform float uCutW, uCutTime, uCutB[8]; uniform vec4 uCutP; uniform vec2 uCutS;
   float cutH(vec2 q){ q = fract(q * vec2(0.1031, 0.1130)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x); }
   float cutN(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(cutH(i), cutH(i + vec2(1, 0)), f.x), mix(cutH(i + vec2(0, 1)), cutH(i + vec2(1, 1)), f.x), f.y); }`;

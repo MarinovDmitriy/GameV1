@@ -6,7 +6,7 @@ import { assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
 import { grungeTexture } from './vmNoir.js';
 import { NOISE } from './vmMoon.js'; import { BUMP } from './vmHigan.js'; import { strand } from './vmSignature.js';
-import { SKIN } from './vmTime.js';
+import { SKIN } from './vmTime.js'; import { carve, PLACES } from './vmEngrave.js';
 import glb from '../assets/skins/drowned.glb';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), KIND = { hair: 0, iron: 1, flesh: 2, skin: 3, cloth: 4 }; let KIT = null, wait = null;
@@ -46,7 +46,7 @@ function solid(env, U) {   // what is out here: hair on the grip, eaten iron, an
         diffuseColor.rgb = c * (0.30 + 0.70 * ao); roughnessFactor = clamp(r, 0.05, 1.0); metalnessFactor = mt; }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00022')).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= hCoat;');
   };
-  m.customProgramCacheKey = () => 'drownsolid1'; return m;
+  m.customProgramCacheKey = () => 'drownsolid1'; return carve(m, 'sayonara', { place: PLACES.drowned, pos: 'vOb', where: '&& vK > 0.5 && vK < 1.5' });
 }
 const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
 const MURK = 'vec3(0.0030, 0.0085, 0.0090)';
