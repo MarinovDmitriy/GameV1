@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.55.1', name: 'Never Alone', lines: [
+    '**They Are Closer: he is always with you now.** In the sword from the first second; and when it flies off, it leaves the door ajar by your hand.',
+    '**With the other weapon out he does not leave.** Somebody stands at the edge of your sight. Look at him, and there is nobody. The next time he is nearer.',
+    '**In the Procession the face behind the sky** keeps turning into another.',
+    '**Its cuts open on a starry sky,** and the world bends at the brink. The panes of the broken sky show pieces of the real place.',
+    '**A finger knocks from inside.** There is no rhythm to get used to.',
+  ], ru: { name: 'Ты не один', lines: [
+    '**They Are Closer: он теперь всегда рядом.** В мече с первой секунды, а когда меч улетает, у руки остаётся приоткрытая щель.',
+    '**Со вторым оружием он не уходит.** Кто-то стоит на краю зрения. Посмотришь прямо, и никого нет. В следующий раз он ближе.',
+    '**В Процессии лицо за небом** всё время перетекает в другое.',
+    '**Удары открывают звёздное небо,** и мир на краю разлома гнётся. В осколках неба видны куски настоящего места.',
+    '**Изнутри стучит палец.** К ритму не привыкнуть.',
+  ] } },
   { v: '0.55.0', name: 'They Are Closer', lines: [
     '**The second Condemned of The Unburied.** Not a blade but a break in the world, and a sky behind it. It lies in every coffin.',
     '**Somebody is in there.** The more you kill in a row, the nearer he comes. He watches you, not the foe.',

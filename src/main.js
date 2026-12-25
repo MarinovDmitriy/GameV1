@@ -129,7 +129,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.55.0 — they are closer';
+const VERSION = '0.55.1 — never alone';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -342,6 +342,8 @@ function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficu
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
+/** Whoever carries that sword is never alone: in the hand, in flight, and with the other weapon out. */
+function haunted() { let g = null; if (run) for (const k in run.loadout) if (WEAPONS[run.loadout[k]]?.feud && SKINS[coatOf(run.loadout[k])]?.body === 'rift') { g = k; break; } swarm.haunt(g === null ? 0 : Math.min(1, 0.35 + 0.65 * Math.max(feudOf(run), oathOf(run)) / 100), g !== null && String(run.slot) === String(g) && vm.flying); }
 swarm.onSlam((k, at) => { if (at?.() !== player) return; rig.shake = Math.max(rig.shake, 0.42 * k); if (k >= 1) player.fovKick = Math.max(player.fovKick, 3); });   // the sky has only just been got shut
 vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
@@ -2019,7 +2021,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swarm.haunt(run && WEAPONS[run.loadout[run.slot]]?.feud && SKINS[coatOf(run.loadout[run.slot])]?.body === 'rift' ? Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100) : 0), swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); haunted(), swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {

@@ -3,6 +3,7 @@
 // idle stance + breathing, sprint carry, sheath draw; hitstop freeze at contact; camera roll/kick; additive
 // ribbon trails with a white-hot core (sampled analytically, smooth at any frame rate); impact flash + sparks.
 // Pose = blade-hand position (camera space) + orientation built from the blade direction d and the arm behind it.
+import { WORLD, BEND, grabWorld } from '../worldCopy.js';
 import { LONE } from './course.js';
 import { dusk, DUSK } from '../dusk.js';
 import { noiseTexture } from '../impacts.js';
@@ -273,7 +274,7 @@ export const THREAD = { moon: 1, rift: 2 };
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform float uThr; uniform float uClk; uniform float uWin; uniform sampler2D uN; varying vec2 vT; varying float vZ;
+const trailFS = `${BEND} uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform float uThr; uniform float uClk; uniform float uWin; uniform sampler2D uN; varying vec2 vT; varying float vZ;
 vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 // Stars that hang where the sword has been (p.x is the second it was there). Measured on the screen, so they are round however far the sheet is drawn out.
 float sky(vec2 p, float dens, float big){
@@ -289,14 +290,14 @@ void main(){
     if (uThr > 1.5) {                               // the rift's: the air it has been through is broken. It stands open, somebody is in it, and it is pressed shut by jerks
       if (uHaze < 1.5) { gl_FragColor = vec4(0.0); return; }
       float x = uClk - age * uWin, u1 = x * 26.0, i1 = floor(u1), f1 = u1 - i1; vec3 ha = h3(vec2(i1, uSeed * 9.0)), hb = h3(vec2(i1 + 1.0, uSeed * 9.0)); vec2 w = mix(ha.xy, hb.xy, f1);
-      float ph = clamp((age - 0.34) / 0.60, 0.0, 1.0) * 4.0, st = floor(ph), sf = ph - st, jerk = (st + smoothstep(0.0, 0.30, sf) - 0.22 * smoothstep(0.35, 0.95, sf) * step(st, 2.5)) / 4.0, shut = 1.0 - clamp(jerk, 0.0, 1.0), wide = 0.25 * smoothstep(0.0, 0.07, age) * shut * min(1.0, uK * 1.4), mid = 0.45, in_ = min(v - mid + wide * (0.45 + 0.95 * w.x), mid + wide * (0.45 + 0.95 * w.y) - v), fw = max(fwidth(v), 0.003), fade = (1.0 - smoothstep(0.88, 1.0, age)) * min(1.0, uK * 1.6);
-      float gap = smoothstep(0.0, fw * 1.4, in_) * smoothstep(0.0, 0.05, wide), d1 = texture2D(uN, vec2(x * 0.7, v * 0.7 + uSeed), 1.0).r, d2 = texture2D(uN, vec2(x * 2.2, v * 1.8)).g; vec3 c = vec3(0.0030, 0.0016, 0.0024) + vec3(0.085, 0.010, 0.009) * smoothstep(0.46, 0.72, d1 * 0.65 + d2 * 0.35); c += vec3(0.42, 0.31, 0.27) * (sky(vec2(x * 70.0 + 3.0, v * 8.0), 0.40, 0.0) * 0.8 + sky(vec2(x * 120.0, v * 14.0), 0.35, 0.0) * 0.5); c *= smoothstep(-0.01, 0.09, in_);
+      float ph = clamp((age - 0.34) / 0.60, 0.0, 1.0) * 4.0, st = floor(ph), sf = ph - st, jerk = (st + smoothstep(0.0, 0.30, sf) - 0.22 * smoothstep(0.35, 0.95, sf) * step(st, 2.5)) / 4.0, shut = 1.0 - clamp(jerk, 0.0, 1.0), wide = 0.25 * smoothstep(0.0, 0.07, age) * shut * min(1.0, uK * 1.4), mid = 0.45, in_ = min(v - mid + wide * (0.45 + 0.95 * w.x), mid + wide * (0.45 + 0.95 * w.y) - v), fw = max(fwidth(v), 0.003), fade = (1.0 - smoothstep(0.88, 1.0, age)) * min(1.0, uK * 1.6); vec2 gr = vec2(dFdx(in_), dFdy(in_)); gr /= max(length(gr), 1e-5);
+      float gap = smoothstep(0.0, fw * 1.4, in_) * smoothstep(0.0, 0.05, wide), d1 = texture2D(uN, vec2(x * 0.7, v * 0.7 + uSeed), 1.0).r, d2 = texture2D(uN, vec2(x * 2.2, v * 1.8)).g; vec3 c = vec3(0.0030, 0.0016, 0.0024) + vec3(0.085, 0.010, 0.009) * smoothstep(0.46, 0.72, d1 * 0.65 + d2 * 0.35); c += vec3(0.022, 0.016, 0.050) * smoothstep(0.40, 0.75, d2 * 0.6 + (1.0 - d1) * 0.4); c += vec3(0.74, 0.62, 0.60) * (sky(vec2(x * 70.0 + 3.0, v * 8.0), 0.45, 0.0) + sky(vec2(x * 120.0, v * 14.0), 0.42, 0.0) * 0.6 + sky(vec2(x * 210.0 + 9.0, v * 24.0), 0.40, 0.0) * 0.35); c *= smoothstep(-0.01, 0.09, in_);
       // two eyes, a good way off, that go along with it
       { vec2 e = vec2(fract(x * 1.9 + uSeed) - 0.5, v - mid) ; float who = floor(x * 1.9 + uSeed), on = step(0.55, h3(vec2(who, 3.0)).x) * smoothstep(0.09, 0.16, wide) * smoothstep(0.08, 0.2, age); vec2 ex = vec2((abs(e.x) - 0.030) * 11.0, e.y * 5.2); float r = length(ex * vec2(1.0, 1.5)); c = mix(c, vec3(0.30, 0.25, 0.20) * smoothstep(0.03, 0.09, length(ex)), smoothstep(0.24, 0.17, r) * on * gap); }
       // the panes along it, thrown out and drawn in again
-      float pw = (0.10 + 0.20 * ha.z) * smoothstep(0.0, 0.08, age) * (0.35 + 0.65 * shut), out_ = -in_, tri_ = pw * (1.0 - abs(f1 - 0.5) * 1.7), pane = smoothstep(0.004, 0.004 + fw, out_) * smoothstep(tri_ + fw, tri_, out_) * step(0.25, ha.z) * (1.0 - smoothstep(0.75, 0.97, age)); vec3 gl = mix(vec3(0.020, 0.017, 0.021), vec3(0.120, 0.098, 0.098), smoothstep(0.55, 0.95, abs(f1 - 0.5) * 2.0 + 0.4 * ha.x)) * (0.5 + d2);
-      float line = smoothstep(fw * 2.2, 0.0, abs(in_)) * smoothstep(0.0, 0.03, wide + 0.02); c = mix(c * gap, gl, pane * (1.0 - gap)); c += vec3(0.200, 0.150, 0.145) * line * (0.4 + 0.6 * ha.y) * (0.4 + 0.6 * shut);
-      float al = clamp(max(max(gap * 0.96, pane * 0.92), line * 0.8), 0.0, 0.96) * fade; gl_FragColor = vec4(c * fade, al) * nz; return;
+      float pw = (0.10 + 0.20 * ha.z) * smoothstep(0.0, 0.08, age) * (0.35 + 0.65 * shut), out_ = -in_, tri_ = pw * (1.0 - abs(f1 - 0.5) * 1.7), pane = smoothstep(0.004, 0.004 + fw, out_) * smoothstep(tri_ + fw, tri_, out_) * step(0.25, ha.z) * (1.0 - smoothstep(0.75, 0.97, age)); float bend = exp(-max(out_, 0.0) * 11.0) * step(0.0, out_) * smoothstep(0.0, 0.06, wide) * smoothstep(0.0, 0.06, min(v, 1.0 - v)); vec3 gl = mix(vec3(0.020, 0.017, 0.021), vec3(0.120, 0.098, 0.098), smoothstep(0.55, 0.95, abs(f1 - 0.5) * 2.0 + 0.4 * ha.x)) * (0.5 + d2);
+      if (uWarp > 0.5) gl = worldAt((ha.xy - 0.5) * 0.16 * shut + gr * 0.03) * (0.42 + 0.5 * ha.z) + gl * 0.7;   /* a pane is a piece of the world that has slipped */ float line = smoothstep(fw * 2.2, 0.0, abs(in_)) * smoothstep(0.0, 0.03, wide + 0.02); c = mix(c * gap, gl, pane * (1.0 - gap)); c += vec3(0.200, 0.150, 0.145) * line * (0.4 + 0.6 * ha.y) * (0.4 + 0.6 * shut);
+      float al = clamp(max(max(gap * 0.96, pane * 0.92), line * 0.8), 0.0, 0.96) * fade; vec4 o = vec4(c * fade, al) * nz; if (uWarp > 0.5) { float b = smoothstep(0.02, 0.20, bend) * fade; vec3 wd = worldAt(gr * 0.075 * bend * fade); wd *= 1.0 - 0.30 * bend; o = vec4(o.rgb + wd * b * (1.0 - o.a), o.a + b * (1.0 - o.a)); } gl_FragColor = o; return;   /* and at the brink the world itself is drawn in */
     }
     if (uHaze > 1.5 && uThr > 0.0) {                // the moon's: a torn strip of night sky, hung in the air behind it
       float x = uClk - age * uWin, c1 = texture2D(uN, vec2(x * 0.30, v * 0.35 + uSeed), 2.0).r, c2 = texture2D(uN, vec2(x * 0.9 + 0.3, v * 0.8), 2.0).g, c = c1 * 0.65 + c2 * 0.35, life = pow(1.0 - age, 0.8) * smoothstep(0.0, 0.05, age) * uK;
@@ -331,9 +332,9 @@ function makeTrail(scene) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uThr: { value: 0 }, uClk: { value: 0 }, uWin: { value: 1 }, uN: { value: trailNoise ??= noiseTexture() } },
+  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uThr: { value: 0 }, uClk: { value: 0 }, uWin: { value: 1 }, uN: { value: trailNoise ??= noiseTexture() }, ...WORLD },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh);
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh); mesh.onBeforeRender = (r) => { if (mat.uniforms.uThr.value > 1.5 && mat.uniforms.uHaze.value > 1.5) grabWorld(r); };
   return { mesh, pos, mat, g };
 }
 

@@ -26,7 +26,7 @@ const KIND = {
   hand: { geo: () => kit?.ghosthand && plain(kit.ghosthand), n: 6, s: 0.42, v: 4.2, g: -10, t: 1.7, c: [0x9a8e80, 0x6a5c54, 0x7a2a22], r: 0.5, blood: 0x5a0408 },
   drown: { geo: () => tube([V3(0, 0.5, 0), V3(0.12, 0.2, 0.05), V3(-0.1, -0.15, 0), V3(0.04, -0.5, 0.06)], 0.02, 4), n: 12, s: 0.8, v: 2.4, g: -5, t: 1.8, c: [0x050607, 0x0c1214, 0x1a2a2e], r: 0.2, smoke: 0x0a1618 },
   moon: { geo: sickle, n: 9, s: 0.36, v: 2.6, g: 0.9, t: 1.9, c: [0x05070d, 0x0a0e1a, 0x5c6a86], m: 0.75, r: 0.16, flat: true, smoke: 0x0a1228 },   // they do not fall: they go up
-  rift: { geo: chipGeometry, n: 11, s: 0.42, v: 3.9, g: -7, t: 1.9, c: [0x16131a, 0x2a252b, 0x3a0608], m: 0.1, r: 0.14, smoke: 0x080406, blood: 0x4a0408 },   // what broke was the place he stood in
+  rift: { geo: chipGeometry, n: 14, s: 0.15, v: 3.9, g: -7, t: 1.9, c: [0x16131a, 0x2a252b, 0x3a0608], m: 0.1, r: 0.14, smoke: 0x080406, blood: 0x4a0408 },   // what broke was the place he stood in
   nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
 };
 export function makeDeathMarks(scene, fx, detail = () => 1) {

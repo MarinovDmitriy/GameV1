@@ -400,7 +400,7 @@ export function makeViewmodelLayer() {
   const api = {
     scene, camera, equip, warmUp, foresee, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
-    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn, kind) { bloom = fn; if (kind) charmOf = kind; }, get moon() { return moon; }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
+    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn, kind) { bloom = fn; if (kind) charmOf = kind; }, get moon() { return moon; }, /** The sword is on its way: at somebody, not at the hand. */ get flying() { return !!(cur?.fly && cur.fly.act); }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
     /** The eye of the world: what the flying sword is laid under (melee/flying.js). */
     set eye(cam) { const e = { p: cam.position, q: cam.quaternion, k: 1 }; mel.eye = () => { e.k = Math.tan(camera.fov * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); return e; }; },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */

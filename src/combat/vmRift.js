@@ -9,6 +9,7 @@
 //   the look   - nobody is there. Then somebody is. Not every time does he stay inside;
 //   the weight - what is open is pressed shut and is held from inside: it gives by jerks (tug()), and only just.
 // Space: tip -Z, flat +-Y, guard at the origin. Looks only.
+import { WORLD, BEND } from './worldCopy.js';
 import * as THREE from 'three';
 import { assetBuffer, assetUrl } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
@@ -133,14 +134,14 @@ function ironMaterial(env, U) {   // aM.x: 0 iron, 1 rag
   m.vertexColors = true; m.customProgramCacheKey = () => 'riftiron1'; return m;
 }
 function handMaterial(env, U) {   // it is only there where it is out of the cut: what is still inside belongs to the film
-  const m = new THREE.MeshPhysicalMaterial({ name: 'rifthand', color: 0xffffff, roughness: 0.4, metalness: 0, envMap: env, envMapIntensity: 0.9 }); const O = { uFace: { value: 1 } };
+  const m = new THREE.MeshPhysicalMaterial({ name: 'rifthand', color: 0xffffff, roughness: 0.4, metalness: 0, envMap: env, envMapIntensity: 0.9 }); const O = { uFace: { value: 1 }, uOut: { value: 0 } };
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U, O);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb, vOn, vBl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb = position; vOn = normal;').replace('#include <project_vertex>', '#include <project_vertex>\nvBl = (matrix4Of * vec4(transformed, 1.0)).xyz;').replace('varying vec3 vOb,', 'uniform mat4 matrix4Of; varying vec3 vOb,');
     sh.uniforms.matrix4Of = m.userData.of;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOb, vOn, vBl; uniform float uFace; float hFade; ${NOISE} ${SHAPE}`).replace('#include <clipping_planes_fragment>', `{ float t = (${Z0.toFixed(4)} - vBl.z) / ${LEN.toFixed(4)}, x = vBl.x - midOf(t), s = x < 0.0 ? -1.0 : 1.0; if (abs(x) < halfOf(t, s) + 0.006 && vBl.y * uFace < 0.0015) discard; }`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOb, vOn, vBl; uniform float uFace, uOut; float hFade; ${NOISE} ${SHAPE}`).replace('#include <clipping_planes_fragment>', `{ float t = (${Z0.toFixed(4)} - vBl.z) / ${LEN.toFixed(4)}, x = vBl.x - midOf(t), s = x < 0.0 ? -1.0 : 1.0; if (abs(x) < halfOf(t, s) + 0.006 && vBl.y * uFace < 0.0015) discard; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       float mBump = 0.0; { vec3 on = normalize(vOn), g = tri(vOb * 7.0, on), f = tri(vOb * 14.0, on); float tip = smoothstep(0.045, 0.075, vOb.x), raw = smoothstep(0.42, 0.60, g.g * 0.6 + 0.4 * f.r + 0.15 * tip); float fade = smoothstep(-0.120, -0.058, vOb.x); vec3 c = mix(vec3(0.330, 0.268, 0.240), vec3(0.060, 0.018, 0.018), raw * 0.8); c = mix(c, vec3(0.012, 0.009, 0.010), smoothstep(0.060, 0.078, vOb.x) * 0.9); c *= fade * fade; hFade = fade; /* FADE: it comes out of the dark */; c = mix(c, vec3(0.042, 0.006, 0.012), 0.55 * (1.0 - smoothstep(0.0, 0.05, abs(g.r - 0.5)))); c *= 0.55 + 0.75 * f.g;
-        diffuseColor.rgb = c; roughnessFactor = clamp(0.52 - 0.28 * raw + 0.2 * f.b, 0.18, 0.9); mBump = 0.9 * f.g + 0.7 * raw + 0.5 * g.b; }`).replace('#include <normal_fragment_maps>', BUMP('0.0007')).replace("#include <opaque_fragment>", "outgoingLight *= hFade * hFade;\n#include <opaque_fragment>").replace(...DARK(0.45, 1.12)); };
+        diffuseColor.rgb = c; roughnessFactor = clamp(0.52 - 0.28 * raw + 0.2 * f.b, 0.18, 0.9); mBump = 0.9 * f.g + 0.7 * raw + 0.5 * g.b; }`).replace('#include <normal_fragment_maps>', BUMP('0.0007')).replace("#include <opaque_fragment>", "outgoingLight *= hFade * hFade * uOut;   // while it is still rising it is only a darker place in the dark\n#include <opaque_fragment>").replace(...DARK(0.45, 1.12)); };
   m.userData.of = { value: new THREE.Matrix4() }; m.userData.O = O; m.customProgramCacheKey = () => 'rifthand1'; return m;
 }
 // ---- the one that comes out. Polar: r 0..1 is the head itself, 1..2 the dark it drags after it, back to the edges of the break
@@ -178,11 +179,11 @@ function frame() { const P = [], N = [], C = [], R = [], I = [], n = SEG; for (c
 /** Drawn shut by a thread while somebody holds it from inside: 1 = open .. 0 = shut, in n jerks. Every jerk gives a little back, and the last one is the fastest. */
 export function tug(u, n = 4) { u = clamp(u); if (u >= 1) return 0; const f = u * n, i = Math.floor(f), k = f - i, last = i === n - 1; const from = 1 - (i / n) ** 1.25, to = 1 - ((i + 1) / n) ** 1.25, p = last ? clamp((k - 0.45) / 0.55) ** 3 : smooth(k / 0.34); return from + (to - from) * p + (last ? 0.05 * Math.sin(k * 60) * (1 - p) * smooth(k * 5) : 0.055 * Math.sin(Math.PI * clamp((k - 0.34) / 0.66))); }
 /** Who comes, and how near he is. near: 0 far off .. 1 at the glass. calm: he is looked at (then he stands still); rage: it is being swung. */
-export function approach(r = Math.random) { const A = { who: Math.floor(r() * WHO), near: 0, to: 0, t: 0, step: 1, gone: 0, st: 1, last: 9, seen: 1 };
+export function approach(r = Math.random) { const A = { who: Math.floor(r() * WHO), near: 0.3, to: 0.3, t: 0, step: 1, gone: 0, st: 1, last: 9, seen: 1 };
   A.pull = (who = null) => { A.gone = 1.15; A.last = 0; A.next = who; }; return A; }
 export function come(A, dt, { fed = 0, rage = 0, calm = 0, r = Math.random } = {}) {
   A.last += dt; if (A.gone > 0) { A.gone -= dt; A.near = damp(A.near, -0.25, 7, dt); A.seen = damp(A.seen, A.gone < 0.45 ? 0 : 1, 14, dt); A.st = damp(A.st, 3, 14, dt); if (A.gone <= 0) { const w = A.next ?? Math.floor(r() * (WHO - 1)); A.who = A.next === null || A.next === undefined ? (w >= A.who ? w + 1 : w) : w; A.next = null; A.near = A.to = 0; A.st = 1; A.step = 0.5; } return A; }
-  A.seen = damp(A.seen, 1, 3, dt); const want = clamp(0.10 + 0.92 * fed); A.step -= dt * (1 + 1.5 * rage) * (1 - calm); if (A.step < 0) { A.step = 0.7 + 1.7 * r(); A.to = want < A.to - 0.12 ? A.to - 0.12 : Math.min(want, A.to + 0.10 + 0.22 * r()); A.jolt = 1; }
+  A.seen = damp(A.seen, 1, 3, dt); const want = clamp(0.36 + 0.66 * fed); A.step -= dt * (1 + 1.5 * rage) * (1 - calm); if (A.step < 0) { A.step = 0.7 + 1.7 * r(); A.to = want < A.to - 0.12 ? A.to - 0.12 : Math.min(want, A.to + 0.10 + 0.22 * r()); A.jolt = 1; }
   A.jolt = damp(A.jolt ?? 0, 0, 9, dt); A.near = damp(A.near, A.to, 11, dt); const mad = A.who === THROAT ? 2.4 : 1.15, st = rage && A.near > 0.45 ? 2.9 : A.near > 0.80 ? mad + 0.5 : mad; A.st = damp(A.st, st, st > A.st ? 9 : 2.5, dt); return A;
 }
 const depthOf = (n) => (n < 0 ? 5.2 + 8 * -n : 5.2 * (1 - n) ** 2.1 + 0.012);
@@ -246,11 +247,13 @@ export function makeRift(env, { few = false } = {}) {
         w.set(up2.x, 0, up2.y); w.addScaledVector(dir, -w.dot(dir)).normalize(); prev.crossVectors(dir, w.multiplyScalar(-1)); M4.makeBasis(prev, dir, w); M4.scale(u.set(sz, sz, sz)); M4.setPosition(side); HO.uPose.value.copy(M4); HO.uWho.value.set(S.star, 2, clamp(lunge * 1.2) * (0.86 + 0.14 * Math.sin(t * 38))); HO.uRoot.value.set(midOf(at), cz, halfOf(at, 1) * 0.98, 0.15 * ff); HO.uOut.value = lunge;
       } else head.visible = false; if (LK > 0 || S.flinch) fly.flinch = S.flinch = lunge;
       // ---- the hands at the edge: only when he is near
+      // a finger that knocks. Twice at once, then nothing for so long that one begins to wait for it; there is no rhythm to get used to
+      S.knock = (S.knock ?? 2) - dt; if (S.knock < 0 && !(LK > 0)) { S.knock = Math.random() < 0.5 ? 0.24 + 0.22 * Math.random() : 1.1 + 4.4 * Math.random() ** 1.6; const c = claws.find((q) => q.mood === 'grip' && q.grip > 0.9); if (c) c.tap = 0.17; else if (A.near > 0.3) A.jolt = 1; }
       claws.forEach((c, i) => {
         c.at += dt * (1 + rage); if (c.mood === 'gone') { c.o.visible = false; if (c.at > c.T && !(LK > 1.4 && LK < 6.8) && A.near > 0.55 && A.gone <= 0) { c.mood = 'reach'; c.at = 0; c.T = 0.55; c.t = clamp([0.30, 0.56, 0.44][i] + (Math.random() - 0.5) * 0.20, 0.24, 0.68); c.s = Math.random() < 0.5 ? -1 : 1; c.f = Math.random() < 0.6 ? 1 : -1; if (claws.some((d) => d !== c && d.mood !== 'gone' && Math.abs(d.t - c.t) < 0.17)) c.mood = 'gone'; } }
         else if (c.mood === 'reach' && c.at > c.T) { c.mood = 'grip'; c.at = 0; c.T = 1.6 + Math.random() * 3; } else if (c.mood === 'grip' && (c.at > c.T || A.gone > 0 || LK > 1.4 && LK < 6)) { c.mood = 'slip'; c.at = 0; c.T = 0.5; } else if (c.mood === 'slip' && c.at > c.T) { c.mood = 'gone'; c.at = 0; c.T = (0.6 + Math.random() * 3.2) * (1.4 - S.fed); }
-        const on = c.mood !== 'gone'; c.out = damp(c.out, c.mood === 'reach' ? smooth(c.at / 0.4) : c.mood === 'grip' ? 1 : 0, c.mood === 'slip' ? 8 : 16, dt); c.grip = damp(c.grip, c.mood === 'grip' ? 1 : c.mood === 'slip' ? 0.7 : 0, 13, dt); c.pull = damp(c.pull, c.mood === 'grip' ? 0.6 + 0.4 * Math.sin(c.at * 2.4) + 0.12 * Math.sin(t * 37) : 0, 6, dt); pulls[i].set(c.t, 0.013 * c.pull, c.s, 0.055); if (!on) return;
-        c.o.visible = c.out > 0.02; const h = halfOf(c.t, c.s), k = HK * (c.t > 0.5 ? 0.88 : 1); c.o.morphTargetInfluences[0] = clamp(c.grip + 0.05 * Math.sin(t * 29 + i) * c.pull); c.o.scale.set(k * c.s, k * c.f, k * (c.s * c.f > 0 ? 1 : -1)); c.o.position.set(midOf(c.t) + c.s * (h + 0.010 - 0.080 * (1 - c.out)), c.f * (0.0115 - 0.030 * (1 - c.out)), Z0 - LEN * c.t); c.o.quaternion.setFromAxisAngle(AXY, 0.22 * Math.sin(i * 2.4 + c.t * 9) + 0.10 * (1 - c.grip) * Math.sin(t * 5)); c.o.updateMatrix(); c.m.userData.of.value.copy(c.o.matrix); c.m.userData.O.uFace.value = c.f;
+        const on = c.mood !== 'gone'; c.out = damp(c.out, c.mood === 'reach' ? smooth(c.at / 0.4) : c.mood === 'grip' ? 1 : 0, c.mood === 'slip' ? 8 : 16, dt); if (c.tap > 0) { const w0 = c.tap; c.tap -= dt; if (w0 > 0.07 && c.tap <= 0.07) { c.grip = 1; for (const h of SH) if (h.s === c.s) h.v += 5 * Math.exp(-(((h.t - c.t) / 0.11) ** 2)); if (Math.random() < 0.35) drop(1, 0.2); } } c.grip = damp(c.grip, c.tap > 0.07 ? 0.45 : c.mood === 'grip' ? 1 : c.mood === 'slip' ? 0.7 : 0, 13, dt); c.pull = damp(c.pull, c.mood === 'grip' ? 0.6 + 0.4 * Math.sin(c.at * 2.4) + 0.12 * Math.sin(t * 37) : 0, 6, dt); pulls[i].set(c.t, 0.013 * c.pull, c.s, 0.055); if (!on) return;
+        c.o.visible = c.out > 0.02; const h = halfOf(c.t, c.s), k = HK * (c.t > 0.5 ? 0.88 : 1); c.o.morphTargetInfluences[0] = clamp(c.grip + 0.05 * Math.sin(t * 29 + i) * c.pull); c.o.scale.set(k * c.s, k * c.f, k * (c.s * c.f > 0 ? 1 : -1)); c.o.position.set(midOf(c.t) + c.s * (h + 0.010 - 0.080 * (1 - c.out)), c.f * (0.0115 - 0.030 * (1 - c.out)), Z0 - LEN * c.t); c.o.quaternion.setFromAxisAngle(AXY, 0.22 * Math.sin(i * 2.4 + c.t * 9) + 0.10 * (1 - c.grip) * Math.sin(t * 5)); c.o.updateMatrix(); c.m.userData.of.value.copy(c.o.matrix); c.m.userData.O.uFace.value = c.f; c.m.userData.O.uOut.value = smooth((c.out - 0.80) / 0.18);
       });
       // ---- the panes: they hang back when it flies, burst outward at the blow, and are pressed home by jerks. A hand on the edge pushes them aside
       w.copy(S.vel).multiplyScalar(-0.0045).applyQuaternion(iq); if (w.length() > 0.055) w.setLength(0.055);
@@ -276,7 +279,7 @@ export function makeSplinter(env) {
 
 // ---- the Procession, and the sky it comes out of --------------------------------------------------------------------------------------------------
 const LIT = `${FACE} ${SKINS} uniform sampler2D uGr;
-  vec4 litFace(vec2 q, float who, float st) { if (q.x < 0.01 || q.y < 0.01 || q.x > 0.99 || q.y > 0.99) return vec4(0.0); float row = floor(st), k = st - row, E = 0.0065; vec3 h = faceAt(q, who, row, k); if (h.r < 0.02) return vec4(0.0); vec2 d = vec2((faceAt(q + vec2(E, 0.0), who, row, k).r - h.r) / ${AX}, -(faceAt(q + vec2(0.0, E), who, row, k).r - h.r)) * 0.80 / E; float r, b; vec3 c = skinOf(texture2D(uGr, q * 0.62 + who * 0.17).rgb, texture2D(uGr, q * 2.3).rgb, h, who, r, b); vec4 ir = irisOf(q, who, st, uGaze, h.b); c = mix(c, ir.rgb, ir.a);
+  vec4 litFace(vec2 q, float who, float st) { if (q.x < 0.01 || q.y < 0.01 || q.x > 0.99 || q.y > 0.99) return vec4(0.0); float row = floor(st), k = st - row, E = clamp(fwidth(q.y) * 1.2, 0.0065, 0.03); vec3 h = faceAt(q, who, row, k); if (h.r < 0.02) return vec4(0.0); vec2 d = vec2((faceAt(q + vec2(E, 0.0), who, row, k).r - h.r) / ${AX}, -(faceAt(q + vec2(0.0, E), who, row, k).r - h.r)) * 0.80 / E; float r, b; vec3 c = skinOf(texture2D(uGr, q * 0.62 + who * 0.17).rgb, texture2D(uGr, q * 2.3).rgb, h, who, r, b); vec4 ir = irisOf(q, who, st, uGaze, h.b); c = mix(c, ir.rgb, ir.a);
     vec3 N = normalize(vec3(-d, 1.0)); if (h.b > 0.3) N = normalize(mix(N, vec3(0.0, 0.0, 1.0), 0.4)); float k1 = max(0.0, dot(N, normalize(vec3(-0.62, 0.42, 0.50)))), k2 = pow(max(0.0, dot(N, normalize(vec3(0.90, -0.25, 0.12)))), 1.4); c *= k1 * vec3(1.75, 1.50, 1.32) + k2 * vec3(0.70, 0.16, 0.10) + 0.055; c *= (1.0 - min(0.99, h.g * 1.08)) * smoothstep(0.02, 0.24, h.r); return vec4(c, smoothstep(0.035, 0.085, h.r) * smoothstep(1.0, 0.90, q.y)); }`;
 /** One of the many: the hilt, the broken rim, a few panes, and the window. aK: 0 iron, 1 glass, 2 window. All in one mesh, turned like the sword. */
 export function slitGeometry(iron) {
@@ -297,15 +300,19 @@ export function slitMaterial(T) {   // aSeed: who is in this one, and how much o
       else if (vK > 0.5) { diffuseColor.rgb = vec3(0.050, 0.042, 0.046); roughnessFactor = 0.20; } else { diffuseColor.rgb = vec3(0.060, 0.052, 0.050); roughnessFactor = 0.40; }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += own;'); };
   m.customProgramCacheKey = () => 'slit2'; return m;
 }
+// One head becoming another: the heights are mixed, not the pictures, so it is the bone that moves
+const LIT_MORPH = LIT.replace('vec4 litFace(', `vec3 faceM(vec2 q, float who, float row, float k) { vec3 a = faceAt(q, who, row, k); return uMix < 0.004 || abs(who - uWho) > 0.5 ? a : mix(a, faceAt(q, uWho2, row, k), clamp(uMix + 0.35 * uMix * (1.0 - uMix) * sin(q.y * 23.0 + q.x * 9.0), 0.0, 1.0)); }
+  vec4 irisM(vec2 q, float who, float st, vec2 gz, float wet) { vec4 a = irisOf(q, who, st, gz, wet); return uMix < 0.004 || abs(who - uWho) > 0.5 ? a : mix(a, irisOf(q, uWho2, st, gz, wet), uMix); }
+  vec4 litFace(`).replace(/(vec4 litFace\([\s\S]*)$/, (m) => m.replace(/faceAt\(/g, 'faceM(').replace(/irisOf\(/g, 'irisM('));
 /** A place where the sky, or only the air, has broken. uTear 0..1: how far; uFace 0..3; uWho; uHold 0..1: hands on the rim; uOne: 1 = a small one with nothing but an eye in it. */
 export function breakMaterial(T, one = 0) {
-  const U = { uT: T, uTear: { value: 0 }, uFace: { value: 1 }, uWho: { value: 1 }, uHold: { value: 0 }, uOne: { value: one }, uSeed: { value: 0 }, uMap: { value: KIT.map }, uGr: { value: grungeTexture() }, uGaze: { value: new THREE.Vector2(0, -0.25) } };
+  const U = { uT: T, uTear: { value: 0 }, uFace: { value: 1 }, uWho: { value: 1 }, uHold: { value: 0 }, uOne: { value: one }, uSeed: { value: 0 }, uWho2: { value: 1 }, uMix: { value: 0 }, uFar: { value: 0 }, ...WORLD, uMap: { value: KIT.map }, uGr: { value: grungeTexture() }, uGaze: { value: new THREE.Vector2(0, -0.25) } };
   const m = new THREE.ShaderMaterial({ name: 'riftbreak', transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: U, vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP; uniform float uT, uTear, uFace, uWho, uHold, uOne, uSeed; ${LIT}
+    fragmentShader: `varying vec2 vP; uniform float uT, uTear, uFace, uWho, uHold, uOne, uSeed; ${BEND} uniform float uWho2, uMix, uFar; ${LIT_MORPH}
     float hh(float n) { return fract(sin(n * 127.1 + 3.7 + uSeed) * 43758.5453); } vec2 hh2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))) + uSeed) * 43758.5453); }
     const vec2 AR = vec2(1.32, 1.0);
     // the hole: a polygon, 15 straight pieces; > 0 inside, in shares of its own size
-    float hole(vec2 p) { vec2 e = mix(vec2(1.02, 0.66), vec2(0.60, 0.74), uOne); vec2 q = p / e; float a = (atan(q.y, q.x) / 6.28319 + 0.5) * 15.0, i = floor(a), w = mix(hh(i), hh(mod(i + 1.0, 15.0)), a - i); return (0.62 + 0.42 * w) * uTear - length(q); }
+    float hole(vec2 p) { vec2 e = mix(vec2(1.02, 0.66), vec2(0.60, 0.74), uOne); vec2 q = p / e; float a = (atan(q.y, q.x) / 6.28319 + 0.5) * 15.0, i = floor(a), w = mix(hh(i), hh(mod(i + 1.0, 15.0)), a - i); return (0.76 + 0.26 * w) * uTear - length(q); }
     void main() {
       vec2 p = vP * AR; float in_ = hole(p), fw = fwidth(in_) + 1e-4;
       // the panes round it: which one, and how near its own rim
@@ -315,7 +322,7 @@ export function breakMaterial(T, one = 0) {
       vec3 g = texture2D(uGr, p * 0.30 + uSeed * 0.1).rgb, g2 = texture2D(uGr, p * 1.1 + rnd).rgb;
       vec3 deep = vec3(0.0030, 0.0016, 0.0024) + vec3(0.070, 0.0080, 0.0070) * smoothstep(0.42, 0.74, g.r * 0.6 + g2.g * 0.4); { vec2 sc = p * 26.0, si = floor(sc), sh = hh2(si); deep += vec3(0.26, 0.18, 0.15) * step(0.90, sh.x) * smoothstep(0.16, 0.05, length(fract(sc) - 0.3 - 0.4 * sh)) * (0.5 + 0.5 * sin(uT * (1.0 + 3.0 * sh.y) + sh.x * 60.0)); }
       // who is in it
-      vec2 q; if (uOne > 0.5) q = vec2(0.350, 0.373) + vec2(p.x / ${AX}, -p.y) * 0.26; else { float lean = 0.12 * sin(uWho * 3.0 + 1.0); vec2 d = (p - vec2(0.05, -0.06 + 0.10 * uTear)) / 1.42; d = vec2(cos(lean) * d.x + sin(lean) * d.y, -sin(lean) * d.x + cos(lean) * d.y); q = vec2(d.x / ${AX}, -d.y) + vec2(0.5, 0.47); q += 0.0035 * vec2(sin(uT * 31.0), sin(uT * 37.0)) * smoothstep(1.6, 2.8, uFace); }
+      vec2 q; if (uFar > 0.5) { float sw = 0.012 * sin(uT * 0.7 + uSeed); q = vec2((p.x - sw) / ${AX}, -(p.y - 0.28)) / 0.66 + 0.5; float y = 0.12 - p.y, ax = abs(p.x - sw * (1.0 - smoothstep(0.0, 0.8, y)) + 0.012 * (g2.g - 0.5)), trunk = 0.045 + 0.125 * sqrt(clamp(y / 0.11, 0.0, 1.0)) - 0.075 * smoothstep(0.12, 0.75, y), arm = abs(ax - (0.165 + 0.030 * smoothstep(0.1, 0.6, y))) - 0.026 * smoothstep(0.03, 0.10, y) * smoothstep(0.80, 0.60, y), legs = step(0.55, y) * smoothstep(0.018, 0.006, ax); float man = max(smoothstep(0.012, -0.004, ax - trunk) * step(0.0, y) * (1.0 - legs), smoothstep(0.012, -0.004, arm) * step(0.03, y)); deep = mix(deep * 1.3 + vec3(0.030, 0.0040, 0.0036) * smoothstep(-0.7, 0.4, p.y), vec3(0.0012, 0.0008, 0.0010), man); }   /* somebody stands there, whole */ else if (uOne > 0.5) q = vec2(0.350, 0.373) + vec2(p.x / ${AX}, -p.y) * 0.26; else { float lean = 0.12 * sin(uWho * 3.0 + 1.0); vec2 d = (p - vec2(0.05, -0.06 + 0.10 * uTear)) / 1.42; d = vec2(cos(lean) * d.x + sin(lean) * d.y, -sin(lean) * d.x + cos(lean) * d.y); q = vec2(d.x / ${AX}, -d.y) + vec2(0.5, 0.47); q += 0.0035 * vec2(sin(uT * 31.0), sin(uT * 37.0)) * smoothstep(1.6, 2.8, uFace); }
       vec4 fc = litFace(q, uWho, uFace); vec3 c = mix(deep, fc.rgb * 0.85, fc.a); c *= 0.25 + 0.75 * smoothstep(0.0, 0.12, in_);
       // its rim, as thick as the sky is
       float rim = smoothstep(0.030, 0.0, abs(in_ + 0.012)); float solid = smoothstep(-fw, fw, in_); vec3 gl = mix(vec3(0.010, 0.0085, 0.0115), vec3(0.042, 0.034, 0.040), g2.r) * (0.6 + 0.8 * rnd.x); gl += vec3(0.070, 0.056, 0.058) * smoothstep(gap + 0.09, gap, ed) * (0.3 + 0.7 * g2.b);
@@ -324,12 +331,14 @@ export function breakMaterial(T, one = 0) {
       float pane = gone * smoothstep(gap - 0.012, gap + 0.012, ed), dark = gone * (1.0 - pane); c = mix(mix(vec3(0.0022, 0.0014, 0.0018), gl, pane), c, solid); c += vec3(0.120, 0.092, 0.092) * rim * (0.3 + 0.7 * g2.g) * step(0.02, uTear);
       float al = max(solid, max(pane * 0.96, dark * 0.92)); al = max(al, rim * step(0.02, uTear));
       // cracks that run on into what is still whole
-      float line = smoothstep(max(0.030, fwidth(s.x) * 1.5), 0.0, ed) * (1.0 - gone) * smoothstep(-0.85, -0.25, cin) * smoothstep(0.05, 0.3, uTear); c = mix(c, vec3(0.0025, 0.0015, 0.0020), line * (1.0 - al)); al = max(al, line * 0.85);
+      vec2 gr = vec2(dFdx(in_), dFdy(in_)); gr /= max(length(gr), 1e-5); float brink = uWarp * exp(min(in_, 0.0) * 6.0) * smoothstep(0.02, 0.12, uTear) * (1.0 - solid);
+      float line = smoothstep(max(0.030, fwidth(s.x) * 1.5), 0.0, ed) * (1.0 - gone) * smoothstep(-0.85, -0.25, cin) * smoothstep(0.05, 0.3, uTear); c = mix(c, vec3(0.0025, 0.0015, 0.0020), line * (1.0 - al)); al = max(al, line * mix(0.85, 0.40, uFar));
       // and he holds it
       if (uHold > 0.01) for (int i = 0; i < 4; i++) { float fi = float(i), an = (i == 0 ? 2.75 : i == 1 ? 0.35 : i == 2 ? 3.75 : 5.75); vec2 dr = vec2(cos(an), sin(an)); float lo = 0.0, hi = 1.4; for (int k = 0; k < 7; k++) { float mi = 0.5 * (lo + hi); if (hole(dr * mi) > 0.0) lo = mi; else hi = mi; } float sz = 0.36 - 0.03 * fi, slip = 1.0 - smoothstep(fi * 0.16, fi * 0.16 + 0.35, uHold); vec2 d = (p - dr * (lo - 0.055 - 0.30 * slip)) / sz; float b = an - 1.5708; d = vec2(cos(b) * d.x + sin(b) * d.y, -sin(b) * d.x + cos(b) * d.y); if (i == 1 || i == 3) d.x = -d.x; vec4 h = litFace(vec2(d.x, -d.y - 0.10) + 0.5, 6.0, 2.0); float ed2 = smoothstep(-0.50, -0.15, d.y); h.rgb *= ed2; c = mix(c, h.rgb * 1.1, h.a * (1.0 - slip) * smoothstep(0.04, 0.16, uTear)); al = max(al, h.a * (1.0 - slip) * step(-0.42, d.y) * smoothstep(0.04, 0.16, uTear)); }
       al *= smoothstep(1.0, 0.86, max(abs(vP.x), abs(vP.y))); gl_FragColor = vec4(c, al);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      if (uWarp > 0.5) { float m = smoothstep(1.0, 0.80, max(abs(vP.x), abs(vP.y))); vec3 slip = worldAt((rnd - 0.5) * 0.13 * near + gr * 0.02) * (0.40 + 0.40 * rnd.x); gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.8 + slip, pane * (1.0 - solid)); float b = smoothstep(0.03, 0.30, brink) * m; vec3 wd = worldAt(gr * 0.055 * brink) * (1.0 - 0.30 * brink); float a2 = gl_FragColor.a; gl_FragColor.rgb = (gl_FragColor.rgb * a2 + wd * b * (1.0 - a2)) / max(1e-4, a2 + b * (1.0 - a2)); gl_FragColor.a = a2 + b * (1.0 - a2); }
     }` });
   return m;
 }
