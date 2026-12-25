@@ -222,6 +222,7 @@ export function makeViewmodelLayer() {
     heat: 0, firing: 0, pump: -1, pumpDelay: 0, airK: 0, bolt: 0, boltRate: 8, smokeT: 0, ejectDelay: -1,
     reload: 0, reloadRate: 3, charge: 1, chargeRate: 1, rotV: 0, pend: [0, 0], pendV: [0, 0],
     insT: -1, insW: 0, insSkip: false, burst: 0, lastShot: -9, wispT: 0, wispE: 0 };
+  const LOOK = new Float64Array(6), LOOKB = new Float64Array(6), LOOKV = new Float64Array(6);   // the plain look at a gun: where it should be, where it is, how fast
   // recoil springs: one set per hand (dual revolvers kick independently)
   const rp = [new Float32Array(NCH), new Float32Array(NCH)], rv = [new Float32Array(NCH), new Float32Array(NCH)];
   const hammerT = [0, 0], drumA = [0, 0], drumTo = [0, 0];
@@ -486,12 +487,13 @@ export function makeViewmodelLayer() {
       st.firing = Math.max(0, st.firing - dt);
       st.heat = Math.max(0, st.heat - dt * (st.firing > 0 ? 0.12 : 0.55));
       stepSprings(dt);
-      const M = feel.mass ?? 1, lag = Math.min(1, dt * (12 / M));
-      st.swayX += (-lookDX * 0.9 - st.swayX) * lag; st.swayY += (lookDY * 0.9 - st.swayY) * lag;
-      st.rollV += (-lookDX * 0.6 - st.rollV) * Math.min(1, dt * 6);
-      const bobA = (p.onGround ? Math.min(1, p.speedNow / 7.5) : 0) * place.bob;
-      st.airK += ((p.onGround ? 0 : 1) - st.airK) * Math.min(1, dt * 8);
-      const land = p.landKick ?? 0, idle = 1 - bobA;
+      // the turn of the head drags the weapon after it on a spring: the same at 60 and at 144 frames, and it settles instead of stopping
+      const M = feel.mass ?? 1, per = Math.min(3, (1 / 60) / Math.max(1e-3, dt)), wS = 15 / Math.sqrt(M), tX = Math.max(-0.35, Math.min(0.35, -lookDX * 0.9 * per)), tY = Math.max(-0.35, Math.min(0.35, lookDY * 0.9 * per));
+      for (let i = 0, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; i < n; i++) { st.swayVX = (st.swayVX ?? 0) + ((tX - st.swayX) * wS * wS - 1.35 * wS * (st.swayVX ?? 0)) * h; st.swayX += st.swayVX * h; st.swayVY = (st.swayVY ?? 0) + ((tY - st.swayY) * wS * wS - 1.35 * wS * (st.swayVY ?? 0)) * h; st.swayY += st.swayVY * h; }
+      st.rollV += (tX * 0.67 - st.rollV) * (1 - Math.exp(-dt * 6));
+      st.bobK = (st.bobK ?? 0) + ((p.onGround ? Math.min(1, p.speedNow / 7.5) : 0) - (st.bobK ?? 0)) * (1 - Math.exp(-dt * 9)); const bobA = st.bobK * place.bob;   // a jump lets the steps die away, it does not cut them off
+      st.airK += ((p.onGround ? 0 : 1) - st.airK) * (1 - Math.exp(-dt * 8));
+      st.landK = (st.landK ?? 0) + ((p.landKick ?? 0) - (st.landK ?? 0)) * (1 - Math.exp(-dt * 28)); const land = st.landK, idle = 1 - bobA, step = Math.sin(p.bobT ?? 0) ** 2;   // step: the foot comes down round, not in a corner
       const g = cur.group;
       // draw: rise from below with a tilt and a small overshoot; holster: drop and tip away
       const lowerE = pendingId != null ? smooth(clamp01(st.lower)) : 0, rs = 1 - st.swap, raiseE = 1 - backOut(rs);
@@ -500,9 +502,9 @@ export function makeViewmodelLayer() {
       const br = st.t * (1.6 / Math.sqrt(M)), bobT = p.bobT ?? 0, bk = bobA / Math.sqrt(M);
       g.position.set(
         cur.basePos.x + Math.cos(bobT) * 0.016 * bk + st.swayX * 0.05 + Math.sin(br * 0.5) * 0.003 * idle,
-        cur.basePos.y + (Math.abs(Math.sin(bobT)) - 0.5) * 0.018 * bk + st.swayY * 0.04 - st.airK * 0.02 - land * 0.3 - swapY + Math.sin(br) * 0.0042 * idle,
+        cur.basePos.y + (step - 0.5) * 0.018 * bk + st.swayY * 0.04 - st.airK * 0.02 - land * 0.3 - swapY + Math.sin(br) * 0.0042 * idle,
         cur.basePos.z + Math.sin(bobT * 2) * 0.004 * bk);
-      g.rotation.set(cur.baseRot.x - swapP - land * 0.6 + Math.sin(br + 0.7) * 0.008 * idle + st.airK * 0.03 + Math.abs(Math.sin(bobT)) * 0.012 * bk,
+      g.rotation.set(cur.baseRot.x - swapP - land * 0.6 + Math.sin(br + 0.7) * 0.008 * idle + st.airK * 0.03 + step * 0.012 * bk,
         cur.baseRot.y + st.swayX * 0.15 + Math.sin(br * 0.5 + 1) * 0.004 * idle,
         cur.baseRot.z + Math.cos(bobT) * 0.024 * bk + raiseE * 0.3 + lowerE * 0.22 + st.rollV * 0.05);
 
@@ -514,11 +516,11 @@ export function makeViewmodelLayer() {
         const quiet = st.wake <= 0 && st.insT <= -1 && st.swap <= 0 && pendingId == null && st.t - (st.lastShot ?? -9) > 4; st.stir = quiet && !rel.on ? (st.stir ?? 0) + dt : 0; if (st.stir > STIR.every) { const k0 = (st.stir - dt - STIR.every) / STIR.T, k = (st.stir - STIR.every) / STIR.T; if (k >= 1) st.stir = -Math.random() * 6; else { OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); STIR.f[curId]?.(k, OFF, st.t); g.position.add(OFF.p); g.rotation.x += OFF.r.x; g.rotation.y += OFF.r.y; g.rotation.z += OFF.r.z; if (k0 < STIR.beat && k >= STIR.beat) jolt(0.8); } }
       } }
       // inspect flourish
-      let insK = -1, insW = 0;
+      let insK = -1, insW = 0, plainLook = false;
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2, T = st.show ? SHOW[curId].T : T0;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 2.7, T = st.show ? SHOW[curId].T : T0;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
@@ -526,13 +528,17 @@ export function makeViewmodelLayer() {
       if (posed && !cur.hands) poseOne(curId, showT, g, insW);
       else if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
         const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && DRAW[curId]; if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
-        const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
+        const plain = plainLook = !own && cur.kind !== 'melee', tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
         if (cur.kind === 'melee' && st.living) { g.position.x += 0.10 * tilt; g.position.y -= 0.13 * tilt; g.rotation.z -= 0.16 * tilt; }   // held aside: the arm must not hide what comes out of the blade
-        else { g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt; g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt; }
+        else if (plain) {   // one flank, then over the back to the other, weighed in the hand on the way; the spring carries it past and home
+          const back = smooth(clamp01((insK - 0.40) / 0.20)), l = tilt * (1 - back), q = tilt * back, over = Math.sin(Math.PI * clamp01((insK - 0.40) / 0.22)) * insW, seen = Math.sin(st.t * 1.7) * 0.03 * tilt;
+          LOOK[0] = -0.12 * l - 0.02 * q; LOOK[1] = 0.07 * l + 0.055 * q + 0.018 * over; LOOK[2] = 0.06 * l + 0.03 * q; LOOK[3] = 0.14 * l + 0.16 * q + 0.10 * over; LOOK[4] = 0.62 * l - 0.40 * q + seen; LOOK[5] = 0.5 * l - 0.42 * q;
+        } else { g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt; g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt; }
         const tap = Math.max(0, Math.sin(clamp01((insK - 0.6) / 0.12) * Math.PI)) * insW;
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
         if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
+      if (!plainLook) LOOK.fill(0); { let e = 0; const w = 15 / Math.sqrt(M); for (let i = 0; i < 6; i++) { for (let j = 0, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; j < n; j++) { LOOKV[i] += ((LOOK[i] - LOOKB[i]) * w * w - 1.3 * w * LOOKV[i]) * h; LOOKB[i] += LOOKV[i] * h; } e += Math.abs(LOOKB[i]); } if (e > 1e-4) { g.position.x += LOOKB[0]; g.position.y += LOOKB[1]; g.position.z += LOOKB[2]; g.rotation.x += LOOKB[3]; g.rotation.y += LOOKB[4]; g.rotation.z += LOOKB[5]; } }
       arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap);
         if (cur.fly && cur.armSockets) {   // what the hands say, and the second one when it is called
           const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; for (const k in cur.armSockets) { const u = cur.armSockets[k]?.userData; if (u) { u.alive = 1 + 2.4 * F.wave; u.clock = F.ripple + (k === 'L' ? 1.7 : 0); } } cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
