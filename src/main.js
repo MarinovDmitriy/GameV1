@@ -12,7 +12,7 @@ import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { makeLilyMarks } from './combat/lilyMarks.js';
-import { judged, judgeMul, streakOf, raging, JUDGE, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
+import { judged, judgeMul, streakOf, raging, JUDGE, HER, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -917,7 +917,7 @@ const combatFx = {
     const n = Math.min(14, 3 + Math.round((dmg / Math.max(1, m.maxHp ?? 100)) * 30) + (crit ? 4 : 0));
     fx.blood(m.x - dx / L * (m.radius ?? 0.5) * 0.6, (m.y ?? 0) + h * (0.45 + Math.random() * 0.25), m.z - dz / L * (m.radius ?? 0.5) * 0.6, n, dx / L * 0.6, 0.25, dz / L * 0.6, 3.2, m.y ?? 0);
   },
-  blast(x, y, z, r, c) { if (c === BYE_COLOR) { const t = performance.now(); if (t - byeAt > 250) { byeAt = t; byeN = 0; } if (++byeN > 2) return; r *= 0.55; } fx.blast(x, y, z, r, c); },   // the goodbye bursts on many at once: two clouds at most, small, or nobody sees the crowd
+  blast(x, y, z, r, c) { if (c === HER.hit || c === HER.verdict) { const big = c === HER.verdict, n = big ? 12 : 4; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = r * (1.2 + Math.random() * 1.6); fx.emit(x, y, z, Math.cos(a) * v, (Math.random() - 0.2) * r, Math.sin(a) * v, 0.28, i & 1 ? 0x160c22 : c, big ? 0.15 : 0.10, { drag: 4, g: -5, a: 0.8 }); } return; } if (c === BYE_COLOR) { const t = performance.now(); if (t - byeAt > 250) { byeAt = t; byeN = 0; } if (++byeN > 2) return; r *= 0.55; } fx.blast(x, y, z, r, c); },   // the goodbye bursts on many at once: two clouds at most, small, or nobody sees the crowd
   bolt(ax, ay, az, bx, by, bz, col = 0x9fe0ff) {   // Censer Arc: thick jagged lightning (lines doubled + glow beads)
     const n = Math.max(3, Math.min(9, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 1.4))), J = 0.45;
     let px = ax, py = ay, pz = az;

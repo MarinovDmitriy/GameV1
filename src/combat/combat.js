@@ -3,7 +3,7 @@
 import { roundsOf, setRounds, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, BYE_COLOR, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
+import { judge, judgeMul, raging, tickJudge, verdictEvery, HER, DUEL, BYE_COLOR, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -119,16 +119,16 @@ function fireOnce(cb, w, ctx) {
         weaponHit(ctx, m, w, dmg, t, dir, cb);
         if (verdict && w.verdict.burn) ignite(m, dmg * w.verdict.burn, FIRE, w);
         if (w.ricochet && h === 0) ricochet(ctx, m, w);
-        if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
+        if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m, w.judge ? HER.hit : undefined);
       }
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
       ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : sting ? 0xffffff : open > 1 ? 0xffe0a0 : w.tracer);
       if (verdict) {
         if (hits.length) ctx.fx?.judged?.(hits[0][1]);
         const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
-        ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
+        ctx.fx?.boltMuzzle?.(dir, L, 0xb48ae6);
         const { dmg } = hitDamage(run, w, rng);
-        splash(ctx, bx, by, bz, w.verdict.r, dmg * J * w.verdict.mul, null, 0xffd060);
+        splash(ctx, bx, by, bz, w.verdict.r, dmg * J * w.verdict.mul, null, HER.verdict);
       }
       if (w.blast && endD < 120) {   // Runebreaker: the shell detonates wherever it lands (enemy or wall)
         const bx = eye.x + dir[0] * (endD - 0.3), by = eye.y + dir[1] * (endD - 0.3), bz = eye.z + dir[2] * (endD - 0.3);

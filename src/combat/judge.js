@@ -25,6 +25,8 @@ export function tickJudge(run, dt) { if (!raging(run)) return; run.rage = Math.m
 // Whoever dies with petals on hands a share of them to the nearest: see you in the next one.
 // The second press of the reload on the beat (reload.js) makes the goodbye heavier.
 export const DUEL = { body: 0.4, bye: 22, curve: 1.15, max: 15, keep: 4, wither: 0.15, pass: 0.6, near: 7, beat: 1.25, burst: 0.8, r: 4 };
+/** Of her small bursts (every hit) and of VERDICT: main.js draws them as splinters and a line on the floor, never as a ball in front of the one she shoots at. */
+export const HER = { hit: 0x5a2a9c, verdict: 0x8a5ae0 };
 export const BYE_COLOR = 0x6a0a18;   // of the burst
 export const petalsOf = (run) => run.petals ?? 0;
 /** What n petals do when they are torn off, in rounds of this gun. */
