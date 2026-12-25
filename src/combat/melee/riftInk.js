@@ -71,7 +71,7 @@ const PRESS = `varying vec2 vP; ${BEND} ${FACES} uniform float uK, uWho, uSt;
     vec3 c = worldAt(-N.xy * 0.045 * uK - (q - 0.5) * vec2(1.0, -1.0) * 0.05 * uK) ; sh *= (1.0 - 0.88 * h.g) * (1.0 - 0.35 * h.b); a = smoothstep(0.0, 0.6, a); sh = mix(1.0, sh, a); c *= sh * 0.45 * a; c += a * 0.06 * pow(max(0.0, dot(N, vec3(-0.36, 0.42, 0.83))), 18.0); gl_FragColor = vec4(c, min(1.0, sh * (1.0 - 0.45 * a))); }`;
 
 export function makeInk(scene, { prep = null, room = null, floor = null, rnd = Math.random } = {}) {
-  const few = (GFX.texMax ?? 4096) < 1024, POOL = few ? 4 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null, press = null, pt = 9;
+  const few = (GFX.texMax ?? 4096) < 1024, POOL = few ? 4 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null, press = null, pt = 9, ground = 0, seen = -1;
   const X = new THREE.Matrix4(), T = V(), P = V(), D = V(), A = V(), B = V();
   function build() {
     if (ready || !riftReady() || typeof document === 'undefined') return ready; ready = true; const F = faceUniforms(), idx = [];
@@ -108,7 +108,7 @@ export function makeInk(scene, { prep = null, room = null, floor = null, rnd = M
     P.lerpVectors(u, v, 0.22); const speed = P.distanceTo(was) * 240; was.copy(P);
     const T1 = a?.T?.[0] ?? 9, T2 = a?.T?.[1] ?? 0, on = a && a.T && !a.hold && a.name !== 'summon' && t < T2 + 0.07; if (!on) { if (cur) lift(); return; } if (cur && cur.act !== a) lift(); const down = t >= T1 * 0.92;
     if (!cur) { if (!down && !(clock.value - last < 0.42 && sign && !sign.done)) return; if (a === act) return; act = a; cur = start(a, eye); px = -1; } const k = cur;
-    D.subVectors(P, eye.p); const far = Math.max(0.01, D.length()); D.divideScalar(far); let m = far + BEHIND; if (!a.course) { const c = Math.max(0.2, D.dot(k.view)); m = Math.min(m, Math.max(1.2, (k.room - 0.22) / c)); } if (floor && D.y < -0.02) m = Math.min(m, Math.max(0.9, (eye.p.y - floor() - 0.05) / -D.y)); P.copy(eye.p).addScaledVector(D, m);
+    D.subVectors(P, eye.p); const far = Math.max(0.01, D.length()); D.divideScalar(far); let m = far + BEHIND; if (!a.course) { const c = Math.max(0.2, D.dot(k.view)); m = Math.min(m, Math.max(1.2, (k.room - 0.22) / c)); } if (floor && D.y < -0.02) { if (seen !== clock.value) { seen = clock.value; ground = floor(); } m = Math.min(m, Math.max(0.9, (eye.p.y - ground - 0.05) / -D.y)); } P.copy(eye.p).addScaledVector(D, m);
     const slow = 1 / (1 + (speed / (9 * far)) ** 2), want = down ? WIDTH * clamp(far, 1.4, 8) * (0.50 + 0.55 * slow) * smooth((far - 0.8) / 1.0) * (1 - smooth((t - T2) / 0.07) * 0.7) : 0.006 * far; if (px < 0 || (down && !k.set)) px = want; px += (want - px) * (down ? 0.07 : 0.3);
     if (down && !k.set) { k.set = true; k.U.uS0.value = k.s; k.wide = WIDTH * clamp(far, 1.4, 8); } const pr = (down ? Math.max(px, 0.25 * want) : px) * Math.min(1, m / (far + BEHIND));   // drawn nearer, it is drawn smaller: the same on the screen
     if (k.n) { at(k, k.n - 1, T); } if (!k.n) { put(k, 0, P, pr, clock.value); k.n = 1; put(k, 1, P, pr, clock.value); k.n = 2; k.anchor = (k.anchor ??= V()).copy(P); return; }
