@@ -439,7 +439,7 @@ export function makeViewmodelLayer() {
     violence() { if (!cur || pendingId != null) return; st.vioT = st.t; if (st.living && stage.has(cur.skin, 'fly')) stage.loose(); else applyRecoilPulse(0.075, -0.10, 0.16); jolt(1.6); },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.rage > 0 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
+      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.stage >= 4 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
       if (weapon?.judge && st.gem === weapon.verdict.every) st.verdictT = st.t;
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
@@ -650,7 +650,7 @@ export function makeViewmodelLayer() {
           u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
         }
         if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; }
-        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.3 + 0.7 * judged.n / JUDGE.full, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
+        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.5 + 0.5 * judged.n / JUDGE.full, curse: st.living ? judged.stage : 0, hunger: judged.hunger, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
         // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {
           const fl = 0.78 + 0.14 * Math.sin(st.t * 31) + 0.1 * Math.sin(st.t * 57 + 1.3) + Math.random() * 0.12, on = st.firing > 0 ? 1 : 0;
@@ -666,7 +666,7 @@ export function makeViewmodelLayer() {
       rel.update(cur, g, dt, st.t, RFX);
       ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
-      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;

@@ -1,7 +1,7 @@
 // The magazine. A gun holds what it holds: rounds are counted per weapon in run.mag, an empty gun loads itself, a full hand of cards can load it in other ways.
 // Pure: no rendering here, the hands do their part in vmReload.js. There is no damage ramp any more: what a round does comes from the weapon, the cards and the moment.
 import { magSize, maxHp, weaponOf } from '../progression/run.js';
-import { DUEL } from './judge.js';
+import { DUEL, curseOf } from './judge.js';
 
 export const RELOAD = {
   beat: [0.40, 0.56], jam: 0.55,   // Steady Hands: the window of the second press (share of the reload), seconds lost by missing it
@@ -16,7 +16,7 @@ export const addShare = (run, w, share) => isGun(w) && setRounds(run, w, roundsO
 export const handsOf = (run) => Math.max(RELOAD.floor, 1 / (1 + (run.stats.reloadSpeed ?? 0)));   // share of the base time
 /** Seconds for what is missing: guns fed shell by shell take their time per shell, the others the same time for any magazine. */
 export function reloadTime(run, w) {
-  const k = handsOf(run);
+  const k = handsOf(run) * (w.judge ? curseOf(run).load : 1);
   return (w.shells ? w.reload * Math.max(1, Math.ceil(magSize(run, w) - roundsOf(run, w)) / Math.max(1, magSize(run, w) / w.mag)) : w.reload) * k;
 }
 export function startReload(cb, run, w, fx) {

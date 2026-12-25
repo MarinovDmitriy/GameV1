@@ -1,39 +1,39 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { judge, judgeMul, raging, tickJudge, verdictEvery, streakOf, JUDGE } from '../../src/combat/judge.js';
+import { judge, judgeMul, tickJudge, verdictEvery, streakOf, stageOf, bound, hungerLeft, curseOf, CURSE, EYE_AT, JUDGE } from '../../src/combat/judge.js';
 import { WEAPONS } from '../../src/data/weapons.js'; import { makeRng } from '../../src/core/rng.js';
 
-// share of the time a gun really fires: the rest is spent loading it
-const duty = (id) => { const w = WEAPONS[id], t = w.mag / w.rate; return t / (t + w.reload * (w.shells ? w.mag : 1)); };
-const V = WEAPONS.victoria, at = (id, a) => duty(id) * WEAPONS[id].dmg * (WEAPONS[id].pellets ?? 1) * WEAPONS[id].rate * a;
-// landed DPS on one body that never dies, for a hand that hits with chance `a`: the real clock, reloads included, rounds free in VIOLENCE
-function vic(a, kills = 0) {
-  const run = {}, r = makeRng(7), dt = 1 / V.rate; let d = 0, mag = V.mag, load = 0, shots = 0, T = 0, hot = 0, longest = 0, cur = 0;
-  for (; T < 4000; T += dt) {
-    const on = raging(run); if (on) { hot += dt; cur += dt; longest = Math.max(longest, cur); } else cur = 0;
-    if (load > 0) load -= dt; else { const hit = r.next() < a, ver = shots++ % verdictEvery(run, V) === 0; if (hit) { d += V.dmg * judgeMul(run) * (ver ? V.verdict.mul : 1); if (judge(run)) mag = V.mag; } if (raging(run)) mag = V.mag; else if (--mag <= 0) { mag = V.mag; load = V.reload; } }
-    if (r.next() < kills * dt && judge(run, true)) mag = V.mag; tickJudge(run, dt);
-  } return { dps: d / T, hot: hot / T, longest };
-}
-test('Victoria: strong in every hand, better in a good one, never at her peak for long', () => {
-  const T = [0.3, 0.5, 0.7, 0.85, 1].map((a) => [a, Math.round(vic(a).dps), +vic(a).hot.toFixed(2)]); console.log('victoria landed DPS, share of VIOLENCE', JSON.stringify(T), 'in a horde', JSON.stringify(vic(0.5, 3)));
-  for (const a of [0.3, 0.5, 0.7, 1]) for (const id in WEAPONS) if (WEAPONS[id].kind !== 'melee' && id !== 'victoria') assert.ok(vic(a).dps > at(id, a), `${id} ${a}`);   // the fifth tier is the fifth tier
-  assert.ok(vic(1).dps < 1.95 * at('organ', 1)); assert.ok(vic(0.9).dps > vic(0.4).dps * 1.6);
-  const horde = vic(0.6, 6); assert.ok(horde.longest <= JUDGE.most + 0.2, String(horde.longest)); assert.ok(horde.hot < 0.75);
+const V = WEAPONS.victoria, H = 1 / 60;
+const fight = (n = 0) => {
+  const run = makeRun('requiem', 3), mobs = makeMobs(), said = []; run.loadout = { 1: 'victoria', 2: 'unburied' }; run.slot = 1; run.stats = {}; run.streak = n; const m = mobs.spawnCustom({ x: 0, y: 0, z: -8, radius: 0.6, height: 2, maxHp: 1e9, arm: 0 }); m.state = 'move';
+  const cb = makeCombat(), ctx = { run, rng: makeRng(9), mobs, world: makeWorld([], 60), eye: { x: 0, y: 1.6, z: 0 }, yaw: 0, pitch: -0.06, fx: { starved: () => said.push('starved') }, groundY: 0, later() {}, onKill() {}, firePool() {}, spawnGhost() {}, dashRefund() {} };
+  return { run, cb, ctx, m, said, go(sec, inp = {}) { for (let t = 0; t < sec - 1e-9; t += H) { run.t += H; tickCombat(cb, H, { fire: false, cycle: false, reload: false, ...inp }, ctx); } } };
+};
+test('the Cursed Eye: five stages by kills in a row, each gives more and takes more', () => {
+  const run = {}; const ups = []; for (let i = 1; i <= 120; i++) { const r = judge(run); if (r.up) ups.push(i); } assert.deepEqual(ups, EYE_AT); assert.equal(streakOf(run), 100); assert.equal(stageOf(run), 5);
+  for (let k = 1; k < 6; k++) assert.ok(CURSE[k].dmg >= CURSE[k - 1].dmg && CURSE[k].hurt >= CURSE[k - 1].hurt && CURSE[k].sip >= CURSE[k - 1].sip);
+  assert.ok(Math.abs(judgeMul(run) - 3.2 * JUDGE.base) < 1e-9); assert.equal(verdictEvery(run, V), 4); assert.equal(verdictEvery({}, V), 8);
+  const a = fight(0).run, b = fight(100).run; a.hp = b.hp = 1000; assert.ok(Math.abs(hurt(b, 10, makeRng(1)) / hurt(a, 10, makeRng(1)) - 2.3) < 1e-6);
 });
-test('she is only ever fed: hits and kills fill her, VIOLENCE empties her, kills prolong it up to a limit', () => {
-  const run = {}; assert.equal(judgeMul(run), JUDGE.base); let n = 0; while (!judge(run)) n++; assert.equal(n + 1, JUDGE.full / JUDGE.hit); assert.ok(raging(run)); assert.equal(judgeMul(run), JUDGE.max); assert.equal(verdictEvery(run, V), 4);
-  for (let i = 0; i < 100; i++) judge(run, true); assert.ok(Math.abs(run.rage - JUDGE.most) < 1e-6);
-  for (let i = 0; i < 60 * 10; i++) tickJudge(run, 1 / 60); assert.ok(!raging(run)); assert.equal(streakOf(run), 0); assert.equal(verdictEvery(run, V), 8);
+test('a miss, a reload and a swap leave the row alone; a pause melts it slowly', () => {
+  const f = fight(30); f.ctx.yaw = 2; f.go(3, { fire: true }); f.go(0.1, { reload: true }); f.go(2.6); f.go(H, { cycle: true }); assert.equal(f.run.slot, 2); assert.equal(streakOf(f.run), 30);
+  f.go(4); assert.ok(streakOf(f.run) < 30 && streakOf(f.run) > 25, String(streakOf(f.run))); f.ctx.eyeBoss = true; const n = streakOf(f.run); f.go(5); assert.equal(streakOf(f.run), n);
 });
-test('VIOLENCE in the real fight: no rounds spent, less harm, a miss and a reload take nothing', () => {
-  const run = makeRun('requiem', 3), mobs = makeMobs(); run.loadout[1] = 'victoria'; run.slot = 1; run.stats = {}; const m = mobs.spawnCustom({ x: 0, y: 0, z: -8, radius: 0.6, height: 2, maxHp: 1e9, boss: true, arm: 0 }); m.dummy = () => { m.hp = m.maxHp; }; let began = 0;
-  const cb = makeCombat(), ctx = { run, rng: makeRng(9), mobs, world: makeWorld([], 60), eye: { x: 0, y: 1.6, z: 0 }, yaw: 0, pitch: -0.06, fx: { violence: () => began++ }, groundY: 0, later() {}, onKill() {}, firePool() {}, spawnGhost() {}, dashRefund() {} };
-  const go = (sec, fire = true, reload = false) => { for (let t = 0; t < sec; t += 1 / 60) { run.t += 1 / 60; tickCombat(cb, 1 / 60, { fire, cycle: false, reload }, ctx); } };
-  go(2); const n = streakOf(run); assert.ok(n > 5); go(0.02, false, true); ctx.yaw = 1; go(3); assert.equal(streakOf(run), n); ctx.yaw = 0; const soft = hurt(run, 10, makeRng(1)); for (let i = 0; i < 900 && !began; i++) go(1 / 60); assert.equal(began, 1);
-  go(1); assert.ok(raging(run)); assert.ok(run.mag.victoria >= 49, String(run.mag.victoria)); run.hp = 100; assert.ok(Math.abs(hurt(run, 10, makeRng(1)) - soft * (1 - JUDGE.guard)) < 1e-6);
+test('60: a longer magazine and faster hands', () => { const a = fight(0).run, b = fight(60).run; assert.equal(magSize(a, V), 50); assert.equal(magSize(b, V), 78); b.mag = { victoria: 0 }; assert.ok(Math.abs(reloadTime(b, V) / reloadTime(a, V) - 0.8) < 1e-9); });
+test('it drinks: every round that lands and every kill heals', () => { const f = fight(40); f.run.hp = 50; f.go(1, { fire: true }); const got = f.run.hp - 50; assert.ok(got > 1.5 && got < 2.7, String(got)); });
+test('80: the gun does not leave the hand, you bleed, and ten seconds without a kill are death', () => {
+  const f = fight(80); assert.ok(bound(f.run)); f.go(1, { cycle: true }); assert.equal(f.run.slot, 1); f.run.slot = 2; f.go(H); assert.equal(f.run.slot, 1);
+  assert.ok(f.run.hp < maxHp(f.run) - 0.4); f.go(7.5); assert.ok(f.run.hp > 0); assert.equal(f.said.length, 0); f.go(2); assert.equal(f.run.hp, 0); assert.deepEqual(f.said, ['starved']); assert.equal(streakOf(f.run), 0);
+  const g = fight(100); g.go(4.5); assert.ok(g.run.hp > 0); g.go(1); assert.equal(g.run.hp, 0);
+  const h = fight(100); h.go(4); assert.ok(judge(h.run).saved); assert.equal(hungerLeft(h.run), 5);
 });
+test('the hunger rests: before a boss, while untouchable, and when nobody is left', () => {
+  const b = fight(100); b.ctx.eyeBoss = true; b.go(30); assert.ok(b.run.hp > 0); assert.equal(streakOf(b.run), 100); assert.equal(stageOf(b.run), 4); assert.equal(curseOf(b.run), CURSE[4]);
+  const r = fight(100); r.ctx.eyeRest = true; const hp = r.run.hp; r.go(30); assert.equal(r.run.hp, hp); assert.equal(streakOf(r.run), 100);
+  const e = fight(100); e.m.active = false; e.go(60); assert.ok(e.run.hp > 0); assert.ok(!bound(e.run), 'an empty hall lets it sleep');
+});
+import { reloadTime } from '../../src/combat/reload.js';
 import { plant, tickMarks, makeMarks, farewellMul, DUEL } from '../../src/combat/judge.js';
-import { makeCombat, tickCombat } from '../../src/combat/combat.js'; import { makeRun, hurt } from '../../src/progression/run.js'; import { makeMobs } from '../../src/enemies/mobs.js'; import { makeWorld } from '../../src/world/collision.js';
+import { makeCombat, tickCombat } from '../../src/combat/combat.js'; import { makeRun, hurt, magSize, maxHp } from '../../src/progression/run.js'; import { makeMobs } from '../../src/enemies/mobs.js'; import { makeWorld } from '../../src/world/collision.js';
 
 // the real trigger against a body that never dies: `miss` of the rounds go past; `stop` = reload after so many shots (0 = empty the drum); `beat` = the second press on time
 function sayo(miss, stop, beat, sec = 40) {

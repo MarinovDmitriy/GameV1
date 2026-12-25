@@ -1,5 +1,5 @@
 // Run state + all player-side combat math (pure, unit-tested).
-import { isBare } from '../combat/armor.js'; import { JUDGE } from '../combat/judge.js';
+import { isBare } from '../combat/armor.js'; import { curseOf } from '../combat/judge.js';
 import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
 import { START_LOADOUT, SLOTS, LIMIT, MELEE } from '../data/weapons.js';
@@ -53,7 +53,7 @@ export function levelUp(run) {
 // ---------- weapons
 export const weaponOf = (run, slot = run.slot) => (run.loadout[slot] ? forge(run, run.loadout[slot]) : null);   // bonds + temper included
 export const fireInterval = (run, w) => 1 / (w.rate * (1 + (run.stats.fireRate ?? 0) + (run.buff.opus > 0 ? 0.3 : 0) + (run.buff.mantle > 0 ? 0.3 : 0) + (run.predator ?? 0) * 0.08 + (run.buff.feast > 0 ? (run.feast ?? 0) * run.feastPer : 0)));
-export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0))));
+export const magSize = (run, w) => Math.max(1, Math.round(w.mag * (1 + (run.stats.magPct ?? 0) + (w.judge ? curseOf(run).mag : 0))));
 export function critChance(run) { return 0.05 + (run.stats.critChance ?? 0) + (run.buff.censer > 0 ? 1 : 0); }
 
 // A firearm is held to a limit: what the cards multiply it by counts in full up to LIMIT.free and ever less beyond it.
@@ -91,7 +91,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
   let d = raw * omenK(run, 'hurt') * 1.35 ** (s.cursed_naked ?? 0) * 100 / (100 + (s.armor ?? 0) + (s.minionWard ?? 0) * (run.eyesUp ?? 0));   // Last Look: every blood-eye beside you is a plate
   if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
-  if (run.rage > 0) d *= 1 - JUDGE.guard;   // VICTORIA's VIOLENCE
+  d *= 1 + curseOf(run).hurt;   // VICTORIA's eye
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;
   return d;

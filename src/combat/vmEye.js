@@ -9,7 +9,7 @@ const ease = (x) => x * x * (3 - 2 * x);
 
 /** dead: 0 the burning eye, 1 a drowned one: milk, a grey iris, a round pupil that does not shine. */
 export function eyeMaterial(env, dead = 0) {
-  const U = { uPupil: { value: 0.3 }, uRage: { value: 0 }, uT: { value: 0 }, uDead: { value: dead } };
+  const U = { uPupil: { value: 0.3 }, uRage: { value: 0 }, uT: { value: 0 }, uDead: { value: dead }, uWarp: { value: 0 } };
   const m = new THREE.MeshPhysicalMaterial({ name: 'eye', color: 0xffffff, metalness: 0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMap: env ?? null, envMapIntensity: 1.1, emissive: 0xffffff, emissiveIntensity: 1 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -17,12 +17,13 @@ export function eyeMaterial(env, dead = 0) {
       .replace('#include <project_vertex>', `#include <project_vertex>
         vEo = normalize(position); { mat3 n3 = mat3(modelViewMatrix); vEv = normalize(transpose(n3) * (-mvPosition.xyz)); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vEo; varying vec3 vEv; uniform float uPupil, uRage, uT, uDead;
+      varying vec3 vEo; varying vec3 vEv; uniform float uPupil, uRage, uT, uDead, uWarp;
       float eh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float en(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(eh(i), eh(i+vec2(1,0)), f.x), mix(eh(i+vec2(0,1)), eh(i+vec2(1,1)), f.x), f.y); }
       float ef(vec2 p){ return en(p)*.55 + en(p*2.1+3.7)*.3 + en(p*4.3+9.1)*.15; }
       vec3 eEmit;
       vec3 eyeAt(vec3 d, vec3 v){
+        if (uWarp > .001) { float q = uT*2.3; d.xy += uWarp*vec2(sin(d.y*9.+q)+.5*sin(d.y*21.-q*2.7), sin(d.x*8.-q*1.3)+.5*sin(d.x*19.+q*2.1)); d = normalize(d); }   // cursed: what looks at you does not keep its shape
         float ang = acos(clamp(d.z, -1., 1.)), IR = .60;
         // sclera: old ivory, yellow toward the back, veins crawling in from the corners
         vec3 col = mix(vec3(.42,.31,.22), vec3(.26,.05,.04), smoothstep(.55, 1.35, ang));
@@ -56,9 +57,9 @@ export function eyeMaterial(env, dead = 0) {
         return col;
       }`)
       .replace('#include <map_fragment>', 'diffuseColor.rgb = eyeAt(normalize(vEo), normalize(vEv));')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = eEmit;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = eEmit*(1. + 28.*uWarp);');
   };
-  m.customProgramCacheKey = () => 'victoria-eye-3';
+  m.customProgramCacheKey = () => 'victoria-eye-5';
   return { m, U };
 }
 
@@ -83,17 +84,17 @@ export function makeEyes(root, env) {
   return {
     eyes, S,
     wake() { S.open = 0; S.bl = 1; S.next = 0.9; },          // drawn: it was asleep
-    update(t, dt, { look, shot = 9, rubies = 0, verdict = 99, acc = 0.7 }) {
-      const rage = verdict < 2.6 ? clamp(1 - (verdict - 0.9) / 1.7, 0, 1) : Math.max((rubies / 8) ** 2 * 0.38, clamp((acc - 0.8) / 0.2, 0, 1) * 0.45);
+    update(t, dt, { look, shot = 9, rubies = 0, verdict = 99, acc = 0.7, curse = 0, hunger = 0 }) {
+      const jerk = curse && Math.sin(t * 2.1) + Math.sin(t * 5.7) > 1.35 ? 1 : 0, rage = Math.max(curse * 0.2 * (0.8 + 0.2 * Math.sin(t * (2 + curse + 9 * hunger))), verdict < 2.6 ? clamp(1 - (verdict - 0.9) / 1.7, 0, 1) : Math.max((rubies / 8) ** 2 * 0.38, clamp((acc - 0.8) / 0.2, 0, 1) * 0.45));
       // blinking: irregular, sometimes twice; never in the second it passes its verdict
-      S.next -= dt; if (S.next <= 0 && verdict > 1.6) { S.bl = 0; S.dbl = S.dbl ? 0 : +(Math.random() < 0.22); S.next = S.dbl ? 0.24 : 1.7 + Math.random() * 4.2; }
+      S.next -= dt; if (S.next <= 0 && verdict > 1.6) { S.bl = 0; S.dbl = S.dbl ? 0 : +(Math.random() < 0.22); S.next = S.dbl ? 0.24 : (1.7 + Math.random() * 4.2) / (1 + 0.55 * curse); }
       S.bl = Math.min(1, S.bl + dt / EYE.blink / 1.6);
       const shut = Math.sin(Math.PI * ease(S.bl));
       const lazy = clamp((0.62 - acc) / 0.3, 0, 1) * 0.10;   // hungry: the lid hangs a little, it never sleeps in your hands
       S.open += ((0.94 - lazy + 0.13 * (rubies / 8) + (verdict < 1.8 ? 0.26 : 0)) - S.open) * (1 - Math.exp(-dt * (verdict < 0.4 ? 26 : 5)));
       const flinch = shot < 0.16 ? 0.16 * (1 - shot / 0.16) : 0, op = clamp(S.open - flinch, 0, 1.25) * (1 - shut) * EYE.open;
       // pupil: a hair-line at the flash, wide in the dark between shots, a pin when all eight stones burn
-      const want = verdict < 1.4 ? 0.95 : shot < 0.35 ? 0.02 : 0.30 + 0.10 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 5.3) - 0.16 * (rubies / 8);
+      const want = verdict < 1.4 ? 0.95 : shot < 0.35 ? 0.02 : 0.30 + 0.10 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 5.3) - 0.16 * (rubies / 8) + 0.5 * hunger + (curse > 2 ? 0.12 * jerk : 0);
       S.pupil += (want - S.pupil) * (1 - Math.exp(-dt * (shot < 0.35 ? 24 : 5)));
       S.sacT -= dt; if (S.sacT <= 0) { S.sacT = 0.3 + Math.random() * 1.5; S.sac.set((Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.10); }
       S.awayN -= dt; if (S.awayN <= 0) { S.away = 0.5 + Math.random() * 0.7; S.awayN = 5 + Math.random() * 7; }   // sometimes it checks what is coming
@@ -103,11 +104,11 @@ export function makeEyes(root, env) {
         inv.copy(e.holder.parent.matrixWorld).invert();
         const ahead = S.away > 0 || (shot < 0.7 && verdict > 2);
         if (look) v.copy(look).applyMatrix4(inv).sub(e.holder.position).normalize(); if (!look) v.set(e.n.x, e.n.y * 0.6, -0.55); else if (ahead) v.multiplyScalar(0.62).add(x.set(e.n.x, e.n.y * 0.6, -0.55).normalize().multiplyScalar(0.38));   // out of the corner: from behind the gun the iris is always seen, all white it looked shut
-        v.normalize(); v.y += S.sac.y; v.z += S.sac.x; if (verdict < 1.5) { v.y += Math.sin(t * 61) * 0.03; v.z += Math.sin(t * 47) * 0.03; } v.normalize();
+        v.normalize(); v.y += S.sac.y; v.z += S.sac.x; if (jerk && curse) { v.y += Math.sin(t * 53) * 0.012 * curse; v.z += Math.sin(t * 41) * 0.016 * curse; } if (verdict < 1.5) { v.y += Math.sin(t * 61) * 0.03; v.z += Math.sin(t * 47) * 0.03; } v.normalize();
         const c = v.dot(e.n), mx = Math.cos(EYE.cone); if (c < mx) { v.addScaledVector(e.n, -c).normalize().multiplyScalar(Math.sin(EYE.cone)).addScaledVector(e.n, mx); }   // it cannot roll out of its socket
         z.copy(v).normalize(); y.set(0, 1, 0); x.crossVectors(y, z).normalize(); y.crossVectors(z, x); M.makeBasis(x, y, z); q.setFromRotationMatrix(M);
         e.ball.quaternion.slerp(q, 1 - Math.exp(-dt * 22));
-        e.U.uPupil.value = clamp(S.pupil, 0, 1); e.U.uRage.value += (rage - e.U.uRage.value) * (1 - Math.exp(-dt * 9)); e.U.uT.value = t;
+        e.U.uPupil.value = clamp(S.pupil, 0, 1); e.U.uRage.value += (rage - e.U.uRage.value) * (1 - Math.exp(-dt * 9)); e.U.uT.value = t; e.U.uWarp.value += (curse * 0.010 * (1 + jerk + 1.5 * hunger) - e.U.uWarp.value) * (1 - Math.exp(-dt * 6));
         if (e.tear) {   // blood runs after the verdict and dries slowly
           e.cry = verdict < 5 ? clamp((verdict - 0.25) / 1.3, 0, 1) : Math.max(0, e.cry - dt * 0.35);
           e.tear.visible = e.cry > 0.02; e.tear.scale.set(e.tear.userData.s.x, e.tear.userData.s.y * ease(e.cry), e.tear.userData.s.z);

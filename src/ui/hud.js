@@ -25,6 +25,10 @@ const CSS = `
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
 /* near death: only the four corners bleed, in time with the heart */
+#hud .hunger{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse 62vw 60vh at 50% 50%,transparent 34%,rgba(10,2,8,.72) 66%,#050104 100%)}
+#hud .dock,#hud .vit,#hud .kills,#hud .diff,#hud .boss,#hud .bell,#hud .resist{transition:opacity .5s}
+#hud.eye2 .dock,#hud.eye3 :is(.vit,.kills,.diff,.boss,.resist,.bell,.toll,.elite,.aim,.sande,.rl),#hud.eye3 :is(#trkL,#trkR){opacity:0!important}
+body.touch #hud.eye2 .dock{opacity:.14!important}
 #hud .vig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 46vw 52vh at 0 0,rgba(150,4,16,.92),rgba(110,2,12,.4) 45%,transparent 72%),radial-gradient(ellipse 46vw 52vh at 100% 0,rgba(150,4,16,.92),rgba(110,2,12,.4) 45%,transparent 72%),radial-gradient(ellipse 50vw 56vh at 0 100%,rgba(150,4,16,.95),rgba(110,2,12,.42) 45%,transparent 72%),radial-gradient(ellipse 50vw 56vh at 100% 100%,rgba(150,4,16,.95),rgba(110,2,12,.42) 45%,transparent 72%)}
 /* struck: a torn smear on the edge the blow came from, never deeper than 18% of the screen */
 #hud .smear{position:absolute;opacity:0;pointer-events:none;will-change:opacity}
@@ -219,7 +223,7 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="ecl"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="hunger"></div><div class="vig"></div><div class="ecl"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -263,7 +267,7 @@ export function makeHud(root) {
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
   const byMob = new Map();
-  const aimEl = $('.aim'); let lastAim = '', lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
+  const hungerEl = $('.hunger'), aimEl = $('.aim'); let lastAim = '', lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
   return {
     wear,
     showDamage: true,
@@ -302,6 +306,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
+      cls(el, 'eye2', g.eye >= 2); cls(el, 'eye3', g.eye >= 3); { const h = g.hunger > 0.15 ? Math.round(Math.min(1, (g.hunger - 0.15) / 0.8) ** 1.4 * 40) / 40 : 0; sty(hungerEl, 'opacity', h); sty(hungerEl, 'visibility', h ? 'visible' : 'hidden'); }   // VICTORIA's eye: what it hides, and how long it will still wait
       { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.state ?? (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : '')); } }   // Victoria: rounds landed in a row
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;

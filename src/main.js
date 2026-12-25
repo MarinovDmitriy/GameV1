@@ -12,7 +12,7 @@ import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { makeLilyMarks } from './combat/lilyMarks.js';
-import { judged, judgeMul, streakOf, raging, JUDGE, HER, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
+import { judged, judgeMul, streakOf, stageOf, bound, calm, JUDGE, HER, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -930,7 +930,11 @@ const combatFx = {
     fx.sparks(bx, by, bz, col, 5, 5);
   },
   /** VERDICT has been passed on m. */ judged(m) { if (run.loadout[run.slot] === 'victoria') acts.verdict(coatOf('victoria'), m, rig.eye ?? camera.position, run.rage ?? 0); },
-  /** VICTORIA is full. */ violence() { acts.violence(); vm.violence(); },
+  /** VICTORIA's eye wakes to stage k. */ awake(k) {
+    if (k === 4) { acts.violence(); vm.violence(); } if (run.t - (run.eyeSaid?.[k] ?? -99) < 25) return; (run.eyeSaid ??= {})[k] = run.t; const T = EYE_SAYS[k]; hud.banner(T[0], T[1], 2.6); player.fovKick = Math.max(player.fovKick, k * 1.5);
+  },
+  crumb() { hud.banner('', 'IT SWALLOWS. YOU MAY LIVE.', 1.0); player.fovKick = Math.max(player.fovKick, 6); },
+  starved() { hud.banner('IT ATE YOU INSTEAD', '', 2.4); },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
   waveHit(v, m) { fx.blood(m.x, m.y + m.height * 0.6, m.z, 8, v.dx * 5, 1.5, v.dz * 5, 3, m.y); },
@@ -1127,10 +1131,11 @@ function ghostCrown(at, skin) { const P = at(), H = hunterOf({ mobs, world: aren
 const artCtx = {
   get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get eye() { return eyePos; }, yaw: () => player.yaw, mobs, get world() { return arena.world; }, later: (t, fn) => { const r = run; later.push({ t, fn: () => { if (run === r) fn(); } }); }, damageMob: (m, dmg, opts) => { damageMob(combatCtx, m, dmg, opts); hud.hitmarker(false); },
 };
+const EYE_SAYS = { 1: ['THE EYE OPENS', 'IT HAS SEEN YOU'], 2: ['THE EYE DRINKS', 'YOU WILL NOT NEED YOUR HANDS EXPLAINED TO YOU'], 3: ['BLIND', 'IT SEES FOR BOTH OF YOU NOW'], 4: ['IT DOES NOT LET GO', 'KILL, OR IT WILL EAT YOU'], 5: ['GLUTTONY', 'MORE. FASTER.'] };
 /** auto: called by a pact, not by the hunter: it does not take the gun out of the hand. */
 function callArt(auto) {
   const A = weaponArt(run); if (!A) return false;
-  if (!auto && run.slot !== A.slot && !run.stats.cursed_duel && !run.wager) { run.slot = A.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
+  if (!auto && run.slot !== A.slot && !run.stats.cursed_duel && !run.wager && !bound(run)) { run.slot = A.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
   if (WEAPONS[run.loadout[run.slot]] === A.w) { combat.cool = Math.max(combat.cool, 0.8); if (combat.sent) combat.sent.length = 0; artCall = true; }
   skillFx.arts++; player.dash.iframes = Math.max(player.dash.iframes, 0.6); player.fovKick = Math.max(player.fovKick, 6);
   const { x, y, z } = player; fx.im.crack(x, y, z, 3.2, 0x5a0610, 3, 1); fx.im.wall(x, y, z, 0.6, 4.2, 1.5, 0x2a0a10, 0.6, 0.9); return callProcession({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, show: artShow(() => player, echoLook(coatOf('unburied'))) });
@@ -1139,7 +1144,7 @@ function callArt(auto) {
 function callSerpent(H, auto) {
   if (run.huntCd > 0) { if (!auto) hud.banner('', `${H.name.toUpperCase()} · ${Math.ceil(run.huntCd)} S`, 0.8); return; }
   if (!aimAt({ mobs, world: arena.world, eye: eyePos, yaw: player.yaw, pitch: player.pitch }, H.range)) { if (!auto) hud.banner('', 'NOBODY IN SIGHT', 0.8); return; }
-  if (run.slot !== H.slot && (run.stats.cursed_duel || run.wager)) return;
+  if (run.slot !== H.slot && (run.stats.cursed_duel || run.wager)) return; if (run.slot !== H.slot && bound(run)) { if (!auto) hud.banner('', 'THE EYE HOLDS YOUR HAND', 0.8); return; }
   if (run.slot !== H.slot) { run.slot = H.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
   if (vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot], true);
   const go = callHunt({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, pitch: () => player.pitch, send: (goals, style) => vm.melee?.strike({ mode: 'hunt', goals, style, weapon: H.w }),
@@ -1184,9 +1189,12 @@ function takeCard(pick) {
     hud.banner(COVENANTS[id].name.toUpperCase(), `${COV_AT[tier]} SWORN · ${COVENANTS[id].tiers[tier].text.toUpperCase()}${arm ? ` · ${WEAPONS[arm].name.toUpperCase()} AWAKENS` : ''}`, 3.8);
   }
 }
+/** The Cursed Eye is awake and does not let her be laid down. */
+const held = (slot) => bound(run) && run.loadout[slot] === 'victoria';
 function equipWeapon(slot, id) {
+  if (held(slot) && id !== 'victoria') { hud.banner('', 'THE EYE HOLDS YOUR HAND', 1.2); return; }
   run.loadout[slot] = id; combat.railT = 0;
-  if (!run.stats.cursed_duel && !run.wager) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
+  if (!run.stats.cursed_duel && !run.wager && !bound(run)) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
   vm.equip(run.loadout[run.slot]);
   const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${keyName('L1 + R1', 'Q', 'TAP ITS SEAL')} · ${art.brief.toUpperCase()}`, 4);
 }
@@ -1212,8 +1220,9 @@ function doSpin(boss, done) {
   const result = { tier: r.tier, weaponName: w.name, weaponSlot: w.slot, weaponId: r.weapon, bond: bondHint(r.weapon), equip: r.equip, consolation: null };
   const fresh = !run.owned[w.slot].includes(r.weapon); result.stored = fresh;
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
+  if (r.equip && held(w.slot)) { r.equip = result.equip = false; r.consolation ??= 'purple'; }   // it waits in the bag, a card comes with it
   if (r.equip) {
-    run.loadout[w.slot] = r.weapon; run.slot = w.slot; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
+    run.loadout[w.slot] = r.weapon; if (!bound(run)) run.slot = w.slot; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
     takeCard(c);
@@ -1441,7 +1450,7 @@ function settleWager(won) {
 function tickMask(dt, dead) {
   tickPace(run, dt);
   const W = run.wager;
-  if (!W) { if (!coop.isClient && !dead && wagerDue(run, dt, rng, omenCtx.ok() && !run.omen && !run.quest && bell.phase !== 'tolling')) beginWager(); return; }
+  if (!W) { if (!coop.isClient && !dead && wagerDue(run, dt, rng, omenCtx.ok() && !bound(run) && !run.omen && !run.quest && bell.phase !== 'tolling')) beginWager(); return; }
   const r = dead ? false : tickWager(run, dt); if (r !== null) { settleWager(r); return; }
   if (coop.isClient || (W.beat -= dt) > 0) return;
   W.beat = WAGER.beat; const room = Math.floor(dirCtx.maxAlive * 0.9);
@@ -1655,7 +1664,7 @@ function tickRaise(c, held, dt) {
 function raiseShow(c) { fx.im.wall(c.x, c.y, c.z, 0.4, 5, 2.6, 0xb00a1c, 0.8, 0.6); fx.im.crack(c.x, c.y, c.z, 3, 0x9a0a16, 2.4, 1); fx.blood(c.x, c.y + 0.5, c.z, 30, 0, 3, 0, 5, c.y); rig.shake = Math.max(rig.shake, 0.3); }
 function localDie() {
   myCorpse = { x: player.x, y: groundAt(arena.world, player.x, player.z, 0.5, player.y + 1), z: player.z };
-  coop.localDead = true; run.hp = 0; coop.send('dead', myCorpse);
+  coop.localDead = true; run.hp = 0; calm(run); coop.send('dead', myCorpse);
   hud.banner('YOU HAVE FALLEN', 'YOUR PARTNER CAN RAISE YOU WITH THEIR OWN BLOOD', 4);
   if (coop.isHost) checkWipe();
 }
@@ -1770,6 +1779,7 @@ function simulate(dt, wdt, inp) {
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
   if (inp.mode !== 'kbm' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
+  combatCtx.eyeRest = safe || !fsm.simulating; combatCtx.eyeBoss = !!bell.boss || bell.phase === 'tolling';
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
   if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot], artCall);
   if (artCall) { artCall = false; if (WEAPONS[run.loadout[run.slot]]?.feud) vm.melee?.strike({ mode: 'art' }); }
@@ -1813,7 +1823,7 @@ function simulate(dt, wdt, inp) {
   if (fsm.state === S.GAMEOVER) return;
   if (safe && !coop.localDead) run.hp = Math.max(run.hp, Math.min(hp0, maxHp(run)));
   if (run.hp <= 0 && !coop.localDead && (run.stats.revives ?? 0) > (run.revived ?? 0)) {   // Second Toll
-    run.revived = (run.revived ?? 0) + 1; run.hp = maxHp(run) * 0.5; player.dash.iframes = 3; hud.banner('THE SECOND TOLL', 'DEATH IS REFUSED', 3);
+    run.revived = (run.revived ?? 0) + 1; run.hp = maxHp(run) * 0.5; calm(run); player.dash.iframes = 3; hud.banner('THE SECOND TOLL', 'DEATH IS REFUSED', 3);
     fx.ring(player.x, player.y + 0.1, player.z, 1, 0xffd77a, 0.9, 14); player.fovKick = 10;
     for (const m of mobs.near(player.x, player.z, 12)) if (m.active && m.state !== 'dead') { const dx = m.x - player.x, dz = m.z - player.z, L = Math.hypot(dx, dz) || 1; shove(combatCtx, m, dx / L * 6, dz / L * 6, 1.2); }
   }
@@ -2040,7 +2050,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {
-      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? (judged.n = streakOf(run), judged.rage = run.rage ?? 0, { n: raging(run) ? run.rage.toFixed(1) : Math.floor(streakOf(run) / JUDGE.full * 100) + '%', k: judgeMul(run) / JUDGE.base, sign: raging(run) ? 'VIOLENCE ' : '', state: raging(run) ? ' vio' : '' }) : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, eye: streakOf(run) ? stageOf(run) : 0, hunger: judged.hunger, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: Math.floor(streakOf(run)), k: judgeMul(run) / JUDGE.base, sign: '◉ ', hi: 40, lo: 20 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
