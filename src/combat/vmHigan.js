@@ -5,10 +5,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
 import { grungeTexture } from './vmNoir.js';
-import { NOISE, BUMP } from './vmMoon.js';
-import { SKIN } from './vmTime.js';
+import { NOISE } from './vmMoon.js'; import { strand } from './vmSignature.js';
+import { SKIN } from './vmTime.js'; import { carve, PLACES } from './vmEngrave.js';
 import higanGlb from '../assets/skins/higan.glb';
 
+/** Relief out of mBump: never steep, and gone where a pixel is wider than the grain, so nothing sparkles. */
+export const BUMP = (amp, most = '0.5') => `{ vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt2 = dot(sX, r1) * faceDirection, wd = length(fwidth(vOb)), am = ${amp} * length(sX) / (length(dFdx(vOb)) + 1e-7) * (1.0 - smoothstep(0.00018, 0.00075, wd)); vec3 gr = sign(dt2) * (dFdx(mBump) * r1 + dFdy(mBump) * r2) * am / max(abs(dt2), 1e-12); float gl = length(gr); gr *= ${most} / (${most} + gl); normal = normalize(normal - gr); }`;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), KIND = { cord: 0, stem: 1, lacquer: 2, mask: 3, tooth: 4, horn: 5 };
 let KIT = null, wait = null;
 export function loadHigan() { return (wait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(higanGlb).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))).then((r) => { const K = {}; r.scene.updateMatrixWorld(true); r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = tag(o); }); return (KIT = build(K)); }).catch((e) => { console.warn('higan glb', e); wait = null; return null; })); }
@@ -58,10 +60,10 @@ function grown(env, U) {   // everything that does not bleed: cord, stem, lacque
         if (vK < 1.5 || vK > 2.5) c = mix(c, vec3(0.022, 0.001, 0.002), 0.7 * old * step(0.5, abs(vK - 4.0)));
         diffuseColor.rgb = c * (0.35 + 0.65 * ao); roughnessFactor = clamp(r, 0.05, 1.0); metalnessFactor = mt;
       }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00035'))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00020'))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= hCoat;');
   };
-  m.customProgramCacheKey = () => 'higan1'; return m;
+  m.customProgramCacheKey = () => 'higan1'; return carve(m, 'sayonara', { place: PLACES.higan, pos: 'vOb', where: '&& vK > 1.5 && vK < 2.5' });   // his name, cut into the lacquer of the plate
 }
 function bloodGlass(env, U, vein) {   // a skin full of blood. The level keeps level whatever the hand does; something in there turns over in its sleep
   const m = new THREE.MeshPhysicalMaterial({ name: vein ? 'higanvein' : 'higanbulb', vertexColors: true, roughness: 0.10, metalness: 0, envMap: env, envMapIntensity: 1.9, clearcoat: 1, clearcoatRoughness: 0.05 });
@@ -72,7 +74,7 @@ function bloodGlass(env, U, vein) {   // a skin full of blood. The level keeps l
       vec3 hGlow = vec3(0.0); float mBump = 0.0; {
         vec3 on = normalize(vOn), e = normalize(vEy), up = normalize(vUp), g = tri(vOb * 11.0, on), h = tri(vOb * 40.0, on); float face = clamp(dot(on, e), 0.0, 1.0), ao = vColor.r;
         // threads in the skin
-        vec2 cr = cell(vec2(atan(vOb.y, vOb.x) * 3.2, vOb.z * 62.0) + g.rg * 1.4); float th = (1.0 - smoothstep(0.02, 0.16, cr.x)) * smoothstep(0.35, 0.6, g.b);
+        vec3 tw = abs(on); vec2 fl = tw.x > tw.y ? vOb.zy : vOb.zx; float n1 = texture2D(uGr, fl * vec2(9.0, 26.0) + 0.2).g, n2 = texture2D(uGr, fl * vec2(4.0, 13.0) + 0.7).r, th = (1.0 - smoothstep(0.012, 0.05, abs(n1 - 0.5))) * smoothstep(0.35, 0.6, n2) * smoothstep(0.02, 0.2, abs(tw.x - tw.y));
         #if VEIN
           float run = 0.5 + 0.5 * sin(vOb.z * 95.0 + uT * 5.2 + 1.6 * sin(vOb.z * 41.0 - uT * 1.7)), full = 1.0, line = 0.0; vec3 deep = mix(vec3(0.020, 0.0006, 0.0015), vec3(0.135, 0.004, 0.008), pow(run, 2.0) * (0.45 + 0.55 * uKill + 0.35 * uShot));
         #else
@@ -87,7 +89,7 @@ function bloodGlass(env, U, vein) {   // a skin full of blood. The level keeps l
         vec3 c = mix(dry, deep, full); c = mix(c, vec3(0.012, 0.0004, 0.001), 0.8 * th); c += vec3(0.10, 0.006, 0.008) * line * (1.0 - th);
         diffuseColor.rgb = c * 0.35 * (0.4 + 0.6 * ao); hGlow = c * full * (0.55 + 0.35 * uKill) * (0.4 + 0.6 * ao) + vec3(0.030, 0.001, 0.002) * pow(1.0 - face, 3.0); roughnessFactor = 0.09 + 0.10 * h.g + 0.16 * (1.0 - full); metalnessFactor = 0.0; mBump = 0.9 * th;
       }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.0004')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += hGlow;');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00016', '0.3')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += hGlow;');
   };
   m.customProgramCacheKey = () => 'higanblood' + (vein ? 1 : 0); return m;
 }
@@ -135,4 +137,20 @@ export function growHigan(gun, side, env) {
   if (side) { bloom(M.lily[0], [0, 0.0690, -0.338], [0, 0.10, -1], 0.074); bloom(M.lily[1], [0.013, 0.082, -0.288], [0.75, 0.62, -0.5], 0.036); bloom(M.lily[2], [-0.014, 0.080, -0.255], [-0.85, 0.5, -0.35], 0.030); }
   else { put(K.leaves, M.grown); bloom(M.dead[0], [0, 0.0690, -0.338], [0, 0.0, -1], 0.060); bloom(M.dead[1], [-0.0080, 0.0910, 0.0385], [-0.55, 0.42, 0.72], 0.025); }
   return out;
+}
+
+/** What is between the two: the thread they drink from each other by, and what falls off the flower when it has said its goodbye. */
+export function makeHiganPair(env) {
+  const root = new THREE.Group(), wet = new THREE.MeshPhysicalMaterial({ color: 0x3a0206, roughness: 0.16, metalness: 0, envMap: env, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.06 }), tie = strand(wet, 0.10, 1.3), kiss = strand(wet, 0.02, 4.1), N = 16;
+  const pg = new THREE.PlaneGeometry(0.0085, 0.034, 1, 5), pp = pg.attributes.position; for (let i = 0; i < pp.count; i++) { const k = pp.getY(i) / 0.034 + 0.5; pp.setX(i, pp.getX(i) * Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.86))); pp.setZ(i, 0.016 * k * k); } pg.computeVertexNormals();
+  const fall = new THREE.InstancedMesh(pg, new THREE.MeshPhysicalMaterial({ color: 0x7a0410, roughness: 0.4, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.9 }), N); fall.frustumCulled = false; fall.userData.noSkin = true; const F = Array.from({ length: N }, () => ({ t: 9, p: V(0, 0, 0), v: V(0, 0, 0), r: Math.random() * 6 })), O = new THREE.Object3D(), A = V(0, 0, 0), B = V(0, 0, 0);
+  root.add(tie.mesh, kiss.mesh, fall); let was = 0, fill = 1; const seg = (k, a, b) => { k = Math.min(1, Math.max(0, (k - a) / (b - a))); return k * k * (3 - 2 * k); };
+  return { root, /** guns: matrices of the leaf and the flower; rl: reload 0..1 or -1; load: rounds left 0..1; petals 0..15 */
+    update(t, dt, { guns, rl, load, petals }) {
+      const want = rl < 0 ? load : load * (1 - seg(rl, 0.14, 0.32)) + seg(rl, 0.48, 0.86); fill += (want - fill) * (1 - Math.exp(-dt * (rl < 0 ? 9 : 16))); HIGAN.fill.value = fill;
+      const lost = was - petals; was = petals; HIGAN.part.value *= Math.exp(-dt * 0.75); if (lost >= 6) { HIGAN.part.value = 1; let n = Math.min(N, 4 + petals + lost); for (const f of F) if (n-- > 0) { f.t = -0.03 * n; f.p.set((Math.random() - 0.5) * 0.05, 0.069 + (Math.random() - 0.5) * 0.05, -0.36).applyMatrix4(guns[1]); f.v.set((Math.random() - 0.5) * 0.35, 0.10 + Math.random() * 0.25, -0.15 - Math.random() * 0.25); } }
+      A.set(0, 0.012, -0.135).applyMatrix4(guns[0]); B.set(0, 0.012, -0.135).applyMatrix4(guns[1]); tie.set(A, B, 0.05 + 0.10 * A.distanceTo(B), 0.95, t, dt, false);
+      const drink = rl < 0 ? 0 : seg(rl, 0.44, 0.52) * (1 - seg(rl, 0.84, 0.90)); if (drink > 0.02) { A.set(0, 0.069, -0.352).applyMatrix4(guns[0]); B.set(0, 0.069, -0.352).applyMatrix4(guns[1]); } kiss.set(A, B, 0.012, drink * 1.7, t, dt, false);
+      let on = false; F.forEach((f, i) => { f.t += dt; const k = f.t / 1.5; if (k < 1) { on = true; if (f.t > 0) { f.v.y -= 0.62 * dt; f.v.multiplyScalar(Math.exp(-dt * 1.5)); f.p.addScaledVector(f.v, dt); f.p.x += Math.sin(t * 5 + f.r) * 0.10 * dt; } O.position.copy(f.p); O.rotation.set(t * 2.1 + f.r, f.r * 3, t * 3.3 + f.r); O.scale.setScalar(f.t < 0 ? 0 : 1 - Math.max(0, (k - 0.75) * 4)); } else O.scale.setScalar(0); O.updateMatrix(); fall.setMatrixAt(i, O.matrix); }); fall.visible = on; if (on) fall.instanceMatrix.needsUpdate = true;
+    } };
 }

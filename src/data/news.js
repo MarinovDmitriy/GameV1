@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.56.0', name: 'See You in Hell', lines: [
+    '**SAYONARA says goodbye differently. No more head shots.** A round only scratches, but plants a petal in whoever it hits, up to 15.',
+    '**Reloading tears every petal out of everyone at once:** up to ×18. Press reload again on the beat for 25% more. Do not overfeed one body: the flower sheds.',
+    '**See You in the Next One** grew instead of being made: a lily that opens with your petals, a mask for a hammer, a thread of blood between the two.',
+    '**She Never Left the Water:** black ice, and a drowned woman who swims from one pistol to the other. Her fingers are already outside.',
+    '**The names are cut into the weapons now.** Blood stands in SAYONARA, violet wakes at the bottom of VICTORIA.',
+    '**Look at either of them** (the inspect button) and somebody will write to you.',
+  ], ru: { name: 'Увидимся в аду', lines: [
+    '**SAYONARA прощается иначе. Голова больше не нужна.** Пуля только царапает, но сажает в цель лепесток, до 15.',
+    '**Перезарядка вырывает все лепестки изо всех разом:** до ×18. Второе нажатие в ритм: ещё +25%. Не перекармливай одного: цветок осыпается.',
+    '**See You in the Next One** не сделан, а вырос: лилия раскрывается от лепестков, маска вместо курка, между пистолетами нить крови.',
+    '**She Never Left the Water:** чёрный лёд и утопленница, которая плавает из одного пистолета в другой. Пальцы уже снаружи.',
+    '**Имена теперь вырезаны в самом оружии.** В SAYONARA стоит кровь, у VICTORIA в глубине просыпается фиолетовый.',
+    '**Осмотри любое из них** (кнопка осмотра), и кто-то тебе напишет.',
+  ] } },
   { v: '0.55.1', name: 'Never Alone', lines: [
     '**They Are Closer: he is always with you now.** In the sword from the first second; and when it flies off, it leaves the door ajar by your hand.',
     '**With the other weapon out he does not leave.** Somebody stands at the edge of your sight. Look at him, and there is nobody. The next time he is nearer.',

@@ -8,7 +8,7 @@ await p.evaluate(async ([w, h]) => { const S = window.__SAYO; S.openTable(); S.t
 await p.evaluate(async (L) => { const V = window.__SAYO.showcase; for (const id of L) { V.show(id.split('.')[0], true, id); for (let i = 0; i < 2; i++) V.update(0.6, 1.8); } await new Promise((r) => setTimeout(r, 1500)); }, [...Object.values(GUNS_OF).map((g) => g[0] + '.a'), 'carillon.g']);   // every relief is loaded before the first picture
 for (const place of (process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(GUNS_OF))) for (const gun of GUNS_OF[place]) for (const sk of ['', ...skinsOf(gun).map((s) => s.id)]) {
   if (process.argv[4] && !sk.endsWith('.' + process.argv[4])) continue;
-  if (skinsOf(gun).find((x) => x.id === sk)?.body) { await p.evaluate(([gun, sk]) => { window.__SAYO.showcase.show(gun, true, sk); }, [gun, sk]); await p.waitForTimeout(6000); }   // a body of its own comes in a file of its own
+  if (skinsOf(gun).find((x) => x.id === sk && (x.body || x.shell))) { await p.evaluate(([gun, sk]) => { window.__SAYO.showcase.show(gun, true, sk); }, [gun, sk]); await p.waitForTimeout(6000); }   // a body of its own comes in a file of its own
   const r = await p.evaluate(([gun, sk, w, h]) => { const S = window.__SAYO, V = S.showcase, R = S.renderer; V.show(gun, true, sk || null); for (let i = 0; i < 3; i++) V.update(0.6, w / h); if (sk.endsWith('.y') && gun === 'unburied') for (let i = 0; i < 100; i++) V.update(0.05, w / h);   /* he takes his time to come near */ return V.photo(R, w, h, 0.42); }, [gun, sk, W, H]);
   r.forEach((d, i) => writeFileSync(`${out}/${gun}${sk ? '.' + sk.split('.')[1] : ''}_${i}.png`, Buffer.from(d.split(',')[1], 'base64')));
 }

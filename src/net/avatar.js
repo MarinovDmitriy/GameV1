@@ -29,10 +29,10 @@ const longGun = (w) => !!GRIPS[w]?.L;   // held with both hands
 function makeHeld(parent, prep) {
   const g = new THREE.Group(), gl = new THREE.Group(); parent.add(g, gl); const made = {}; let id = null, cur = null, off = null, soul = null; const A = new THREE.Vector3(), B = new THREE.Vector3(), GM = new THREE.Matrix4(), PM = [new THREE.Matrix4(), new THREE.Matrix4()], HOV = { p: new THREE.Vector3(), s: 1.7 }, souls = {};
   const plain = new Map(), matOf = (m) => { let q = plain.get(m); if (!q) plain.set(m, q = new THREE.MeshStandardMaterial({ map: m.map ?? null, color: m.color ?? 0x888888, metalness: Math.min(0.55, m.metalness ?? 0), roughness: Math.max(0.35, m.roughness ?? 0.5), emissive: m.emissive ?? 0, emissiveMap: m.emissiveMap ?? null, emissiveIntensity: Math.min(0.8, m.emissiveIntensity ?? 0) })); return q; };
-  function build(w, skin) {
+  function build(w, skin, hand = 0) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
     if (tpl) {
-      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin || SKINS[skin].body) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin && !SKINS[skin].body) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true); if (w === 'unburied') { o.add(c); o.userData.gun = c; return o; }
+      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin || SKINS[skin].body) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); c.userData.side = hand ? 0 : 1; if (skin && !SKINS[skin].body) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true); if (w === 'unburied') { o.add(c); o.userData.gun = c; return o; }
       const b = new THREE.Box3().setFromObject(c); const len = blade ? b.max.y : -b.min.z; c.scale.multiplyScalar(Math.min(1.5, Math.max(0.3, (blade ? 1.22 * len : longGun(w) ? Math.max(0.48, len) : 0.62 * len) / Math.max(0.05, len)))); o.add(c); o.userData.gun = c;   // true to size: a rifle is a rifle
     } else {
       const m = new THREE.MeshStandardMaterial({ color: blade ? 0xb8bcc8 : 0x2a2a30, metalness: 0.5, roughness: 0.4 }), L = blade ? 1 : W.slot === 1 ? 0.3 : 0.7;
@@ -40,7 +40,7 @@ function makeHeld(parent, prep) {
     }
     return o;
   }
-  const get = (w, skin, hand) => { const k = `${w}|${skin ?? ''}|${hand}`; if (!made[k] || (made[k].userData.stub && glbTemplate(w))) made[k] = build(w, skin); return made[k]; };
+  const get = (w, skin, hand) => { const k = `${w}|${skin ?? ''}|${hand}`; if (!made[k] || (made[k].userData.stub && glbTemplate(w))) made[k] = build(w, skin, hand); return made[k]; };
   function set(w, skin = null) {
     if (skin && SKINS[skin]?.gun !== w) skin = null; const k = `${w}|${skin ?? ''}`; if (k === id && !(cur?.userData.stub && glbTemplate(w))) return;
     id = k; if (cur) cur.removeFromParent(); if (off) gl.remove(off); if (soul) parent.remove(soul.root); cur = off = soul = null; if (!WEAPONS[w]) return;

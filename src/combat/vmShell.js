@@ -1,9 +1,11 @@
 // Condemned guns that are not worn over the old model but grew in its place: `shell` in progression/skins.js names one. The nodes of the gun stay (drum, hammer, trigger, magazine),
 // so the hands, the recoil and the reload go on working; only what is seen on them changes. The engraving is never taken off.
-import { loadHigan, higanReady, growHigan } from './vmHigan.js';
+import { loadHigan, higanReady, growHigan, makeHiganPair } from './vmHigan.js';
+import { loadDrowned, drownedReady, growDrowned, makeDrownedPair } from './vmDrowned.js';
 
-/** node: what every gun of the kind has; grow(gun, which, env) → the meshes it added. */
-export const SHELL = { higan: { node: 'cylinder', load: loadHigan, ready: higanReady, grow: growHigan } };
+/** node: what every gun of the kind has; grow(gun, which, env) → the meshes it added; pair(env) → what lives between two of them in the hands. */
+export const SHELL = { higan: { node: 'cylinder', load: loadHigan, ready: higanReady, grow: growHigan, pair: makeHiganPair },
+  drowned: { node: 'cylinder', load: loadDrowned, ready: drownedReady, grow: growDrowned, pair: makeDrownedPair, clear: true } };
 const KEEP = new Set(['goldText']);
 /** Puts the shell of the coat s on every gun under root, or takes the old one off. root.userData.side: which of the two a lone pistol is. */
 export function shell(root, s) {

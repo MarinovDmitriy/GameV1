@@ -9,7 +9,7 @@ import { loadGrowthKit } from '../combat/vmGrowth.js';
 import { ready } from '../combat/vmSignature.js';
 import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
-import { SKIN } from '../combat/vmTime.js';
+import { SKIN } from '../combat/vmTime.js'; import { tickEngrave } from '../combat/vmEngrave.js';
 import { stillFlyer } from '../combat/vmMoon.js';
 import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
@@ -85,6 +85,8 @@ export function makeShowcase() {
     const env = scene.environment; soul = fam ? makeFamiliar(coat.gun, env) : makeCreature(coat.creature, env); soul.kind ??= 'fam'; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
     if (soul.kind === 'pair') soul.guns = cur.children.slice(0, 2).map((o) => { let r = null; o.traverse((c) => { if (!r && c.name === 'cylinder') r = c.parent; }); return r; });
   }
+  /** A gun that grew (vmShell.js) shows what it does with a streak: opens, and closes again. */
+  function tickShell() { SKIN.fold.value = 0.44 + 0.44 * Math.cos(Math.max(0, showT - 0.6) * 0.8); }
   function tickSoul(dt) {
     soulT += dt; camera.getWorldPosition(EY); const T = soulT % 11;
     if (soul.kind === 'fam') { if (T > 1.3 && T - dt <= 1.3) soul.fly(5.6); let r = null; cur.traverse((c) => { if (!r && c.userData.growth) r = c.parent; }); r ??= cur; r.updateWorldMatrix(true, false); G4.copy(r.matrixWorld); HP.p.set(rack.position.x, 1.12, 1.7); soul.update(t, dt, { gun: G4, eye: EY, hover: { p: HP.p, s: 2.6 } }); return; }
@@ -125,7 +127,7 @@ export function makeShowcase() {
       for (const v of [0, 1]) { scene.background = new THREE.Color(v, v, v); R.clear(); R.render(scene, c2); out.push(R.domElement.toDataURL('image/png')); } scene.background = bg; for (const o of keep) o.visible = true; return out;
     },
     update(dt, aspect) {
-      if (!built) build(); t += dt; showT += dt; tickSkins(dt); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
+      if (!built) build(); t += dt; showT += dt; tickSkins(dt); tickEngrave(dt, true); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
       at += (atTo - at) * (1 - Math.exp(-7 * dt)); if (Math.abs(atTo - at) < 0.001) at = atTo; tense += (tenseTo - tense) * (1 - Math.exp(-5 * dt)); W.uK.value = tense;
       { const was = goneT; goneT -= dt; if (was > 0 && goneT <= 0 && !cur) api.onDark?.(); } if (goneT < -1.5) goneT = 9 + Math.random() * 14; { const u = -goneT; gone = u <= 0 || (cur && showT < 4) ? 0 : ease(Math.min(1, u / 0.12)) * (u > 0.3 && u < 0.4 ? 0.25 : 1) * (1 - ease(Math.max(0, (u - 1.15) / 0.35))); if (W.uD.value !== gone) { W.uD.value = gone; key.intensity = 2.6 - 2.1 * gone; rimL.intensity = 2.4 - 1.2 * gone; } }   // the lamp
       const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
@@ -135,7 +137,7 @@ export function makeShowcase() {
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
       if (doll && cur === doll.o) { DP.n++; doll.a.update(dt, DP); }
-      ensoul(); if (soul) tickSoul(dt); embody(dt);
+      ensoul(); if (soul) tickSoul(dt); else if (coat?.shell) tickShell(); embody(dt);
       halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; rooms(); W.uS.value = aspect < 1 ? 0.58 : 0.66; W.uC.value.set(cx, 1.15); wall.position.x = floor.position.x = cx; key.position.x = cx - 2.6; rimL.position.x = cx + 2.5; rimL.target.position.x = cx; key.target.position.x = cx; dust.position.x = cx;
       const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const v = 0.6 + (i % 7) * 0.16; let y = p.getY(i) + dt * air[0] * v; if (y > 3) y = 0; else if (y < 0) y = 3; p.setY(i, y); p.setX(i, p.getX(i) + dt * air[1] * Math.sin(t * 0.8 + i * 1.7)); } p.needsUpdate = true;
       zoom += (zoomTo - zoom) * (1 - Math.exp(-8 * dt)); const tall = aspect < 1, D = (tall ? (row && !cur ? 6.4 : 5.4) : row && !cur ? 4.4 : near ? 3.5 : 4.3), sh = tense * tense * 0.012; camera.aspect = aspect; camera.zoom = zoom; camera.position.set(cx + Math.sin(t * 0.21) * 0.06 + Math.sin(t * 41) * sh, (row && !cur ? 1.3 : 1.35) + Math.sin(t * 53) * sh, D); camera.lookAt(cx, tall ? 0.95 : row && !cur ? 0.62 : 1.0, 0);
