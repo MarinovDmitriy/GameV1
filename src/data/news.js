@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.53.1', name: 'Both Hands', lines: [
+    '**The Unburied at a distance:** it no longer shrinks into a dot over the foe. It comes in from the side, goes through him, turns and goes through again.',
+    '**The thrust is gone** from its third strikes, and after a cut the sword comes home at once.',
+    '**At rest it hangs close and large**, sways, and now and then turns once about itself.',
+    '**New gestures:** the hand draws one flowing line, the wrist leads and the fingers ripple after it.',
+    '**Both hands mean something now:** wrists crossed and the sky opened, a ball of air rolled between the palms, a sign written on the open hand.',
+  ], ru: { name: 'Обеими руками', lines: [
+    '**The Unburied на дистанции:** меч больше не сжимается в точку над врагом. Он заходит сбоку, проходит насквозь, разворачивается и проходит ещё раз.',
+    '**Тычок убран** из третьих ударов, а после взмаха меч сразу летит домой.',
+    '**В покое висит близко и крупно**, покачивается и иногда лениво проворачивается.',
+    '**Новые жесты:** рука ведёт одну плавную линию, кисть впереди, пальцы идут волной следом.',
+    '**Две руки теперь со смыслом:** скрещённые запястья раскрывают небо, ладони катают шар воздуха, пальцы пишут знак на открытой ладони.',
+  ] } },
   { v: '0.53.0', name: 'Bare Hands', lines: [
     '**Touch controls.** On a phone without a controller the buttons come by themselves: left thumb walks, right thumb looks. Hold ATTACK and drag to aim while you strike.',
     '**One button reloads and uses:** it turns into a hand when there is something to take.',

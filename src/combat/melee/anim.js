@@ -447,8 +447,8 @@ export function makeMeleeAnim(scene) {
   function order(f, info, k, o) {
     const G = info.goals ?? [], far = info.dist > 4.6; if (!G.length) return info.ahead ? f.hunt(any(['hook', 'loop', 'drill', 'rise']), [info.ahead], k) : f.strike(f.next(info.fin), k, o);   // nobody there: it goes out all the same, where he looks
     const r = Math.random(); function any(L) { const q = L.filter((x) => !ways.includes(x)), n = (q.length ? q : L)[Math.floor(Math.random() * (q.length || L.length))]; ways.push(n); if (ways.length > 3) ways.shift(); return n; }
-    if (r < (info.fin ? 0.4 : far ? 0 : 0.45)) return f.strike(f.next(info.fin), k, { ...o, at: G[0], live: G[0].live });
-    if (info.fin) return G.length > 1 ? f.hunt(any(PASS.many), G, k) : f.hunt(any(['loop', 'drill', 'hook']), G, k * 1.1, { both: true });
+    if (r < (far ? 0 : info.fin ? 0.4 : 0.45)) return f.strike(f.next(info.fin), k, { ...o, at: G[0], live: G[0].live });
+    if (info.fin) return G.length > 1 ? f.hunt(any(PASS.many), G, k) : f.hunt(any(['loop', 'fang', 'hook', 'dive']), G, k * 1.1, { both: true });
     return G.length > 1 && r < 0.72 ? f.hunt(any(PASS.two), G.slice(0, 2), k * 0.95) : f.hunt(any(LONE), G.slice(0, 1), k * 0.95);
   }
 

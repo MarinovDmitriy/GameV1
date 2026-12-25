@@ -508,7 +508,7 @@ export function makeViewmodelLayer() {
       }
       arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap);
         if (cur.fly && cur.armSockets) {   // what the hands say, and the second one when it is called
-          const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; for (const k in cur.armSockets) { const u = cur.armSockets[k]?.userData; if (u) { u.alive = 1; u.clock = st.t + (k === 'L' ? 1.7 : 0); } } cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
+          const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; for (const k in cur.armSockets) { const u = cur.armSockets[k]?.userData; if (u) { u.alive = 1 + 2.4 * F.wave; u.clock = F.ripple + (k === 'L' ? 1.7 : 0); } } cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
         } }
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
