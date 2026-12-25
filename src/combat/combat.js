@@ -3,7 +3,7 @@
 import { roundsOf, setRounds, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
+import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, BYE_COLOR, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -43,7 +43,7 @@ function goodbye(cb, ctx, w, k) {
   for (const [m, q] of all) if (q.n > 0 && m.active && m.state !== 'dead') {
     const { dmg, crit } = hitDamage(ctx.run, w, ctx.rng), y = m.y + m.height * 0.6; ctx.fx?.farewell?.(m, q.n, k > 1);
     const all = dmg * farewellMul(q.n) * k, x = m.x, z = m.z; damageMob(ctx, m, all * traitMul(w, m, 0, ctx.run), { crit, proc: 1, weapon: w, x, y, z });
-    splash(ctx, x, y, z, DUEL.r, all * DUEL.burst, m, 0x6a0a18);   // those who stand close
+    splash(ctx, x, y, z, DUEL.r, all * DUEL.burst, m, BYE_COLOR);   // those who stand close
   }
 }
 // ctx: { run, rng, mobs, world, eye:{x,y,z}, yaw, pitch, fx, onKill(m), cycleSlot }
