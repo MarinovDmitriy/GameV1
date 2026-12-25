@@ -90,7 +90,7 @@ export function makeEyes(root, env) {
       S.bl = Math.min(1, S.bl + dt / EYE.blink / 1.6);
       const shut = Math.sin(Math.PI * ease(S.bl));
       const lazy = clamp((0.62 - acc) / 0.3, 0, 1) * 0.10;   // hungry: the lid hangs a little, it never sleeps in your hands
-      S.open += ((0.80 - lazy + 0.13 * (rubies / 8) + (verdict < 1.8 ? 0.26 : 0)) - S.open) * (1 - Math.exp(-dt * (verdict < 0.4 ? 26 : 5)));
+      S.open += ((0.94 - lazy + 0.13 * (rubies / 8) + (verdict < 1.8 ? 0.26 : 0)) - S.open) * (1 - Math.exp(-dt * (verdict < 0.4 ? 26 : 5)));
       const flinch = shot < 0.16 ? 0.16 * (1 - shot / 0.16) : 0, op = clamp(S.open - flinch, 0, 1.25) * (1 - shut) * EYE.open;
       // pupil: a hair-line at the flash, wide in the dark between shots, a pin when all eight stones burn
       const want = verdict < 1.4 ? 0.95 : shot < 0.35 ? 0.02 : 0.30 + 0.10 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 5.3) - 0.16 * (rubies / 8);
@@ -102,7 +102,7 @@ export function makeEyes(root, env) {
         if (e.up) e.up.rotation.z = e.sd * op * 1.10; if (e.dn) e.dn.rotation.z = -e.sd * op * 0.72;
         inv.copy(e.holder.parent.matrixWorld).invert();
         const ahead = S.away > 0 || (shot < 0.7 && verdict > 2);
-        if (ahead || !look) v.set(e.n.x, e.n.y * 0.6, -0.55); else v.copy(look).applyMatrix4(inv).sub(e.holder.position);
+        if (look) v.copy(look).applyMatrix4(inv).sub(e.holder.position).normalize(); if (!look) v.set(e.n.x, e.n.y * 0.6, -0.55); else if (ahead) v.multiplyScalar(0.62).add(x.set(e.n.x, e.n.y * 0.6, -0.55).normalize().multiplyScalar(0.38));   // out of the corner: from behind the gun the iris is always seen, all white it looked shut
         v.normalize(); v.y += S.sac.y; v.z += S.sac.x; if (verdict < 1.5) { v.y += Math.sin(t * 61) * 0.03; v.z += Math.sin(t * 47) * 0.03; } v.normalize();
         const c = v.dot(e.n), mx = Math.cos(EYE.cone); if (c < mx) { v.addScaledVector(e.n, -c).normalize().multiplyScalar(Math.sin(EYE.cone)).addScaledVector(e.n, mx); }   // it cannot roll out of its socket
         z.copy(v).normalize(); y.set(0, 1, 0); x.crossVectors(y, z).normalize(); y.crossVectors(z, x); M.makeBasis(x, y, z); q.setFromRotationMatrix(M);

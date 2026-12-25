@@ -98,7 +98,7 @@ export function makeStage(root, arms) {
   const FLYO = [2, 7, 1, 8, 3, 6, 2, 9, 4, 7, 1, 6];
   function ovationFly(t, back, dt, cur, fx) {
     const out = seg(t, 0.05, 0.42), b = back < 0 ? 0 : seg(back, 0.10, 0.42), k = out * (1 - b), drop = back < 0 ? 0 : dip(back - 0.40, 0.045), hop = back < 0 ? 0 : hump(back, 0.14, 0.09), bob = sin(t * 2.6) * k;
-    G.k = 1; pose(B.at.x - 0.085 * k, B.at.y - 0.098 * k + 0.004 * bob + 0.03 * hop - drop, B.at.z - 0.19 * k + 0.030 * S.kick * k, 0.012 * bob, -0.02 * k, (-0.095 + 0.03 * S.kick) * k - 0.8 * drop); X.on = true; X.act = k; X.rate = 2.2; X.hang = 0; X.crowd = k; X.late = 0; X.play = k; X.lift = k;
+    G.k = 1; pose(B.at.x + 0.010 * k, B.at.y - 0.110 * k + 0.004 * bob + 0.03 * hop - drop, B.at.z - 0.19 * k + 0.030 * S.kick * k, 0.012 * bob, -0.02 * k, (-0.095 + 0.03 * S.kick) * k - 0.8 * drop); X.on = true; X.act = k; X.rate = 2.2; X.hang = 0; X.crowd = k; X.late = 0; X.play = k; X.lift = k;
     if (S.shotNow && k > 0.6) { const i = FLYO[S.fnd = (S.fnd + 1) % FLYO.length]; PV[i] = 1; S.note++; X.note = S.note; }
     const w = seg(t, 0.12, 0.38) * (1 - (back < 0 ? 0 : seg(back, 0.24, 0.42)));
     for (const s of ['R', 'L']) { const h = H[s], o = s === 'L' ? 5 : 0, wander = 0.022 * sin(t * (s === 'L' ? 1.7 : 1.3) + o); h.w = w; h.f = seg(t, 0.08, 0.22) * (1 - (back < 0 ? 0 : seg(back, 0.30, 0.46))); over(cur, h, s, (s === 'L' ? -0.085 : -0.060) + wander, 0.012 * arc(t, 0.10, 0.44) - 0.003 * S.press[o + 2] + 0.004 * (1 - max(S.press[o + 1], S.press[o + 2], S.press[o + 3])), arc(t, 0.12, 0.40) + arc(back, 0.22, 0.44), 0.62); shape(h, s, 'keys', curl(s, h, 0), dt, 60); }
