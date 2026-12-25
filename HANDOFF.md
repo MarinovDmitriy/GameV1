@@ -487,3 +487,6 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 ## v0.45.0 «the price of mercy»
 - Души и монеты умножаются на сложность (`balance.js` DIFFICULTIES → `wallet.js`). Каждому игроку платят по сложности общего забега.
 - `data/news.js` + `ui/newsUi.js`: патчноут один раз после обновы (`lastbell.seen.v1`); новичку не показывается. Кириллица: `cormorant-cyr*.woff2` через unicodeRange.
+
+## v0.45.1
+- `tickCombat`: `cool` не уходит ниже −dt. Раньше молчащий ствол копил долг и отдавал его пачкой в одном тике (с самой Stage 2). Сторож: `tests/unit/trigger.test.js`.

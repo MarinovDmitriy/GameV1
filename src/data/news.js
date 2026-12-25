@@ -2,6 +2,13 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.45.1', name: 'One Press, One Round', lines: [
+    '**Guns no longer spit a handful of rounds at once.** A gun that had been silent for a while paid back every shot it had missed in a single instant. Now one press is one round.',
+    'Victoria’s streak and SAYONARA’s petals count honestly again: no magazine burnt by one click.',
+  ], ru: { name: 'Один клик, одна пуля', lines: [
+    '**Стволы больше не выплёвывают горсть пуль за раз.** Помолчавшее оружие отдавало все невыпущенные выстрелы в один миг. Теперь один клик это одна пуля.',
+    'Серия Victoria и лепестки SAYONARA снова считаются честно: один клик не сжигает обойму.',
+  ] } },
   { v: '0.45.0', name: 'The Price of Mercy', lines: [
     '**Souls and coins now depend on the difficulty.** Vigil pays less, Requiem pays as before, and it only gets richer from there: Open Grave gives ×2.5 souls and ×3 coins.',
     'The multipliers stand beside every difficulty, in the co-op lobby too.',
