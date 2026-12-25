@@ -155,6 +155,12 @@ for (const id of ['victoria.x', 'victoria.y', 'sayonara.x', 'doomsday.x', 'autod
   if (id === 'victoria.y') { const R = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return [r?.own, r?.S.hold.every((v) => v >= 0 && v <= 1)]; }); const [own, ok] = await R(); check(own === 'prompted' && ok, `${id}: the prompter is under the stage, her arms are in the box`, `${own} ${ok}`); }
   await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${id}: V looks at it`);
   await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__VM.api.current], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${id}: a shot ends the look`);
+  if (g === 'victoria') {   // VIOLENCE lets her go, a swap brings nothing into disorder, and when it is over the hands have her
+    const flying = () => window.__SAYO.vm.stage.flying; await G(() => { const S = window.__SAYO; S.run.streak = 30; S.run.rage = S.run.rageSum = 9; S.vm.violence(); }); check(await until(flying, 3000), `${id}: VIOLENCE, she tears loose`);
+    await G((o) => { window.__SAYO.run.slot = o; }, o); check(await until((g) => window.__VM.api.current !== g && !window.__SAYO.vm.stage.flying && !window.__SAYO.vm.stage.live, 6000, g), `${id}: swapped away, nothing flies`);
+    await G((k) => { window.__SAYO.run.rage = 6; window.__SAYO.run.slot = k; }, k); check(await until(flying, 6000), `${id}: drawn again while it lasts, she is loose`);
+    check(await until(() => !(window.__SAYO.run.rage > 0) && !window.__SAYO.vm.stage.flying && !window.__SAYO.vm.stage.live, 40000), `${id}: it is over, the hands have her`);
+  }
   await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check((await shells()) === 0, `${id}: taken off, nothing is left of it`);
 }
 

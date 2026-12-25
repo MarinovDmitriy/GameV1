@@ -1,5 +1,5 @@
 // Run state + all player-side combat math (pure, unit-tested).
-import { isBare } from '../combat/armor.js';
+import { isBare } from '../combat/armor.js'; import { JUDGE } from '../combat/judge.js';
 import { forge } from './bonds.js';
 import { PLAYER, DIFFICULTIES } from '../data/balance.js';
 import { START_LOADOUT, SLOTS, LIMIT, MELEE } from '../data/weapons.js';
@@ -91,6 +91,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   if (s.block && rng.next() < hyperbolic(s.block)) return 0;   // RoR Tougher Times style
   let d = raw * omenK(run, 'hurt') * 1.35 ** (s.cursed_naked ?? 0) * 100 / (100 + (s.armor ?? 0) + (s.minionWard ?? 0) * (run.eyesUp ?? 0));   // Last Look: every blood-eye beside you is a plate
   if (run.t < (run.guardT ?? -1)) d *= 1 - Math.min(0.6, MELEE.baseGuard + (s.meleeGuard ?? 0));   // blade guard window
+  if (run.rage > 0) d *= 1 - JUDGE.guard;   // VICTORIA's VIOLENCE
   if (run.barrier > 0) { const a = Math.min(run.barrier, d); run.barrier -= a; d -= a; }
   run.hp -= d; run.lastHurt = run.t;
   return d;

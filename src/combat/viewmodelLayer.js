@@ -307,7 +307,7 @@ export function makeViewmodelLayer() {
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
   const presence = makePresence(scene, camera, arms, { env: () => (hasDom ? envTex() : null), few: () => GFX.particles != null && GFX.particles < 0.6, prep: (o) => { const v = o.visible; o.visible = true; compiler?.compile?.(o, camera, scene); o.visible = v; } }), BY = { calm: true, looked: false }, eyeDir = new THREE.Vector3(); let compiler = null, kept = () => null, mainEye = null;
-  const stage = makeStage(root, arms), ON = { look: -1, load: -1, T: 1, shot: 9, fx: null };
+  const stage = makeStage(root, arms), ON = { look: -1, load: -1, T: 1, shot: 9, rage: 0, fx: null };
   const CARRY = { p: new THREE.Vector3(), k: 0 }, RIG = {};
   const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
@@ -435,10 +435,12 @@ export function makeViewmodelLayer() {
       inspected.clear();
       if (cur?.glb && pendingId == null) startInspect(curId);
     },
+    /** VIOLENCE begins: her Condemned tear loose (vmStage.js), every other VICTORIA gives one heavy jerk in the hands that hold her. */
+    violence() { if (!cur || pendingId != null) return; st.vioT = st.t; if (st.living && stage.has(cur.skin, 'fly')) stage.loose(); else applyRecoilPulse(0.075, -0.10, 0.16); jolt(1.6); },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
-      if (weapon?.verdict && st.gem === weapon.verdict.every && weapon.judge) { st.verdictT = st.t; if (st.living && !rel.on && pendingId == null) stage.verdict(cur.skin); }
+      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.rage > 0 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
+      if (weapon?.judge && st.gem === weapon.verdict.every) st.verdictT = st.t;
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
@@ -659,9 +661,10 @@ export function makeViewmodelLayer() {
       }
       if (insK < 0) st.join = 0; 
       tickBlood(dt); tickSkins(dt); tickEngrave(dt);
+      { const d = st.t - (st.vioT ?? -9); if (d < 0.7 && !stage.flying) { const k = Math.exp(-7 * d) * Math.sin(17 * d); g.position.y -= 0.030 * k; g.position.z += 0.022 * k; g.rotation.x += 0.10 * k; g.rotation.z -= 0.13 * Math.exp(-6 * d) * Math.sin(23 * d); } }   // the jerk: down and back, a wrench to the side, gone within half a second
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
-      if (pendingId != null) stage.land(); ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
+      ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
       { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.glb) {

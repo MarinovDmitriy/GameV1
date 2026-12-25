@@ -1,6 +1,6 @@
 // The names of the two signature guns are cut into them, not laid on top. SAYONARA: a knife through black lacquer into the red ground under it; blood stands in the cuts, one letter
 // after another with the petals (judged.petals), runs over the lip when a letter is full, and the farewell drains it. VICTORIA: chased into the steel with a graver as part of its
-// scrollwork, the cuts bright, the bottoms black; far down in them something violet wakes from the first letter to the last while she hits (judged.n).
+// scrollwork, the cuts bright, the bottoms black; far down in them something violet wakes from the first letter to the last while she is fed (judged.n); in VIOLENCE all of it is awake, and what lies above 8 is how much of that is left.
 // There is no geometry and no picture to ship: the strokes below are baked once into a height field, and `carve` cuts it into whatever material the flank already has.
 import * as THREE from 'three';
 import { judged, JUDGE, DUEL } from './judge.js';
@@ -10,7 +10,7 @@ import { SKIN } from './vmTime.js';
 export const ENGRAVE = { victoria: { value: 0 }, sayonara: { value: 0 }, show: 0 };
 /** Every frame, from the hands or from the hall. idle: in the hall the names wake and sleep by themselves. */
 export function tickEngrave(dt, idle = false) {
-  const breath = idle ? 0.5 - 0.5 * Math.cos(SKIN.time.value * 0.5) : 0, want = { victoria: Math.max(breath, ENGRAVE.show, judged.n / JUDGE.full), sayonara: Math.max(breath, ENGRAVE.show, judged.petals / DUEL.max) };
+  const breath = idle ? 0.5 - 0.5 * Math.cos(SKIN.time.value * 0.5) : 0, want = { victoria: Math.max(breath, ENGRAVE.show, judged.rage > 0 ? 1 + Math.min(1, judged.rage / JUDGE.rage) / 8 : judged.n / JUDGE.full), sayonara: Math.max(breath, ENGRAVE.show, judged.petals / DUEL.max) };
   for (const k in want) { const u = ENGRAVE[k], to = want[k] * 8; u.value += (to - u.value) * (1 - Math.exp(-dt * (to < u.value ? 2.6 : 6))); if (Math.abs(to - u.value) < 0.002) u.value = to; }
 }
 
@@ -124,7 +124,7 @@ const CUT = (id, P, where) => `
       normal = normalize(mix(normal, N0, cut) + (tU * sl.x + tV * sl.y) * 1.05 * cut); cutCoat = 1.0 - cut;
       // far down: smoke turning over, violet, only where the cut is deepest
       vec2 w1 = vec2(cutN(mm * 0.22 + vec2(uCutTime * 0.11, 2.0)), cutN(mm * 0.22 + vec2(7.0, -uCutTime * 0.09))); float sm = cutN(mm * 0.5 + w1 * 4.0 + uCutTime * 0.06), vein = pow(1.0 - abs(sm * 2.0 - 1.0), 4.0), wake = 0.10 + 0.90 * lit * lit * (3.0 - 2.0 * lit), in1 = smoothstep(0.62, 1.0, T.r + 0.25 * (sm - 0.5)); in1 *= in1;
-      cutGlow = (vec3(0.085, 0.012, 0.24) * (0.10 + 1.5 * sm * sm) + vec3(0.22, 0.10, 0.38) * vein * (0.10 + 0.90 * lit)) * in1 * cut * wake * (0.92 + 0.08 * sin(uCutTime * 1.7 + mm.x * 0.05)) * mix(1.0, 1.7, lit) * (1.0 + 1.2 * far); cutGlow += c * (0.035 + 0.05 * far) * (1.0 - bot) * cut;`}
+      cutGlow = (vec3(0.085, 0.012, 0.24) * (0.10 + 1.5 * sm * sm) + vec3(0.22, 0.10, 0.38) * vein * (0.10 + 0.90 * lit)) * in1 * cut * wake * (0.92 + 0.08 * sin(uCutTime * 1.7 + mm.x * 0.05)) * mix(1.0, 1.7, lit) * (1.0 + 1.2 * far) * (1.0 + 1.5 * clamp(uCutW - 8.0, 0.0, 1.0)); cutGlow += c * (0.035 + 0.05 * far) * (1.0 - bot) * cut;`}
     } }`;
 /**
  * Cuts the name `id` into the material m (any Mesh*Material of three; its own look stays, the cut takes the colour under it into account).

@@ -1,8 +1,8 @@
-// What VICTORIA's two Condemned do in the world when a VERDICT is passed (and, larger, when nothing has missed for thirty rounds).
+// What VICTORIA's two Condemned do in the world in VIOLENCE: at its first VERDICT and at its last kill.
 //   wings  - "She Never Looks Away": behind the one who is judged four wings and one eye unfold in the air. It looks at you, then down at them, and closes over them.
 //   ring   - "A Standing Ovation": gloved hands come out of the floor round them and clap in a light that has no lamp, and then all drop at the same moment.
 // They stand behind or around the judged and in the depth of the world: whoever is in front stays in front. One of each is made, it is moved about and never made again;
-// a new one does not start before the old is over and REST has passed. Looks only.
+// a new one does not start before the old is over. Looks only.
 import * as THREE from 'three';
 import { GFX } from '../core/gfx.js';
 import { SKIN } from './vmTime.js';
@@ -10,7 +10,7 @@ import { loadSeraph, seraphReady, makeSeraphActor } from './vmSeraph.js';
 import { loadOvation, ovationReady } from './vmOvation.js';
 import { makeGloves } from './gloves.js';
 import { makeFeathers } from './plumes.js';
-import { ACT, ringAt, wingsAt } from './actTimes.js';
+import { ACT, lastKill, ringAt, wingsAt } from './actTimes.js';
 
 const { min, max, sin, cos, exp, PI } = Math, clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** The way of the wings: here 0..1, open, shut, and where it looks (0 at you, 1 at them). */
@@ -24,23 +24,26 @@ function coneMesh() {   // dust in a light: brighter along the middle, nothing a
 
 /** h: { env() → the light the weapons are seen in, prep(object): compile it ahead, ground(x, z, y) → the floor } */
 export function makeWorldActs(scene, h) {
-  let wings = null, ring = null; const W = { t: -1, m: null, s: 1, x: 0, y: 0, z: 0, up: 0, fall: false }, R = { t: -1, n: 0 }, rest = { wings: 0, ring: 0 }, full = { wings: false, ring: false }, stage = { on: true, up: 0, lo: 0, lid: 1, pupil: 0.3, shut: 0 }, D = { stage }, few = () => GFX.particles < 0.6;
+  let wings = null, ring = null; const W = { t: -1, m: null, s: 1, x: 0, y: 0, z: 0, up: 0, fall: false }, R = { t: -1, n: 0 }, V = { first: false, last: false }, stage = { on: true, up: 0, lo: 0, lid: 1, pupil: 0.3, shut: 0 }, D = { stage }, few = () => GFX.particles < 0.6;
   function build(kind) {
     if (few()) return false; if (kind === 'wings') { if (wings) return true; if (!seraphReady()) { loadSeraph(); return false; } const env = h.env(); if (!env) return false; wings = makeSeraphActor(env, { big: 1.75 }); wings.feathers = makeFeathers(9, env); const g = (wings.root = new THREE.Group()); g.visible = false; wings.group.position.copy(wings.E).negate(); g.add(wings.group); scene.add(g, wings.feathers.mesh); h.prep?.(g); h.prep?.(wings.feathers.mesh); return true; }
     if (ring) return true; if (!ovationReady()) { loadOvation(); return false; } const env = h.env(); if (!env) return false; { const G = makeGloves(8, env), C = coneMesh(); ring = { mesh: G.mesh, U: G.U, cone: C.cone, pool: C.pool, L: C.U, root: new THREE.Group() }; } ring.mesh.visible = true; ring.root.visible = false; ring.root.add(ring.mesh, ring.cone, ring.pool); scene.add(ring.root); h.prep?.(ring.root); return true;
   }
   return {
     /** A gun of this skin has come into the hands: be ready before it is needed. */ wake(skin) { if (KIND[skin]) build(KIND[skin]); },
-    /** skin: whose, m: who, eye: from where, top: nothing has missed for thirty rounds */
-    judge(skin, m, eye, top = false) {
-      const k = KIND[skin]; if (!k || !m) return false; const first = top && !full[k]; full[k] = top; if (rest[k] > 0 && !(first && (k === 'wings' ? W.t : R.t) < 0)) return false; if (!build(k)) return false; const big = top ? 1.18 : 1, r = m.radius ?? 0.5, H = m.height ?? 1.8, dx = m.x - eye.x, dz = m.z - eye.z, d = Math.hypot(dx, dz) || 1; rest[k] = ACT[k] + ACT.rest;
+    /** VIOLENCE begins: there will be an act at its first verdict and one at its last kill, and none between. */
+    violence() { V.first = V.last = true; },
+    verdict(skin, m, eye, rage) { if (rage > 0 && V.first && this.judge(skin, m, eye)) V.first = false; },
+    killed(skin, m, eye, rage) { if (lastKill(rage) && V.last && !V.first && this.judge(skin, m, eye)) V.last = false; },
+    /** skin: whose, m: who, eye: from where */
+    judge(skin, m, eye) {
+      const k = KIND[skin]; if (!k || !m || (k === 'wings' ? W.m : R.t >= 0) || !build(k)) return false; const big = 1.18, r = m.radius ?? 0.5, H = m.height ?? 1.8, dx = m.x - eye.x, dz = m.z - eye.z, d = Math.hypot(dx, dz) || 1;
       if (k === 'wings') { W.t = -ACT.wait; W.m = m; W.s = clamp(12 + min(d, 14) * 1.9 + 4.5 * max(0, H - 1.8), 14, 64) * big; W.x = m.x; W.y = m.y; W.z = m.z; W.up = H; W.r = r; W.ax = dx / d; W.az = dz / d; W.fall = false; const g = wings.root; g.scale.setScalar(W.s); g.rotation.set(0, Math.atan2(-dx, -dz), 0); }
       else { R.t = 0; R.n = 0; const y = h.ground?.(m.x, m.z, m.y) ?? m.y, q = clamp(0.75 + 0.22 * H, 0.9, 2.4) * big, g = ring.root; g.position.set(m.x, y, m.z); g.rotation.y = Math.atan2(dx, dz) + PI / 8; ring.U.uRing.value = r + 0.85 * q; ring.U.uSize.value = 19 * q; ring.U.uStand.value = 0.42 * q; ring.U.uSink.value = 2.1 * q; ring.cone.scale.set(r + 1.6 * q, 6.4 * q, r + 1.6 * q); ring.pool.scale.setScalar(r + 1.75 * q); }
       return true;
     },
     get busy() { return W.t > -1 && W.m !== null || R.t >= 0; }, get dbg() { return { W, R, wings, ring }; },
     update(dt) {
-      if (rest.wings > 0) rest.wings -= dt; if (rest.ring > 0) rest.ring -= dt;
       if (W.m) {
         W.t += dt; const t = W.t; if (t > ACT.wings) { W.m = null; W.t = -1; wings.root.visible = false; } else {
           const m = W.m; if (m.active && m.state !== 'dead') { W.x = m.x; W.y = m.y; W.z = m.z; } const A = wingsAt(t), s = W.s, g = wings.root, back = W.r + 0.35 + 0.030 * s; g.visible = t >= 0; g.position.set(W.x + W.ax * back, W.y + W.up + 0.068 * s - 0.052 * s * A.shut + 0.05 * sin(t * 2.6), W.z + W.az * back); wings.gone.value = 1 - A.here; g.scale.setScalar(s * (0.62 + 0.38 * A.open)); g.rotation.x = 0.10 * A.open + 0.34 * A.shut;
@@ -51,6 +54,6 @@ export function makeWorldActs(scene, h) {
       if (wings) wings.feathers.update(dt);
       if (R.t >= 0) { R.t += dt; if (R.t > ACT.ring) { R.t = -1; ring.root.visible = false; } else { const A = ringAt(R.t); ring.root.visible = true; R.n += dt * A.rate; ring.U.uRise.value = A.rise; ring.U.uClap.value = R.n; ring.L.uLit.value = A.lit * (0.90 + 0.10 * sin(R.t * 31)); } }
     },
-    reset() { W.m = null; W.t = -1; R.t = -1; rest.wings = rest.ring = 0; full.wings = full.ring = false; if (wings) { wings.root.visible = false; wings.feathers.clear(); } if (ring) ring.root.visible = false; },
+    reset() { W.m = null; W.t = -1; R.t = -1; V.first = V.last = false; if (wings) { wings.root.visible = false; wings.feathers.clear(); } if (ring) ring.root.visible = false; },
   };
 }

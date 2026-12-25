@@ -12,7 +12,7 @@ import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { makeLilyMarks } from './combat/lilyMarks.js';
-import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
+import { judged, judgeMul, streakOf, raging, JUDGE, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -929,7 +929,8 @@ const combatFx = {
     }
     fx.sparks(bx, by, bz, col, 5, 5);
   },
-  /** VERDICT has been passed on m. */ judged(m, top) { if (run.loadout[run.slot] === 'victoria') acts.judge(coatOf('victoria'), m, rig.eye ?? camera.position, top); },
+  /** VERDICT has been passed on m. */ judged(m) { if (run.loadout[run.slot] === 'victoria') acts.verdict(coatOf('victoria'), m, rig.eye ?? camera.position, run.rage ?? 0); },
+  /** VICTORIA is full. */ violence() { acts.violence(); vm.violence(); },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
   waveHit(v, m) { fx.blood(m.x, m.y + m.height * 0.6, m.z, 8, v.dx * 5, 1.5, v.dz * 5, 3, m.y); },
@@ -1008,6 +1009,8 @@ comboEl.style.cssText = 'pointer-events:none;align-self:flex-end;text-align:righ
 comboEl.innerHTML = '<div class="cn"></div><div class="ct" style="font:600 12px/1.9 Cinzel,Georgia,serif;letter-spacing:.42em;color:#c9a24a;border-top:1px solid;border-image:linear-gradient(90deg,transparent,#c79a4e 30%,#8e0e1c) 1;padding-top:4px"></div>';
 (document.getElementById('trkR') ?? ui).appendChild(comboEl);   // last in the right column: it steps down when an omen or a crown is above it
 const comboN_el = comboEl.querySelector('.cn'), comboT_el = comboEl.querySelector('.ct');
+/** The last kill of a VIOLENCE has its witnesses (worldActs.js). */
+function lastOfThem(m) { if (run.rage > 0 && run.loadout[run.slot] === 'victoria') acts.killed(coatOf('victoria'), m, rig.eye ?? camera.position, run.rage); }
 function comboKill() {
   vm.presence.applaud(coatKept());
   comboN = comboT > 0 ? comboN + 1 : 1; comboT = COMBO_WINDOW; run.comboNow = comboN; if (comboN > (run.bestCombo ?? 0)) run.bestCombo = comboN;
@@ -1032,7 +1035,7 @@ function groundSlam(x, y, z, r) {
 }
 const CROWNS = {   // what a torn-off affix does for you
   ashen: ['+40% DAMAGE', { dmg: 1.4 }], stormbound: ['SKILLS RECOVER TWICE AS FAST', { cd: 2 }], rimebound: ['35% LESS DAMAGE TAKEN', { hurt: 0.65 }],
-  blighted: ['KILLS HEAL 3%', { leech: 0.03 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
+  blighted: ['KILLS HEAL 2%', { leech: 0.021 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
 };
 let kinType = null;   // the one brood of a Night of Kin
 function sharedKill(m) {
@@ -1044,13 +1047,13 @@ function sharedKill(m) {
   // Stolen Crown: now and then an elite's affix can be torn off and worn for a while
   if (m.affix && !m.boss && !run.bless && rng.next() < 0.09) { const [t, K] = CROWNS[m.affix] ?? CROWNS.any, name = `Crown of ${AFFIXES[m.affix]?.name ?? 'Thorns'}`; run.bless = { name, t: 25, K }; fx.im.wall(player.x, player.y, player.z, 0.6, 4, 1.8, 0xd0142a, 0.7, 0.4); hud.banner('A STOLEN CROWN', `${name.toUpperCase()} · ${t} · 25 S`, 2.8); }
   if (omenSum(run, 'powder') && hazards.rings.length < 36) addRing(hazards, m.x, groundAt(arena.world, m.x, m.z, 0.5, m.y + 1), m.z, 2.7, 0.85, 11 * mobDmgMul(run.mobLevel), { foe: 0.35, color: 0xff3a20, who: 'powder blood' });
-  killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C)); comboKill();
+  killPuff(m); orbs.drop(m.x, m.y, m.z, killXp(m.cost, run.C)); lastOfThem(m); comboKill();
 }
 // Client: the host reported a kill. Orb for everyone; on-kill cards only if this player landed it.
 function clientKill(e, mine, cost) {
   if (earnSouls(run, wallet, cost)) walletDirty = true;   // each of the two is paid in full, whoever struck
   killPuff(e); orbs.drop(e.x, e.y, e.z, killXp(cost, run.C));
-  if (mine) killProcs(combatCtx, e, {});
+  if (mine) { killProcs(combatCtx, e, {}); lastOfThem(e); }
   comboKill();
 }
 function hurtPlayer(dmg, by) {
@@ -2037,7 +2040,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {
-      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? (judged.n = streakOf(run), judged.rage = run.rage ?? 0, { n: raging(run) ? run.rage.toFixed(1) : Math.floor(streakOf(run) / JUDGE.full * 100) + '%', k: judgeMul(run) / JUDGE.base, sign: raging(run) ? 'VIOLENCE ' : '', state: raging(run) ? ' vio' : '' }) : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },

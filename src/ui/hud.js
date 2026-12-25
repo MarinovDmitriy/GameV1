@@ -14,7 +14,7 @@ const CSS = `
 #hud{position:absolute;inset:0;pointer-events:none;display:none;font-family:${BOOK};color:#eadfce;text-shadow:0 1px 2px #000;--gold:#c79a4e;--blood:#b01020}
 #hud.on{display:block}
 #hud .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0}
-#hud .aim{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;letter-spacing:.1em;color:#e6d4bc;text-shadow:0 0 3px #000,0 1px 2px #000;display:none}#hud .aim.lo{color:#9a8c82}#hud .aim.hi{color:#ff5a40}#hud .aim i{font-style:normal;font-size:12px;opacity:.8}
+#hud .aim{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;letter-spacing:.1em;color:#e6d4bc;text-shadow:0 0 3px #000,0 1px 2px #000;display:none}#hud .aim.lo{color:#9a8c82}#hud .aim.hi{color:#ff5a40}#hud .aim.vio{color:#b48ae6;font-size:18px;letter-spacing:.2em}#hud .aim i{font-style:normal;font-size:12px;opacity:.8}
 #hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
 #hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#f3e6d4;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #f3e6d4}
 #hud .hm.own{transform:translate(-50%,-50%);color:#d8c8ae;filter:drop-shadow(0 0 1px #000)}#hud .hm.own.kill{color:#c01024}#hud .hm.blades svg g{transform-box:view-box}#hud .hm.blades.go svg{animation:hmStab .2s cubic-bezier(.2,1.5,.4,1)}#hud .hm.blades.kill.go svg{animation:hmTurn .3s cubic-bezier(.15,1.2,.3,1)}@keyframes hmStab{0%{transform:scale(1.9)}60%{transform:scale(.86)}100%{transform:none}}@keyframes hmTurn{0%{transform:scale(2.3) rotate(-90deg)}65%{transform:scale(.8) rotate(6deg)}100%{transform:none}}
@@ -302,7 +302,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
-      { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : ''); } }   // Victoria: rounds landed in a row
+      { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.state ?? (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : '')); } }   // Victoria: rounds landed in a row
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;
       if (key !== lastPips) { pips.innerHTML = Array.from({ length: d.max }, (_, i) => `<div class="pip ${i < d.charges ? '' : 'off'}"></div>`).join(''); lastPips = key; }
