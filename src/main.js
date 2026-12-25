@@ -93,6 +93,7 @@ import { pactIcon, pactDeal } from './ui/pactIcons.js';
 import './ui/pactArt.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeSwarm } from './combat/melee/swarm.js';
+import { makeInk } from './combat/melee/riftInk.js';
 import { weaponHunt, huntCooldown, callHunt, aimAt, chainFrom, goalOf } from './combat/hunt.js';
 import { CROWN, callProcession, processionSteps, hunterOf, aheadOf, weaponArt } from './combat/swordArt.js';
 import { stopReload } from './combat/reload.js';
@@ -111,7 +112,7 @@ import { aimAssist } from './combat/aimAssist.js';
 import { seeker, shove } from './combat/combat.js';
 import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
 import { AFFIXES, MOBS } from './data/enemies.js';
-import { groundAt, resolve } from './world/collision.js';
+import { groundAt, rayBlocked, resolve } from './world/collision.js';
 import { playerDmgMul } from './progression/xp.js';
 import { PORTAL, makePortalRender } from './world/portal.js';
 import { plainHazard, makeHazards, tickHazards, shootHazards, resetHazards, addRing, addShock } from './enemies/hazards.js';
@@ -222,6 +223,8 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
 const swarm = makeSwarm(scene, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin), (eye, yaw, pitch, n, reach) => { const c = { mobs, world: arena.world, eye, yaw, pitch }, m = aimAt(c, reach); return m ? chainFrom(c, m, n, reach).map(goalOf) : []; }), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const ink = vm.melee.ink = makeInk(scene, { prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; }, room: (p, dx, dz, max) => rayBlocked(arena.world, p.x, p.y, p.z, dx, 0, dz, max), floor: () => groundAt(arena.world, player.x, player.z, 0.3, player.y) });   // what "They Are Closer" writes in the air
+ink.onSign(() => { rig.shake = Math.max(rig.shake, 0.14); });
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
@@ -348,7 +351,7 @@ const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun
 /** Whoever carries that sword is never alone: in the hand, in flight, and with the other weapon out. */
 function haunted() { let g = null; if (run) for (const k in run.loadout) if (WEAPONS[run.loadout[k]]?.feud && SKINS[coatOf(run.loadout[k])]?.body === 'rift') { g = k; break; } swarm.haunt(g === null ? 0 : Math.min(1, 0.35 + 0.65 * Math.max(feudOf(run), oathOf(run)) / 100), g !== null && String(run.slot) === String(g) && vm.flying); }
 swarm.onSlam((k, at) => { if (at?.() !== player) return; rig.shake = Math.max(rig.shake, 0.42 * k); if (k >= 1) player.fovKick = Math.max(player.fovKick, 3); });   // the sky has only just been got shut
-vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
+vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); if (s?.body === 'rift') ink.wake(); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
@@ -812,7 +815,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); swings.reset(); swarm.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
+  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); swings.reset(); swarm.reset(); ink.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -2025,7 +2028,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); haunted(), swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); lilies.update(run.t, combat.marks, camera.position); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); haunted(), swarm.update(dt * loop.worldScale), ink.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); lilies.update(run.t, combat.marks, camera.position); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {

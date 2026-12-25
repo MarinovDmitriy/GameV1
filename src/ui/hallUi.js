@@ -110,7 +110,7 @@ export function makeHallUi(root, H) {
   // full: the box opens, then the wire starts to run; the drawings wake up as it slows down
   function start(win, rank, o) {
     openedAt = performance.now(); note = ''; const fast = H.fast(); reel.hide(); V.show(null); V.shut(); V.row(true, at); V.tone(o.tones[0]); V.tension(0.12); V.burst(fast ? 0.35 : 1.25); el.classList.add('spin'); mode = 'spin'; view(); H.save();
-    reel.run({ win, rank, fast, place: place(), delay: fast ? 0.2 : 1.0, ...o, tick: (u, c) => { if (u > 0.5) { V.tone(c.color); V.tension((u - 0.5) * (c.seal ? 1.5 : 0.7)); } }, stop: () => { V.tone(o.color); V.tension([0.25, 0.45, 0.85, 1][rank]); }, reveal: () => { last = { id: o.id }; from = 'spin'; V.tension([0.08, 0.2, 0.5, 0.8][rank]); V.show(o.gun, true, o.skin); el.classList.remove('spin'); set('look'); } });
+    reel.run({ win, rank, fast, place: place(), delay: fast ? 0.2 : 1.0, ...o, tick: (u, c) => { if (u > 0.5) { V.tone(c.color); V.tension((u - 0.5) * (c.seal ? 1.5 : 0.7)); } }, stop: () => { V.tone(o.color); V.tension([0.25, 0.45, 0.85, 1][Math.min(3, rank)]); }, reveal: () => { last = { id: o.id }; from = 'spin'; V.tension([0.08, 0.2, 0.5, 0.8][Math.min(3, rank)]); V.show(o.gun, true, o.skin); el.classList.remove('spin'); set('look'); } });
   }
   function spinGun() {
     const own = H.guns(), odds = caseOdds(own), got = openGunCase(W(), own); if (!got) { note = 'Not enough souls. Go and make some.'; return set('browse'); } const w = WEAPONS[got.id], pool = Object.keys(WEAPONS).filter((g) => WEAPONS[g].tier > 0);

@@ -6,7 +6,7 @@ import cleaver from '../assets/skins/cleaver.webp';
 import pointing from '../assets/skins/pointing.webp';
 import { assetUrl } from '../core/assets.js';
 import { SERIF, GORE, BOOK } from './fonts.js';
-const N = 46, LEN = { full: 6.8, fast: 1.5 }, HOLD = [0.8, 1.1, 2.0, 3.6];   // HOLD: how long it hangs there before it shows itself, by rarity
+const N = 46, LEN = { full: 6.8, fast: 1.5 }, HOLD = [0.8, 1.1, 2.0, 3.6, 4.6];   // HOLD: how long it hangs there before it shows itself, by rarity
 const hs = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); }, cl = (x, a, b) => Math.min(b, Math.max(a, x)), f3 = (x) => x.toFixed(3);
 // Machines that place every tag by itself. d = how far a tag still is from the pointer (0 = under it, 1 = the next one), i its number, t time, v speed. [transform, opacity]; w = how many are seen before and after
 const MOVE = {
@@ -83,9 +83,9 @@ export function makeReel(root) {
   const nerve = (c, ms, F = [1, 0, 1, 0]) => c?.querySelector('u')?.animate(F.map((f) => ({ backgroundPositionX: `${f * 50}%`, easing: 'steps(1, end)' })), { duration: ms });   // a picture of it a little more shut
   const api = {
     get on() { return phase > 0 && phase < 3; }, get settled() { return phase === 3; }, get list() { return list; },
-    /** o: { win: tag, filler(i): tag, fast, rank 0..3, name, tier, text, delay, tick(u, tag), stop(), reveal() } */
+    /** o: { win: tag, filler(i): tag, fast, rank 0..4, name, tier, text, delay, tick(u, tag), stop(), reveal() } */
     run(o) {
-      O = o; t = -(o.delay ?? 0); len = o.fast ? LEN.fast : LEN.full; at = -1; phase = 1; tickT = 0; hold = o.fast ? 0.35 + 0.35 * (o.rank ?? 0) : HOLD[o.rank ?? 0];
+      O = o; t = -(o.delay ?? 0); len = o.fast ? LEN.fast : LEN.full; at = -1; phase = 1; tickT = 0; hold = o.fast ? 0.35 + 0.35 * (o.rank ?? 0) : (HOLD[o.rank ?? 0] ?? HOLD.at(-1));
       list = Array.from({ length: N + 6 }, (_, i) => (i === N ? o.win : o.filler(i))); const r = Math.random(); off = (Math.random() < 0.6 ? 0.3 + r * 0.17 : r * 0.3) * (Math.random() < 0.5 ? -1 : 1);   // more often than not it stops on the very edge
       el.classList.remove('done', 'beat'); nm.classList.remove('on'); dim.classList.remove('on');
       const id = THEME[o.place] ? o.place : 'iron', T = THEME[id], up = T.reel === 'col' || T.reel === 'hoist'; kind = T.reel; M = MOVE[kind] ?? null; seen = -1; was = 1; vel = 0; clock = 0;
