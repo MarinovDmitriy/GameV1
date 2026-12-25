@@ -881,7 +881,7 @@ const combatFx = {
   },
   shot(w, n) { vm.shot(w, n); },
   farewell(m, n, beat) {   // SAYONARA: every petal leaves the body with what it had drunk
-    const cut = doomed(); if (cut) blocks.drop(m, n, beat, camera.position);
+    const cut = doomed(); if (cut) { blocks.drop(m, n, beat, camera.position); nooses.pull(m, n); }
     const y = m.y + m.height * 0.62, k = n / 15; hud.hitmarker(true); fx.blood(m.x, y, m.z, 6 + n * 2, 0, 0.8, 0, 3 + 4 * k, m.y); rig.shake = Math.max(rig.shake, 0.06 + 0.2 * k);
     if (n >= 5 && !cut) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
   },
