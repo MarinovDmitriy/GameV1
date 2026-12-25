@@ -48,7 +48,7 @@ function makeHeld(parent, prep) {
   }
   // what lives in a Condemned weapon, seen from a distance: it takes off when the partner looks the weapon over, and goes back when they are done
   function tick(t, dt, act, look) {
-    const s = SKINS[id?.split('|')[1]], fam = s?.r === 'condemned' && !s.creature && !s.body && hasFamiliar(s.gun); if (!fam && !s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
+    const s = SKINS[id?.split('|')[1]], fam = s?.r === 'condemned' && !s.creature && !s.body && !s.shell && hasFamiliar(s.gun); if (!fam && !s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
     const env = Object.values(glbTemplate(s.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap;
     if (!soul) { soul = souls[s.id]; if (!soul) { soul = souls[s.id] = fam ? makeFamiliar(s.gun, env, { few: true }) : makeCreature(s.creature, env, { few: true }); prep?.(soul.root); } soul.seen = look; parent.add(soul.root); }
     if (look !== soul.seen) { soul.seen = look; if (look) soul.fly?.(fam ? 3.9 : undefined); else soul.land?.(); }

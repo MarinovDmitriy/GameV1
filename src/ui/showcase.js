@@ -81,7 +81,7 @@ export function makeShowcase() {
   // the creature of a signature skin: it takes off as soon as the weapon has risen, then again every now and then
   let soul = null, soulT = 0; const G4 = new THREE.Matrix4(), HP = { p: new THREE.Vector3(), s: 2.5 }, EY = new THREE.Vector3(), PM = [new THREE.Matrix4(), new THREE.Matrix4()], PH = { p: HP.p, s: 3.4 };
   function ensoul() {
-    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } const fam = coat?.r === 'condemned' && !coat.creature && !coat.body && hasFamiliar(coat.gun); if (soul || !cur || !fam && !coat?.creature || !ready()) return;
+    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } const fam = coat?.r === 'condemned' && !coat.creature && !coat.body && !coat.shell && hasFamiliar(coat.gun); if (soul || !cur || !fam && !coat?.creature || !ready()) return;
     const env = scene.environment; soul = fam ? makeFamiliar(coat.gun, env) : makeCreature(coat.creature, env); soul.kind ??= 'fam'; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
     if (soul.kind === 'pair') soul.guns = cur.children.slice(0, 2).map((o) => { let r = null; o.traverse((c) => { if (!r && c.name === 'cylinder') r = c.parent; }); return r; });
   }

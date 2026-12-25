@@ -29,6 +29,9 @@ export const RELOADS = {
 // the Condemned: which weapon breaks the rule and how
 const OWN = { carillon: 'toll', skullmg: 'bite', autodafe: 'ash', doomsday: 'gulp', organ: 'tongue', victoria: 'handed', sayonara: 'kiss' };
 
+// the same for a body that is alive itself (vmShell.js): its rig does the work, only what falls out of it and how the gun is held is here
+const ALIVE = { victoria: 'winged', doomsday: 'stoke' };
+
 const cuts = new Map();
 /** Triangles of `mesh` whose middle is inside the polygon (root space, side view): [the rest, the piece] as index arrays, or null. */
 function split(mesh, toRoot, poly) {
@@ -89,7 +92,7 @@ export function makeReload(scene, env) {
   const pinch = fingerQuats('fist', { thumb: [0, 0, 0], point: [-0.15, -0.35, 0], middle: [-0.1, -0.25, 0], ring: [0.05, 0, 0], pink: [0.1, 0, 0] }, 'L');
   // embers and ash for those who load without hands: normal blending, dark, they never whiten the screen
   const pos = new Float32Array(NP * 3).fill(9), col = new Float32Array(NP * 3), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
-  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.008, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.008, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); pts.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n vec2 fl = gl_PointCoord - 0.5; if (dot(fl, fl) + 0.10 * sin(fl.x * 9.0 + fl.y * 5.0) > 0.17) discard;"); }; pts.frustumCulled = false; pts.visible = false; scene.add(pts);
   const mote = Array.from({ length: NP }, () => ({ t: 9, L: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, c: 0 })); let nm = 0;
   const spark = (p, vx, vy, vz, L, hot) => { const m = mote[nm]; nm = (nm + 1) % NP; m.t = 0; m.L = L; m.x = p.x; m.y = p.y; m.z = p.z; m.vx = vx; m.vy = vy; m.vz = vz; m.c = hot; };
   const props = {}; const prop = (name, make) => props[name] ??= make();
@@ -142,7 +145,13 @@ export function makeReload(scene, env) {
     if (cur.bolts) fx.rack(seg(k, 0.88, 0.94) * (1 - seg(k, 0.955, 0.985)));
     if (cur.string) { cur.string.scale.z = 1 - 0.92 * (1 - seg(k, 0.2, 0.46)); if (cur.spinners && k > 0.2 && k < 0.46) for (const sp of cur.spinners) sp.rotation.x -= dt * 18; }
   }
+  function stoke(L, g, k, dt, t, fx) {   // the door falls open and what is left of the fire comes out as ash; then nobody touches it, and it shuts itself
+    const open = seg(k, 0.14, 0.24) * (1 - seg(k, 0.76, 0.82));
+    if (open > 0.3 && Math.random() < dt * (k < 0.45 ? 34 : 5)) { toWorld(L, (Math.random() - 0.5) * 0.05, 0.050 + Math.random() * 0.02, 0.122, v); spark(v, (Math.random() - 0.5) * 0.06, -0.05 - Math.random() * 0.10, 0.04 + Math.random() * 0.05, 0.75, k < 0.24 ? 0.55 : 0.05); }
+    if (pass(0.13)) { fx.pulse(0.008, 0.02, 0.02); fx.jolt(0.6); } if (pass(0.52)) fx.pulse(0.004, -0.012, 0.02); if (pass(0.64)) fx.pulse(0.006, 0.016, -0.02); if (pass(0.828)) { fx.pulse(0.035, 0.05, -0.02); fx.jolt(1.5); }
+  }
   function shells(cur, L, g, k, dt, t, fx) {
+    if (S.own === 'stoke') { stoke(L, g, k, dt, t, fx); return; }
     const R = L.R, n = S.n, u = Math.min(n - 1e-4, k * n), i = Math.floor(u), f = u - i, gulp = S.own === 'gulp', sh = prop(`sh${R.big ?? 1}`, () => shellMesh(R.big ?? 1.25));
     const up = seg(f, 0.08, 0.55), inn = seg(f, 0.58, 0.8), dn = seg(f, 0.82, 1), G = R.gate, last = i === n - 1;
     // the round: from below into the gate, nose first
@@ -194,7 +203,7 @@ export function makeReload(scene, env) {
     /** The same while the wings of the gun itself (vmSeraph.js) do it: wrap: how far they have closed over it, fresh: it is the new one. */
     clasped(o) { const L = S.cur?.rl; if (!S.on || S.own !== 'winged' || !L?.node) return null; o.k = seg(S.k, 0.03, 0.15) * (1 - seg(S.k, 0.83, 0.93)); if (o.k < 0.01) return null; o.wrap = seg(S.k, 0.33, 0.42) * (1 - seg(S.k, 0.50, 0.58)); o.fresh = S.k >= 0.45; o.p.copy(L.c).add(off); return o; },
     start(cur, id, T, from, M0, living, w) {
-      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (cur.glb?.mag?.parent?.userData.rig ? 'winged' : OWN[id] ?? null) : null;
+      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? ((cur.glb?.mag?.parent ?? cur.rl?.root)?.userData.rig && ALIVE[id] || OWN[id] || null) : null;
       S.n = RELOADS[id].s === 'shells' ? RELOADS[id].one ? 1 : Math.max(1, Math.min(M0 - from, w?.mag ?? 8)) : 1; S.d = [0, 0]; S.q = [0, 0];
     },
     done() { if (S.on) { S.k = Math.max(S.k, 0.999); S.tail ||= 0.001; } },
@@ -209,6 +218,7 @@ export function makeReload(scene, env) {
       const R = RELOADS[S.id], L = cur.rl ?? { R, root: g }, k = S.k, into = Math.min(1, seg(k * S.T, 0, Math.min(0.32, S.T * 0.18))), a = into * (1 - sm(S.tail)); S.gone = sm(c01(S.tail * 1.15));
       if (R.s !== 'pair') {   // the flank and the belly come round to the eye, the gun is drawn in; a jam rattles it
         const q = (R.tilt ?? 0.55) * a, sd = R.side ?? 1; if (R.s === 'mag' || R.s === 'shells') { g.rotation.z += 0.42 * q * sd; g.rotation.y += 0.34 * q; g.rotation.x += (R.heavy ? 0.12 : 0.2) * q; g.position.x -= 0.075 * q; g.position.y += 0.125 * q; g.position.z -= 0.02 * q; } else { g.rotation.y += 0.22 * a; g.rotation.z += 0.12 * a; g.position.x -= 0.05 * a; g.position.y += 0.035 * a; }
+        if (S.own === 'stoke') { const o = seg(k, 0.04, 0.2) * (1 - seg(k, 0.80, 0.97)) * a; g.rotation.y -= 0.34 * q + 0.10 * o; g.rotation.z -= 0.42 * q - 0.06 * o; g.rotation.x += 0.10 * o - 0.2 * q; g.position.x += 0.075 * q - 0.075 * o; g.position.y += 0.050 * o - 0.125 * q; g.position.z -= 0.02 * o; }
         if (S.own === 'ash') { g.rotation.x += 0.7 * a; g.rotation.z -= 0.3 * a; g.position.y -= 0.03 * a; } if (S.own === 'bite') { g.rotation.x += 0.35 * bump(k, 0.02, 0.3) + 0.22 * bump(k, 0.55, 0.92); g.rotation.z -= 0.25 * a; }
         const br = Math.sin(t * 3.1) * 0.004 * a; g.position.y += br; g.position.x += shakeK * 0.006 * Math.sin(t * 90); g.rotation.z += shakeK * 0.03 * Math.sin(t * 75);
       }
