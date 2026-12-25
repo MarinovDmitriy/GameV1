@@ -19,7 +19,7 @@ export const DRAW = {
   // one throat after another until all of them hold the note
   organ: { T: 1.5, soul: 0.62, beats: [[0.12, 0.5, 0.1], [0.24, 0.7, 0.15], [0.35, 0.9, 0.2], [0.45, 1.2, 0.3], [0.54, 1.7, 0.6], [0.62, 1.7, 0.4], [0.70, 1.5, 0.3]], f(k, o, t) { const n = cl(k / 0.6) * (1 - ez((k - 0.74) / 0.12)), s = ez(k / 0.18) * (1 - ez((k - 0.74) / 0.22)); o.r.z += 0.42 * s + 0.018 * n * n * sin(t * 57); o.r.y += 0.30 * s; o.r.x += 0.10 * s + 0.016 * n * n * sin(t * 43 + 1); o.p.x -= 0.05 * s; o.p.y += 0.02 * s + 0.03 * n * n; } },
   // the angel brings it: it hangs under the wings and is let go
-  victoria: { T: 1.05, soul: 0.70, beats: [[0.56, 1.4, 0.7]], f(k, o, t) { const h = 1 - ez((k - 0.38) / 0.16); o.p.y += 0.075 * h * ez(k / 0.2) - 0.03 * bump(k, 0.60, 0.05); o.r.x += 0.30 * h - 0.14 * bump(k, 0.61, 0.06); o.r.z += 0.16 * h * sin(t * 2.6); o.r.y += 0.10 * h * sin(t * 1.9 + 1); } },
+  victoria: { T: 1.25, soul: 0.70, beats: [[0.56, 1.4, 0.7]], f(k, o, t) { const h = 1 - ez((k - 0.38) / 0.16); o.p.y += 0.075 * h * ez(k / 0.2) - 0.03 * bump(k, 0.60, 0.05); o.r.x += 0.30 * h - 0.14 * bump(k, 0.61, 0.06); o.r.z += 0.16 * h * sin(t * 2.6); o.r.y += 0.10 * h * sin(t * 1.9 + 1); } },
   // he has only just been cut in two
   sayonara: { T: 1.1, soul: 0.66, beats: [[0.12, 1.6, 0.8], [0.90, 1.0, 0.2]], f(k, o, t) { o.p.y -= 0.03 * bump(k, 0.12, 0.10); o.r.x += 0.10 * bump(k, 0.14, 0.09) - 0.05 * bump(k, 0.92, 0.05); o.p.x += 0.003 * sin(t * 67) * bump(k, 0.12, 0.08); } },
 };
