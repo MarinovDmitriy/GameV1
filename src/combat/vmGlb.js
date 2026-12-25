@@ -4,6 +4,7 @@
 // Materials are rebuilt by name as noir physical materials: clearcoated black lacquer, mirror
 // chrome and silver, polished gold, candy crimson, a heat-tinted iridescent barrel steel, and
 // "ember" for the faint glow at the bottom of engraved recesses and runes (a slow pulse travels along it).
+import { carve } from './vmEngrave.js';
 import * as THREE from 'three';
 import { assetUrl, assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
@@ -66,8 +67,8 @@ import flailNrm from '../assets/weapons/flail_nrm.webp';
 // cc: clearcoat, ei: env intensity, e: emissive colour (uses the base map as emissive mask) }.
 const SRC = {
   // v0.21: guns from the player's own collection, turned noir by tools/pipeline/py/noir_gun.py
-  victoria: { glb: victoriaGlb, asset: true, grade: { default: { cc: 0.12, ccr: 0.5, ei: 1.35, c: 1.0 } } },
-  sayonara: { glb: sayonaraGlb, asset: true, grade: { default: { cc: 0.5, ccr: 0.22, ei: 1.25, c: 0.6 } } },
+  victoria: { glb: victoriaGlb, asset: true, cut: 'victoria', grade: { default: { cc: 0.12, ccr: 0.5, ei: 1.35, c: 1.0 } } },
+  sayonara: { glb: sayonaraGlb, asset: true, cut: 'sayonara', grade: { default: { cc: 0.5, ccr: 0.22, ei: 1.25, c: 0.6 } } },
   smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   vesper:   { glb: vesperGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 0.85 } } },
   absolver: { glb: absolverGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
@@ -253,6 +254,7 @@ export function loadWeaponGlbs(env, onReady) {
 function assetTemplate(gltf, src, env) {
   const made = new Map();
   let tris = 0;
+  if (src.cut) { const old = []; gltf.scene.traverse((o) => { if (o.isMesh && o.material.name === 'goldText') old.push(o); }); for (const o of old) o.removeFromParent(); }   // the raised letters of the model
   restPositions(gltf.scene);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -287,6 +289,7 @@ function assetTemplate(gltf, src, env) {
       }
       for (const t of [m.map, m.normalMap, m.metalnessMap]) if (t) t.anisotropy = 4;
       made.set(m0, noirFinish(m, { ...finish(src.blade), ...src.finish }));
+      if (src.cut) carve(m, src.cut);   // its name is cut into the flank (vmEngrave.js)
     }
     o.material = made.get(m0);
     o.frustumCulled = false;

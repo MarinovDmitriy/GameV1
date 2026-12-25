@@ -6,6 +6,7 @@
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell). No per-frame allocations.
+import { tickEngrave, ENGRAVE } from './vmEngrave.js';
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
@@ -638,7 +639,7 @@ export function makeViewmodelLayer() {
         }
       }
       if (insK < 0) st.join = 0; 
-      tickBlood(dt); tickSkins(dt);
+      tickBlood(dt); tickSkins(dt); tickEngrave(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
