@@ -6,7 +6,7 @@ import { assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
 import { grungeTexture } from './vmNoir.js';
 import { NOISE } from './vmMoon.js'; import { strand } from './vmSignature.js';
-import { SKIN } from './vmTime.js';
+import { SKIN } from './vmTime.js'; import { carve, PLACES } from './vmEngrave.js';
 import higanGlb from '../assets/skins/higan.glb';
 
 /** Relief out of mBump: never steep, and gone where a pixel is wider than the grain, so nothing sparkles. */
@@ -63,7 +63,7 @@ function grown(env, U) {   // everything that does not bleed: cord, stem, lacque
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00020'))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= hCoat;');
   };
-  m.customProgramCacheKey = () => 'higan1'; return m;
+  m.customProgramCacheKey = () => 'higan1'; return carve(m, 'sayonara', { place: PLACES.higan, pos: 'vOb', where: '&& vK > 1.5 && vK < 2.5' });   // his name, cut into the lacquer of the plate
 }
 function bloodGlass(env, U, vein) {   // a skin full of blood. The level keeps level whatever the hand does; something in there turns over in its sleep
   const m = new THREE.MeshPhysicalMaterial({ name: vein ? 'higanvein' : 'higanbulb', vertexColors: true, roughness: 0.10, metalness: 0, envMap: env, envMapIntensity: 1.9, clearcoat: 1, clearcoatRoughness: 0.05 });

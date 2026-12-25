@@ -83,7 +83,7 @@ import { makeWaveRender } from './combat/waveRender.js';
 import { makeBossFace } from './ui/bossFace.js';
 import { makeDeathMaw } from './ui/deathMaw.js';
 import { makeMenuFace } from './ui/menuFace.js';
-import { makeArrival } from './ui/arrival.js';
+import { makeArrival } from './ui/arrival.js'; import { makeInscription, stays } from './ui/inscription.js';
 import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill, wagerWave, tickPace } from './progression/wager.js';
 import { makeWagerUi } from './ui/wagerUi.js';
 import { makeEyeAllies } from './combat/eyeAllies.js';
@@ -247,7 +247,7 @@ hud = makeHud(ui); applySettings();
 const touch = makeTouch(ui, touchArt(), HUD_DEFS, () => settings.touch, (l) => { settings.touch = l; saveSettings(); }); input.setScreen(touch);
 const keyName = (pad, key, seal) => ({ gamepad: pad, touch: seal })[input.state.mode] ?? key;
 const menus = makeMenus(ui);
-const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
+const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), inscription = makeInscription(ui), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
 // Cutscenes stop the world when you play alone; with a partner they run over it. Automated runs skip them unless they ask.
 const scenesOn = () => settings.scenes !== false && (!navigator.webdriver || window.__scenes);
 const skipHint = () => (input.state.mode === 'gamepad' ? 'CROSS · SKIP' : input.state.mode === 'touch' ? '' : 'SPACE · SKIP');
@@ -1048,7 +1048,7 @@ function hurtPlayer(dmg, by) {
   if (godMode || coop.localDead) return 0;
   const taken = hurt(run, dmg, rng, player.dash.iframes > 0);
   if (taken > 0) run.lastHitBy = by ?? (bell.boss ? bell.boss.def.name : 'the dark');
-  if (taken > 0) { hud.hurt(taken, maxHp(run)); vow('hurt'); questHurt(run); }
+  if (taken > 0) { inscription.stop(); hud.hurt(taken, maxHp(run)); vow('hurt'); questHurt(run); }
   return taken;
 }
 const AFFIX_CAUSE = { fire: 'Ashen fire', bolt: 'a Stormbound bolt', frost: 'a Rimebound burst' };
@@ -1748,7 +1748,7 @@ function simulate(dt, wdt, inp) {
     ? aimAssist(player, eyePos, mobs, arena.world, dt, settings.aimAssist ?? 1, Math.hypot(inp.look[0], inp.look[1]) > 0.002 || inp.fire, WEAPONS[run.loadout[run.slot]]?.duel ? 0.72 : 0.55)
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
-  if (!dead && inp.look2) vm.inspect();
+  if (!dead && inp.look2) { const named = vm.inspect(); if (named) inscription.play(named, !GFX.hudFx); }   // a signature gun looked at on purpose: its name is written over the view
   const hunt = weaponHunt(run); if (run.huntCd > 0) run.huntCd = Math.max(0, run.huntCd - dt * omenK(run, 'cd'));   // the sword has a skill of its own in the relic's place
   if (!dead && hunt && (inp.relic || (run.stats.cursed_gesture && run.slot === hunt.slot && !(combat.cool > 0)))) callSerpent(hunt, !inp.relic);
   if (!dead && inp.relic && run.relic && !hunt) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
@@ -2007,6 +2007,7 @@ function draw(dt) {
     lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
     if (fsm.state !== S.TITLE) wantBosses(dt);
+    if (inscription.on) inscription.update(Math.min(dt, 0.05), stays({ sim: fsm.simulating, dead: coop.localDead, looking: vm.looking, gun: run?.loadout[run.slot], of: inscription.id, fire: input.state.fire }));
     if (GFX.fpsCounter && (fpsT += dt) > 0.25) { fpsT = 0; fpsEl.textContent = `${Math.round(loop.fps)} FPS`; fpsEl.style.color = loop.fps >= 55 ? '#c9a27a' : loop.fps >= 35 ? '#e0a040' : '#e04040'; }
     const live = fsm.state !== S.TITLE; waveRender.update(fsm.simulating || openLive() ? dt : 0, live && combat ? combat.waves.list : []);
     avatar.update(dt, coop.active ? (coop.remote.alive || !coop.corpse ? coop.remote : { ...coop.remote, ...coop.corpse }) : null);   // the body stays where it fell; the spirit wanders
@@ -2063,5 +2064,5 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { swarm, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
-Object.assign(window.__SAYO, { THREE, BOSSES, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
+Object.assign(window.__SAYO, { THREE, BOSSES, inscription, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;

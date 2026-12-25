@@ -9,7 +9,7 @@ import { loadGrowthKit } from '../combat/vmGrowth.js';
 import { ready } from '../combat/vmSignature.js';
 import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
-import { SKIN } from '../combat/vmTime.js';
+import { SKIN } from '../combat/vmTime.js'; import { tickEngrave } from '../combat/vmEngrave.js';
 import { stillFlyer } from '../combat/vmMoon.js';
 import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
@@ -127,7 +127,7 @@ export function makeShowcase() {
       for (const v of [0, 1]) { scene.background = new THREE.Color(v, v, v); R.clear(); R.render(scene, c2); out.push(R.domElement.toDataURL('image/png')); } scene.background = bg; for (const o of keep) o.visible = true; return out;
     },
     update(dt, aspect) {
-      if (!built) build(); t += dt; showT += dt; tickSkins(dt); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
+      if (!built) build(); t += dt; showT += dt; tickSkins(dt); tickEngrave(dt, true); W.uT.value = t; if (!scene.environment) { const m = glbTemplate('sayo')?.set.mats; const e = m && Object.values(m).find((q) => q.envMap)?.envMap; if (e) { scene.environment = e; scene.environmentIntensity = 0.9; } }
       at += (atTo - at) * (1 - Math.exp(-7 * dt)); if (Math.abs(atTo - at) < 0.001) at = atTo; tense += (tenseTo - tense) * (1 - Math.exp(-5 * dt)); W.uK.value = tense;
       { const was = goneT; goneT -= dt; if (was > 0 && goneT <= 0 && !cur) api.onDark?.(); } if (goneT < -1.5) goneT = 9 + Math.random() * 14; { const u = -goneT; gone = u <= 0 || (cur && showT < 4) ? 0 : ease(Math.min(1, u / 0.12)) * (u > 0.3 && u < 0.4 ? 0.25 : 1) * (1 - ease(Math.max(0, (u - 1.15) / 0.35))); if (W.uD.value !== gone) { W.uD.value = gone; key.intensity = 2.6 - 2.1 * gone; rimL.intensity = 2.4 - 1.2 * gone; } }   // the lamp
       const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
