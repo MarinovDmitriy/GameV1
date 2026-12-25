@@ -10,9 +10,11 @@ export const stays = (s) => !!(s.sim && !s.dead && s.looking && s.gun === s.of &
 /** What is due at second t of the show, 0..1 each. */
 export function beats(id, t) { const S = SHOW[id], k = ([a, b]) => Math.max(0, Math.min(1, (t - a) / (b - a))); return { write: k(S.write), again: k(S.again), strike: k(S.strike), big: k(S.big), soak: k(S.soak), over: t >= S.T }; }
 
+const gunOf = (show) => show.split('.')[0];   // 'victoria.x': the show of one skin
 const TEXT = { victoria: ['Victoria', 'Victory', 'VIOLENCE'], sayonara: ['Sayonara', 'See you soon', 'IN HELL'] };
 /** Lays out the whole show for a screen of W×H px (canvas pixels; px = one CSS pixel). Pure: no canvas is touched. */
-export function plan(id, W, H, px, seed, few = false) {
+export function plan(show, W, H, px, seed, few = false) {
+  const id = gunOf(show);
   const rnd = mulberry(seed), [one, two, big] = TEXT[id], tall = H > W, cx = W / 2, step = few ? 2 : 1.4, u1 = Math.min(W * (tall ? 0.80 : 0.50) / (widthOf(one) + 0.9), H * 0.115), u2 = Math.min(u1 * (id === 'victoria' ? 0.92 : 0.66), W * 0.84 / (widthOf(two) + 0.9)), y1 = H * (tall ? 0.30 : 0.345), y2 = y1 + u1 * 1.15 + u2 * 2.25 + (id === 'sayonara' && !tall ? H * 0.055 : 0);   // under the names on the guns
   const x1 = cx - (widthOf(one) + 0.5) * u1 / 2 - u1 * 0.25, x2 = cx - (widthOf(two) + 0.5) * u2 / 2 + u1 * (id === 'victoria' ? 0.55 : 0.75);
   const P = { rnd, step, u1, first: handwrite(one, x1, y1, u1, rnd, { step: step * px, tail: [0.35, 0.42, 0.95, 0.40, 1.55, 0.10] }), second: handwrite(two, x2, y2, u2, rnd, { step: step * px, thick: 0.10 }) };
@@ -51,7 +53,7 @@ export function makeInscription(root) {
     if (a <= 0) { gr.clearRect(0, 0, W, H); cur.bits = null; for (const [x, y] of cur.wound) if (P.rnd() < 0.55) cur.drips.push(drip(x, y, P.u1 * (0.02 + 0.03 * P.rnd()), P.u1 * (0.3 + 1.3 * P.rnd()), P.rnd)); } }
   function soakTile() { const n = 160, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); for (let i = 0; i < 90; i++) { const x = P.rnd() * n, y = P.rnd() * n, r = 3 + P.rnd() ** 2 * 20, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; for (const X of [-n, 0, n]) for (const Y of [-n, 0, n]) if (x + X + r > 0 && x + X - r < n && y + Y + r > 0 && y + Y - r < n) { g.setTransform(1, 0, 0, 1, X, Y); g.fillRect(x - r, y - r, 2 * r, 2 * r); } } return c; }
   const api = {
-    get on() { return !!P && !off; }, get id() { return id; }, get t() { return t; },
+    get on() { return !!P && !off; }, get id() { return id && gunOf(id); }, get t() { return t; },
     /** calm: Interface Effects are off or the device is small: fewer hairs and drops, no shaking, one canvas pixel to a point. seed: for the tools. */
     play(gun, calm = false, seed = (Math.random() * 1e9) | 0) {
       if (!SHOW[gun]) return; if (!el) build(); if (off) clearTimeout(off); free(); id = gun; few = calm; t = 0; px = Math.min(calm ? 1 : 1.5, globalThis.devicePixelRatio || 1); W = Math.round(innerWidth * px); H = Math.round(innerHeight * px); for (const c of [ink, red]) { c.width = W; c.height = H; }
@@ -61,7 +63,7 @@ export function makeInscription(root) {
     stop() { if (!P || off) return; el.classList.add('off'); off = setTimeout(free, GONE * 1000 + 30); },
     update(dt, keep = true) {
       if (!P || off) return; if (!keep || innerWidth !== Math.round(W / px)) { api.stop(); return; } t += dt; const k = beats(id, t); if (k.over) { free(); return; }
-      const C = INK[id], pen = (q, a, b) => { if (a >= 0) layInk(gi, q, a, b, C, px); };
+      const C = INK[gunOf(id)], pen = (q, a, b) => { if (a >= 0) layInk(gi, q, a, b, C, px); };
       if (k.write > 0) lay(P.first, cur.a, k.write * P.cost1 * 1.001, pen); if (k.again > 0) lay(P.second, cur.b, k.again * P.cost2 * 1.001, pen);
       if (P.torn && k.strike > 0) { if (!cur.torn) { cur.torn = true; tear(); } if (cur.bits) fall(dt); }
       if (k.strike > 0 && P.strikes.length) lay(P.strikes, cur.c, k.strike * total(P.strikes) + 1, brush(P.u1 * 0.16, 2));

@@ -1,8 +1,12 @@
 // The two signature guns looked at on purpose: the beats of the show, one clock for the hands (viewmodelLayer.js) and for what is written over the view (ui/inscription.js). Seconds.
 export const SHOW = {
-  victoria: { T: 4.6, write: [0.30, 1.25], again: [1.35, 1.95], strike: [2.25, 2.78], big: [2.86, 3.42], soak: [3.95, 4.55] },
+  victoria: { T: 5.5, from: 0.95, write: [1.25, 2.15], again: [2.25, 2.85], strike: [3.15, 3.68], big: [3.76, 4.32], soak: [4.85, 5.45] },
+  'victoria.x': { T: 5.5, write: [1.30, 2.05], again: [2.10, 2.60], strike: [2.72, 3.10], big: [3.14, 3.62], soak: [4.15, 4.75] },
+  'victoria.y': { T: 5.8, write: [1.00, 1.75], again: [1.80, 2.40], strike: [2.66, 3.12], big: [3.20, 3.75], soak: [4.40, 5.00] },
   sayonara: { T: 4.6, write: [0.30, 1.20], again: [1.30, 2.10], strike: [2.42, 2.80], big: [2.90, 3.44], soak: [3.95, 4.55] },
 };
+/** Which show belongs to this gun in this skin. */
+export const showOf = (gun, skin) => (SHOW[skin] ? skin : gun);
 const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2)), sin = Math.sin;
 /** How awake the name on the gun is during the show, 0..1: it fills as it is written. */
 export const waking = (id, t) => { const S = SHOW[id]; return ez((t - S.write[0]) / (S.write[1] - S.write[0])) * (1 - ez((t - S.soak[0]) / 0.5)); };
@@ -13,7 +17,7 @@ export function fit(id, t) {
 }
 /** One gun held in both hands: the lettering is turned to the eye and kept there. g: Object3D, w: weight. */
 export function poseOne(id, t, g, w) {
-  const S = SHOW[id], k = ez(t / 0.42) * (1 - ez((t - S.soak[0] - 0.12) / 0.5)) * w, f = fit(id, t), breath = sin(t * 2.1) * 0.012, look = ez((t - S.again[0]) / 0.5) * 0.06;
+  const S = SHOW[id], k = ez((t - (S.from ?? 0)) / 0.42) * (1 - ez((t - S.soak[0] - 0.12) / 0.5)) * w, f = fit(id, t), breath = sin(t * 2.1) * 0.012, look = ez((t - S.again[0]) / 0.5) * 0.06;
   g.rotation.y += (0.80 + breath + look) * k + 0.050 * f[0] * w; g.rotation.z += (0.42 - look * 0.6) * k + 0.075 * f[2] * w; g.rotation.x += (0.16 + breath) * k + 0.045 * f[1] * w;
   g.position.x += -0.125 * k + 0.010 * f[0] * w; g.position.y += (0.066 + 0.004 * sin(t * 1.7)) * k + 0.010 * f[1] * w; g.position.z += 0.085 * k + 0.014 * Math.max(0, -f[1]) * w;
 }

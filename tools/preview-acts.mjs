@@ -1,0 +1,8 @@
+// NODE_PATH=$(npm root -g) node tools/preview-acts.mjs <outdir> victoria.x|victoria.y '<seconds>' [distance]
+import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync } from 'node:fs'; import { resolve } from 'node:path'; import { build } from 'esbuild';
+const { chromium } = createRequire(import.meta.url)('playwright'), out = resolve(process.argv[2]), T = JSON.parse(process.argv[4]); mkdirSync(out, { recursive: true });
+const res = await build({ entryPoints: ['tools/preview-acts.entry.js'], bundle: true, format: 'iife', write: false, target: 'es2022', loader: { '.glb': 'base64', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.ktx2': 'dataurl', '.woff2': 'dataurl' } });
+const page = `${out}/acts_${process.pid}.html`; writeFileSync(page, `<!doctype html><body style="margin:0"><script>${res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body>`);
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] }), p = await b.newPage({ viewport: { width: 960, height: 600 } }); p.on('pageerror', (e) => console.log('ERR', String(e.stack).slice(0, 600))); p.on('console', (m) => { if (/ERROR|shader|warn/i.test(m.text())) console.log(m.text().slice(0, 1400)); });
+await p.goto(`file://${page}`); await p.evaluate(() => window.ready); console.log(await p.evaluate(([s, z]) => window.play(s, z), [process.argv[3], Number(process.argv[5] ?? 9)])); let at = 0;
+for (const t of T) { const n = await p.evaluate((d) => window.run(d), t - at); at = t; await p.screenshot({ path: `${out}/${t.toFixed(2)}.png` }); console.log(t, n); } await b.close();

@@ -74,22 +74,23 @@ function feathers() {
 // Poses of the left wings: the way of the three bones and of the normal of the wing. The right ones are the mirror. cross(normal, bone) points to the trailing edge.
 const ROOT = [V(-0.0300, 0.0985, 0.0500), V(-0.0285, 0.0390, 0.0520)], BONE = [[0.052, 0.056, 0.042], [0.040, 0.044, 0.034]], n3 = (x, y, z) => V(x, y, z).normalize();
 const POSE = [
-  { fold: [n3(-0.03, 0.30, -1), n3(-0.08, -0.04, 1), n3(0.10, 0.06, -1), n3(0.80, -0.60, 0.05)], open: [n3(-0.50, 0.86, -0.12), n3(-0.40, 0.91, 0.06), n3(-0.20, 0.97, -0.14), n3(0.12, 0.10, 1)], hide: [n3(-0.62, 0.28, 0.74), n3(-0.16, 0.34, 0.92), n3(0.95, -0.10, -0.06), n3(0.02, 0.30, -1)] },
-  { fold: [n3(-0.06, -0.12, -1), n3(-0.16, -0.10, 1), n3(0.06, -0.02, -1), n3(1, 0.05, 0.05)], open: [n3(-0.92, 0.26, -0.15), n3(-0.94, 0.30, 0.02), n3(-0.97, 0.18, -0.12), n3(-0.05, -0.28, 1)], hide: [n3(-0.70, -0.10, 0.60), n3(-0.40, 0.10, 0.90), n3(0.60, 0.30, 0.60), n3(0.30, 0.10, -1)] },
+  { fold: [n3(-0.03, 0.30, -1), n3(-0.08, -0.04, 1), n3(0.10, 0.06, -1), n3(0.80, -0.60, 0.05)], open: [n3(-0.50, 0.86, -0.12), n3(-0.40, 0.91, 0.06), n3(-0.20, 0.97, -0.14), n3(0.12, 0.10, 1)], hide: [n3(-0.62, 0.28, 0.74), n3(-0.16, 0.34, 0.92), n3(0.95, -0.10, -0.06), n3(0.02, 0.30, -1)], shut: [n3(-0.62, 0.34, 0.70), n3(-0.06, -0.42, 0.95), n3(0.62, -0.74, 0.30), n3(0.90, -0.30, -0.05)] },
+  { fold: [n3(-0.06, -0.12, -1), n3(-0.16, -0.10, 1), n3(0.06, -0.02, -1), n3(1, 0.05, 0.05)], open: [n3(-0.92, 0.26, -0.15), n3(-0.94, 0.30, 0.02), n3(-0.97, 0.18, -0.12), n3(-0.05, -0.28, 1)], hide: [n3(-0.70, -0.10, 0.60), n3(-0.40, 0.10, 0.90), n3(0.60, 0.30, 0.60), n3(0.30, 0.10, -1)], shut: [n3(-0.72, -0.40, 0.58), n3(-0.14, -0.62, 0.80), n3(0.60, -0.70, 0.34), n3(0.90, 0.20, -0.20)] },
 ];
 /** Everything that is counted once a frame: four wings, a gaze, a lid, eight lights. One for each room it hangs in. */
 function makeRig() {
   const U = { uJ: { value: Array.from({ length: 16 }, () => V()) }, uN: { value: Array.from({ length: 4 }, () => V(1, 0, 0)) }, uW: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uAim: { value: new THREE.Vector4(0, 0, 1, 0) }, uSac: { value: new THREE.Vector2() }, uLid: { value: new THREE.Vector2(0.7, 0.7) }, uPupil: { value: 0.4 }, uPet: { value: 0 }, uBlaze: { value: 0 }, uMag: { value: 1 }, uStreak: { value: 0 }, uTear: { value: 0 } };
   const S = { n: 0, open: [0, 0, 0, 0], vel: [0, 0, 0, 0], hide: 0, bl: 1, blT: 2, sacT: 0, lid: 0.8, driven: -9, t: 0, rounds: 1, last: 99, clasp: 0, cp: V(), pet: 0, look: 0, idle: 0 }, d = V(), q = V(), nn = V(), tgt = V(), X = V(), Y = V();
-  const way = (P, i, o, h, sx, out) => { out.copy(P.fold[i]).lerp(P.open[i], clamp(o, 0, 1.15)); if (h > 0) out.lerp(P.hide[i], h); out.x *= sx; return out.normalize(); };
+  const way = (P, i, o, h, sx, out) => { out.copy(P.fold[i]).lerp(P.open[i], clamp(o, 0, 1.15)); if (h > 0) out.lerp(P.hide[i], h); if (S.shut > 0) out.lerp(P.shut[i], S.shut); out.x *= sx; return out.normalize(); };
   /** n: streak 0..30, shot / verdict: seconds since, petals: how many are lit, wake: 0..1 while it is being drawn (else -1), look: likewise while it is looked at, carry: { p, k, wrap, fresh } of the magazine. */
-  function drive(dt, { n = 0, shot = 9, verdict = 99, petals = 0, wake = -1, look = -1, carry = null } = {}) {
+  function drive(dt, { n = 0, shot = 9, verdict = 99, petals = 0, wake = -1, look = -1, carry = null, stage = null } = {}) {
     const t = (S.t += dt), kill = SKIN.kill.value, sk = SKIN.shot.value; S.driven = SKIN.time.value; S.n = damp(S.n, n / 30, 5, dt); const k = S.n, vr = verdict < 0.9 ? Math.exp(-verdict * 4.2) * Math.min(1, verdict * 22) : 0;
     if (shot < S.last) S.rounds = Math.max(0, S.rounds - 0.02); S.last = shot; if (carry?.fresh) S.rounds = 1;
     // how wide, and is the face covered: with two it covers its face, with two it holds
     let up = 0.06 + 0.58 * k ** 1.15 + 0.42 * vr + 0.30 * kill * (0.4 + 0.6 * k), lo = 0.05 + 0.62 * k ** 1.1 + 0.36 * vr + 0.34 * kill * (0.4 + 0.6 * k), hide = 0, lid = 0.66 + 0.26 * k + 0.30 * vr, pu = 0.62 - 0.46 * k, eyes = k;
     if (wake >= 0) { const w = wake; hide = 1 - ease((w - 0.34) / 0.16); const o = ease((w - 0.36) / 0.16) * (1 - ease((w - 0.70) / 0.26)), fl = Math.sin(clamp((w - 0.50) / 0.30) * TAU * 1.5) * 0.16 * o; up = Math.max(up, 0.95 * o + fl); lo = Math.max(lo, w < 0.36 ? 0.10 : 0.95 * o - fl); lid = w < 0.44 ? 0 : 1.12; pu = w < 0.60 ? 0.95 : pu; eyes = Math.max(eyes, o); }
     if (look >= 0) { const w = look, o = ease((w - 0.14) / 0.12) * (1 - ease((w - 0.40) / 0.08)) + ease((w - 0.66) / 0.06) * (1 - ease((w - 0.86) / 0.12)), h = ease((w - 0.42) / 0.10) * (1 - ease((w - 0.62) / 0.07)); hide = Math.max(hide, h); up = Math.max(up, 0.85 * o + 0.05 * Math.sin(t * 5) * o); lo = Math.max(lo, 0.90 * o); lid = w > 0.44 && w < 0.64 ? 0.05 : Math.max(lid, 0.78 + 0.35 * o); pu = w >= 0.64 ? 0.98 - 0.80 * ease((w - 0.72) / 0.14) : pu; eyes = Math.max(eyes, o); }
+    if (stage?.on) { hide = 0; S.shut = stage.shut ?? 0; up = stage.up; if (stage.lo >= 0) lo = stage.lo; lid = stage.lid; if (stage.pupil >= 0) pu = stage.pupil; eyes = Math.max(eyes, 0.9 * Math.min(1, stage.up)); }      // out of the hands (vmStage.js)
     S.hide = damp(S.hide, hide, 16, dt); const cl = carry ? carry.k : 0; S.clasp = damp(S.clasp, cl, cl > S.clasp ? 13 : 9, dt); if (carry) S.cp.copy(carry.p); S.wrap = damp(S.wrap ?? 0, carry ? carry.wrap : 0, 16, dt);
     const flare = 0.075 * sk;
     for (let w = 0; w < 4; w++) {
@@ -283,3 +284,11 @@ export function growSeraph(gun, side, env) {
   const K = KIT, M = matsOf(env), out = [], put = (g, m, to = gun) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.userData.noSkin = o.userData.shell = true; to.add(o); out.push(o); return o; }, mag = gun.getObjectByName('mag'), tr = gun.getObjectByName('trigger');
   put(K.body, M.iron); put(K.glass, M.glass); put(K.mag, M.iron, mag); put(K.magglass, M.glass, mag); put(K.trigger, M.iron, tr); put(K.eye, M.eye); put(K.lids, M.lid); const w = put(K.wings, M.wing); w.onBeforeRender = () => M.rig.idle(M.rig.S.by !== 'hand'); gun.userData.rig = M.rig; return out;
 }
+/** She herself, without the gun: one eye with its lids and, if asked for, the four wings. A rig of its own. gone: 0..1, how much of her is not there. For what she does in the world (worldActs.js) and for the eye on a hand (vmPresence.js). */
+export function makeSeraphActor(env, { wings = true, big = 1 } = {}) {
+  const rig = makeRig(), gone = { value: 0 }, U = { uGr: { value: grungeTexture() }, uT: SKIN.time, uKill: { value: 0 }, uShot: { value: 0 }, ...rig.U }, group = new THREE.Group();
+  const put = (g, m) => { const own = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); sh.uniforms.uGone = gone; sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uGone;\nvoid main() { if (uGone > 0.0) { vec2 c = floor(gl_FragCoord.xy); if (fract(52.9829189 * fract(dot(c, vec2(0.06711056, 0.00583715)))) < uGone) discard; }'); }; m.customProgramCacheKey = () => `${key.call(m)}ghost`; const o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return o; };
+  for (const o of [put(KIT.eye, eyeMaterial(env, U)), put(KIT.lids, lidMaterial(env, U))]) { o.scale.setScalar(big); o.position.set(0, 0.084, 0.104).multiplyScalar(1 - big); } if (wings) put((KIT.free ??= onlyWings(KIT.wings)), featherMaterial(env, U)); return { group, rig, gone, E: new THREE.Vector3(0, 0.084, 0.104) };
+}
+/** The feathers of the four wings, without those that are laid on the gun. */
+function onlyWings(g) { const F = g.attributes.aF, I = g.index.array, out = []; for (let i = 0; i < I.length; i += 3) if (F.getX(I[i]) < 3.5) out.push(I[i], I[i + 1], I[i + 2]); const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(out); return o; }

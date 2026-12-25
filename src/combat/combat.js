@@ -121,6 +121,7 @@ function fireOnce(cb, w, ctx) {
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
       ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : sting ? 0xffffff : open > 1 ? 0xffe0a0 : w.tracer);
       if (verdict) {
+        if (hits.length) ctx.fx?.judged?.(hits[0][1], streakOf(run) >= JUDGE.full);
         const L = Math.min(wallD, 120) - 0.3, bx = eye.x + dir[0] * L, by = eye.y + dir[1] * L, bz = eye.z + dir[2] * L;
         ctx.fx?.boltMuzzle?.(dir, L, 0xffe08a);
         const { dmg } = hitDamage(run, w, rng);

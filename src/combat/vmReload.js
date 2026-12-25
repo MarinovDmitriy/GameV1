@@ -196,7 +196,7 @@ export function makeReload(scene, env) {
     }
   }
   return {
-    get on() { return S.on; },
+    get on() { return S.on; }, get T() { return S.T; },
     /** How far the reload is, 0..1, or -1. */ get at() { return S.on ? S.k : -1; },
     /** Where the new magazine is, in the space of the gun model, while something else carries it: { p, k } (k how firmly it is held). */
     carried(o) { const c = S.cur, L = c?.rl; if (!S.on || S.own !== 'handed' || !L?.node) return null; o.k = seg(S.k, 0.36, 0.46) * (1 - seg(S.k, 0.84, 0.95)); if (o.k < 0.01) return null; L.node.updateWorldMatrix(true, false); if (L.piece) o.p.copy(L.root.worldToLocal(w3.set(0, 0, 0).applyMatrix4(L.node.matrixWorld))); else { M.copy(L.root.matrixWorld).invert().multiply(L.node.parent.matrixWorld); o.p.copy(L.node.position).applyMatrix4(M).sub(w3.copy(L.p0).applyMatrix4(M)).add(L.c); } return o; },
