@@ -100,7 +100,7 @@ export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard
 // Player-facing one-liners (inventory, reel)
 export const TRAIT = {
   sayo: 'Death knell: the last round of every drum hits for ×3.',
-  sayonara: 'He wants the head. A body shot does ×0.18. Every head gives a petal, a miss tears off two. The last round of the drum spends them all: up to ×10.5, through everyone from 8 petals. Farewell: +40% below 30% HP.',
+  sayonara: 'A round only scratches (×0.3), but plants a petal in whoever it hits, up to 15. Reloading tears them all out of everyone at once: up to ×18. Press reload again on the beat: +25%. Overfeed one body and the flower sheds. Farewell: +40% below 30% HP.',
   hexnail: 'Each hit drives a nail. The 5th on one body detonates the hex: 350% around it.',
   carillon: 'The bullet rings on to 3 more bodies within 11 m, +20% louder with every bounce.',
   katana: 'IAIDO: the third strike cuts a 9 m line.',

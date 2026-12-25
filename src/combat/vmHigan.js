@@ -6,11 +6,11 @@ import { assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
 import { grungeTexture } from './vmNoir.js';
 import { NOISE } from './vmMoon.js'; import { strand } from './vmSignature.js';
-import { SKIN } from './vmTime.js';
+import { SKIN } from './vmTime.js'; import { carve, PLACES } from './vmEngrave.js';
 import higanGlb from '../assets/skins/higan.glb';
 
 /** Relief out of mBump: never steep, and gone where a pixel is wider than the grain, so nothing sparkles. */
-const BUMP = (amp, most = '0.5') => `{ vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt2 = dot(sX, r1) * faceDirection, wd = length(fwidth(vOb)), am = ${amp} * length(sX) / (length(dFdx(vOb)) + 1e-7) * (1.0 - smoothstep(0.00018, 0.00075, wd)); vec3 gr = sign(dt2) * (dFdx(mBump) * r1 + dFdy(mBump) * r2) * am / max(abs(dt2), 1e-12); float gl = length(gr); gr *= ${most} / (${most} + gl); normal = normalize(normal - gr); }`;
+export const BUMP = (amp, most = '0.5') => `{ vec3 vp = -vViewPosition, sX = dFdx(vp), sY = dFdy(vp), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt2 = dot(sX, r1) * faceDirection, wd = length(fwidth(vOb)), am = ${amp} * length(sX) / (length(dFdx(vOb)) + 1e-7) * (1.0 - smoothstep(0.00018, 0.00075, wd)); vec3 gr = sign(dt2) * (dFdx(mBump) * r1 + dFdy(mBump) * r2) * am / max(abs(dt2), 1e-12); float gl = length(gr); gr *= ${most} / (${most} + gl); normal = normalize(normal - gr); }`;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), KIND = { cord: 0, stem: 1, lacquer: 2, mask: 3, tooth: 4, horn: 5 };
 let KIT = null, wait = null;
 export function loadHigan() { return (wait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(higanGlb).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))).then((r) => { const K = {}; r.scene.updateMatrixWorld(true); r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = tag(o); }); return (KIT = build(K)); }).catch((e) => { console.warn('higan glb', e); wait = null; return null; })); }
@@ -63,7 +63,7 @@ function grown(env, U) {   // everything that does not bleed: cord, stem, lacque
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP('0.00020'))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= hCoat;');
   };
-  m.customProgramCacheKey = () => 'higan1'; return m;
+  m.customProgramCacheKey = () => 'higan1'; return carve(m, 'sayonara', { place: PLACES.higan, pos: 'vOb', where: '&& vK > 1.5 && vK < 2.5' });   // his name, cut into the lacquer of the plate
 }
 function bloodGlass(env, U, vein) {   // a skin full of blood. The level keeps level whatever the hand does; something in there turns over in its sleep
   const m = new THREE.MeshPhysicalMaterial({ name: vein ? 'higanvein' : 'higanbulb', vertexColors: true, roughness: 0.10, metalness: 0, envMap: env, envMapIntensity: 1.9, clearcoat: 1, clearcoatRoughness: 0.05 });

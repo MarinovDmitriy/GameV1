@@ -1,7 +1,7 @@
 // The magazine. A gun holds what it holds: rounds are counted per weapon in run.mag, an empty gun loads itself, a full hand of cards can load it in other ways.
 // Pure: no rendering here, the hands do their part in vmReload.js. There is no damage ramp any more: what a round does comes from the weapon, the cards and the moment.
 import { magSize, maxHp, weaponOf } from '../progression/run.js';
-import { newMag } from './judge.js';
+import { newMag, DUEL } from './judge.js';
 
 export const RELOAD = {
   beat: [0.40, 0.56], jam: 0.55,   // Steady Hands: the window of the second press (share of the reload), seconds lost by missing it
@@ -47,6 +47,7 @@ export function tickReload(cb, dt, input, ctx, w) {
   if (r.jam > 0) { r.jam -= dt; return true; }
   if (w.shells && input.fire && !cb.fireHeld && roundsOf(run, w) >= 1) { stopReload(cb, ctx.fx); return false; }   // a shell gun fires with whatever is already in it
   r.t += dt; const k = r.t / r.T;
+  if (w.duel && !r.said) { const beat = input.reload && !r.tried && k >= RELOAD.beat[0] && k <= RELOAD.beat[1]; if (input.reload && k > 0.08 && !beat) r.late = true; if (beat && !r.late || k > RELOAD.beat[1]) { r.said = true; cb.bye = beat && !r.late ? DUEL.beat : 1; } }   // the goodbye: on the beat it weighs more, and one press is all you get
   if (input.reload && s.steady && !r.tried) {
     r.tried = true; if (k >= RELOAD.beat[0] && k <= RELOAD.beat[1]) { finish(cb, run, w, ctx, true); return false; }
     r.jam = RELOAD.jam; ctx.fx?.reloadJam?.(r.jam); return true;
