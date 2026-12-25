@@ -13,6 +13,7 @@ import { SKIN, tickSkins, feedSkin, jolt } from './vmTime.js';
 import './vmCondemned.js';
 import { grow } from './vmGrowth.js';
 import { swordCoat } from './vmSwordCoat.js';
+import { shell } from './vmShell.js';
 export { SKIN, tickSkins, feedSkin, jolt };
 
 const KEEP = new Set(['goldText', 'ember']);   // the engravings VICTORIA and SAYONARA are never painted over
@@ -64,6 +65,6 @@ export function skinned(m, s, blade) {
 }
 /** Puts the coat s over everything under root; null takes it off. The bare material is remembered on the mesh. */
 export function dress(root, s, blade = false, gun = s?.gun) {
-  grow(root, gun, s, blade);
+  grow(root, gun, s, blade); shell(root, s);
   root.traverse((o) => { if (!o.isMesh || Array.isArray(o.material) || o.userData.noSkin) return; const bare = o.userData.bare ?? (o.userData.bare = o.material); if (!bare.isMeshPhysicalMaterial || !o.geometry.attributes.aP) return; o.material = s ? skinned(bare, s, blade) : bare; });
 }
