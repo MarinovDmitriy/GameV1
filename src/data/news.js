@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.50.0', name: 'The Procession', lines: [
+    '**The Unburied no longer flies alone.** Every tenth step of its tally brings one more black blade behind it, up to three.',
+    '**L2 / G is its own art now: The Procession.** Nine swords fall along your line for 800%, every 20 s, also with the gun in hand. Your relic sleeps while you carry the blade.',
+    '**Third strike:** a fan of swords down the line. **Dash strike:** a wheel of blades round you. **Plunge:** the blade dives with you and the graves answer around the place.',
+    '**In co-op you see your partner\'s sword fly,** cut and call the others. It used to hang still beside the hand.',
+    'The blade now goes round the hand when one order interrupts another. The strikes themselves hit as before.',
+  ], ru: { name: 'Процессия', lines: [
+    '**The Unburied больше не летает один.** Каждые 10 ступеней счёта за ним встаёт ещё один чёрный клинок, всего до трёх.',
+    '**На L2 / G теперь навык меча, «Процессия».** Девять мечей падают по линии взгляда, 800% урона раз в 20 с, работает и со стволом в руках. Реликвия спит, пока меч с тобой.',
+    '**Третий удар:** веер мечей по линии. **С рывка:** кольцо клинков вокруг тебя. **В падении:** меч ныряет вместе с тобой, а вокруг встают могилы.',
+    '**В коопе видно, как летает меч напарника,** рубит и зовёт остальных. Раньше он просто висел у руки.',
+    'Клинок обходит руку, если один приказ перебил другой. Урон обычных ударов прежний.',
+  ] } },
   { v: '0.49.0', name: 'The Unburied', lines: [
     '**A sword nobody holds.** The Unburied, tier V: two dead fingers give the order, the blade flies and obeys.',
     '**Dull at first, sharpened by its kills:** every 10 kills with it add 6% damage for the whole vigil, up to 40 times.',

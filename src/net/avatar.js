@@ -6,6 +6,7 @@ import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
 import { WEAPONS } from '../data/weapons.js';
 import { glbTemplate } from '../combat/vmGlb.js';
+import { makeFlyer } from '../combat/melee/flying.js';
 import { makePartnerPose, BONES } from './partnerPose.js';
 import { GRIPS } from '../combat/vmArms.js';
 import { dress } from '../combat/vmSkin.js';
@@ -19,11 +20,8 @@ import partnerGlb from '../assets/partner.glb';
 
 const HEIGHT = 1.8;
 
-/** The Unburied is not held: a stiff copy of it stands in the air beside the hand (tip up, as the other blades lie in theirs). */
-function afloat(scene) {
-  const o = new THREE.Group(), q = new THREE.Group(); scene.traverse((m) => { if (m.isMesh) q.add(new THREE.Mesh(m.geometry, m.material)); });
-  q.rotation.x = Math.PI / 2; q.position.set(0.16, 0.34, 0.10); o.add(q); return o;
-}
+/** The Unburied is not held: a stiff copy of it flies before its hunter, moved by the same code as in the first person. */
+function afloat(scene) { const o = new THREE.Group(); scene.traverse((m) => { if (m.isMesh) o.add(new THREE.Mesh(m.geometry, m.material)); }); return o; }
 const longGun = (w) => !!GRIPS[w]?.L;   // held with both hands
 // The held weapon in world size: geometry of the viewmodel's GLB with plain materials (the physical ones are for a gun 40 cm from the eye)
 function makeHeld(parent, prep) {
@@ -32,7 +30,7 @@ function makeHeld(parent, prep) {
   function build(w, skin) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
     if (tpl) {
-      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true);
+      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true); if (w === 'unburied') { o.add(c); o.userData.gun = c; return o; }
       const b = new THREE.Box3().setFromObject(c); const len = blade ? b.max.y : -b.min.z; c.scale.multiplyScalar(Math.min(1.5, Math.max(0.3, (blade ? 1.22 * len : longGun(w) ? Math.max(0.48, len) : 0.62 * len) / Math.max(0.05, len)))); o.add(c); o.userData.gun = c;   // true to size: a rifle is a rifle
     } else {
       const m = new THREE.MeshStandardMaterial({ color: blade ? 0xb8bcc8 : 0x2a2a30, metalness: 0.5, roughness: 0.4 }), L = blade ? 1 : W.slot === 1 ? 0.3 : 0.7;
@@ -43,7 +41,7 @@ function makeHeld(parent, prep) {
   const get = (w, skin, hand) => { const k = `${w}|${skin ?? ''}|${hand}`; if (!made[k] || (made[k].userData.stub && glbTemplate(w))) made[k] = build(w, skin); return made[k]; };
   function set(w, skin = null) {
     if (skin && SKINS[skin]?.gun !== w) skin = null; const k = `${w}|${skin ?? ''}`; if (k === id && !(cur?.userData.stub && glbTemplate(w))) return;
-    id = k; if (cur) g.remove(cur); if (off) gl.remove(off); if (soul) parent.remove(soul.root); cur = off = soul = null; if (!WEAPONS[w]) return;
+    id = k; if (cur) cur.removeFromParent(); if (off) gl.remove(off); if (soul) parent.remove(soul.root); cur = off = soul = null; if (!WEAPONS[w]) return;
     cur = get(w, skin, 0); g.add(cur); if (GRIPS[w]?.dual) { off = get(w, skin, 1); gl.add(off); }
   }
   // what lives in a Condemned weapon, seen from a distance: it takes off when the partner looks the weapon over, and goes back when they are done
@@ -56,11 +54,22 @@ function makeHeld(parent, prep) {
     if (soul.halves) { A.set(-0.5, 1.62, -1.6); HOV.p.set(-0.02, 1.62, -0.62); into(PM[0], gl); into(PM[1], g); soul.update(t, dt, { guns: PM, eye: A, hover: HOV, n: 0.4, shots: (soul.at ?? [-9, -9]).map((x) => t - x), thick: 1.6 }); return; }
     g.updateMatrix(); cur.updateMatrix(); const q = cur.userData.gun; q.updateMatrix(); GM.copy(g.matrix).multiply(cur.matrix).multiply(q.matrix); A.set(-0.5, 1.62, -1.6); HOV.p.set(fam ? -0.05 : -0.02, 1.62, -0.62); soul.update(t, dt, { gun: GM, eye: A, hover: HOV, n: shot < 2 ? 26 : 14, shot });
   }
-  return { g, gl, set, tick };
+  // the flying sword: orders come one by one, every third is the thrust with the fan behind it
+  const air = new THREE.Group(), steel = new THREE.Group(); air.position.y = 1.5; air.add(steel); parent.add(air); let fly = null, blow = 0;
+  /** pitch: where the partner looks; at() → { x, y, z, yaw } of the partner in the world, for the swords that come along. */
+  function flight(dt, act, pitch, dash, at, swarm, art) {
+    if (art) { const P = at(); swarm?.rain(P.x, P.y, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw), 15); if (fly && id?.startsWith('unburied|')) fly.strike('cleave', 0.64); }
+    const on = id?.startsWith('unburied|') && cur && !cur.userData.stub; air.visible = !!on; if (!on) { fly = null; return; }
+    if (cur.parent !== steel) { steel.clear(); steel.add(cur); } if (!fly) { fly = makeFlyer(new THREE.Object3D(), steel, {}); fly.summon(); blow = 0; }
+    air.rotation.x = pitch * 0.6;
+    if (act) { const n = blow++ % 3, P = at(); fly.strike(dash ? 'sweep' : ['slash', 'back', 'pierce'][n], 0.64); if (dash) swarm?.wheel(at); else if (n === 2) swarm?.fan(P.x, P.y, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw), 15); }
+    fly.update(dt);
+  }
+  return { g, gl, set, tick, flight };
 }
 
 /** bare: only the hunter, no marks over the head (the hall dresses one). */
-export function makeAvatar(scene, bare = false, prep = null) {
+export function makeAvatar(scene, bare = false, prep = null, swarm = null) {
   const g = new THREE.Group(); g.visible = false;
   const body = new THREE.Group(); g.add(body);
   const glow = new THREE.MeshBasicMaterial({ color: 0xff3048, transparent: true, opacity: 0.9, depthWrite: false });
@@ -112,7 +121,7 @@ export function makeAvatar(scene, bare = false, prep = null) {
     update(dt, P) {
       if (!P || !P.present) { g.visible = false; s.on = false; return; }
       g.visible = true; s.t += dt;
-      const alive = !!P.alive; if (!s.on || alive !== s.alive || Math.hypot(P.x - s.x, P.z - s.z) > 8) { snap(P); if (!s.on) { s.yaw = P.yaw; s.act = P.act; s.cast = P.cast; } }
+      const alive = !!P.alive; if (!s.on || alive !== s.alive || Math.hypot(P.x - s.x, P.z - s.z) > 8) { snap(P); if (!s.on) { s.yaw = P.yaw; s.act = P.act; s.cast = P.cast; s.art = P.art; } }
       s.on = true; s.alive = alive; s.age += dt;
       const fresh = P.n !== undefined ? P.n !== s.n : P.x !== s.nx || P.z !== s.nz || s.age > 0.1;
       if (fresh) {
@@ -124,11 +133,11 @@ export function makeAvatar(scene, bare = false, prep = null) {
       if (s.age > 0.25) s.vx = s.vz = 0;   // silence on the line: stop, do not run off
       if (alive) { let dy = P.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += dy * k; s.pitch += (P.pitch - s.pitch) * k; if (P.weapon) s.weapon = P.weapon; }   // a body keeps lying the way it fell
       const mx = s.x - px, mz = s.z - pz, dist = Math.hypot(mx, mz), c = Math.cos(s.yaw), n = Math.sin(s.yaw), id = s.weapon ?? 'sayo', W = WEAPONS[id];
-      const act = s.act !== undefined && P.act !== undefined && P.act !== s.act, cast = s.cast !== undefined && P.cast !== undefined && P.cast !== s.cast; s.act = P.act; s.cast = P.cast;
+      const act = s.act !== undefined && P.act !== undefined && P.act !== s.act, cast = s.cast !== undefined && P.cast !== undefined && P.cast !== s.cast, art = s.art !== undefined && P.art !== undefined && P.art !== s.art; s.act = P.act; s.cast = P.cast; s.art = P.art;
       g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw; held.set(id, P.skin); wear(P.coat);
       if (rig && dt > 0) {
         rig.pose.step({ dt, dist, lx: (mx * c - mz * n) / dt, lz: (mx * n + mz * c) / dt, pitch: s.pitch, ground: P.onGround !== false, dash: !!P.dashing, dead: !alive, kind: W?.slot === 2 ? 'blade' : longGun(id) ? 'heavy' : 'gun', dual: !!GRIPS[id]?.dual, act, cast, firing: !!P.firing, look: !!P.look });
-        apply(); held.tick(s.t, dt, act, !!P.look && alive);
+        apply(); held.tick(s.t, dt, act, !!P.look && alive); held.flight(dt, act && alive, s.pitch, !!P.dashing, () => s, swarm, art && alive);
       }
       // the fall: knees first, then flat on the back; the same way up again
       const d = rig ? rig.pose.state.dead : alive ? 0 : 1, f = alive ? d * d * (3 - 2 * d) : d * d;

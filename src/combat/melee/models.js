@@ -3,7 +3,8 @@
 // per material (4-7 draw calls). Relief work (vines, bands, studs, collars) is real geometry, never painted neon.
 import * as THREE from 'three';
 import { clone as skinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { makeFlyer } from './flying.js';
+import { makeFlyer, ECHOES } from './flying.js';
+import { echoGeometry, echoMaterial } from './swarm.js';
 import { glbTemplate } from '../vmGlb.js';
 import { bladeGeo, lathe, olathe, slab, plate, ellipse, box, tube, taper, torus, gem, studs, vine, add, marker, mergeByMaterial, mm } from './geo.js';
 
@@ -243,8 +244,9 @@ function glbHands(id, n) {
 function buildFlying(id) {
   const group = new THREE.Group(), hand = new THREE.Group(), sword = new THREE.Group(), bones = {}; group.name = `vm-${id}`; group.add(hand, sword);
   const tpl = glbTemplate(id); if (tpl) { const c = skinned(tpl.scene); sword.add(c); c.traverse((o) => { if (o.isBone) bones[o.name] = o; }); }
+  const env = Object.values(tpl?.set.mats ?? {})[0]?.envMap ?? null, echo = new THREE.InstancedMesh(new THREE.BufferGeometry(), echoMaterial({ envMap: env, envMapIntensity: 0.9, metalness: 0.8 }), ECHOES); echo.frustumCulled = false; echo.visible = false; echo.count = 0; group.add(echo); echoGeometry((g) => { echo.geometry = g; });
   const model = new THREE.Group(); hand.add(model);
-  return { group, kind: 'melee', id, blades: [{ obj: hand, model, tip: marker(model, 0, 0, -0.2), base: marker(model, 0, 0, 0), centre: new THREE.Vector3() }], fly: makeFlyer(hand, sword, bones) };
+  return { group, kind: 'melee', id, blades: [{ obj: hand, model, tip: marker(model, 0, 0, -0.2), base: marker(model, 0, 0, 0), centre: new THREE.Vector3() }], fly: makeFlyer(hand, sword, bones, echo) };
 }
 export function buildMeleeViewmodel(id) {
   if (id === 'unburied') return buildFlying(id);

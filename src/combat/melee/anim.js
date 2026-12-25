@@ -8,6 +8,7 @@ import { noiseTexture } from '../impacts.js';
 import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
 import { gripFrame } from '../vmArms.js';
+import { feudNow } from '../feud.js';
 import { armFit, layFit } from '../armFit.js';
 import { SOLVED } from './solved.js';   // keys of every swing fitted to the arm (tools/swing-solve.mjs)
 import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
@@ -488,7 +489,7 @@ export function makeMeleeAnim(scene) {
       if (!S.cur) return;
       const sp = S.spec, dual = !!sp.dual, mode = info.mode;
       if (info.weapon?.rate) { S.rate = info.weapon.rate; S.rateMap[S.cur.id] = S.rate; }
-      if (S.cur.fly) { if (mode !== 'charged' && mode !== 'uncharge') { if (mode === 'plunge') return; S.cur.fly.strike(mode === 'heavy' || mode === 'plungeLand' ? 'cleave' : mode === 'dash' || info.fin ? 'pierce' : info.combo % 2 ? 'back' : 'slash', Math.min(1, 1.4 / S.rate)); trailColors(hands[0]); } return; }
+      if (S.cur.fly) { if (mode !== 'charged' && mode !== 'uncharge') { const k = Math.min(1, 1.4 / S.rate); if (mode === 'plunge') S.cur.fly.strike('dive', 1, true); else if (mode === 'plungeLand') S.cur.fly.strike('dive', 0.9, false, 0.25); else S.cur.fly.strike(mode === 'heavy' || mode === 'art' ? 'cleave' : mode === 'dash' ? 'sweep' : info.fin ? 'pierce' : info.combo % 2 ? 'back' : 'slash', k); trailColors(hands[0]); } return; }
       const main = dual ? (info.hand ? 0 : 1) : 0;     // combat toggles hand 1,0,1,0 -> right, left, right...
       const sideOf = (i) => (i === 1 ? -1 : 1);
       const go = (i, name, dur, o = {}) => { const h = hands[i]; const seq = play(h, name, dur, sideOf(i), { hit: info.hit, ...o }); trailColors(h); return seq; };
@@ -534,7 +535,7 @@ export function makeMeleeAnim(scene) {
       S.chargeShown += (S.charge - S.chargeShown) * Math.min(1, dt * (S.charge > S.chargeShown ? 14 : 20));
       g.updateMatrix();
       if (S.cur.fly) {
-        const f = S.cur.fly, tr = trails[0]; f.update(adt, S.sprintK, S.chargeShown); const k = f.trail(tr, TN, 0.11, g);
+        const f = S.cur.fly, tr = trails[0]; f.count = Math.floor(feudNow.marks / 10); f.update(adt, S.sprintK, S.chargeShown); const k = f.trail(tr, TN, 0.11, g);
         if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; } tr.mesh.visible = k > 0;
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;

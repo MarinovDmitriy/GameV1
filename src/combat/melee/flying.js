@@ -35,6 +35,10 @@ export const CUTS = {
     wind: pose([0.17, -0.27, -0.36], [0.02, 0.62, -0.78], [0.75, 0.45, 0.45]), snap: pose([0.13, -0.22, -0.58], [-0.10, 0.12, -0.99], [0.45, 0.88, 0.10]) },
   cleave: { at: arc([0.24, -0.22, -0.86], 0.26, [0.20, 1, 0], [-0.08, 0, -1], 1.75, -0.75), hit: 0.62,           // from above, straight down
     wind: pose([0.25, -0.10, -0.42], [0.05, 0.98, 0.10], [0.70, 0.0, 0.70]), snap: pose([0.20, -0.29, -0.48], [-0.12, -0.35, -0.93], [0.35, 0.86, -0.36]) },
+  sweep: { at: arc([0.06, -0.36, -0.76], 0.30, [1, 0.06, 0], [0, 0.05, -1], 1.7, -1.55), hit: 0.5,                 // flat, right to left, on the run
+    wind: pose([0.27, -0.22, -0.42], [0.60, 0.45, -0.66], [0.70, 0.20, 0.65]), snap: pose([0.16, -0.27, -0.46], [-0.72, 0.02, -0.69], [0.05, 0.99, 0.0]) },
+  dive: { at: line([0.20, 0.52, -1.25], [0.08, -0.62, -1.42], [0.2, 0.1, 1], 0), hit: 0.7, line: true,             // over the head, then straight down with the fall
+    wind: pose([0.26, -0.10, -0.42], [0.05, 0.99, -0.10], [0.70, 0.05, 0.70]), snap: pose([0.20, -0.28, -0.46], [-0.10, -0.55, -0.83], [0.40, 0.76, -0.50]) },
 };
 export const PHASE = { wind: 0.18, cut: 0.14, rest: 0.35 };   // s, at the weapon's own pace
 const LEAD = 0.035;                                             // the hand is this much ahead of the steel
@@ -42,7 +46,8 @@ const HAND = pose([0.205, -0.265, -0.47], [-0.22, 0.74, -0.64], [0.62, 0.40, 0.6
 const HANG = pose([0.52, -0.17, -1.06], [-0.20, 0.82, -0.54], [0.05, 0.50, 0.86]), BEHIND = pose([0.85, 0.62, 0.35], [-0.35, 0.10, -0.93], [0.5, 0.8, 0.3]);
 const SUMMON = 0.62;
 
-export function makeFlyer(hand, sword, bones) {
+export const ECHOES = 3;   // copies that follow the blade once it has killed enough (combat/feud.js)
+export function makeFlyer(hand, sword, bones, echo = null) {
   const A = { t: 0, act: null, glow: 0.3, contact: -1, sprint: 0, charge: 0 };
   const tQ = new THREE.Quaternion(), dQ = new THREE.Quaternion(), u = V(0, 0, 0), v = V(0, 0, 0);
   const hp = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), sp = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), from = { h: pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), s: pose([0, 0, 0], [0, 0, -1], [0, 1, 0]) };
@@ -78,6 +83,14 @@ export function makeFlyer(hand, sword, bones) {
     if (t < T2) return mix(a.wind, a.snap, smooth((t - T1) / (T2 - T1)), o);
     return mix(a.snap, idleH, smooth(clamp01(((t - T2) / (T3 - T2) - 0.15) / 0.85)), o);
   }
+  /** An order given in the middle of another can bring the steel across the hand: it goes round it. */
+  const hA = V(0, 0, 0), hD = V(0, 0, 0), bA = V(0, 0, 0), bD = V(0, 0, 0), CLEAR = 0.115;
+  function apart() {
+    hA.copy(hp.p); hD.set(0, 0, -0.19).applyQuaternion(hp.q); bA.set(0, 0, 0.42).applyQuaternion(sp.q).add(sp.p); bD.set(0, 0, -1.42).applyQuaternion(sp.q); u.subVectors(hA, bA);
+    const a = hD.dot(hD), e = bD.dot(bD), f = bD.dot(u), c = hD.dot(u), b = hD.dot(bD), den = a * e - b * b; let s = den > 1e-7 ? clamp01((b * f - c * e) / den) : 0, k = (b * s + f) / e;
+    if (k < 0) { k = 0; s = clamp01(-c / a); } else if (k > 1) { k = 1; s = clamp01((b - c) / a); }
+    u.copy(bA).addScaledVector(bD, k).sub(hA).addScaledVector(hD, -s); const d = u.length(); if (d >= CLEAR) return; if (d < 1e-4) u.set(0, 0, -1); else u.divideScalar(d); sp.p.addScaledVector(u, CLEAR - d);
+  }
   // ---------------------------------------------------------------- chains: every link that has a bone is a weight on a string
   const chains = [];
   for (let c = 0; bones[`c${c}_0`]; c++) {
@@ -102,23 +115,34 @@ export function makeFlyer(hand, sword, bones) {
       for (let i = 0; i < c.b.length; i++) { u.subVectors(P[i + 1], P[i]).applyQuaternion(inv).normalize(); tQ.setFromUnitVectors(c.dir[i], u); c.b[i].quaternion.copy(par.invert()).multiply(tQ); par.copy(tQ); }   // the turn wanted in the blade's space, less what the link before it already did
     }
   }
+  // ---------------------------------------------------------------- echoes: each chases a place beside the blade, the outer ones later
+  const E = Array.from({ length: ECHOES }, (_, i) => ({ p: V(0, 0, 0), q: new THREE.Quaternion(), k: 0, off: V([0.10, -0.10, 0.17][i], -0.08 - 0.04 * i, 0.12 + 0.08 * i), roll: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), [-0.09, 0.09, -0.17][i]) })), eM = new THREE.Matrix4(), eS = V(0, 0, 0);
+  let want = 0;
+  function follow(dt) {
+    let n = 0; for (let i = 0; i < ECHOES; i++) {
+      const e = E[i], on = i < want ? 1 : 0; if (!on && e.k < 0.01) { e.k = 0; continue; }
+      u.copy(e.off).applyQuaternion(sp.q).add(sp.p); tQ.copy(sp.q).multiply(e.roll); const r = 1 - Math.exp(-dt * (22 - 5 * i)); if (e.k === 0) { e.p.copy(u); e.q.copy(tQ); } else { e.p.lerp(u, r); e.q.slerp(tQ, r); }
+      e.k += (on - e.k) * (1 - Math.exp(-dt * 3)); if (echo) { eS.set(e.k, e.k, 0.9).multiplyScalar(0.82); echo.setMatrixAt(n, eM.compose(e.p, e.q, eS)); } n++;
+    }
+    if (echo) { echo.count = n; echo.visible = n > 0; if (n) echo.instanceMatrix.needsUpdate = true; }
+  }
   const begin = (act) => { from.h.p.copy(hp.p); from.h.q.copy(hp.q); from.s.p.copy(sp.p); from.s.q.copy(sp.q); A.act = act; act.t = 0; };
   const show = () => { hand.position.copy(hp.p); hand.quaternion.copy(hp.q); sword.position.copy(sp.p); sword.quaternion.copy(sp.q); };
   return {
-    chains, get glow() { return A.glow; }, get act() { return A.act; }, hand: hp, blade: sp,
+    chains, echoes: E, set count(n) { want = Math.max(0, Math.min(ECHOES, n | 0)); }, get glow() { return A.glow; }, get act() { return A.act; }, hand: hp, blade: sp,
     get contact() { return A.contact >= 0 && A.act ? A.contact - A.act.t : -1; },
-    summon() { idle(A.t); hp.p.copy(HAND_LOW.p); hp.q.copy(HAND_LOW.q); sp.p.copy(BEHIND.p); sp.q.copy(BEHIND.q); for (const c of chains) c.fresh = true; begin({ name: 'summon', end: SUMMON }); A.contact = -1; show(); },
+    summon() { idle(A.t); hp.p.copy(HAND_LOW.p); hp.q.copy(HAND_LOW.q); sp.p.copy(BEHIND.p); sp.q.copy(BEHIND.q); for (const c of chains) c.fresh = true; for (const e of E) e.k = 0; begin({ name: 'summon', end: SUMMON }); A.contact = -1; show(); },
     /** k = pace (1 = as authored). Returns the seconds until the steel is through the middle of its arc. */
-    strike(name = 'slash', k = 1) {
-      const D = CUTS[name], T1 = PHASE.wind * k, T2 = T1 + PHASE.cut * k, T3 = T2 + PHASE.rest * k; begin({ name, at: D.at, line: !!D.line, wind: D.wind, snap: D.snap, T: [T1, T2, T3], end: T3, flip: false });
+    strike(name = 'slash', k = 1, hold = false, quick = 1) {
+      const D = CUTS[name], T1 = PHASE.wind * k * quick, T2 = T1 + PHASE.cut * k, T3 = T2 + PHASE.rest * k; begin({ name, at: D.at, line: !!D.line, wind: D.wind, snap: D.snap, T: [T1, T2, T3], end: T3, flip: false, hold });
       D.at(0, k0); const near = Math.abs(k0.q.dot(sp.q)); A.act.flip = Math.abs(tQ.copy(k0.q).multiply(half()).dot(sp.q)) > near;   // both edges cut: the nearer one
       return A.contact = T1 + (T2 - T1) * D.hit;
     },
     update(dt, sprint = 0, charge = 0) {
       A.t += dt; A.sprint = sprint; A.charge = charge; idle(A.t); const a = A.act; let heat = 0.28 + 0.10 * Math.sin(A.t * 1.9);
-      if (a) { a.t += dt; steel(a.t, sp); palm(a.t, hp); heat = a.name === 'summon' ? 1 - 0.7 * clamp01(a.t / a.end) : a.t < a.T[1] ? 1 : 1 - 0.7 * clamp01((a.t - a.T[1]) / (a.T[2] - a.T[1])); if (a.t >= a.end) A.act = null; }
+      if (a) { a.t += dt; if (a.hold) a.t = Math.min(a.t, a.T[0]); steel(a.t, sp); palm(a.t, hp); heat = a.name === 'summon' ? 1 - 0.7 * clamp01(a.t / a.end) : a.t < a.T[1] ? 1 : 1 - 0.7 * clamp01((a.t - a.T[1]) / (a.T[2] - a.T[1])); if (a.t >= a.end) A.act = null; }
       else { steel(0, sp); palm(0, hp); } heat = Math.max(heat, charge);
-      A.glow += (heat - A.glow) * (1 - Math.exp(-dt * 12)); swing(dt); show();
+      if (a?.name !== 'summon') apart(); A.glow += (heat - A.glow) * (1 - Math.exp(-dt * 12)); swing(dt); show(); follow(dt);
     },
     /** Ribbon: tip and inner edge over the last `win` seconds of the cut; 0 = nothing to draw, else its strength. */
     trail(tr, TN, win, g) {

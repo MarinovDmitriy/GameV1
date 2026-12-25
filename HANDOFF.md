@@ -517,4 +517,14 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Цепи: `chains`, верле, кости `c<k>_<0..4>`; модель собирает `tools/pipeline/py/flying_sword.py`. Клон только через SkeletonUtils.
 - Поза пальцев `seal` в armPoses.js; `GRIPS.unburied.bare` включает проклятую руку, `fly.glow` → `arms.ichor`. `arms.prewarm` греет её текстуры и шейдеры заранее.
 - Характер: `src/combat/feud.js` (счёт, вражда, клятва), поля `run.feudN/feudT/oath`, вызовы в combat.js (`meleeStrike`, `killProcs`, `tickCombat`) и main.js (`bossArrives`, `bossFallen`). Проверки `tests/unit/{flying,feud}.test.js`.
-- Смотреть: `node tools/preview-fly.mjs <папка> 0,1,2,h`. В коопе меч у напарника пока неподвижно висит у руки (`afloat` в net/avatar.js).
+- Смотреть: `node tools/preview-fly.mjs <папка> 0,1,2,h`.
+
+## v0.50.0 «The Procession»: рой мечей
+
+- `src/combat/melee/swarm.js`: `makeSwarm(scene)` → `fan / rain / wheel / graves`, один InstancedMesh на 28 мест, поза = `swordAt(w, t, o)` от своего времени. Только вид, урон считает combat.js и relics.js. Вызовы: `finisher` и `plunge/melee(dash)` в worldFx.js и main.js при `w.feud`.
+- Тяжёлого с удержания в игре НЕТ (убран в v0.11, ветка `mode === 'heavy'` в meleeStrike ниоткуда не вызывается).
+- **Навык оружия на L2 / G** (`relics.js`: `ARTS`, `weaponArt`, `relicOf`, `relicDef`): у оружия есть поле `art`, и пока оно в лодауте, навык заменяет реликвию (`run.relic` хранится и спит). Кулдаун общий с реликвией. У меча `procession`: 800% по линии 15 м. Напарнику уходит битом 64 в флагах позы (`art`, переворачивается с каждым вызовом).
+- Лёгкий клинок `unburied_echo.glb` (700 тр.) делает `tools/pipeline/py/sword_echo.py`. Материал `echoMaterial`: чёрная сталь, красный только по краю (ярче нельзя: получались красные пластмассовые мечи).
+- flying.js: удары `sweep` (рывок) и `dive` (падение: `hold` держит замах до касания пола), эхо за клинком `fly.count` 0..3 (из `feudNow.marks`), `apart()` не даёт стали пройти через кисть, когда приказ перебивает другой.
+- Напарник: `held.flight` в net/avatar.js гоняет тот же `makeFlyer` перед телом. По сети приходит только счётчик ударов `act`, поэтому падение у напарника выглядит как обычный удар.
+- Проверки: `tests/unit/{flying,swarm}.test.js`.
