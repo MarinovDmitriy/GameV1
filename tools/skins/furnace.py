@@ -3,7 +3,6 @@
 import os, sys
 args = sys.argv[1:]; out = args[0]
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodykit.py')).read())
-from PIL import Image, ImageDraw, ImageFont
 from scipy.interpolate import PchipInterpolator
 K = Kit(out, args)
 # ---- the belly: its axis and its radius along z
@@ -51,15 +50,6 @@ K.part('ring', ring, (-0.056, 0.014, 0.090), (0.056, 0.122, 0.130), 0.00066, 320
 
 # ---- the door. Its own space: 0 = the pin of the hinge, the disc at x = -0.048. The maker's name stands round it, cast with it
 DX = -0.0480
-def letters(word, size, font='/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf'):
-    F = ImageFont.truetype(font, 200); o = []
-    for ch in word: b = F.getbbox(ch); im = Image.new('L', (b[2] - b[0] + 80, 260), 0); ImageDraw.Draw(im).text((40 - b[0], 30), ch, 255, font=F); m = np.asarray(im) > 128; f = distance_transform_edt(~m) - distance_transform_edt(m); o.append((f * size / 137.0, im.width, F.getbbox('H')[3] + 30))
-    return o, size / 137.0
-def arc(x, y, word, size, R0, mid, gap, out=1):   # signed distance to letters that stand on a circle; out: feet to the middle
-    L, k = letters(word, size); w = [(l[1] - 80) * k for l in L]; tot = sum(w) + gap * (len(w) - 1); d = np.full(x.shape, 9.0, np.float32); at = -tot / 2
-    for (f, W, base), ww in zip(L, w):
-        t = mid - out * (at + ww / 2) / (R0 + size * 0.45 * out); at += ww + gap; c, s = np.cos(t), np.sin(t); u = (x * s - y * c) * out; v = (x * c + y * s - R0) * out; i = np.round(u / k + W / 2).astype(int); j = np.round(base - v / k).astype(int); ok = (i >= 0) & (i < W) & (j >= 0) & (j < f.shape[0]); d[ok] = np.minimum(d[ok], f[np.clip(j, 0, f.shape[0] - 1), np.clip(i, 0, W - 1)][ok])
-    return d
 def door(p):
     x, y, z = p[..., 0] - DX, p[..., 1], p[..., 2]; r = np.hypot(x, y); t = np.arctan2(y, x); dome = 0.0040 * (1 - (r / 0.040) ** 2); d = smax(r - 0.0392, np.abs(z - dome) - 0.0026, 0.0012); d = smin(d, np.hypot(r - 0.0374, z - 0.0030) - 0.0021, 0.0012)
     d = smin(d, np.hypot(r - 0.0196, z - dome - 0.0022) - 0.0015, 0.0010); d = smax(d, -np.maximum(r - 0.0182, 0.0012 + dome - z), 0.0008)

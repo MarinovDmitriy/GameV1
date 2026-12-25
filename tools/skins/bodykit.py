@@ -1,6 +1,7 @@
 # What furnace.py and saint.py are cut with: the distance fields of higan.py, counted in parallel and kept, made into thinned meshes with light and wear in the vertices,
 # and written as a small quantised glb (src/combat/vmCast.js reads it).   Vertex colour: R = light in the hollows, G = dirt, B = bare ridge.
 import os, sys, json, struct, multiprocessing as mp, numpy as np, bpy, bmesh
+from PIL import Image, ImageDraw, ImageFont
 from skimage.measure import marching_cubes
 from scipy.ndimage import gaussian_filter, distance_transform_edt
 _S = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'higan.py')).read(); exec(_S[_S.index('f32 = '):_S.index('PARTS = {}')])
@@ -54,5 +55,14 @@ class Kit:
             js['meshes'].append(dict(name=n, primitives=[dict(attributes=at, indices=acc(m['I'].ravel(), 'u16', True))])); js['nodes'].append(dict(name=n, mesh=len(js['meshes']) - 1, translation=lo.tolist(), scale=[k] * 3)); js['scenes'][0]['nodes'].append(len(js['nodes']) - 1); assert len(m['P']) < 65536
         while len(B) % 4: B.append(0)
         js['buffers'] = [dict(byteLength=len(B))]; J = json.dumps(js, separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4); open(file, 'wb').write(struct.pack('<4sII', b'glTF', 2, 20 + len(J) + 8 + len(B)) + struct.pack('<I4s', len(J), b'JSON') + J + struct.pack('<I4s', len(B), b'BIN\0') + bytes(B)); print('glb', file, os.path.getsize(file), 'tris', sum(len(m['I']) for m in s.made.values()))
+def letters(word, size, font='/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf'):
+    F = ImageFont.truetype(font, 200); o = []
+    for ch in word: b = F.getbbox(ch); im = Image.new('L', (b[2] - b[0] + 80, 260), 0); ImageDraw.Draw(im).text((40 - b[0], 30), ch, 255, font=F); m = np.asarray(im) > 128; f = distance_transform_edt(~m) - distance_transform_edt(m); o.append((f * size / 137.0, im.width, F.getbbox('H')[3] + 30))
+    return o, size / 137.0
+def arc(x, y, word, size, R0, mid, gap, out=1):   # signed distance to letters that stand on a circle; out: feet to the middle
+    L, k = letters(word, size); w = [(l[1] - 80) * k for l in L]; tot = sum(w) + gap * (len(w) - 1); d = np.full(x.shape, 9.0, np.float32); at = -tot / 2
+    for (f, W, base), ww in zip(L, w):
+        t = mid - out * (at + ww / 2) / (R0 + size * 0.45 * out); at += ww + gap; c, s = np.cos(t), np.sin(t); u = (x * s - y * c) * out; v = (x * c + y * s - R0) * out; i = np.round(u / k + W / 2).astype(int); j = np.round(base - v / k).astype(int); ok = (i >= 0) & (i < W) & (j >= 0) & (j < f.shape[0]); d[ok] = np.minimum(d[ok], f[np.clip(j, 0, f.shape[0] - 1), np.clip(i, 0, W - 1)][ok])
+    return d
 def _field(name): _K.field(name)      # only a name goes to the worker
 bpy.ops.wm.read_factory_settings(use_empty=True)

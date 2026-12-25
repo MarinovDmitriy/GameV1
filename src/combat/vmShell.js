@@ -3,12 +3,14 @@
 import { loadHigan, higanReady, growHigan, makeHiganPair } from './vmHigan.js';
 import { loadSeraph, seraphReady, growSeraph } from './vmSeraph.js';
 import { loadFurnace, furnaceReady, growFurnace } from './vmFurnace.js';
+import { loadSaint, saintReady, growSaint } from './vmSaint.js';
 import { loadOvation, ovationReady, growOvation } from './vmOvation.js';
 import { loadDrowned, drownedReady, growDrowned, makeDrownedPair } from './vmDrowned.js';
 
 /** node: what every gun of the kind has; grow(gun, which, env) → the meshes it added; pair(env) → what lives between two of them in the hands. */
 export const SHELL = { higan: { node: 'cylinder', load: loadHigan, ready: higanReady, grow: growHigan, pair: makeHiganPair },
   drowned: { node: 'cylinder', load: loadDrowned, ready: drownedReady, grow: growDrowned, pair: makeDrownedPair, clear: true },
+  saint: { node: 'muzzle', load: loadSaint, ready: saintReady, grow: growSaint, named: true },
   furnace: { node: 'muzzle', load: loadFurnace, ready: furnaceReady, grow: growFurnace, named: true },
   seraph: { node: 'mag', load: loadSeraph, ready: seraphReady, grow: growSeraph, named: true },
   ovation: { node: 'mag', load: loadOvation, ready: ovationReady, grow: growOvation, named: true } };

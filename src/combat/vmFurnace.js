@@ -56,7 +56,7 @@ const VIEW = 'vEy = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - 
 export const FOG = `float fh(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
   float fog(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(fh(i), fh(i + vec3(1, 0, 0)), f.x), mix(fh(i + vec3(0, 1, 0)), fh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(fh(i + vec3(0, 0, 1)), fh(i + vec3(1, 0, 1)), f.x), mix(fh(i + vec3(0, 1, 1)), fh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float fog2(vec3 p) { return 0.64 * fog(p) + 0.36 * fog(p * 2.17 + 5.3); }`;
-const EMBER = `uniform float uFire; vec3 ember(float h) { h = max(h, 0.0); h = h / (1.0 + 0.32 * h * h); return vec3(0.68, 0.126, 0.0125) * h * h + vec3(0.050, 0.0045, 0.0008) * h + vec3(0.18, 0.095, 0.012) * h * h * h * h; }`;
+export const EMBER = `uniform float uFire; vec3 ember(float h) { h = max(h, 0.0); h = h / (1.0 + 0.32 * h * h); return vec3(0.68, 0.126, 0.0125) * h * h + vec3(0.050, 0.0045, 0.0008) * h + vec3(0.18, 0.095, 0.012) * h * h * h * h; }`;
 function ironMaterial(env, U) {
   const m = new THREE.MeshPhysicalMaterial({ name: 'furnaceiron', vertexColors: true, roughness: 0.6, metalness: 0.7, envMap: env, envMapIntensity: 1.35, clearcoat: 0.25, clearcoatRoughness: 0.35 });
   m.onBeforeCompile = (sh) => {
