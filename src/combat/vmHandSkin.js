@@ -86,13 +86,14 @@ function goldParts(g, what) {   // 'rings' | 'chain'
   const out = []; for (let i = 0; i < I.count; i += 3) if (ring(I.getX(i)) === (what === 'rings')) out.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); const o = g.clone(); o.setIndex(out); return (k[what] = o);
 }
 
+const SHARED = new WeakMap();
 /** Dresses the parts of one pair of arms ({ bare, bare_claw, bare_gold, bare_wrap }: skinned meshes) in the hands id, or takes them off (null). */
 export function makeHandWear(parts, env) {
   const old = {}; for (const k in parts) old[k] = { m: parts[k].material, g: parts[k].geometry }; let now = null, extra = []; const kept = {};
-  const bare2 = reuv(parts.bare.geometry.clone());
+  const G0 = parts.bare.geometry, C0 = parts.bare_claw.geometry; if (!SHARED.has(G0)) SHARED.set(G0, reuv(G0.clone())); if (!SHARED.has(C0)) SHARED.set(C0, {}); const bare2 = SHARED.get(G0), nails = SHARED.get(C0);   // the same for every pair there is: the worn one and those in the hall
   function put(id) {
     if (id === now) return; now = id; for (const o of extra) o.removeFromParent(); extra = []; for (const k in parts) { parts[k].material = old[k].m; parts[k].geometry = old[k].g; parts[k].visible = true; } const L = LOOK[id]; if (!L) { now = null; return; }
-    const K = kept[id] ??= { bare: handMaterial(id, env), claw: clawMaterial(L, env), nails: clawGeometry(parts.bare_claw, L), gold: null, wrap: null }; parts.bare.geometry = bare2; parts.bare.material = K.bare; parts.bare_claw.geometry = K.nails; parts.bare_claw.material = K.claw;
+    const K = kept[id] ??= { bare: handMaterial(id, env), claw: clawMaterial(L, env), nails: (nails[id] ??= clawGeometry(parts.bare_claw, L)), gold: null, wrap: null }; parts.bare.geometry = bare2; parts.bare.material = K.bare; parts.bare_claw.geometry = K.nails; parts.bare_claw.material = K.claw;
     if (!L.gold) parts.bare_gold.visible = false; else { parts.bare_gold.geometry = goldParts(old.bare_gold.g, L.gold.what); parts.bare_gold.material = K.gold ??= Object.assign(old.bare_gold.m.clone(), { name: 'bare_gold', color: C(L.gold.c), roughness: L.gold.r ?? 0.35, envMapIntensity: L.gold.env ?? 1.6 }); }
     parts.bare_wrap.material = K.wrap ??= Object.assign(old.bare_wrap.m.clone(), { name: 'bare_wrap', color: C(L.wrap ?? 0x5a4a46) });
     if (L.extra) { const bones = Object.fromEntries(parts.bare.skeleton.bones.map((b) => [b.name, b])); for (const s of ['R', 'L']) { const o = (K[s] ??= L.extra(env, parts.bare.material.userData.U)); if (!o) continue; o.position.set(s === 'R' ? WRIST : -WRIST, -bones.R_wrist.userData.y0, -bones.R_wrist.userData.z0); o.scale.x = s === 'R' ? 1 : -1; bones[`${s}_wrist`].add(o); extra.push(o); } }

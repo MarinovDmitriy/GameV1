@@ -29,14 +29,14 @@ export function meatHook(links = 5) {
 
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), OPEN = { c: 'open', k: {} }, STATES = {
   slack: ['open', { thumb: [0.12, 0.14, 0.1], point: [0.14, 0.24, 0.14], middle: [0.24, 0.34, 0.18], ring: [0.32, 0.44, 0.22], pink: [0.36, 0.48, 0.24] }],
-  flat: ['open', {}], claw: ['open', { thumb: [0.15, 0.25, 0.2], point: [0.1, 0.72, 0.5], middle: [0.2, 0.86, 0.56], ring: [0.3, 0.92, 0.58], pink: [0.3, 0.84, 0.56] }], fist: ['fist', { point: [0.15, 0.2, 0.05], middle: [0.15, 0.2, 0.05], ring: [0.15, 0.2, 0.05], pink: [0.15, 0.2, 0.05] }],
+  flat: ['open', {}], point: ['fist', { thumb: [0.1, 0.1, 0], point: [-0.95, -1.15, -0.75], middle: [0.05, 0.1, 0], ring: [0.15, 0.2, 0.05], pink: [0.25, 0.3, 0.05] }], claw: ['open', { thumb: [0.15, 0.25, 0.2], point: [0.1, 0.72, 0.5], middle: [0.2, 0.86, 0.56], ring: [0.3, 0.92, 0.58], pink: [0.3, 0.84, 0.56] }], fist: ['fist', { point: [0.15, 0.2, 0.05], middle: [0.15, 0.2, 0.05], ring: [0.15, 0.2, 0.05], pink: [0.15, 0.2, 0.05] }],
 };
 const _s = {}; const state = (n) => (_s[n] ??= fingerQuats(STATES[n][0], STATES[n][1], 'R'));
 /** → { root, put(id), pose(a, b, k, lag), hold(k), update(dt) } or null while the arms are still being parsed. The hand hangs from the origin, fingers down, its back to +z. */
 export function makeHandDoll(env, { wrap = true, hook = false, simple = false } = {}) {
   const K = pristine(); if (!K) return null; const root = new THREE.Group(), body = new THREE.Group(), rig = K.bones.clone(true), all = []; const by = {}; rig.traverse((b) => { if (b.isBone) by[b.name] = b; }); for (const n of K.order) all.push(by[n]); by.L_arm.scale.setScalar(1e-4);
   const sk = new THREE.Skeleton(all, K.inverse), parts = {}; body.add(rig); for (const n of ['bare', 'bare_claw', 'bare_gold', 'bare_wrap']) { const o = new THREE.SkinnedMesh(K.parts[n].g, K.parts[n].m); o.frustumCulled = false; o.bind(sk, K.bind); body.add(o); parts[n] = o; }
-  const wear = makeHandWear(parts, env), S = stump(), cap = new THREE.Mesh(S.g, S.m); cap.position.set(CUT - 0.034, MIDY, MIDZ); cap.rotation.z = -Math.PI / 2; const R0 = [0.0345, 0.026, 0.0400]; cap.scale.set(R0[0], 0.05, R0[2]); by.R_elbow.attach(cap);
+  const wear = makeHandWear(parts, env), S = stump(), cap = new THREE.Mesh(S.g, S.m); cap.position.set(CUT - 0.034, MIDY, MIDZ); cap.rotation.z = -Math.PI / 2; const R0 = [0.0318, 0.026, 0.0368]; cap.scale.set(R0[0], 0.05, R0[2]); by.R_elbow.attach(cap);
   body.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); body.position.set(-MIDZ, -CUT, -MIDY); root.add(body); if (hook) { const h = meatHook(typeof hook === 'number' ? hook : 5); h.position.set(0, -0.03, 0); h.rotation.y = 0.5; h.scale.setScalar(1.25); root.add(h); }
   const cur = FINGERS.map(() => [0, 1, 2].map(() => new THREE.Quaternion())), w0 = by.R_wrist.quaternion.clone(); let t = Math.random() * 50, jerk = 0, jf = 0, next = 1 + Math.random() * 3; const api = {
     root, body, parts, bones: by, cap, alive: 1, bend: 0, side: 0,
