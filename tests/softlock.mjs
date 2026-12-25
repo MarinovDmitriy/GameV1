@@ -147,12 +147,18 @@ await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S
 
 // 11. the signature Condemned: drawn, looked at (V), fired, put away, taken off again. The gun itself is the creature (vmShell.js)
 const shells = () => G(() => { let n = 0; window.__VM.cur?.group.traverse((o) => { if (o.userData.shell) n++; }); return n; });
-for (const id of ['victoria.x', 'victoria.y', 'sayonara.x']) { const g = id.slice(0, -2);
+for (const id of ['victoria.x', 'victoria.y', 'sayonara.x', 'sayonara.y']) { const g = id.slice(0, -2);
   await fresh(); await G(([g, id]) => { const S = window.__SAYO, w = S.wallet; if (!w.skins.includes(id)) w.skins.push(id); w.wear[g] = id; S.run.loadout[1] = g; S.run.slot = 1; S.vm.redress(); }, [g, id]); const grown = (g) => { let n = 0; window.__VM.cur?.group.traverse((o) => { if (o.userData.shell) n++; }); return window.__VM.api.current === g && n > 2; };
   check(await until(grown, 20000, g), `${id}: it has grown in the place of the gun`);
   await G(() => { window.__SAYO.run.slot = 2; }); await until((g) => window.__VM.api.current !== g && window.__VM.cur, 8000, g); await G(() => { window.__SAYO.run.slot = 1; }); check(await until(grown, 8000, g), `${id}: put away and drawn again, it comes back`);
   if (g === 'victoria') { const J = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return r && r.S.driven; }); const a = await J(); await wait(400); const b2 = await J(); check(a > 0 && b2 > a, `${id}: she is awake`, `${a} ${b2}`); }
   if (id === 'victoria.y') { const R = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return [r?.own, r?.S.hold.every((v) => v >= 0 && v <= 1)]; }); const [own, ok] = await R(); check(own === 'prompted' && ok, `${id}: the prompter is under the stage, her arms are in the box`, `${own} ${ok}`); }
+  if (g === 'sayonara') {   // the farewell in the air: they leave the hands, and whatever cuts it short brings them back
+    const air = () => window.__VM.cur.tie?.fly?.flying, home = () => { const c = window.__VM.cur; return !c.tie.fly.flying && c.whirl.every((w) => w.o.position.distanceTo(w.p0) < 1e-6 && Math.abs(w.o.quaternion.w) > 0.999999); }; await until(() => !(window.__VM.st.insT > -1), 15000);
+    const load = () => G(() => { const S = window.__SAYO, w = { ...S.WEAPONS.sayonara, id: 'sayonara' }; window.__VM.api.reload(w, w.reload, 0, w.mag); });
+    await load(); check(await until(air, 6000), `${id}: at the farewell they leave the hands`); await G(() => window.__VM.api.reloadStop()); check(await until(home, 8000), `${id}: cut short, they are back in the palms`);
+    await load(); await until(air, 6000); await G(() => { window.__SAYO.run.slot = 2; }); await until((g) => window.__VM.api.current !== g && window.__VM.cur, 8000, g); await G(() => { window.__SAYO.run.slot = 1; }); await until(grown, 8000, g); check(await until(() => !(window.__VM.st.insT > -1), 15000) && await until(home, 8000), `${id}: the weapon changed in the middle of it, nothing is left hanging`);
+  }
   await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${id}: V looks at it`);
   await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__SAYO.run.loadout[1]], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${id}: a shot ends the look`);
   await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check((await shells()) === 0, `${id}: taken off, nothing is left of it`);

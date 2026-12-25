@@ -19,7 +19,7 @@ import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
 import { BODY } from './vmBody.js'; import { SHELL } from './vmShell.js';
-import { judged, JUDGE } from './judge.js';
+import { judged, JUDGE } from './judge.js'; import { makeGuest, headsmanReady, loadHeadsman } from './vmHeadsman.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
@@ -237,7 +237,7 @@ export function makeViewmodelLayer() {
     flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
-    rel.stop();
+    rel.stop(); if (cur?.flies) cur.tie.fly.rest(ctxOf(cur));
     if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); if (cur.tie) root.remove(cur.tie.root); }
     cur = cache[id];
     if (!cur) {
@@ -281,12 +281,16 @@ export function makeViewmodelLayer() {
   /** After the arms have settled: the flower beside the finger, then the blade with its thread. */
   // what lives between two pistols that grew (vmShell.js)
   const pairs = {};
-  function between(s) { const c = cur; if (c.tie) { root.remove(c.tie.root); c.tie = null; } const S = SHELL[s?.shell]; c.bleeds = !!S?.pair && !!c.hands; c.dry = !!S?.clear; if (!c.bleeds || !c.glb || !hasDom) return; if (!S.ready()) { S.load().then((k) => { if (k && cur === c && c.skin === s.id) between(s); }); return; } c.tie = pairs[s.shell] ??= S.pair(envTex()); root.add(c.tie.root); }
-  const TIE = { guns: null, rl: -1, load: 1, petals: 0 };
+  function between(s) { const c = cur; if (c.tie) { root.remove(c.tie.root); c.tie.fly?.rest(ctxOf(c)); c.tie = null; } c.flies = false; const S = SHELL[s?.shell]; c.bleeds = !!S?.pair && !!c.hands; c.dry = !!S?.clear; if (!c.bleeds || !c.glb || !hasDom) return; if (!S.ready()) { S.load().then((k) => { if (k && cur === c && c.skin === s.id) between(s); }); return; } c.tie = pairs[s.shell] ??= S.pair(envTex()); c.flies = !!c.tie.fly; root.add(c.tie.root); }
+  const FLY = { hands: null, handPos: null, whirl: null, socks: null, root, kick: (h, b, u) => RFX.kick(h, b, u), jolt: (k) => RFX.jolt(k) }, ctxOf = (c) => { FLY.hands = c.hands; FLY.handPos = c.handPos; FLY.whirl = c.whirl; FLY.socks = c.armSockets; return FLY; };
+  const TIE = { wake: -1, guns: null, rl: -1, load: 1, petals: 0 };
   function tickTie(dt) {
+    TIE.wake = st.wake > 0 ? st.wake0 - st.wake : -1; if (cur.flies) { const look = st.insT > 0 && !st.insSkip && !rel.on, on = rel.on && rel.at < 0.999; cur.tie.fly.update(ctxOf(cur), dt, on ? 'bye' : look ? 'look' : TIE.wake >= 0 ? 'draw' : '', on ? rel.at : look ? st.insT : Math.max(0, TIE.wake), on ? Math.max(1, 1.5 / rel.span) : 1, cur.tie.score); }
     root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert(); for (let h = 0; h < 2; h++) pairM[h].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld);
-    SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); TIE.guns = pairM; TIE.rl = rel.at; TIE.load = judged.load; TIE.petals = judged.petals; cur.tie.update(st.t, dt, TIE);
+    const ripe = st.insT > 0 && !st.insSkip && cur.tie.ripe ? cur.tie.ripe(st.insT) : 0; SKIN.fold.value += (0.88 * (1 - Math.max(ripe, judged.petals / 15)) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); TIE.guns = pairM; TIE.rl = rel.at; TIE.load = judged.load; TIE.petals = judged.petals; TIE.look = st.insT > 0 && !st.insSkip && !rel.on ? st.insT : -1; TIE.span = rel.span; TIE.jolt = RFX.jolt; TIE.kick = RFX.kick; TIE.still = st.t - (st.lastShot ?? -9); cur.tie.update(st.t, dt, TIE);
   }
+  let guestOn = () => false, guest = null;      // he who waits while another weapon is out (vmHeadsman.js)
+  function tickGuest(dt) { const on = hasDom && !few() && guestOn() && !cur?.flies; if (on && !guest) { if (!headsmanReady()) { loadHeadsman(); return; } guest = makeGuest(envTex()); scene.add(guest.root); } guest?.update(st.t, dt, on && st.t - (st.lastShot ?? -9) > 1.2, camera.aspect); }
   function tickMoon(dt) {
     const k = bloom(), B = arms._dbg.bones, kind = charmOf() ?? 'moon', Y = BODY[kind], on = k >= 0 && Y.ready() && B && arms.shown; if (k >= 0 && !Y.ready() && hasDom) Y.load(); if (lotus && lotus !== charms[kind]) lotus.root.visible = false; if (on) lotus = charms[kind] ??= Y.charm(envTex(), { few: few() });
     if (on) { if (!lotus.root.parent) scene.add(lotus.root); B.R_point1.getWorldPosition(lA); B.R_point2.getWorldPosition(lB); B.R_wrist.getWorldPosition(lC); B.R_pink1.getWorldPosition(lE); lD.subVectors(lB, lA).normalize(); lU.subVectors(lE, lC).cross(lD).normalize(); lU.addScaledVector(lD, -lU.dot(lD)).normalize(); if (cur?.fly) lA.lerp(lB, 0.52).addScaledVector(lU, 0.0185); else { camera.getWorldPosition(lE).sub(lA).normalize(); lU.multiplyScalar(0.35).addScaledVector(lD, -0.25).addScaledVector(lE, 0.35); lU.y += 0.9; lU.normalize(); lA.addScaledVector(lU, 0.052); } /* over a gun it stands higher: the steel must not hide it */ lotus.update(st.t, dt, { at: lA, up: lU, along: lD, k }); }
@@ -315,7 +319,7 @@ export function makeViewmodelLayer() {
   }
   const OFF = { p: new THREE.Vector3(), r: new THREE.Vector3() };
   /** The first draw of a Condemned weapon: st.wake runs 1 → 0. */
-  const drawOf = () => cur?.glb?.mag?.parent?.userData.rig?.draw ?? DRAW[curId];      // a shell may have a way of its own
+  const drawOf = () => cur?.glb?.mag?.parent?.userData.rig?.draw ?? (cur?.flies ? cur.tie.draw : null) ?? DRAW[curId];      // a shell may have a way of its own
   function awake(on) { st.wake = st.wake0 = on && DRAW[curId] ? 1 : 0; st.stir = 0; st.ready = 0; }
   function playDraw(D, k0, k, w, g) {
     if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
@@ -411,7 +415,7 @@ export function makeViewmodelLayer() {
   const api = {
     scene, camera, equip, warmUp, foresee, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
-    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn, kind) { bloom = fn; if (kind) charmOf = kind; }, get moon() { return moon; }, /** The sword is on its way: at somebody, not at the hand. */ get flying() { return !!(cur?.fly && cur.fly.act); }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
+    skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), /** fn() → the feud 0..1 while a sword with a lotus is one of the two weapons carried, else -1 */ lotus(fn, kind) { bloom = fn; if (kind) charmOf = kind; }, /** fn() → whether the pair of the headsman waits in the other holster */ guest(fn) { guestOn = fn; }, get guests() { return guest; }, get moon() { return moon; }, /** The sword is on its way: at somebody, not at the hand. */ get flying() { return !!(cur?.fly && cur.fly.act); }, get flower() { return lotus; }, jolt: (k) => { if (st.living) jolt(k); },
     /** The eye of the world: what the flying sword is laid under (melee/flying.js). */
     set eye(cam) { const e = { p: cam.position, q: cam.quaternion, k: 1 }; mel.eye = () => { e.k = Math.tan(camera.fov * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); return e; }; },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
@@ -521,7 +525,7 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? drawOf() : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 2.7, T = st.show ? SHOW[curId].T : T0;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? drawOf() : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 2.7, T = st.show || cur.flies ? SHOW[curId].T : T0;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
@@ -551,7 +555,8 @@ export function makeViewmodelLayer() {
             applyRecoil(hd, h);
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
-            if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
+            if (cur.flies) { /* the score plays it (vmFlight.js) */ }
+            else if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
               const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
               hd.position.x += sd * j * (0.035 + 0.02 * q); hd.position.y -= j * (0.045 + 0.02 * q) - 0.012 * home; hd.position.z += 0.03 * j + 0.02 * home; hd.rotation.y -= sd * 0.22 * j; hd.rotation.x += 0.20 * j + 0.16 * home + 0.006 * q * Math.sin(st.t * 47 + h * 2); hd.rotation.z -= sd * 0.30 * j;
             } else if (posed) posePair(curId, showT, hd, Math.sign(cur.handPos[h].x), insW);
@@ -664,7 +669,7 @@ export function makeViewmodelLayer() {
         const pull = smooth(clamp01(st.firing / 0.12)), left = cur.hands && st.hand !== (cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1);
         arms.squeeze.R = left ? 0 : pull; arms.squeeze.L = left ? pull : 0;
       } else arms.squeeze.R = arms.squeeze.L = 0;
-      arms.update(dt); tickMoon(dt);
+      arms.update(dt); tickMoon(dt); tickGuest(dt);
       updateCases(dt);
       // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl
       if (st.burst >= 3 && st.t - st.lastShot > 0.14 && feel.flash) { st.wispT = 1.3; st.burst = 0; }

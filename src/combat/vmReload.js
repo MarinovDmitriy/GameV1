@@ -185,6 +185,7 @@ export function makeReload(scene, env) {
   }
   function pair(cur, g, k, dt, t, fx) {   // both cylinders fall open, the cases rain, they spin full and are thrown shut; the living pair does it mouth to mouth
     const kiss = S.own === 'kiss';
+    if (cur.flies) { const n = 12.566 * seg(k, 0.55, 0.84); for (let h = 0; h < 2; h++) cur.drums[h].rotation.z += h ? -n : n; return; }      // these two are not held while it happens (vmFlight.js)
     for (let h = 0; h < 2; h++) {
       const hd = cur.hands[h], sd = Math.sign(cur.handPos[h].x), q = c01(k * 1.12 - (kiss ? 0 : h * 0.1)), open = seg(q, 0.1, 0.2) * (1 - seg(q, 0.86, 0.93)), up = bump(q, 0.08, 0.5), D = cur.drums[h], P = D.userData.rl0 ??= D.position.clone();
       hd.rotation.z -= sd * 0.75 * seg(q, 0.02, 0.18) * (1 - seg(q, 0.84, 0.95)); hd.rotation.x += 0.75 * up; hd.position.y += 0.05 * up; hd.position.x -= sd * 0.03 * open;
@@ -197,7 +198,7 @@ export function makeReload(scene, env) {
   }
   return {
     get on() { return S.on; },
-    /** How far the reload is, 0..1, or -1. */ get at() { return S.on ? S.k : -1; },
+    /** How far the reload is, 0..1, or -1. */ get at() { return S.on ? S.k : -1; }, get span() { return S.T || 1.5; },
     /** Where the new magazine is, in the space of the gun model, while something else carries it: { p, k } (k how firmly it is held). */
     carried(o) { const c = S.cur, L = c?.rl; if (!S.on || S.own !== 'handed' || !L?.node) return null; o.k = seg(S.k, 0.36, 0.46) * (1 - seg(S.k, 0.84, 0.95)); if (o.k < 0.01) return null; L.node.updateWorldMatrix(true, false); if (L.piece) o.p.copy(L.root.worldToLocal(w3.set(0, 0, 0).applyMatrix4(L.node.matrixWorld))); else { M.copy(L.root.matrixWorld).invert().multiply(L.node.parent.matrixWorld); o.p.copy(L.node.position).applyMatrix4(M).sub(w3.copy(L.p0).applyMatrix4(M)).add(L.c); } return o; },
     /** The same while the wings of the gun itself (vmSeraph.js) do it: wrap: how far they have closed over it, fresh: it is the new one. */
