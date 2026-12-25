@@ -314,6 +314,7 @@ export function makeViewmodelLayer() {
   }
   const OFF = { p: new THREE.Vector3(), r: new THREE.Vector3() };
   /** The first draw of a Condemned weapon: st.wake runs 1 → 0. */
+  const drawOf = () => cur?.glb?.mag?.parent?.userData.rig?.draw ?? DRAW[curId];      // a shell may have a way of its own
   function awake(on) { st.wake = st.wake0 = on && DRAW[curId] ? 1 : 0; st.stir = 0; st.ready = 0; }
   function playDraw(D, k0, k, w, g) {
     if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
@@ -508,7 +509,7 @@ export function makeViewmodelLayer() {
       // gentle idle sway (Blender guns: slow weight shift on top of the breathing)
       if (cur.glb) { g.rotation.z += Math.sin(br * 0.37) * 0.012 * idle; g.position.x += Math.sin(br * 0.29 + 1) * 0.004 * idle; g.rotation.y += Math.sin(br * 0.23) * 0.006 * idle; }
       // a Condemned weapon comes into the hands in a way of its own, does it again when it is looked at, and stirs when it is left alone (vmDraw.js)
-      { const D = st.living ? DRAW[curId] : null; if (D) {
+      { const D = st.living ? drawOf() : null; if (D) {
         if (st.wake > 0) playDraw(D, st.wake0 - st.wake, st.wake0 - (st.wake = Math.max(0, st.wake - dt / D.T)), Math.min(1, st.wake / 0.12), g);
         const quiet = st.wake <= 0 && st.insT <= -1 && st.swap <= 0 && pendingId == null && st.t - (st.lastShot ?? -9) > 4; st.stir = quiet && !rel.on ? (st.stir ?? 0) + dt : 0; if (st.stir > STIR.every) { const k0 = (st.stir - dt - STIR.every) / STIR.T, k = (st.stir - STIR.every) / STIR.T; if (k >= 1) st.stir = -Math.random() * 6; else { OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); STIR.f[curId]?.(k, OFF, st.t); g.position.add(OFF.p); g.rotation.x += OFF.r.x; g.rotation.y += OFF.r.y; g.rotation.z += OFF.r.z; if (k0 < STIR.beat && k >= STIR.beat) jolt(0.8); } }
       } }
@@ -517,14 +518,14 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2, T = st.show ? SHOW[curId].T : T0;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? drawOf() : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2, T = st.show ? SHOW[curId].T : T0;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
       const showT = st.show && insK >= 0 ? st.insT : -1, posed = showT >= 0 && !(cur.soul && cur.soul.kind !== 'fam'); ENGRAVE.show = showT >= 0 && !st.insSkip ? waking(curId, showT) : 0;
       if (posed && !cur.hands) poseOne(curId, showT, g, insW);
       else if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
-        const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && DRAW[curId]; if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
+        const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && drawOf(); if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
         const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
         if (cur.kind === 'melee' && st.living) { g.position.x += 0.10 * tilt; g.position.y -= 0.13 * tilt; g.rotation.z -= 0.16 * tilt; }   // held aside: the arm must not hide what comes out of the blade
         else { g.rotation.y += 0.62 * tilt; g.rotation.z += 0.5 * tilt; g.rotation.x += 0.14 * tilt; g.position.x -= 0.12 * tilt; g.position.y += 0.07 * tilt; g.position.z += 0.06 * tilt; }
@@ -646,7 +647,7 @@ export function makeViewmodelLayer() {
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
-      { const rig = st.living ? cur.glb?.mag?.parent?.userData.rig : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.look = insK >= 0 && insW > 0.5 ? insK : -1; RIG.carry = rel.clasped(CARRY); rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      { const rig = st.living ? cur.glb?.mag?.parent?.userData.rig : null; if (rig) { RIG.n = judged.n; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.look = insK >= 0 && insW > 0.5 ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;

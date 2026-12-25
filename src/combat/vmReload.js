@@ -108,12 +108,12 @@ export function makeReload(scene, env) {
   function stop() { if (!S.on) return; rest(S.cur); S.on = false; S.cur = null; }
   const pass = (at) => S.was < at && S.k >= at;
   const place = (o, L, p) => { if (o.parent !== L.root) L.root.add(o); o.visible = true; o.position.copy(p); };
-  const move = (L, o, r, vis = true) => { const n = L.node; n.visible = vis; if (!vis) return; if (L.piece) { n.position.copy(L.p0).add(o); n.quaternion.setFromEuler(r); } else { v.copy(o); if (n.parent !== L.root) { M.copy(n.parent.matrixWorld).invert().multiply(L.root.matrixWorld); w3.set(0, 0, 0).applyMatrix4(M); v.applyMatrix4(M).sub(w3); } n.position.copy(L.p0).add(v); n.quaternion.copy(L.q0); if (S.own === 'winged') n.quaternion.multiply(rq.setFromEuler(r)); } };
+  const move = (L, o, r, vis = true) => { const n = L.node; n.visible = vis; if (!vis) return; if (L.piece) { n.position.copy(L.p0).add(o); n.quaternion.setFromEuler(r); } else { v.copy(o); if (n.parent !== L.root) { M.copy(n.parent.matrixWorld).invert().multiply(L.root.matrixWorld); w3.set(0, 0, 0).applyMatrix4(M); v.applyMatrix4(M).sub(w3); } n.position.copy(L.p0).add(v); n.quaternion.copy(L.q0); if (S.own === 'winged' || S.own === 'prompted') n.quaternion.multiply(rq.setFromEuler(r)); } };
 
   // ---- the ways of loading: k = 0..1 up to the moment the rounds count, a = how much of the pose is on
   const HOLD = new V();
   function mag(cur, L, g, k, dt, t, fx) {
-    const R = L.R, own = S.own, out = R.out, handless = own === 'ash' || own === 'bite' || own === 'handed' || own === 'winged';
+    const R = L.R, own = S.own, out = R.out, handless = own === 'ash' || own === 'bite' || own === 'handed' || own === 'winged' || own === 'prompted';
     const pull = seg(k, 0.2, 0.4), back = seg(k, 0.44, 0.76), seat = seg(k, 0.77, 0.83), fresh = k >= 0.43;
     off.set(0, 0, 0); rot.set(0, 0, 0); let vis = true;
     if (R.gone && !fresh) vis = false;   // the bolt is long gone: only a new one comes
@@ -124,6 +124,8 @@ export function makeReload(scene, env) {
       vis = k < 0.42 || k > 0.5;
     } else if (own === 'handed') {   // the old one falls, she lets the new one down from above
       const a = c01((k - 0.14) / 0.34); if (!fresh) { off.set(-0.03 * a, -1.6 * a * a, 0.03 * a); rot.set(2.4 * a, 0, 0.8 * a); vis = a < 0.7; } else { const e = 1 - seg(k, 0.42, 0.78), s = 1 - seat; off.set(-0.10 * Math.sin(e * 2.6) - 0.05 * e, 0.62 * e * e - 0.055 * s * (1 - e * 0.5), 0.10 * e); rot.set(-0.7 * e, 1.8 * e * e, 0.35 * Math.sin(e * 5)); }
+    } else if (own === 'prompted') {   // an arm from under the stage (vmOvation.js): a tug, a second tug, and it is dragged down and back into the dark; the next one is handed up and pressed home
+      const tug = 0.010 * seg(k, 0.15, 0.19) * (1 - 0.6 * seg(k, 0.19, 0.22)), out1 = seg(k, 0.23, 0.42) * (1 - seg(k, 0.50, 0.70)), under = seg(k, 0.30, 0.43) * (1 - seg(k, 0.49, 0.62)), gap = fresh ? (1 - seat) * 0.030 * seg(k, 0.55, 0.65) : 0; off.set(-0.075 * under, -tug * (1 - out1) - 0.205 * out1 - gap, -0.010 * out1 + 0.060 * under - gap * 0.3); rot.set(0.55 * under, 0.30 * under, -0.25 * under);
     } else if (own === 'winged') {   // the lower wings take it between their palms, draw it out, close over it; what they open on again is a full one
       const out1 = seg(k, 0.17, 0.31) * (1 - seg(k, 0.62, 0.75)), aside = seg(k, 0.27, 0.40) * (1 - seg(k, 0.57, 0.68)), gap = fresh ? (1 - seat) * 0.034 * seg(k, 0.6, 0.7) : 0, tr = seg(k, 0.36, 0.42) * (1 - seg(k, 0.50, 0.56)); off.set(-0.030 * aside, -0.118 * out1 + 0.012 * aside - gap, -0.036 * out1 + 0.050 * aside - gap * 0.3); rot.set(-0.34 * aside, 0.72 * aside, -0.16 * aside); off.x += 0.0012 * tr * Math.sin(t * 61); off.y += 0.0012 * tr * Math.sin(t * 53 + 1);
     } else if (R.drop && !fresh) { const a = c01((k - 0.14) / 0.32); off.set(-0.07 * a, -1.5 * a * a, 0.04 * a); rot.set(3 * a, 0, 1.4 * a); vis = a < 0.75; }
@@ -192,9 +194,9 @@ export function makeReload(scene, env) {
     /** Where the new magazine is, in the space of the gun model, while something else carries it: { p, k } (k how firmly it is held). */
     carried(o) { const c = S.cur, L = c?.rl; if (!S.on || S.own !== 'handed' || !L?.node) return null; o.k = seg(S.k, 0.36, 0.46) * (1 - seg(S.k, 0.84, 0.95)); if (o.k < 0.01) return null; L.node.updateWorldMatrix(true, false); if (L.piece) o.p.copy(L.root.worldToLocal(w3.set(0, 0, 0).applyMatrix4(L.node.matrixWorld))); else { M.copy(L.root.matrixWorld).invert().multiply(L.node.parent.matrixWorld); o.p.copy(L.node.position).applyMatrix4(M).sub(w3.copy(L.p0).applyMatrix4(M)).add(L.c); } return o; },
     /** The same while the wings of the gun itself (vmSeraph.js) do it: wrap: how far they have closed over it, fresh: it is the new one. */
-    clasped(o) { const L = S.cur?.rl; if (!S.on || S.own !== 'winged' || !L?.node) return null; o.k = seg(S.k, 0.03, 0.15) * (1 - seg(S.k, 0.83, 0.93)); if (o.k < 0.01) return null; o.wrap = seg(S.k, 0.33, 0.42) * (1 - seg(S.k, 0.50, 0.58)); o.fresh = S.k >= 0.45; o.p.copy(L.c).add(off); return o; },
+    clasped(o) { const L = S.cur?.rl; if (!S.on || S.own !== 'winged' && S.own !== 'prompted' || !L?.node) return null; o.k = seg(S.k, 0.03, 0.15) * (1 - seg(S.k, 0.83, 0.93)); if (o.k < 0.01) return null; o.wrap = seg(S.k, 0.33, 0.42) * (1 - seg(S.k, 0.50, 0.58)); o.fresh = S.k >= 0.45; o.p.copy(L.c).add(off); return o; },
     start(cur, id, T, from, M0, living, w) {
-      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (cur.glb?.mag?.parent?.userData.rig ? 'winged' : OWN[id] ?? null) : null;
+      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (cur.glb?.mag?.parent?.userData.rig ? cur.glb.mag.parent.userData.rig.own ?? 'winged' : OWN[id] ?? null) : null;
       S.n = RELOADS[id].s === 'shells' ? RELOADS[id].one ? 1 : Math.max(1, Math.min(M0 - from, w?.mag ?? 8)) : 1; S.d = [0, 0]; S.q = [0, 0];
     },
     done() { if (S.on) { S.k = Math.max(S.k, 0.999); S.tail ||= 0.001; } },

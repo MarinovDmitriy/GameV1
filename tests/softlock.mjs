@@ -147,14 +147,15 @@ await fresh(); await G(() => { const S = window.__SAYO; S.startWager('rifle'); S
 
 // 11. the signature Condemned: drawn, looked at (V), fired, put away, taken off again. The gun itself is the creature (vmShell.js)
 const shells = () => G(() => { let n = 0; window.__VM.cur?.group.traverse((o) => { if (o.userData.shell) n++; }); return n; });
-for (const g of ['victoria', 'sayonara']) {
-  await fresh(); await G((g) => { const S = window.__SAYO, w = S.wallet; if (!w.skins.includes(g + '.x')) w.skins.push(g + '.x'); w.wear[g] = g + '.x'; S.run.loadout[1] = g; S.run.slot = 1; }, g); const grown = (g) => { let n = 0; window.__VM.cur?.group.traverse((o) => { if (o.userData.shell) n++; }); return window.__VM.api.current === g && n > 2; };
-  check(await until(grown, 20000, g), `${g}.x: it has grown in the place of the gun`);
-  await G(() => { window.__SAYO.run.slot = 2; }); await until((g) => window.__VM.api.current !== g && window.__VM.cur, 8000, g); await G(() => { window.__SAYO.run.slot = 1; }); check(await until(grown, 8000, g), `${g}.x: put away and drawn again, it comes back`);
-  if (g === 'victoria') { const J = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return r && r.S.driven; }); const a = await J(); await wait(400); const b2 = await J(); check(a > 0 && b2 > a, `${g}.x: she is awake`, `${a} ${b2}`); }
-  await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${g}.x: V looks at it`);
-  await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__SAYO.run.loadout[1]], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${g}.x: a shot ends the look`);
-  await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check((await shells()) === 0, `${g}.x: taken off, nothing is left of it`);
+for (const id of ['victoria.x', 'victoria.y', 'sayonara.x']) { const g = id.slice(0, -2);
+  await fresh(); await G(([g, id]) => { const S = window.__SAYO, w = S.wallet; if (!w.skins.includes(id)) w.skins.push(id); w.wear[g] = id; S.run.loadout[1] = g; S.run.slot = 1; S.vm.redress(); }, [g, id]); const grown = (g) => { let n = 0; window.__VM.cur?.group.traverse((o) => { if (o.userData.shell) n++; }); return window.__VM.api.current === g && n > 2; };
+  check(await until(grown, 20000, g), `${id}: it has grown in the place of the gun`);
+  await G(() => { window.__SAYO.run.slot = 2; }); await until((g) => window.__VM.api.current !== g && window.__VM.cur, 8000, g); await G(() => { window.__SAYO.run.slot = 1; }); check(await until(grown, 8000, g), `${id}: put away and drawn again, it comes back`);
+  if (g === 'victoria') { const J = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return r && r.S.driven; }); const a = await J(); await wait(400); const b2 = await J(); check(a > 0 && b2 > a, `${id}: she is awake`, `${a} ${b2}`); }
+  if (id === 'victoria.y') { const R = () => G(() => { let r; window.__VM.cur.group.traverse((o) => { r ??= o.userData.rig; }); return [r?.own, r?.S.hold.every((v) => v >= 0 && v <= 1)]; }); const [own, ok] = await R(); check(own === 'prompted' && ok, `${id}: the prompter is under the stage, her arms are in the box`, `${own} ${ok}`); }
+  await until(() => !(window.__VM.st.insT > -1), 15000); await G(() => { window.__SAYO.input.state.mode = 'kbm'; }); await p.keyboard.press('KeyV', { delay: 120 }); check(await until(() => window.__VM.st.insT > -1, 4000), `${id}: V looks at it`);
+  await G(() => window.__VM.api.shot(window.__SAYO.WEAPONS[window.__SAYO.run.loadout[1]], 1)); check(await until(() => !(window.__VM.st.insT > -1), 8000), `${id}: a shot ends the look`);
+  await G((g) => { const S = window.__SAYO; delete S.wallet.wear[g]; S.vm.redress(); }, g); check((await shells()) === 0, `${id}: taken off, nothing is left of it`);
 }
 
 // the other seven: something comes out of the weapon when it is looked at, and a shot sends it home
