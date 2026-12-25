@@ -1,13 +1,13 @@
-// The ten rooms of the hall. Every box stands in a place of its own: a wall covered by one particular inmate (tools/skins/madwalls.py; BY says who), a floor, a light, what hangs in the air,
+// The rooms of the hall. Every box stands in a place of its own: a wall covered by one particular inmate (tools/skins/madwalls.py; BY says who), a floor, a light, what hangs in the air,
 // and the way its buttons, arrows, marks and its strip are made (THEME, used by hallUi.js and reelUi.js).
 import * as THREE from 'three';
 import iron from '../assets/skins/wall_iron.webp'; import monastery from '../assets/skins/wall_monastery.webp'; import ossuary from '../assets/skins/wall_ossuary.webp'; import cathedral from '../assets/skins/wall_cathedral.webp'; import cloister from '../assets/skins/wall_cloister.webp';
-import hangedwood from '../assets/skins/wall_hangedwood.webp'; import foundry from '../assets/skins/wall_foundry.webp'; import throne from '../assets/skins/wall_throne.webp'; import coven from '../assets/skins/wall_coven.webp'; import vestry from '../assets/skins/wall_vestry.webp';
+import hangedwood from '../assets/skins/wall_hangedwood.webp'; import foundry from '../assets/skins/wall_foundry.webp'; import throne from '../assets/skins/wall_throne.webp'; import coven from '../assets/skins/wall_coven.webp'; import vestry from '../assets/skins/wall_vestry.webp'; import shambles from '../assets/skins/wall_shambles.webp';
 import { assetUrl } from '../core/assets.js';
 import s_iron from '../assets/skins/scrap_iron.webp'; import s_monastery from '../assets/skins/scrap_monastery.webp'; import s_ossuary from '../assets/skins/scrap_ossuary.webp'; import s_cathedral from '../assets/skins/scrap_cathedral.webp'; import s_cloister from '../assets/skins/scrap_cloister.webp';
-import s_hangedwood from '../assets/skins/scrap_hangedwood.webp'; import s_foundry from '../assets/skins/scrap_foundry.webp'; import s_throne from '../assets/skins/scrap_throne.webp'; import s_coven from '../assets/skins/scrap_coven.webp'; import s_vestry from '../assets/skins/scrap_vestry.webp';
-export const WALLS = { iron, monastery, ossuary, cathedral, cloister, hangedwood, foundry, throne, coven, vestry };
-const SCRAP = { iron: s_iron, monastery: s_monastery, ossuary: s_ossuary, cathedral: s_cathedral, cloister: s_cloister, hangedwood: s_hangedwood, foundry: s_foundry, throne: s_throne, coven: s_coven, vestry: s_vestry };
+import s_hangedwood from '../assets/skins/scrap_hangedwood.webp'; import s_foundry from '../assets/skins/scrap_foundry.webp'; import s_throne from '../assets/skins/scrap_throne.webp'; import s_coven from '../assets/skins/scrap_coven.webp'; import s_vestry from '../assets/skins/scrap_vestry.webp'; import s_shambles from '../assets/skins/scrap_shambles.webp';
+export const WALLS = { iron, monastery, ossuary, cathedral, cloister, hangedwood, foundry, throne, coven, vestry, shambles };
+const SCRAP = { iron: s_iron, monastery: s_monastery, ossuary: s_ossuary, cathedral: s_cathedral, cloister: s_cloister, hangedwood: s_hangedwood, foundry: s_foundry, throne: s_throne, coven: s_coven, vestry: s_vestry, shambles: s_shambles };
 /** The same wall in its own colours, small: what the tags and the page of a box are cut from. */
 export const scrapUrl = (id) => assetUrl(SCRAP[id]);
 export const BY = {
@@ -21,6 +21,7 @@ export const BY = {
   throne: 'Drawn by the Iron Penitent, with a nail. Everyone he ever asked. He has forgiven himself for each.',
   coven: 'Drawn by the Last Count, with his tongue. He remembers every guest by the taste.',
   vestry: 'Drawn by the Scarlet Fallen, who has no skin and is trying on yours.',
+  shambles: 'Drawn by Matthes, who kept the door, with his teeth. His hands were wanted elsewhere.',
 };
 
 // ink: the chalk. hot: the one second colour. key, rim: the light on the box. mv: how the drawing moves [redrawn by a shaking hand, heat, sway, breath]. air: [rise per second, drift, size, colour]
@@ -35,6 +36,7 @@ export const ROOM = {
   throne: { ink: 0x94867a, hot: 0xb82420, key: 0xf4d8c0, rim: 0x8a3430, floor: 'carpet', fl: 0x8a7468, mv: [0.12, 0, 0.45, 0.6], air: [0.02, 0.02, 0.011, 0x9a8878] },
   coven: { ink: 0x8e80a0, hot: 0xb070ff, key: 0xe8d8f4, rim: 0x7a58a8, floor: 'boards', fl: 0x74687e, mv: [0.2, 0, 0.8, 0.5], air: [0.03, 0.09, 0.013, 0xa890c0] },
   vestry: { ink: 0x9a8866, hot: 0xe8c078, key: 0xffe0b0, rim: 0x8a7858, floor: 'parquet', fl: 0x7e6c50, mv: [0.15, 0, 0.6, 0.2], air: [0.012, 0.03, 0.012, 0xa89878] },
+  shambles: { ink: 0x9c9690, hot: 0xd8877e, key: 0xffe4d6, rim: 0x86989e, floor: 'gutter', fl: 0x827c78, mv: [0.7, 0, 0.2, 0.75], air: [-0.05, 0.03, 0.013, 0xb0a8a4] },
 };
 
 const FLOORS = {}; const N = 512;
@@ -47,6 +49,7 @@ export function floorMap(kind) {
   g.fillStyle = grey(kind === 'ice' ? 70 : 34); g.fillRect(0, 0, N, N); g.lineCap = 'round';
   if (kind === 'slabs') cells(128, 128, 64, 7, (w, h) => { g.fillStyle = grey(52 + (sd % 34)); r(); g.fillRect(3, 3, w, h); });
   if (kind === 'tiles') cells(64, 64, 0, 4, (w, h) => { const v = r(); if (v < 0.1) return; g.fillStyle = grey(v < 0.55 ? 26 : 78); g.fillRect(2 + v * 3, 2, w, h); });
+  if (kind === 'gutter') { cells(51.2, 42.667, 25.6, 5, (w, h) => { const v = r(); if (v < 0.06) return; g.fillStyle = grey(54 + v * 34); g.beginPath(); g.moveTo(2 + r() * 5, 2); g.lineTo(w - r() * 4, 2 + r() * 2); g.lineTo(w, h - r() * 6); g.lineTo(3, h); g.fill(); g.fillStyle = grey(120, 0.2); g.fillRect(4, 3, w - 9, 2); }); for (let i = 0; i < 9; i++) crack(r() * N, r() * N, r() * 7, 170, 2, grey(8)); }
   if (kind === 'cobble') for (let i = 0; i < 330; i++) { const x = r() * N, y = r() * N, q = 12 + r() * 13, v = 48 + r() * 50; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.fillStyle = grey(14); g.beginPath(); g.ellipse(x + ox, y + oy, q * 1.18, q, 0, 0, 7); g.fill(); g.fillStyle = grey(v); g.beginPath(); g.ellipse(x + ox - 1, y + oy - 2, q, q * 0.84, 0, 0, 7); g.fill(); } }
   if (kind === 'boards' || kind === 'parquet') { const w = kind === 'boards' ? 256 : 128, h = kind === 'boards' ? 42.67 : 32; cells(w, h, w * 0.43, 3, (a, b) => { const v = 40 + r() * 44; g.fillStyle = grey(v); g.fillRect(1, 1, a, b); for (let i = 0; i < 6; i++) { g.fillStyle = grey(16, 0.4); g.fillRect(r() * a * 0.5, 2 + r() * (b - 4), a * (0.3 + r() * 0.5), 1.2); } if (kind === 'boards') for (const x of [7, a - 7]) { g.fillStyle = grey(8); g.beginPath(); g.arc(x, b / 2, 2.6, 0, 7); g.fill(); } }); }
   if (kind === 'grate') { g.fillStyle = grey(6); g.fillRect(0, 0, N, N); for (let i = 0; i < 16; i++) { g.fillStyle = grey(84); g.fillRect(i * 32, 0, 9, N); g.fillStyle = grey(120); g.fillRect(i * 32, 0, 2, N); } for (let j = 0; j < 4; j++) { g.fillStyle = grey(66); g.fillRect(0, j * 128, N, 14); for (let i = 0; i < 8; i++) { g.fillStyle = grey(130); g.beginPath(); g.arc(i * 64 + 20, j * 128 + 7, 4, 0, 7); g.fill(); } } }

@@ -1,4 +1,4 @@
-// The hall: a small scene of its own. A long dark wall somebody has been drawing on for years, nine boxes in front of it, and whatever you are looking at
+// The hall: a small scene of its own. A long dark wall somebody has been drawing on for years, the boxes in front of it, and whatever you are looking at
 // hanging before the wall. Drawn instead of the world, so it costs less than the title screen. No shadows; nothing is read back from the screen.
 import { clone as withBones } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as THREE from 'three';
@@ -14,6 +14,8 @@ import { stillFlyer } from '../combat/vmMoon.js';
 import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
+import { makeHandDoll } from '../combat/handDoll.js';
+import { HANDS } from '../progression/hands.js';
 import { makeAvatar } from '../net/avatar.js';
 import { assetUrl } from '../core/assets.js';
 import { ROOM, WALLS, floorMap } from './hallPlaces.js';
@@ -69,8 +71,11 @@ export function makeShowcase() {
   // the hunter himself, for the coats: he stands and breathes, with your gun in his hand
   let doll = null; const DP = { present: true, alive: true, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, onGround: true, act: 0, cast: 0, n: 0, weapon: 'sayo', coat: null };
   function hunter() { if (!doll) { const o = new THREE.Group(), a = makeAvatar(o, true); o.scale.setScalar(0.62); o.rotation.y = Math.PI; doll = { o: new THREE.Group(), a }; o.position.y = -0.42; doll.o.add(o); } return doll; }
+  // a hand from the butcher's table: it comes up shut, thinks about it, and opens. Then it hangs there and is not quite still
+  let paw = null; function hand(id) { if (!paw) { const D = makeHandDoll(null, { hook: 9 }); if (!D) return null; const o = new THREE.Group(), q = new THREE.Group(); D.root.position.y = 0.21; q.add(D.root); q.scale.setScalar(2.5); o.add(q); paw = { o, D, gripT: 9 }; } if (paw.D.now !== HANDS[id].look) { paw.D.now = HANDS[id].look; paw.D.put(HANDS[id].look); } paw.gripT = rise ? 0 : 9; return paw.o; }
+  function tickPaw(dt) { const D = paw.D, T = paw.gripT += dt; if (T < 5) { const a = 1 - (1 - Math.min(1, T / 0.25)) ** 2, open = Math.min(1, Math.max(0, (T - 1.15) / 0.9)), sq = T < 1.15 ? 0.06 * Math.sin(T * 34) * Math.min(1, T * 2) : 0; D.alive = open; if (T < 1.15) D.pose('slack', 'fist', a + sq); else if (T < 2.6) D.pose('fist', 'flat', open * open * (3 - 2 * open), 0.7); else D.pose('flat', 'slack', Math.min(1, (T - 2.6) / 1.4), 0.4); } else { D.alive = 1; D.pose('slack', 'claw', 0.10 + 0.12 * Math.sin(t * 0.6)); } D.update(dt); }
   function hang(id) {   // a gun lies along -z, a blade stands on +y: both are laid level, about a metre and a half long
-    if (id.startsWith('c.')) { DP.coat = id; return hunter().o; } if (made[id]) return made[id]; const tpl = glbTemplate(id); if (!tpl) return null;
+    if (HANDS[id]) return hand(id); if (id.startsWith('c.')) { DP.coat = id; return hunter().o; } if (made[id]) return made[id]; const tpl = glbTemplate(id); if (!tpl) return null;
     const blade = WEAPONS[id].slot === 2, o = new THREE.Group(), flies = !!WEAPONS[id].feud, one = flies ? withBones(tpl.scene) : tpl.scene.clone(true); if (flies) one.setRotationFromMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); else if (blade) one.rotation.z = -Math.PI / 2; else one.rotation.y = Math.PI / 2;
     const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); if (blade && !flies) { const z = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()); if (z.z > z.y * 1.05) { const q = new THREE.Group(); q.rotation.x = Math.PI / 2; q.add(one); w.add(q); w.updateMatrixWorld(true); } }   // flat side to the eye
     const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
@@ -118,6 +123,8 @@ export function makeShowcase() {
     set side(v) { side = v; }, set lift(v) { lift = v; }, set near(v) { near = v; },
     /** The hand on it: turn (px since the last call), let go, come closer. */
     drag(dx, dy = 0) { held = true; spin += dx * 0.011; tilt = Math.max(-1.3, Math.min(1.3, tilt + dy * 0.009)); spinV = spinV * 0.5 + dx * 0.35; }, release() { held = false; }, zoom(d) { zoomTo = Math.max(0.7, Math.min(2.6, zoomTo * Math.exp(-d * 0.0012))); },
+    /** The hand on the hook shuts and opens once more. */
+    grip() { if (paw) paw.gripT = 0; },
     /** For the tools. */
     /** onDark: called when the lamp is about to fail. */
     onDark: null, dark() { goneT = 0.001; }, get soul() { return soul; }, get cur() { return cur; }, pose(a) { spin = a; spinV = 0; if (cur) cur.rotation.set(0, a, 0); }, box: (id) => boxes[id],
@@ -132,10 +139,11 @@ export function makeShowcase() {
       { const was = goneT; goneT -= dt; if (was > 0 && goneT <= 0 && !cur) api.onDark?.(); } if (goneT < -1.5) goneT = 9 + Math.random() * 14; { const u = -goneT; gone = u <= 0 || (cur && showT < 4) ? 0 : ease(Math.min(1, u / 0.12)) * (u > 0.3 && u < 0.4 ? 0.25 : 1) * (1 - ease(Math.max(0, (u - 1.15) / 0.35))); if (W.uD.value !== gone) { W.uD.value = gone; key.intensity = 2.6 - 2.1 * gone; rimL.intensity = 2.4 - 1.2 * gone; } }   // the lamp
       const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
       const down = cur && (!rise || showT > 1.1) ? 1 : 0; sink += (down - sink) * (1 - Math.exp(-(down ? 3.2 : 9) * dt)); if (sink < 0.001) sink = 0;   // once the thing hangs there the box goes back into the ground, so nothing stands behind it
-      CASKETS.forEach((id, i) => { const seen = row && sink < 0.97 && Math.abs(i - at) < 1.7 && !(doll && cur === doll.o); let b = boxes[id]; if (seen && !b) { b = boxes[id] = makeCasket(id); if (b) { b.group.position.set(i * STEP, 0, 0); if (id === 'vestry') b.group.scale.setScalar(0.8); scene.add(b.group); const q = new THREE.Mesh(shadeG, shadeM); q.position.y = 0.006; b.group.add(q); } } if (!b) return; b.group.visible = seen; if (!seen) return; b.update(dt); const mine = i === Math.round(atTo); if (mine && openT >= 0 && b.k !== openT) b.open(openT); else if ((!mine || openT < 0) && b.k > 0) b.open(0); b.group.position.y = -1.9 * sink; b.group.rotation.y = -0.32 + 0.05 * Math.sin(t * 0.4 + i) + (i - at) * 0.25; });
+      CASKETS.forEach((id, i) => { const seen = row && sink < 0.97 && Math.abs(i - at) < 1.7 && !(doll && cur === doll.o); let b = boxes[id]; if (seen && !b) { b = boxes[id] = makeCasket(id); if (b) { b.group.position.set(i * STEP, 0, 0); if (id === 'vestry') b.group.scale.setScalar(0.8);  scene.add(b.group); const q = new THREE.Mesh(shadeG, shadeM); q.position.y = 0.006; b.group.add(q); } } if (!b) return; b.group.visible = seen; if (!seen) return; b.update(dt); const mine = i === Math.round(atTo); if (mine && openT >= 0 && b.k !== openT) b.open(openT); else if ((!mine || openT < 0) && b.k > 0) b.open(0); b.group.position.y = -1.9 * sink; b.group.rotation.y = -0.32 + 0.05 * Math.sin(t * 0.4 + i) + (i - at) * 0.25; });
       if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; if (WEAPONS[want]) clothe(o, want); rack.add(o); showT = 0; } }
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
+      if (paw && cur === paw.o) tickPaw(dt);
       if (doll && cur === doll.o) { DP.n++; doll.a.update(dt, DP); }
       ensoul(); if (soul) tickSoul(dt); else if (coat?.shell) tickShell(); embody(dt);
       halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; rooms(); W.uS.value = aspect < 1 ? 0.58 : 0.66; W.uC.value.set(cx, 1.15); wall.position.x = floor.position.x = cx; key.position.x = cx - 2.6; rimL.position.x = cx + 2.5; rimL.target.position.x = cx; key.target.position.x = cx; dust.position.x = cx;

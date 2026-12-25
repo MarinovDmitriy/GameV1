@@ -95,7 +95,7 @@ const CONDEMNED = [
   ['coven', 'victoria', 'She Never Looks Away', { glow: 0x6a2ac8, mid: 0x08060c, hi: 0x2c2636, hm: 0.9, hr: 0.24, base: 0.12, live: 1.1, burst: 'verdict', shell: 'seraph' }],
   ['coven', 'sayonara', 'See You in the Next One', { glow: 0xb00c14, mid: 0x080506, hi: 0x2a2020, hm: 0.9, hr: 0.2, base: 0.12, live: 1.1, burst: 'petal', shell: 'higan' }],
   // the second pair (combat/vmSignature2.js): what stands ninth is the end of its id
-  ['coven', 'victoria', 'A Standing Ovation', { glow: 0x7a1626, mid: 0x8a8074, hi: 0xb4a898, lo: 0x14060a, mm: 0.05, mr: 0.26, hm: 0.05, hr: 0.2, coat: 0.9, coatR: 0.12, keep: 0.05, env: 1.6, base: 0.06, live: 0.8, text: 0x9a0c18, burst: 'hand', creature: 'ovation', grow: { faces: { faces: [[0.64, 76, 0.05], [0.44, 84, 0.055]], glow: 0x3a0a12, ribbons: [[0.66, -120, 0.09], [0.52, -124, 0.07], [0.8, -124, 0.06], [0.6, 120, 0.08]] }, spine: { n: 7, from: 0.5, to: 0.84, s: 0.028, disc: 0x4a0a0a } } }, 'y'],
+  ['coven', 'victoria', 'A Standing Ovation', { glow: 0x9a4a1c, mid: 0x0a0608, hi: 0x4a3018, hm: 0.7, hr: 0.24, base: 0.1, live: 0.9, burst: 'hand', shell: 'ovation' }, 'y'],
   ['coven', 'sayonara', 'She Never Left the Water', { glow: 0x4a8a94, mid: 0x0a1418, hi: 0x56686c, lo: 0x020506, mm: 0.4, mr: 0.14, hm: 0.7, hr: 0.18, coat: 1, coatR: 0.06, env: 2.6, base: 0.1, live: 1.0, burst: 'drown', shell: 'drowned' }, 'y'],
   // the Condemned of the flying sword: a body of their own (combat/vmMoon.js), and they may lie in any coffin
   ['monastery', 'unburied', 'The Moon They Never Buried', { body: 'moon', roams: true, glow: 0x24407e, burst: 'moon' }],

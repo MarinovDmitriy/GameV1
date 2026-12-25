@@ -14,10 +14,11 @@ import { dress } from '../combat/vmSkin.js';
 import { BODY } from '../combat/vmBody.js';
 import { SKINS } from '../progression/skins.js';
 import { WARDROBE } from '../progression/wardrobe.js';
+import { HANDS } from '../progression/hands.js';
 import { ready } from '../combat/vmSignature.js';
 import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
-import { coatable, markCoat, wornOver, loadGrowthKit } from './coatLook.js';
+import { coatable, handed, markCoat, wornOver, loadGrowthKit } from './coatLook.js';
 import partnerGlb from '../assets/partner.glb';
 
 const HEIGHT = 1.8;
@@ -96,7 +97,7 @@ export function makeAvatar(scene, bare = false, prep = null, ghostCrown = null, 
   // stand-in until the GLB arrives: a dark silhouette of the same size
   const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, HEIGHT, 8), new THREE.MeshStandardMaterial({ color: 0x2a2428, roughness: 0.9 }));
   stub.position.y = HEIGHT / 2; body.add(stub);
-  const held = makeHeld(body, prep), mats = [], coats = []; let rig = null, coat = null, over = [];
+  const held = makeHeld(body, prep), mats = [], coats = []; let rig = null, coat = null, over = [], paw = null, skin = null;   // paw: dresses the hands; skin: what is worn on them (progression/hands.js)
   assetBuffer(partnerGlb).then((buf) => gltfLoader().parse(buf, '', (gltf) => {
     const s = gltf.scene, bones = {}, rest = {}, restInv = {}, q0 = {}; s.updateMatrixWorld(true);
     s.traverse((o) => {
@@ -104,7 +105,7 @@ export function makeAvatar(scene, bare = false, prep = null, ghostCrown = null, 
       if (!o.isMesh) return;
       const m = o.material; m.side = THREE.FrontSide; m.transparent = false; m.metalness = Math.min(m.metalness, 0.4);
       if (m.map) { m.emissiveMap = m.map; m.emissive = new THREE.Color(0xb0a098); }   // readable in the dark naves
-      if (m.name !== 'glove') markCoat(o); coats.push(coatable(m, m.name !== 'glove')); mats.push(m); o.frustumCulled = false; o.castShadow = true;
+      if (m.name !== 'glove') markCoat(o); coats.push(coatable(m, m.name !== 'glove')); if (m.name === 'glove') paw = handed(m); mats.push(m); o.frustumCulled = false; o.castShadow = true;
     });
     for (const b of BONES) { restInv[b] = bones[b].matrixWorld.clone().invert(); rest[b] = bones[b].getWorldPosition(new THREE.Vector3()); q0[b] = bones[b].getWorldQuaternion(new THREE.Quaternion()); }
     const pq = (b) => (bones[b].parent.isBone ? null : bones[b].parent.getWorldQuaternion(new THREE.Quaternion()));
@@ -149,7 +150,7 @@ export function makeAvatar(scene, bare = false, prep = null, ghostCrown = null, 
       if (alive) { let dy = P.yaw - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += dy * k; s.pitch += (P.pitch - s.pitch) * k; if (P.weapon) s.weapon = P.weapon; }   // a body keeps lying the way it fell
       const mx = s.x - px, mz = s.z - pz, dist = Math.hypot(mx, mz), c = Math.cos(s.yaw), n = Math.sin(s.yaw), id = s.weapon ?? 'sayo', W = WEAPONS[id];
       const act = s.act !== undefined && P.act !== undefined && P.act !== s.act, cast = s.cast !== undefined && P.cast !== undefined && P.cast !== s.cast, art = s.art !== undefined && P.art !== undefined && P.art !== s.art; const hunt = s.hunt !== undefined && P.hunt !== undefined && P.hunt !== s.hunt; s.act = P.act; s.cast = P.cast; s.art = P.art; s.hunt = P.hunt;
-      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw; held.set(id, P.skin); wear(P.coat);
+      g.position.set(s.x, s.y, s.z); g.rotation.y = s.yaw; held.set(id, P.skin); wear(P.coat); if (paw && skin !== (HANDS[P.hands] ?? null)) { skin = HANDS[P.hands] ?? null; paw(skin); }
       if (rig && dt > 0) {
         rig.pose.step({ dt, dist, lx: (mx * c - mz * n) / dt, lz: (mx * n + mz * c) / dt, pitch: s.pitch, ground: P.onGround !== false, dash: !!P.dashing, dead: !alive, kind: W?.slot === 2 ? 'blade' : longGun(id) ? 'heavy' : 'gun', dual: !!GRIPS[id]?.dual, act, cast, firing: !!P.firing, look: !!P.look });
         apply(); held.tick(s.t, dt, act, !!P.look && alive); held.flight(dt, act && alive, s.pitch, !!P.dashing, () => s, ghostCrown, art && alive, prey, hunt && alive);

@@ -179,3 +179,4 @@ UE/Manny, Mixamo/HumanIK, Biped, Bento; держит 30 fps), `clip-stats.py` (�
 | Halloween Ghost | 🗑 | Мультяшная простыня без рига — не стиль. |
 | MonsterUproject / Monster_Demo | 🗑 | UE pak/uasset — не вытащить. |
 | Sword / axe | 👁 | Пропсы — кандидаты в клинки/декор. |
+| Infinite, 3D Head Scan (Lee Perry-Smith, www.triplegangers.com) | ✅ | CC BY 3.0, из репозитория three.js (examples/models/gltf/LeePerrySmith). Кожа и рельеф лиц «They Are Closer»: `tools/skins/rift_scan.py` → `rift_faces.py`. Указан в титрах. |

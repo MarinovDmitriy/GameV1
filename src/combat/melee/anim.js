@@ -490,7 +490,7 @@ export function makeMeleeAnim(scene) {
   }
 
   return {
-    get cam() { return S.cam; }, set eye(fn) { S.eye = fn; },
+    get cam() { return S.cam; }, /** The strokes the rift leaves in the world (riftInk.js). */ set ink(o) { S.ink = o; }, set eye(fn) { S.eye = fn; },
     /** What the flying sword is doing now (flying.js CUTS). */
     get cut() { return S.cur?.fly?.act?.name ?? null; },
     set spread(v) { spread = v; },
@@ -547,7 +547,7 @@ export function makeMeleeAnim(scene) {
 if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when the steel gets there (combat.js), so the time is handed back
         const f = S.cur.fly, k = Math.min(1, 1.8 / S.rate), o = { dist: info.dist, reach: info.reach }; look();
         if (mode === 'plunge') return f.strike('dive', 1, { hold: true, dist: 3 }); if (mode === 'plungeLand') return f.strike('dive', 0.9, { quick: 0.25, dist: 3 });
-        if (mode === 'art') return f.strike('crown', 1, { dist: 4, reach: 9 }); if (mode === 'send') return info.dash ? f.strike('sweep', k, o) : order(f, info, k, o); if (mode === 'hunt') return f.hunt(info.style, info.goals, 1, { both: true }); return;
+        if (mode === 'art') return f.strike('crown', 1, { dist: 4, reach: 9 }); if (mode === 'send') { const T = info.dash ? f.strike('sweep', k, o) : order(f, info, k, o); if (f.act) f.act.fin = !!info.fin; return T; } if (mode === 'hunt') return f.hunt(info.style, info.goals, 1, { both: true }); return;
       }
       const main = dual ? (info.hand ? 0 : 1) : 0;     // combat toggles hand 1,0,1,0 -> right, left, right...
       const sideOf = (i) => (i === 1 ? -1 : 1);
@@ -594,9 +594,9 @@ if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when t
       S.chargeShown += (S.charge - S.chargeShown) * Math.min(1, dt * (S.charge > S.chargeShown ? 14 : 20));
       g.updateMatrix();
       if (S.cur.fly) {
-        const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); f.update(adt, S.sprintK, S.chargeShown);
+        const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); const ink = S.ink && SKINS[S.cur.skin]?.body === 'rift' && S.ink.on ? S.ink : null; f.quill = ink?.mark ?? null; f.update(adt, S.sprintK, S.chargeShown);
         if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
-        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], sky = i && SKINS[S.cur.skin]?.body, win = Math.min(0.99, (sky ? 0.72 : i ? 0.46 : 0.26) * f.span), k = f.trail(tr, TN, win, f.still, sky ? 0.9 : i ? 0.35 : 0); tr.mat.uniforms.uClk.value = (tr.mat.uniforms.uClk.value + adt) % 600; tr.mat.uniforms.uWin.value = win; if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = THREAD[SKINS[S.cur.skin]?.body] ?? 0; } tr.mesh.visible = k > 0; }
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], sky = i && SKINS[S.cur.skin]?.body, win = Math.min(0.99, (sky ? 0.72 : i ? 0.46 : 0.26) * f.span), k = f.trail(tr, TN, win, f.still, sky ? 0.9 : i ? 0.35 : 0); tr.mat.uniforms.uClk.value = (tr.mat.uniforms.uClk.value + adt) % 600; tr.mat.uniforms.uWin.value = win; if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = THREAD[SKINS[S.cur.skin]?.body] ?? 0; } tr.mesh.visible = k > 0 && !ink; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way

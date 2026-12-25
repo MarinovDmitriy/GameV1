@@ -1,0 +1,11 @@
+// The hands close by, from the first person and on their own (bundled by tools/preview-hands.mjs).
+import * as THREE from 'three';
+import './preview-gun.entry.js';
+const L = window.L, r = window.R, W = innerWidth, H = innerHeight, cam = new THREE.PerspectiveCamera(30, W / H, 0.004, 10);
+/** dir: from where one looks at the middle of the hand, in the frame of the wrist (x back to the wrist, y out of the back, z the thumb side); d metres away. */
+window.__close = (side = 'R', dir = [0.2, 1, 0.3], d = 0.3, fov = 30, up = [1, 0, 0], at = 0.45) => { let w = null, m = null; L.scene.traverse((o) => { if (o.isBone && o.name === `${side}_wrist`) w = o; if (o.isBone && o.name === `${side}_middle1`) m = o; });
+  const q = w.getWorldQuaternion(new THREE.Quaternion()), t = w.getWorldPosition(new THREE.Vector3()).lerp(m.getWorldPosition(new THREE.Vector3()), at); const s = side === 'R' ? 1 : -1;
+  cam.fov = fov; cam.updateProjectionMatrix(); cam.position.copy(new THREE.Vector3(dir[0] * s, dir[1], dir[2]).normalize().multiplyScalar(d).applyQuaternion(q)).add(t); cam.up.set(up[0] * s, up[1], up[2]).applyQuaternion(q); cam.lookAt(t); cam.updateMatrixWorld(true); r.render(L.scene, cam); };
+window.__hands = (id) => L.hands(id ?? null);
+/** Which part of the sheet is seen: the picture holds the uv of the bare hand, everything else black. */
+window.__seen = () => { const black = new THREE.MeshBasicMaterial({ color: 0, side: 2 }), was = [], tm = r.toneMapping; r.toneMapping = 0; L.scene.traverse((o) => { if (!o.isMesh && !o.isPoints && !o.isSprite) return; was.push([o, o.material]); if (o.material.name === 'bare') { const m = new THREE.MeshBasicMaterial({ map: o.material.map }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(vMapUv, 1.0, 1.0);').replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', ''); }; o.material = m; } else if (o.isMesh) o.material = black; else o.visible = false; }); const c = r.getClearColor(new THREE.Color()).clone(), bg = L.scene.background; L.scene.background = null; r.setClearColor(0, 1); r.render(L.scene, L.camera); r.setClearColor(c, 1); L.scene.background = bg; r.toneMapping = tm; for (const [o, m] of was) { o.material = m; if (!o.isMesh) o.visible = true; } };

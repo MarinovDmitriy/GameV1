@@ -15,6 +15,7 @@ import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
 import { POSES } from './armPoses.js';
 import { armFit, easeFit, keepFit, layFit } from './armFit.js';
+import { makeHandWear } from './vmHandSkin.js';
 import armsGlb from '../assets/weapons/arms.glb';
 
 export const ARM_SCALE = { gun: 1.12, melee: 1.0 };   // the guns are drawn ~1.5x life size; the arms follow
@@ -132,11 +133,14 @@ export function gripFrame(id, side, k = 1) {
   const q = new THREE.Quaternion().setFromRotationMatrix(basis(mv(g.f), mv(g.b), new THREE.Matrix4())).multiply(HAND_OFF[side]), X = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q);
   return { T: mv(g.p, k), F: X(L ? 1 : -1, 0, 0), B: X(0, 1, 0), U: X(0, 0, 1), S: g.sh ? new THREE.Vector3(...g.sh) : MELEE_ARM.sh[side], pole: MELEE_ARM.pole[side], side: L ? -1 : 1, off: !!own, l1: BONE[0], l2: BONE[1] };
 }
+// the arms as they came, before anybody posed or dressed them: what the severed ones (handDoll.js) are made of
+let RAW = null; function keep(scene) { const parts = {}; let one = null; scene.traverse((o) => { if (o.isSkinnedMesh) { parts[o.material.name] = { g: o.geometry, m: o.material }; one ??= o; } }); const top = new THREE.Group(); for (const b of one.skeleton.bones) if (!b.parent?.isBone) top.add(b.clone(true)); RAW = { parts, order: one.skeleton.bones.map((b) => b.name), inverse: one.skeleton.boneInverses, bind: one.bindMatrix.clone(), bones: top }; }
+export const pristine = () => RAW;
 /** Start parsing the arms GLB (inlined asset); `onReady` fires once. */
 export function loadArms(onReady) {
   if (typeof document === 'undefined' || TPL) return;
   assetBuffer(armsGlb).then((buf) => gltfLoader().parse(buf, '', (gltf) => {
-    TPL = gltf; onReady?.();
+    TPL = gltf; keep(gltf.scene); onReady?.();
   }, (e) => console.warn('arms glb', e))).catch((e) => console.warn('arms glb', e));
 }
 
@@ -144,6 +148,7 @@ export function loadArms(onReady) {
 export function makeArms(scene, env) {
   let rig = null, bones = null, rest = null, sockets = { R: null, L: null };
   let coat = null; const coats = [];   // the hunter's coat (progression/wardrobe.js) on his own sleeves
+  let dress = null, hand = null;   // the skin of the hands (handFx.js), null: the dead man's own
   const meshes = [], squeeze = { R: 0, L: 0 };
   const root = new THREE.Group(); root.rotation.y = Math.PI; root.scale.setScalar(ARM_SCALE.gun); scene.add(root);
   root.visible = false;
@@ -178,6 +183,7 @@ export function makeArms(scene, env) {
     bones = {};
     meshes[0].skeleton.bones.forEach((b) => { bones[b.name] = b; });
     rest = new Map(meshes[0].skeleton.bones.map((b) => [b, { q: b.quaternion.clone(), p: b.position.clone() }]));
+    const part = Object.fromEntries(meshes.map((o) => [o.material.name, o])); if (part.bare && part.bare_claw && part.bare_gold && part.bare_wrap) { dress = makeHandWear(part, env); dress.put(hand); }
   }
 
   function setWorldQ(b, qw) {
@@ -317,6 +323,7 @@ export function makeArms(scene, env) {
       fresh = false;
     },
     wear(c) { coat = c; for (const f of coats) f(c); },
+    hands(id) { hand = id ?? null; dress?.put(hand); },
     squeeze,   // 0..1 trigger pull per hand
     set visible(v) { root.visible = v && !!(sockets.R || sockets.L); },
     root,

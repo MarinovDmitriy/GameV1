@@ -46,7 +46,7 @@ function makeRig() {
     for (const p of parts) { p.door.rotation.y = 2.05 * door + 0.05 * hit * (rl < 0 ? 1 : 0) * 0; p.latch.rotation.z = -1.15 * latch - 0.10 * hit * sin(ago * 60) * exp(-ago * 6); p.wheel.rotation.z = s.wheel; }
   }
   function idle(show) { const s = S0, t = SKIN.time.value, dt = min(0.05, t - s.idle); if (!(dt > 0)) return; s.idle = t; if (t - s.driven < 0.3 && s.by === 'hand') return; s.by = 'air'; const T = t % 16; drive(dt, { shot: show ? (T > 6 && T < 10.2 ? (T - 6) % 1.4 : T >= 10.2 ? T - 8.8 : 99) : 99, look: show && T > 11.5 ? (T - 11.5) / 4.5 : -1 }); }
-  return { U, S: S0, parts, idle, drive(dt, o) { S0.by = 'hand'; drive(dt, o); } };
+  return { U, S: S0, parts, own: 'stoke', look: 4.6, idle, drive(dt, o) { S0.by = 'hand'; drive(dt, o); } };
 }
 
 // ---- what it is made of -----------------------------------------------------------------------------------------------------------------

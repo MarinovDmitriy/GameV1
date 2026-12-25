@@ -44,6 +44,22 @@ export function coatable(m, body, scale = 1) {
   return (s) => { U.uCoOn.value = s ? 1 : 0; if (!s) return; U.uCoT.value = reliefTexture(s.art); U.uCoS.value = s.scale; U.uCoLo.value.setHex(s.lo); U.uCoA.value.setHex(s.mid); U.uCoB.value.setHex(s.hi); U.uCoG.value.setHex(s.glow ?? 0); U.uCoP.value.set(s.cut[0], s.cut[1], 0, s.shut ? 1 : 0); U.uCoQ.value.set(s.metal ?? 0, s.blood ?? 0.25, 0, 0); };
 }
 
+/** The gloves of the figure, after coatable(): set(hands|null) lays skin of the worn hands (progression/hands.js) over them. They carry no picture of their own, so it is made here: blotches, folds, veins that may glow. */
+export function handed(m) {
+  const U = { uHaOn: { value: 0 }, uHaA: { value: C(0) }, uHaG: { value: C(0) }, uHaM: { value: 0 } }, was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = function (sh, r) {
+    was.call(this, sh, r); Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uHaOn, uHaM; uniform vec3 uHaA, uHaG;
+      float haH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float haN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(haH(i), haH(i + vec3(1, 0, 0)), f.x), mix(haH(i + vec3(0, 1, 0)), haH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(haH(i + vec3(0, 0, 1)), haH(i + vec3(1, 0, 1)), f.x), mix(haH(i + vec3(0, 1, 1)), haH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      void main() {`)
+      .replace('#include <emissivemap_fragment>', `if (uHaOn > 0.5) { float a = haN(vCo * 55.0), b = haN(vCo * 120.0 + 7.0), v = smoothstep(0.10, 0.0, abs(haN(vCo * 75.0 + 3.0 * a) - 0.5)); vec3 c = uHaA * (0.34 + 0.6 * a) * (0.75 + 0.5 * b); c = mix(c, c * 0.35 + uHaG * 0.25, v * 0.75);
+        float rim = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); diffuseColor.rgb = c * (0.35 + 0.65 * rim); coCov = 1.0; coGlow = uHaG * v * 0.22; roughnessFactor = 0.5; metalnessFactor = uHaM; }\n#include <emissivemap_fragment>`);
+  };
+  m.customProgramCacheKey = () => `${key}|hands`; m.needsUpdate = true;
+  return (s) => { U.uHaOn.value = s ? 1 : 0; if (s) { U.uHaA.value.setHex(s.tint); U.uHaG.value.setHex(s.glow); U.uHaM.value = s.metal ? 0.6 : 0; } };
+}
+
 // ---- worn over the coat. Each: (P) → put(bone, geometry, matrix, look). kit pieces look along -Z, as the hunter does
 const M4 = () => new THREE.Matrix4(), at = (x, y, z, s = 1, rx = 0, ry = 0, rz = 0) => M4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === 'number' ? V3(s, s, s) : V3(...s));
 const BONE = 0x8c7d62, IRON = { c: 0x2c2826, m: 1, r: 0.4 };

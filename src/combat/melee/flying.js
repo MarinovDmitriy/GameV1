@@ -292,6 +292,7 @@ export function makeFlyer(hand, sword, bones) {
   const PN = 64, pastP = Array.from({ length: PN }, () => pose([0, 0, 0], [0, 0, -1], [0, 1, 0]));
   const WN = 240, wakeU = Array.from({ length: WN }, () => V(0, 0, 0)), wakeV = wakeU.map(() => V(0, 0, 0)), wT = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), was = V(0, 0, 0), wa = V(0, 0, 0), wb = V(0, 0, 0); let wakeAt = 0, wakeN = 0, pastN = 0, wakeAcc = 0, wakeK = 0, cross = 0, wide = 0;
   /** The path of the edge, 240 marks a second, kept from one order to the next. */
+  let quill = null;   // fn(point, further in, order, second of it, eye): every mark of the edge, for whoever writes with it (riftInk.js)
   let slim = 0;   // in flight the band is a ribbon, not a curtain
   function remember(dt) {
     wakeAcc += Math.min(dt, 0.12); const t = A.act ? A.act.t : 0; let far = 0;
@@ -299,7 +300,7 @@ export function makeFlyer(hand, sword, bones) {
       wakeAcc -= 1 / 240; if (A.act) drift(Math.max(0, t - wakeAcc), steel(Math.max(0, t - wakeAcc), wT)); else { wT.p.copy(sp.p); wT.q.copy(sp.q); wT.s = sp.s; }
       { const m = pastP[pastN = (pastN + 1) % PN]; m.p.copy(wT.p); m.q.copy(wT.q); m.s = wT.s; }
       cross += ((A.act?.line || (A.act?.ring && A.act.t < A.act.T[1]) ? 1 : 0) - cross) * (A.act?.ring ? 0.25 : 0.12); slim += ((A.act?.course ? 1 : 0) - slim) * 0.05; wakeAt = (wakeAt + 1) % WN; wakeN = Math.min(WN, wakeN + 1); const a = wa, b = wb;
-      a.set(0.16 * cross, 0, -1.02 + 0.5 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); b.set(-0.16 * cross, 0, -0.30 - 0.22 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); if (wakeN > 1) { const sp1 = a.distanceTo(was) * 240; far = Math.max(far, sp1); wide += (clamp01((sp1 - 2) / 16) * (A.act?.at && t - wakeAcc < A.act.T[0] ? 0.3 : 1) - wide) * 0.22; const w = wide * (1 - 0.5 * slim); tU.lerpVectors(a, b, 0.5 * cross); a.lerpVectors(tU, a, 1 - cross * (1 - w)); b.lerpVectors(a, b, w + (1 - w) * cross); if (cross > 0) b.lerpVectors(b, tU, cross * (1 - w)); } was.copy(a); outP(a, wakeU[wakeAt]); outP(b, wakeV[wakeAt]);   // a slow blade leaves no more than a thread, so the band begins and ends in a point
+      a.set(0.16 * cross, 0, -1.02 + 0.5 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); b.set(-0.16 * cross, 0, -0.30 - 0.22 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); if (wakeN > 1) { const sp1 = a.distanceTo(was) * 240; far = Math.max(far, sp1); wide += (clamp01((sp1 - 2) / 16) * (A.act?.at && t - wakeAcc < A.act.T[0] ? 0.3 : 1) - wide) * 0.22; const w = wide * (1 - 0.5 * slim); tU.lerpVectors(a, b, 0.5 * cross); a.lerpVectors(tU, a, 1 - cross * (1 - w)); b.lerpVectors(a, b, w + (1 - w) * cross); if (cross > 0) b.lerpVectors(b, tU, cross * (1 - w)); } was.copy(a); outP(a, wakeU[wakeAt]); outP(b, wakeV[wakeAt]); quill?.(wakeU[wakeAt], wakeV[wakeAt], A.act, t - wakeAcc, eye);   // a slow blade leaves no more than a thread, so the band begins and ends in a point
     }
     const k = A.act?.name === 'summon' ? 0.5 : clamp01((far - 3) / 14); wakeK += (k - wakeK) * (1 - Math.exp(-dt * (k > wakeK ? 40 : 5.5)));
   }
@@ -330,7 +331,7 @@ export function makeFlyer(hand, sword, bones) {
   const show = () => { hand.position.copy(hp.p); hand.quaternion.copy(hp.q); sword.position.copy(sp.p).applyQuaternion(still.cq).add(still.cp); sword.quaternion.copy(still.cq).multiply(sp.q); sword.scale.setScalar(sp.s); };
   return {
     /** Something came out of it: the hand starts back. 0..1. */ set flinch(x) { A.flinch = x; },
-    chains, off, sword, set style(n) { ST = STYLE[n] ?? null; }, get style() { return ST; }, get wave() { return wave; }, get ripple() { return wclock; }, get sign() { return signNow(); },
+    chains, off, sword, set quill(fn) { quill = fn; }, set style(n) { ST = STYLE[n] ?? null; }, get style() { return ST; }, get wave() { return wave; }, get ripple() { return wclock; }, get sign() { return signNow(); },
     /** Where the hunter looks from: position, turn, and the sideways ratio of the two lenses. Without it everything is in the hands' own space. */
     see(p, q, k) { eye.p.copy(p); eye.q.copy(q); eye.i.copy(q).invert(); eye.k = k; }, get eye() { return eye; },
     /** The hands' group is shaken by every step; the steel is not in it. p, r: where the group stands when nothing shakes it, g: where it is now. */
