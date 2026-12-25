@@ -10,6 +10,8 @@ const bone = () => new THREE.LatheGeometry([[0, -0.5], [0.13, -0.47], [0.15, -0.
 const nail = () => new THREE.LatheGeometry([[0, -0.5], [0.03, -0.3], [0.045, 0.4], [0.14, 0.42], [0.13, 0.48], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 6);
 const petal = () => { const g = new THREE.PlaneGeometry(0.34, 1, 2, 6), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = a.getY(i) + 0.5; a.setX(i, a.getX(i) * Math.sin(Math.PI * Math.min(1, 0.1 + k * 0.88))); a.setZ(i, 0.35 * k * k - Math.abs(a.getX(i)) * 0.5); } g.computeVertexNormals(); return g; };
 const noose = () => tube([V3(0, 5, 0), V3(0, 2, 0), V3(0, 0.62, 0), V3(0.2, 0.36, 0), V3(0.16, 0.06, 0), V3(-0.04, 0, 0), V3(-0.2, 0.2, 0), V3(-0.1, 0.5, 0), V3(0.02, 0.6, 0.02)], 0.028, 5);
+/** A sliver of the moon: a sickle, thick at the back and sharp at both horns. */
+const sickle = () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, -1.35, 1.35, false); s.absarc(-0.19, 0, 0.545, 1.10, -1.10, true); const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 1, curveSegments: 9 }); return plain(g.translate(0, 0, -0.025)); };
 // n pieces a kill, size, how fast they leave, gravity, life, colours, glow; up: rises instead of falling
 const KIND = {
   bone: { geo: bone, n: 7, s: 0.42, v: 4.5, g: -13, t: 1.5, c: [0x7a6a4e, 0x54452f, 0x3a0c0a], r: 0.6, blood: 0x1c5a3c },
@@ -22,6 +24,7 @@ const KIND = {
   verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x1a1010, 0x3a0a0a], m: 0.7, r: 0.35, flat: true, smoke: 0x0a0405, ember: 0x8a1008 },
   hand: { geo: () => kit?.ghosthand && plain(kit.ghosthand), n: 6, s: 0.42, v: 4.2, g: -10, t: 1.7, c: [0x9a8e80, 0x6a5c54, 0x7a2a22], r: 0.5, blood: 0x5a0408 },
   drown: { geo: () => tube([V3(0, 0.5, 0), V3(0.12, 0.2, 0.05), V3(-0.1, -0.15, 0), V3(0.04, -0.5, 0.06)], 0.02, 4), n: 12, s: 0.8, v: 2.4, g: -5, t: 1.8, c: [0x050607, 0x0c1214, 0x1a2a2e], r: 0.2, smoke: 0x0a1618 },
+  moon: { geo: sickle, n: 9, s: 0.36, v: 2.6, g: 0.9, t: 1.9, c: [0x05070d, 0x0a0e1a, 0x5c6a86], m: 0.75, r: 0.16, flat: true, smoke: 0x0a1228 },   // they do not fall: they go up
   nail: { geo: nail, n: 8, s: 0.55, v: 5.5, g: -13, t: 1.4, c: [0x2c2624, 0x3a1410], m: 1, r: 0.4, blood: 0x5a0408 },
 };
 export function makeDeathMarks(scene, fx, detail = () => 1) {
@@ -50,6 +53,7 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 /** Crosshair marks of the Condemned, 34x34, drawn once; the colour comes from the page (currentColor). */
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
 export const HITMARKS = {
+  moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),
   hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')), drown: mk(four('<path d="M0-6Q-3-8.4 0-10.6Q3-12.8 0-15.4M2.2-7Q0-9 2.4-11.4"/>')),
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),

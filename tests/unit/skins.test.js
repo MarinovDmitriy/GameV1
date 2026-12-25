@@ -10,7 +10,7 @@ test('every gun belongs to one place, wears two plain coats and a carving, and n
 });
 test('a coffin: the odds on its side are the real ones and add up to a hundred', () => {
   for (const place in PLACES) { const o = skinOdds(place); assert.ok(Math.abs(Object.values(o).reduce((a, b) => a + b, 0) - 100) < 1e-9); }
-  const r = makeRng(3), N = {}, n = 30000; for (let i = 0; i < n; i++) { const w = { ...loadWallet(store()), coins: 15 }; const g = openCoffin(w, 'throne', () => r.next()); assert.equal(w.coins, 0); assert.equal(SKINS[g.id].place, 'throne'); N[g.r] = (N[g.r] ?? 0) + 1; }
+  const r = makeRng(3), N = {}, n = 30000; for (let i = 0; i < n; i++) { const w = { ...loadWallet(store()), coins: 15 }; const g = openCoffin(w, 'throne', () => r.next()); assert.equal(w.coins, 0); assert.ok(SKINS[g.id].place === 'throne' || SKINS[g.id].roams); N[g.r] = (N[g.r] ?? 0) + 1; }
   for (const [t, p] of Object.entries(skinOdds('throne'))) assert.ok(Math.abs(N[t] / n * 100 - p) < 0.9, `${t} ${N[t] / n * 100} ${p}`);
 });
 test('luck may stay away only so long; doubles pay back; ten cost less than ten; an empty purse opens nothing', () => {
@@ -20,4 +20,7 @@ test('luck may stay away only so long; doubles pay back; ten cost less than ten;
 test('skins survive the disk, garbage does not', () => {
   const st = store(), w = loadWallet(st); w.coins = 15; const g = openCoffin(w, 'monastery', () => 0.2); w.wear[SKINS[g.id].gun] = g.id; saveWallet(st, w); assert.deepEqual(loadWallet(st), w); assert.equal(wornOn(w, SKINS[g.id].gun), g.id);
   const q = loadWallet(store({ [WALLET_KEY]: JSON.stringify({ skins: ['sayo.a', 'nope', 5], wear: { sayo: 'sayo.b', katana: 'sayo.a', rail: 7 }, luck: { coven: { n: 'x', g: 3 }, hell: 1 }, log: [{ id: 'nope' }, null, { id: 'sayo.a', d: -4 }] }) })); assert.deepEqual(q.skins, ['sayo.a']); assert.deepEqual(q.wear, {}); assert.deepEqual(q.luck, { coven: { n: 0, g: 3, c: 0 } }); assert.deepEqual(q.log, [{ id: 'sayo.a', d: 0 }]); assert.equal(wornOn(q, 'sayo'), null);
+});
+test('the Condemned of the flying sword lies in every coffin, and wearing it changes no odds of the grades', () => {
+  for (const place in PLACES) { assert.ok(skinsIn(place).some((s) => s.id === 'unburied.x'), place); assert.ok(skinOdds(place).condemned > 0); }
 });

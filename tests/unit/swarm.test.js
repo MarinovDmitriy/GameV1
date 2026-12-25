@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild';
-const r = await build({ stdin: { contents: "export * as THREE from 'three'; export { makeSwarm, swordAt, SWARM } from './src/combat/melee/swarm.js';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.glb': 'empty' }, logLevel: 'error' });
+const r = await build({ stdin: { contents: "export * as THREE from 'three'; export { makeSwarm, swordAt, SWARM } from './src/combat/melee/swarm.js';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.glb': 'empty', '.webp': 'empty' }, logLevel: 'error' });
 const { THREE, makeSwarm, swordAt, SWARM } = await import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].contents).toString('base64'));
 const o = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), streak: 0 }, me = { x: 1, y: 0, z: 2, yaw: 0 };
 const whole = (k) => { for (const v of [...o.p.toArray(), ...o.q.toArray(), ...o.s.toArray(), o.streak]) assert.ok(Number.isFinite(v), k); assert.ok(o.p.length() < 40, k); };

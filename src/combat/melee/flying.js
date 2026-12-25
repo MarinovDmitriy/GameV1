@@ -48,12 +48,17 @@ const drop = (h, z, n) => (k, o, e) => { o.s = e.S; o.p.set(0.05 * e.D, h * e.S 
 // when: up to 1 = part of the time until the steel arrives, beyond it = seconds after. Between the places the hand never stops; the last one flows into rest.
 const G1 = (...K) => K.map(([t, p, d, n, sign]) => ({ t, sign, ...pose(p, d, n) }));
 const HANDS = {
-  r: { R: G1([0.45, [0.31, -0.12, -0.42], [0.55, 0.80, -0.25], [0.75, -0.35, 0.50], 'bloom'], [1, [0.10, -0.19, -0.53], [-0.52, 0.18, -0.83], [0.10, 0.95, 0.25], 'seal'], [1.20, [0.03, -0.27, -0.49], [-0.80, -0.20, -0.55], [-0.10, 0.95, -0.25], 'loose'], [1.48, [0.16, -0.30, -0.45], [-0.20, 0.30, -0.93], [0.30, 0.88, 0.35], 'bloom']) },   // drawn out like a veil, across, and scooped home from below
-  l: { R: G1([0.45, [0.06, -0.26, -0.46], [-0.80, 0.18, -0.57], [0.10, 0.96, 0.20], 'loose'], [1, [0.28, -0.17, -0.51], [0.34, 0.52, -0.78], [0.55, 0.50, 0.66], 'palm'], [1.20, [0.37, -0.11, -0.43], [0.68, 0.64, -0.35], [0.42, -0.10, 0.90], 'orchid'], [1.48, [0.29, -0.23, -0.42], [0.10, 0.88, -0.45], [0.75, 0.20, 0.62], 'bloom']) },   // the back of the hand opens a curtain
+  r: { R: G1([0.45, [0.31, -0.12, -0.42], [0.55, 0.80, -0.25], [0.75, -0.35, 0.50], 'bloom'], [1, [0.10, -0.19, -0.53], [-0.52, 0.18, -0.83], [0.10, 0.95, 0.25], 'seal'], [1.20, [0.03, -0.27, -0.49], [-0.80, -0.20, -0.55], [-0.10, 0.95, -0.25], 'loose'], [1.48, [0.16, -0.30, -0.45], [-0.20, 0.30, -0.93], [0.30, 0.88, 0.35], 'bloom'], [1.72, [0.29, -0.21, -0.43], [0.34, 0.70, -0.62], [0.70, 0.22, 0.68], 'orchid']) },   // drawn out like a veil, across, and scooped home from below
+  l: { R: G1([0.45, [0.06, -0.26, -0.46], [-0.80, 0.18, -0.57], [0.10, 0.96, 0.20], 'loose'], [1, [0.28, -0.17, -0.51], [0.34, 0.52, -0.78], [0.55, 0.50, 0.66], 'palm'], [1.20, [0.37, -0.11, -0.43], [0.68, 0.64, -0.35], [0.42, -0.10, 0.90], 'orchid'], [1.48, [0.29, -0.23, -0.42], [0.10, 0.88, -0.45], [0.75, 0.20, 0.62], 'bloom'], [1.72, [0.17, -0.31, -0.46], [-0.18, 0.35, -0.92], [0.34, 0.87, 0.36], 'loose']) },   // the back of the hand opens a curtain
   up: { R: G1([0.55, [0.23, -0.05, -0.45], [0.05, 0.99, -0.05], [0.62, 0.0, 0.78], 'seal'], [1, [0.16, -0.31, -0.51], [-0.14, -0.28, -0.95], [0.32, 0.90, -0.28], 'seal'], [1.24, [0.25, -0.31, -0.45], [0.10, 0.05, -1.0], [0.50, 0.85, 0.10], 'loose'], [1.50, [0.30, -0.22, -0.42], [0.20, 0.85, -0.45], [0.75, 0.10, 0.65], 'orchid']) },
   low: { R: G1([0.40, [0.19, -0.37, -0.45], [-0.10, -0.28, -0.95], [0.30, 0.92, -0.20], 'claw'], [1, [0.24, -0.13, -0.49], [0.05, 0.96, -0.25], [0.72, 0.05, 0.69], 'orchid'], [1.22, [0.33, -0.08, -0.43], [0.52, 0.84, -0.10], [0.62, -0.30, 0.72], 'bloom'], [1.50, [0.28, -0.24, -0.44], [0.0, 0.75, -0.66], [0.70, 0.40, 0.58], 'orchid']) },
   push: { R: G1([0.45, [0.28, -0.29, -0.38], [0.20, 0.62, -0.75], [0.80, 0.40, 0.42], 'bloom'], [1, [0.12, -0.19, -0.60], [-0.10, 0.32, -0.94], [0.40, 0.86, 0.32], 'seal'], [1.22, [0.20, -0.12, -0.52], [0.22, 0.75, -0.62], [0.72, 0.15, 0.67], 'palm'], [1.50, [0.31, -0.20, -0.42], [0.45, 0.70, -0.55], [0.60, 0.10, 0.78], 'orchid']) },
   flick: { R: G1([0.35, [0.14, -0.25, -0.46], [-0.60, 0.40, -0.68], [0.20, 0.90, 0.35], 'orchid'], [0.75, [0.22, -0.12, -0.49], [0.05, 0.92, -0.38], [0.70, 0.20, 0.68], 'one'], [1.08, [0.34, -0.20, -0.46], [0.60, 0.35, -0.72], [0.50, 0.40, 0.76], 'bloom'], [1.34, [0.23, -0.29, -0.47], [-0.08, 0.10, -0.99], [0.35, 0.92, 0.10], 'palm']) },   // a ring drawn with the wrist
+  // The gestures of the moon: every one of them is a circle, drawn with the wrist and finished by the fingers.
+  moon: { R: G1([0.30, [0.33, -0.22, -0.43], [0.50, 0.62, -0.60], [0.62, 0.05, 0.78], 'bloom'], [0.62, [0.22, -0.06, -0.47], [-0.05, 0.99, -0.12], [0.62, 0.10, 0.78], 'orchid'], [1, [0.06, -0.19, -0.54], [-0.50, 0.30, -0.81], [0.28, 0.92, 0.27], 'seal'], [1.20, [0.13, -0.32, -0.49], [-0.12, 0.02, -0.99], [0.30, 0.94, 0.12], 'loose'], [1.46, [0.31, -0.25, -0.43], [0.42, 0.55, -0.72], [0.66, 0.25, 0.70], 'bloom'], [1.74, [0.25, -0.17, -0.45], [0.05, 0.90, -0.43], [0.72, 0.15, 0.67], 'orchid']) },
+  ebb: { R: G1([0.30, [0.10, -0.31, -0.48], [-0.30, 0.10, -0.95], [0.20, 0.96, 0.18], 'loose'], [0.62, [0.04, -0.16, -0.50], [-0.52, 0.62, -0.58], [0.30, 0.55, 0.78], 'orchid'], [1, [0.22, -0.06, -0.52], [0.12, 0.90, -0.42], [0.66, 0.18, 0.73], 'seal'], [1.20, [0.35, -0.15, -0.45], [0.58, 0.62, -0.53], [0.55, 0.05, 0.83], 'bloom'], [1.46, [0.27, -0.30, -0.44], [0.12, 0.22, -0.97], [0.45, 0.86, 0.25], 'palm'], [1.74, [0.17, -0.25, -0.47], [-0.18, 0.62, -0.76], [0.55, 0.52, 0.66], 'orchid']) },
+  tides: { R: G1([0.34, [0.27, -0.10, -0.47], [0.30, 0.90, -0.30], [0.58, 0.05, 0.81], 'bloom'], [0.70, [0.08, -0.08, -0.50], [-0.40, 0.88, -0.25], [0.45, 0.12, 0.88], 'orchid'], [1, [0.10, -0.24, -0.57], [-0.28, 0.25, -0.93], [0.30, 0.92, 0.25], 'seal'], [1.26, [0.32, -0.25, -0.46], [0.50, 0.30, -0.81], [0.52, 0.66, 0.54], 'palm'], [1.60, [0.35, -0.13, -0.43], [0.45, 0.80, -0.40], [0.60, 0.05, 0.80], 'bloom']),
+    L: G1([0.34, [0.12, -0.32, -0.45], [-0.20, 0.10, -0.97], [0.20, 0.96, 0.18], 'loose'], [0.70, [0.31, -0.29, -0.44], [0.40, 0.35, -0.85], [0.50, 0.72, 0.48], 'palm'], [1, [0.27, -0.12, -0.47], [0.20, 0.92, -0.33], [0.62, 0.10, 0.78], 'orchid'], [1.26, [0.11, -0.16, -0.48], [-0.38, 0.80, -0.46], [0.42, 0.30, 0.86], 'bloom'], [1.60, [0.27, -0.31, -0.42], [0.25, 0.20, -0.95], [0.45, 0.86, 0.25], 'loose']) },   // one rises while the other sinks, round the same middle
   // Both hands. L is written as the right hand would do it and mirrored.
   gate: { R: G1([0.45, [-0.04, -0.17, -0.50], [-0.42, 0.88, -0.22], [0.42, 0.10, 0.90], 'seal'], [1, [0.19, -0.03, -0.49], [0.22, 0.96, -0.16], [0.50, -0.05, 0.86], 'orchid'], [1.24, [0.41, -0.10, -0.43], [0.76, 0.58, -0.28], [0.34, -0.45, 0.82], 'palm'], [1.58, [0.38, -0.28, -0.42], [0.55, 0.12, -0.82], [0.40, 0.90, 0.15], 'bloom']),
     L: G1([0.45, [-0.03, -0.20, -0.40], [-0.42, 0.88, -0.22], [0.42, 0.10, 0.90], 'seal'], [1, [0.19, -0.05, -0.47], [0.22, 0.96, -0.16], [0.50, -0.05, 0.86], 'orchid'], [1.26, [0.41, -0.12, -0.43], [0.76, 0.58, -0.28], [0.34, -0.45, 0.82], 'palm'], [1.60, [0.38, -0.30, -0.42], [0.55, 0.12, -0.82], [0.40, 0.90, 0.15], 'bloom']) },   // the wrists are crossed before the face, and the sky is opened
@@ -61,6 +66,13 @@ const HANDS = {
     L: G1([0.40, [-0.01, -0.20, -0.45], [-0.80, 0.45, -0.40], [0.10, 0.65, 0.75], 'loose'], [0.72, [-0.01, -0.16, -0.45], [-0.80, 0.45, -0.40], [0.10, 0.65, 0.75], 'loose'], [1, [0.15, -0.31, -0.50], [-0.15, 0.05, -0.99], [0.05, 0.99, 0.05], 'palm'], [1.34, [0.29, -0.31, -0.44], [0.30, 0.10, -0.95], [0.45, 0.88, 0.15], 'bloom']) },   // two fingers at the sky, the other hand under the wrist; both bring it down
   weave: { R: G1([0.50, [-0.02, -0.14, -0.49], [-0.62, -0.15, -0.77], [0.10, 0.93, 0.05], 'seal'], [1, [0.16, -0.16, -0.60], [0.0, 0.32, -0.95], [0.50, 0.82, 0.28], 'seal'], [1.26, [0.35, -0.09, -0.46], [0.62, 0.74, -0.25], [0.50, -0.20, 0.85], 'orchid'], [1.55, [0.32, -0.24, -0.43], [0.20, 0.70, -0.68], [0.65, 0.35, 0.68], 'bloom']),
     L: G1([0.50, [0.09, -0.27, -0.48], [-0.42, 0.22, -0.88], [-0.10, -0.90, -0.30], 'palm'], [1, [0.15, -0.25, -0.43], [-0.10, 0.45, -0.88], [0.20, -0.78, -0.45], 'palm'], [1.28, [0.33, -0.22, -0.42], [0.55, 0.45, -0.70], [0.60, 0.40, 0.69], 'orchid'], [1.58, [0.34, -0.34, -0.40], [0.40, 0.0, -0.92], [0.40, 0.90, 0.15], 'loose']) },   // written with two fingers on the open palm, then thrown
+};
+// Round and round: the point leads along a circle and the pieces of the blade follow each other on it (vmMoon.js). mid: middle, [x, y] off the line of
+// sight; n: the axis of the ring; R0 → R1: how wide it starts and how tight it ends, by the distance; a: from where, turns: how far; then it is in the middle.
+const ring = (mid, n0, R0, R1, a0, turns) => {
+  const n = V(...n0).normalize(), f = V(0, 1, 0).addScaledVector(n, -n.y); if (f.lengthSq() < 0.01) f.set(0, 0, -1).addScaledVector(n, n.z); f.normalize(); const s = V(0, 0, 0).crossVectors(n, f), A = V(0, 0, 0), B = V(0, 0, 0);
+  const spot = (k, e, o) => { const c = Math.max(-0.15, k), a = a0 + 2 * Math.PI * turns * c, r = e.D * (R0 + (R1 - R0) * smooth(clamp01(c))) * (1 + 0.10 * Math.max(0, c - 1)); return o.set(mid[0] * e.D, mid[1] * e.D, -e.D).addScaledVector(f, r * Math.cos(a)).addScaledVector(s, r * Math.sin(a)); };
+  return (k, o, e) => { spot(k, e, A); spot(k + 0.012, e, B); tU.subVectors(B, A).normalize(); o.s = e.S * 0.92; aimQuat(tU, n, o.q); o.p.copy(A).addScaledVector(tU, -0.5 * o.s); return o; };
 };
 // from / to: the side the steel starts on and ends on, so that one cut can grow out of the last. pace: [wind, cut, rest] against PHASE.
 // cam: how the blow pulls the head, [roll, pitch, yaw, fov].
@@ -85,16 +97,25 @@ export const CUTS = {
   millstone: cut(disc([-0.75, 0.66, 0.1], 0.10, 0.05, 5), 0.45, 'r', 'any', 'R', [0.06, 0.03, 0.04, 4], { pace: [0.8, 2.6, 1], disc: true, hand: HANDS.weave }),              // the wheel on its edge, all the way down the line
   verdict: cut(arc([0.25, 0.25], 0.45, [0.22, 0.97, 0], [0, 0, -1], 1.45, -0.7 - 2 * Math.PI), 0.42, 'up', 'any', 'R', [0.03, 0.10, 0, 5], { pace: [1, 2.3, 1.1], disc: true, away: 1.75 }),   // over the top, all the way round and through again
   guillotine: cut(fall(0.50, -0.42, 1.75, -0.6 - 2 * Math.PI), 0.9, 'sky', 'any', 'R', [0, 0.22, 0, 7], { hand: HANDS.pillar, pace: [2.9, 1.7, 1.2], disc: true }),   // the scaffold: higher still, over itself once, and through the floor
+  // the moon's own (only with its Condemned): no edge is ever still, everything goes round
+  halo: cut(ring([0, -0.02], [0.16, 1, 0.42], 0.52, 0.10, -1.2, 1.55), 0.93, 'moon', 'any', 'L', [0.04, 0.02, 0.07, 3], { pace: [0.8, 2.5, 1], ring: true }),          // a noose round the throat, drawn shut
+  nimbus: cut(ring([0, 0.02], [-0.30, 0.22, 1], 0.50, 0.08, 0.6, -1.45), 0.93, 'ebb', 'any', 'R', [-0.05, 0.02, -0.06, 3], { pace: [0.8, 2.5, 1], ring: true }),      // the same, stood up before the eye
+  crescent: cut(ring([-0.30, 0.06], [0.22, 0.30, 1], 0.60, 0.46, -2.5, 0.52), 0.55, 'moon', 'any', 'L', [0.06, 0.03, 0.06, 3], { pace: [0.9, 1.7, 1], ring: true }),   // one horn of the moon, from the sky to the floor
+  gibbous: cut(ring([0.30, 0.02], [0.18, -0.26, 1], 0.60, 0.46, 0.75, -0.55), 0.55, 'ebb', 'any', 'R', [-0.06, -0.02, -0.06, 3], { pace: [0.9, 1.7, 1], ring: true }),
+  totality: cut(ring([0, 0], [0.05, 0.10, 1], 0.66, 0.05, 1.6, 2.4), 0.94, 'moon', 'any', 'R', [0.05, 0.10, 0.03, 6], { hand: HANDS.tides, pace: [1.2, 4.2, 1.2], ring: true }),   // the third: twice round the whole of him, and shut
   // orders of their own: the art, the dash, the fall
   crown: cut(arc([0, -0.55], 0.5, [1, 0, 0], [0, 1, -0.28], 1.85, -1.85), 0.5, 'up', 'any', 'L', [0.10, -0.05, 0.04, 6], { pace: [0.8, 2.63, 1.5], away: 1.75, hand: HANDS.gate }),   // the art: once over the whole sky, right to left; the others step out along it
   sweep: cut(arc([0, -0.45], 0.7, [1, 0.04, 0], [0, 0.42, -1], 1.75, -1.75), 0.5, 'r', 'R', 'L', [0.04, 0, 0.10, 3], { pace: [0.6, 1.1, 1] }),
   dive: cut(drop(1.7, 0.9, [0, 0.1, 1]), 0.8, 'up', 'any', 'R', [0, 0.12, 0, 5], { line: true }),
 };
 export const COMBO = ['slash', 'back', 'reap', 'scythe', 'gallows', 'exhume', 'hatchet', 'raven', 'pendulum', 'roll', 'cross', 'scoop'], FINISH = ['millstone', 'verdict', 'guillotine'];
+/** With a body of its own the sword has a dance of its own (vmMoon.js). */
+export const STYLE = { moon: { combo: ['halo', 'slash', 'crescent', 'back', 'nimbus', 'reap', 'gibbous', 'scythe', 'gallows', 'exhume', 'scoop', 'roll'], fin: ['totality', 'verdict', 'millstone'], homes: ['whirl', 'orbit', 'screw', 'settle', 'moonrise'], hands: { r: 'moon', l: 'ebb', flick: 'ebb', both: 'tides' }, look: 6.9 } };
 export const PHASE = { wind: 0.15, cut: 0.19, rest: 0.55 };   // s, at the weapon's own pace
 const LEAD = 0.11, ARM = 21;                                             // the hand is this much ahead of the steel
 const HAND = pose([0.205, -0.265, -0.47], [-0.22, 0.74, -0.64], [0.62, 0.40, 0.60]), HAND_LOW = pose([0.24, -0.50, -0.26], [0.0, 0.5, -0.86], [0.8, 0.5, 0.1]);
 const HANG = pose([0.64, 0.19, -1.18], [-0.10, -0.90, -0.42], [-0.42, -0.36, 0.83]), BEHIND = pose([0.85, 0.62, 0.35], [-0.35, 0.10, -0.93], [0.5, 0.8, 0.3]);
+const HANG_MOON = pose([0.52, 0.19, -1.32], [-0.34, -0.80, -0.50], [-0.36, -0.34, 0.86]), FACE = pose([-0.17, -0.17, -1.78], [0.02, 1, -0.06], [0.04, 0.08, 1]);   // the moon's: further off, the whole of it in sight
 // the look: lying in the air over both open hands, then on end before the face
 const FLAT = pose([-0.62, 0.02, -1.45], [0.97, 0.06, -0.10], [0.06, 0.30, 0.95]), TALL = pose([0.16, -0.36, -1.75], [0.03, 1, -0.05], [0.10, 0.05, 1]), BEAR = pose([0.21, -0.27, -0.52], [-0.40, 0.30, -0.86], [0.10, -0.92, -0.36]), LEAD_UP = pose([0.25, -0.20, -0.45], [-0.10, 0.96, -0.22], [0.75, 0.05, 0.62]), LOOK_T = 4.5;
 const SUMMON = 0.62, HOME = 1.15;   // s: the way back to the hand, with the whirl
@@ -107,6 +128,8 @@ export function makeFlyer(hand, sword, bones) {
   // Whatever is sent at somebody is kept in the world and laid under the hands' camera again every frame: the hunter may turn away from it.
   const eye = { p: V(0, 0, 0), q: new THREE.Quaternion(), i: new THREE.Quaternion(), k: 1 }, vA = V(0, 0, 0), vB = V(0, 0, 0), vN = V(0, 0, 0);
   const still = { matrix: new THREE.Matrix4(), i: new THREE.Matrix4(), cp: V(0, 0, 0), cq: new THREE.Quaternion() }, sM = new THREE.Matrix4(), sS = V(1, 1, 1);
+  /** 1 on a clean run of the path, 0 where it turns on its heel at sample i (looked at 120 ms to either side): there the band closes to a point instead of folding over itself. */
+  const flow = (i, n) => { const r = Math.min(28, i, n - i); if (r < 3) return 1; const a = wakeU[(wakeAt - i + r + WN) % WN], b = wakeU[(wakeAt - i + WN) % WN], c = wakeU[(wakeAt - i - r + 2 * WN) % WN], ax = a.x - b.x, ay = a.y - b.y, az = a.z - b.z, bx = b.x - c.x, by = b.y - c.y, bz = b.z - c.z, m = Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)); return m < 1e-9 ? 1 : smooth(clamp01(((ax * bx + ay * by + az * bz) / m + 0.2) / 1.18)); };
   const inP = (w, o) => { o.copy(w).sub(eye.p).applyQuaternion(eye.i); o.x *= eye.k; o.y *= eye.k; return o.applyMatrix4(still.i); }, outP = (m, o) => { o.copy(m).applyMatrix4(still.matrix); o.x /= eye.k; o.y /= eye.k; return o.applyQuaternion(eye.q).add(eye.p); };
   const lay = (f, a, o) => { vA.set(0, 0, -a.s).applyQuaternion(a.q).add(a.p); vN.set(0, 0.1 * a.s, 0).applyQuaternion(a.q).add(a.p); f(a.p, vB); f(vA, vA); f(vN, vN); vN.sub(vB); o.p.copy(vB); vA.sub(vB); o.s = vA.length(); aimQuat(vA, vN, o.q); return o; };
   const inn = (a, o) => lay(inP, a, o), outw = (a, o) => lay(outP, a, o), w0 = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), w1 = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]);
@@ -116,10 +139,14 @@ export function makeFlyer(hand, sword, bones) {
   function idle(t) {
     const s = A.sprint;
     const c9 = (A.ease % 9.5) / 9.5, turnK = smooth(clamp01((c9 - 0.70) / 0.26)), rise = Math.sin(Math.PI * clamp01((c9 - 0.70) / 0.26)) ** 2;   // now and then it turns once about itself, for its own pleasure
-    idleS.s = 1; idleS.p.copy(HANG.p); idleS.p.x += Math.sin(t * 0.9) * 0.026 + 0.05 * s; idleS.p.y += Math.sin(t * 1.8) * 0.020 + 0.05 * rise - 0.07 * s; idleS.p.z += Math.cos(t * 0.7) * 0.03 - 0.06 * rise + 0.06 * s;
-    idleS.q.copy(HANG.q).multiply(dQ.setFromAxisAngle(AXZ, 0.42 * Math.sin(t * 0.6) + 2 * Math.PI * turnK)).premultiply(dQ.setFromAxisAngle(AXZ, 0.075 * Math.sin(t * 0.9 + 0.6))).premultiply(dQ.setFromAxisAngle(AXX, 0.06 * Math.sin(t * 0.7 + 1.1)));
+    const HG = ST ? HANG_MOON : HANG; idleS.s = 1; idleS.p.copy(HG.p); idleS.p.x += Math.sin(t * 0.9) * 0.026 + 0.05 * s; idleS.p.y += Math.sin(t * 1.8) * 0.020 + 0.05 * rise - 0.07 * s; idleS.p.z += Math.cos(t * 0.7) * 0.03 - 0.06 * rise + 0.06 * s;
+    idleS.q.copy(HG.q).multiply(dQ.setFromAxisAngle(AXZ, 0.42 * Math.sin(t * 0.6) + 2 * Math.PI * turnK)).premultiply(dQ.setFromAxisAngle(AXZ, 0.075 * Math.sin(t * 0.9 + 0.6))).premultiply(dQ.setFromAxisAngle(AXX, 0.06 * Math.sin(t * 0.7 + 1.1)));
     idleH.p.copy(HAND.p); idleH.p.x += Math.sin(t * 0.8) * 0.010; idleH.p.y += Math.sin(t * 1.6 - 0.5) * 0.009 - 0.03 * s; idleH.q.copy(HAND.q).multiply(dQ.setFromAxisAngle(AXZ, Math.sin(t * 0.8 - 0.7) * 0.10)).multiply(dQ.setFromAxisAngle(AXX, Math.sin(t * 1.6 - 1.3) * 0.06));
-    if (A.look > 0) {
+    if (A.look > 0 && ST) {   // laid over the hands; stood up before the eye, where it comes apart (vmMoon.js) and is made whole; and home
+      const L = A.look, T = 2 * Math.PI, w = smooth(clamp01(L / 0.8)) * (1 - smooth(clamp01((L - 6.05) / 0.85))), b = smooth(clamp01((L - 1.75) / 0.85)), lift = smooth(clamp01((L - 5.55) / 0.2)) * (1 - smooth(clamp01((L - 5.8) / 0.4))); k0.p.copy(FLAT.p); k0.p.x += 0.14; k0.q.copy(FLAT.q).multiply(dQ.setFromAxisAngle(AXZ, 0.55 * Math.sin(1.7 * L)));
+      tQ.copy(FACE.q).multiply(dQ.setFromAxisAngle(AXZ, 0.16 * Math.sin(L * 1.3) + T * smooth(clamp01((L - 5.7) / 0.75)))); k0.p.lerp(FACE.p, b); k0.q.slerp(tQ, b); k0.p.y += 0.012 * Math.sin(t * 2.1) - 0.32 * b * smooth(clamp01((L - 5.35) / 0.5)) + 0.02 * lift; idleS.p.lerp(k0.p, w); idleS.q.slerp(k0.q, w);
+      idleH.p.lerp(BEAR.p, w * (1 - b)); idleH.q.slerp(BEAR.q, w * (1 - b)); const an = (L - 2.6) * 1.25; vB.set(0.24 + 0.045 * Math.cos(an), -0.235 + 0.05 * Math.sin(an), -0.46); idleH.p.lerp(vB, w * b); idleH.q.slerp(LEAD_UP.q, w * b).multiply(dQ.setFromAxisAngle(AXX, 0.16 * w * b * Math.sin(an)));   // the hand turns the month
+    } else if (A.look > 0) {
       const L = A.look, a = smooth(clamp01(L / 0.7)), b = smooth(clamp01((L - 2.1) / 0.6)), c = smooth(clamp01((L - 3.7) / 0.8)), w = a * (1 - c), T = 2 * Math.PI; k0.p.copy(FLAT.p); k0.q.copy(FLAT.q).multiply(dQ.setFromAxisAngle(AXZ, T * smooth(clamp01((L - 0.6) / 1.5))));
       tQ.copy(TALL.q).multiply(dQ.setFromAxisAngle(AXZ, T * smooth(clamp01((L - 2.5) / 1.3)))); k0.p.lerp(TALL.p, b); k0.q.slerp(tQ, b); k0.p.y += 0.012 * Math.sin(t * 2.1); idleS.p.lerp(k0.p, w); idleS.q.slerp(k0.q, w); idleH.p.lerp(BEAR.p, w * (1 - b)); idleH.q.slerp(BEAR.q, w * (1 - b)); idleH.p.lerp(LEAD_UP.p, w * b); idleH.q.slerp(LEAD_UP.q, w * b);
     }
@@ -131,6 +158,7 @@ export function makeFlyer(hand, sword, bones) {
   const half = () => dQ.setFromAxisAngle(AXZ, Math.PI), cutAt = (a, k, o) => {
     a.at(k, o, a.e); const F = a.aim; if (F) { vA.set(0, 0, -o.s).applyQuaternion(o.q).add(o.p); vN.set(0, 0.1 * o.s, 0).applyQuaternion(o.q).add(o.p); vB.copy(o.p); for (const p of [vA, vN, vB]) { p.applyMatrix4(still.matrix); p.x /= eye.k; p.y /= eye.k; p.applyQuaternion(F.q).add(F.p).add(F.d); inP(p, p); } vN.sub(vB); vA.sub(vB); o.p.copy(vB); o.s = vA.length(); aimQuat(vA, vN, o.q); }
     if (a.flip) o.q.multiply(half()); return o; };
+  let ST = null;   // STYLE
   /** Six ways home. All of them end point down in its place beside the hand, and the last one is never repeated. s: 0..1 of the way, dir: which side it came from. */
   const MID = 0.42, HOMES = ['whirl', 'flip', 'orbit', 'toss', 'screw', 'settle'];
   const about = (axis, an, o) => { vA.set(0, 0, -MID * o.s).applyQuaternion(o.q).add(o.p); o.q.multiply(dQ.setFromAxisAngle(axis, an)); o.p.copy(vA).sub(vB.set(0, 0, -MID * o.s).applyQuaternion(o.q)); return o; }, AXY = V(0, 1, 0);
@@ -139,6 +167,7 @@ export function makeFlyer(hand, sword, bones) {
     switch (a.home) {
       case 'flip': o.p.y += 0.16 * b; return about(AXX, -2 * T * e, o);                                                                       // end over end
       case 'orbit': { const an = dir * T * e; o.p.x -= 0.30 * (1 - Math.cos(an)); o.p.z -= 0.34 * Math.sin(an) + 0.35 * b; return about(AXZ, T * e, o); }   // once round, upright
+      case 'moonrise': { const an = T * e; o.p.x -= dir * 0.62 * Math.sin(an) * (1 - 0.3 * s); o.p.y -= 0.40 * b; o.p.z -= 0.55 * b; return about(AXZ, dir * T * e, about(AXY, dir * T * e, o)); }   // sets on one side and comes up on the other
       case 'toss': o.p.y += 0.80 * b; return about(AXY, dir * T * e, o);                                                                       // thrown up, over, and point down again
       case 'screw': o.p.x += 0.16 * b * Math.sin(T * s); o.p.y += 0.20 * b; return about(AXZ, dir * 3 * T * e, o);                               // about its own length
       case 'settle': o.q.multiply(dQ.setFromAxisAngle(AXY, dir * 1.15 * Math.sin(1.5 * T * s) * (1 - s) ** 2 * smooth(Math.min(1, s * 3)))); return o;   // swings out like something hung on a chain
@@ -220,7 +249,7 @@ export function makeFlyer(hand, sword, bones) {
       if (off.k < 0.2 && offW.lengthSq() === 0) off.q.copy(offT.q); turn(off.q, offT.q, offW, 19, dt); pull(off.p, offT.p, offV, 21, dt); off.sign = bear ? 'palm' : a.ball ? (t < a.T[1] ? 'bloom' : says({ beat: 1 }, RELEASE.R, t - a.T[1], 'loose')) : says(a, K, t, 'loose');
     } else { offT.p.set(-0.30, -0.62, -0.24); pull(off.p, offT.p, offV, 11, dt); off.sign = 'loose'; }
   }
-  const signNow = () => { const a = A.act; if (!a) return A.look > 0 && A.look < 3.9 ? (A.look < 2.3 ? 'palm' : 'seal') : A.sprint > 0.5 ? 'loose' : 'seal'; if (a.name === 'summon') return a.t < 0.3 ? 'claw' : 'seal'; const t = a.t + LEAD; if (a.ball) return t < a.T[1] ? 'bloom' : says({ beat: 1 }, RELEASE.R, t - a.T[1], 'seal'); return a.hold ? 'seal' : says(a, a.hand.R, t, 'seal'); };
+  const signNow = () => { const a = A.act; if (!a) return A.look > 0 && A.look < (ST ? 6 : 3.9) ? (ST && A.look > 2.2 ? (A.look < 5.4 ? 'bloom' : 'claw') : A.look < 2.3 ? 'palm' : 'seal') : A.sprint > 0.5 ? 'loose' : 'seal'; if (a.name === 'summon') return a.t < 0.3 ? 'claw' : 'seal'; const t = a.t + LEAD; if (a.ball) return t < a.T[1] ? 'bloom' : says({ beat: 1 }, RELEASE.R, t - a.T[1], 'seal'); return a.hold ? 'seal' : says(a, a.hand.R, t, 'seal'); };
   const hA = V(0, 0, 0), hD = V(0, 0, 0), bA = V(0, 0, 0), bD = V(0, 0, 0), CLEAR = 0.115;
   function apart() {
     hA.copy(hp.p); hD.set(0, 0, -0.19).applyQuaternion(hp.q); bA.set(0, 0, 0.42 * sp.s).applyQuaternion(sp.q).add(sp.p); bD.set(0, 0, -1.42 * sp.s).applyQuaternion(sp.q); u.subVectors(hA, bA);
@@ -229,14 +258,16 @@ export function makeFlyer(hand, sword, bones) {
     u.copy(bA).addScaledVector(bD, k).sub(hA).addScaledVector(hD, -s); const d = u.length(); if (d >= CLEAR) return; if (d < 1e-4) u.set(0, 0, -1); else u.divideScalar(d); sp.p.addScaledVector(u, CLEAR - d);
   }
   // ---------------------------------------------------------------- chains: every link that has a bone is a weight on a string
-  const WN = 240, wakeU = Array.from({ length: WN }, () => V(0, 0, 0)), wakeV = wakeU.map(() => V(0, 0, 0)), wT = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), was = V(0, 0, 0), wa = V(0, 0, 0), wb = V(0, 0, 0); let wakeAt = 0, wakeN = 0, wakeAcc = 0, wakeK = 0, cross = 0, wide = 0;
+  const PN = 64, pastP = Array.from({ length: PN }, () => pose([0, 0, 0], [0, 0, -1], [0, 1, 0]));
+  const WN = 240, wakeU = Array.from({ length: WN }, () => V(0, 0, 0)), wakeV = wakeU.map(() => V(0, 0, 0)), wT = pose([0, 0, 0], [0, 0, -1], [0, 1, 0]), was = V(0, 0, 0), wa = V(0, 0, 0), wb = V(0, 0, 0); let wakeAt = 0, wakeN = 0, pastN = 0, wakeAcc = 0, wakeK = 0, cross = 0, wide = 0;
   /** The path of the edge, 240 marks a second, kept from one order to the next. */
   let slim = 0;   // in flight the band is a ribbon, not a curtain
   function remember(dt) {
     wakeAcc += Math.min(dt, 0.12); const t = A.act ? A.act.t : 0; let far = 0;
     while (wakeAcc >= 1 / 240) {
       wakeAcc -= 1 / 240; if (A.act) drift(Math.max(0, t - wakeAcc), steel(Math.max(0, t - wakeAcc), wT)); else { wT.p.copy(sp.p); wT.q.copy(sp.q); wT.s = sp.s; }
-      cross += ((A.act?.line ? 1 : 0) - cross) * 0.12; slim += ((A.act?.course ? 1 : 0) - slim) * 0.05; wakeAt = (wakeAt + 1) % WN; wakeN = Math.min(WN, wakeN + 1); const a = wa, b = wb;
+      { const m = pastP[pastN = (pastN + 1) % PN]; m.p.copy(wT.p); m.q.copy(wT.q); m.s = wT.s; }
+      cross += ((A.act?.line || (A.act?.ring && A.act.t < A.act.T[1]) ? 1 : 0) - cross) * (A.act?.ring ? 0.25 : 0.12); slim += ((A.act?.course ? 1 : 0) - slim) * 0.05; wakeAt = (wakeAt + 1) % WN; wakeN = Math.min(WN, wakeN + 1); const a = wa, b = wb;
       a.set(0.16 * cross, 0, -1.02 + 0.5 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); b.set(-0.16 * cross, 0, -0.30 - 0.22 * cross).multiplyScalar(wT.s).applyQuaternion(wT.q).add(wT.p); if (wakeN > 1) { const sp1 = a.distanceTo(was) * 240; far = Math.max(far, sp1); wide += (clamp01((sp1 - 2) / 16) * (A.act?.at && t - wakeAcc < A.act.T[0] ? 0.3 : 1) - wide) * 0.22; const w = wide * (1 - 0.5 * slim); tU.lerpVectors(a, b, 0.5 * cross); a.lerpVectors(tU, a, 1 - cross * (1 - w)); b.lerpVectors(a, b, w + (1 - w) * cross); if (cross > 0) b.lerpVectors(b, tU, cross * (1 - w)); } was.copy(a); outP(a, wakeU[wakeAt]); outP(b, wakeV[wakeAt]);   // a slow blade leaves no more than a thread, so the band begins and ends in a point
     }
     const k = A.act?.name === 'summon' ? 0.5 : clamp01((far - 3) / 14); wakeK += (k - wakeK) * (1 - Math.exp(-dt * (k > wakeK ? 40 : 5.5)));
@@ -264,10 +295,10 @@ export function makeFlyer(hand, sword, bones) {
       for (let i = 0; i < c.b.length; i++) { u.subVectors(P[i + 1], P[i]).applyQuaternion(inv).normalize(); tQ.setFromUnitVectors(c.dir[i], u); c.b[i].quaternion.copy(par.invert()).multiply(tQ); par.copy(tQ); }   // the turn wanted in the blade's space, less what the link before it already did
     }
   }
-  const begin = (act) => { from.h.p.copy(hp.p); from.h.q.copy(hp.q); from.s.p.copy(sp.p); from.s.q.copy(sp.q); from.s.s = sp.s; outw(from.s, from.w); A.act = act; act.t = 0; A.look = 0; A.wish = false; if (act.twirl) { const L = HOMES.filter((h) => h !== A.home); act.home = A.home = L[Math.floor(Math.random() * L.length)]; } };
+  const begin = (act) => { from.h.p.copy(hp.p); from.h.q.copy(hp.q); from.s.p.copy(sp.p); from.s.q.copy(sp.q); from.s.s = sp.s; outw(from.s, from.w); A.act = act; act.t = 0; A.look = 0; A.wish = false; if (act.twirl) { const L = (ST?.homes ?? HOMES).filter((h) => h !== A.home); act.home = A.home = L[Math.floor(Math.random() * L.length)]; } };
   const show = () => { hand.position.copy(hp.p); hand.quaternion.copy(hp.q); sword.position.copy(sp.p).applyQuaternion(still.cq).add(still.cp); sword.quaternion.copy(still.cq).multiply(sp.q); sword.scale.setScalar(sp.s); };
   return {
-    chains, off, get wave() { return wave; }, get ripple() { return wclock; }, get sign() { return signNow(); },
+    chains, off, sword, set style(n) { ST = STYLE[n] ?? null; }, get style() { return ST; }, get wave() { return wave; }, get ripple() { return wclock; }, get sign() { return signNow(); },
     /** Where the hunter looks from: position, turn, and the sideways ratio of the two lenses. Without it everything is in the hands' own space. */
     see(p, q, k) { eye.p.copy(p); eye.q.copy(q); eye.i.copy(q).invert(); eye.k = k; }, get eye() { return eye; },
     /** The hands' group is shaken by every step; the steel is not in it. p, r: where the group stands when nothing shakes it, g: where it is now. */
@@ -277,15 +308,15 @@ export function makeFlyer(hand, sword, bones) {
     /** How much longer the wake hangs: a way through many is seen as a whole. */
     get span() { return A.span ?? 1; }, get glow() { return A.glow; }, get act() { return A.act; }, hand: hp, blade: sp,
     get contact() { return A.contact >= 0 && A.act ? A.contact - A.act.t : -1; },
-    summon() { idle(A.t); hp.p.copy(HAND_LOW.p); hp.q.copy(HAND_LOW.q); sp.p.copy(BEHIND.p); sp.q.copy(BEHIND.q); sp.s = 1; A.end = 'R'; for (const c of chains) c.fresh = true; wakeN = 0; wakeK = 0; begin({ name: 'summon', end: SUMMON }); A.contact = -1; show(); },
+    summon() { idle(A.t); hp.p.copy(HAND_LOW.p); hp.q.copy(HAND_LOW.q); sp.p.copy(BEHIND.p); sp.q.copy(BEHIND.q); sp.s = 1; A.end = 'R'; for (const c of chains) c.fresh = true; for (const m of pastP) { m.p.copy(sp.p); m.q.copy(sp.q); m.s = 1; } wakeN = 0; wakeK = 0; begin({ name: 'summon', end: SUMMON }); A.contact = -1; show(); },
     /** The next of the ordinary cuts: it begins where the last one ended and is none of the last three. */
-    next(fin = false, roll = Math.random()) { const L = (fin ? FINISH : COMBO).filter((n) => !A.past.includes(n) && (CUTS[n].from === 'any' || CUTS[n].from === (A.act?.at ? A.end : 'R'))), n = L[Math.floor(roll * L.length) % L.length] ?? (fin ? 'verdict' : A.end === 'L' && A.act?.at ? 'back' : 'slash'); A.past.push(n); if (A.past.length > 3) A.past.shift(); return n; },
+    next(fin = false, roll = Math.random()) { const L = (fin ? ST?.fin ?? FINISH : ST?.combo ?? COMBO).filter((n) => !A.past.includes(n) && (CUTS[n].from === 'any' || CUTS[n].from === (A.act?.at ? A.end : 'R'))), n = L[Math.floor(roll * L.length) % L.length] ?? (fin ? 'verdict' : A.end === 'L' && A.act?.at ? 'back' : 'slash'); A.past.push(n); if (A.past.length > 3) A.past.shift(); return n; },
     /** k = pace (1 = as authored); dist = metres to what it is sent at; reach = the furthest it may go. Returns the seconds until the steel is through the middle of its arc. */
     strike(name = 'slash', k = 1, { hold = false, quick = 1, dist = 4.5, reach = 6.5, at = null, live = null } = {}) {
       if (at) dist = Math.hypot(at.x - eye.p.x, at.y - eye.p.y, at.z - eye.p.z);
       const C = CUTS[name], P = C.pace, T1 = PHASE.wind * P[0] * k * quick, T2 = T1 + PHASE.cut * P[1] * k, T3 = T2 + Math.max(PHASE.rest * P[2] * k, hold || quick < 1 ? 0 : HOME), d = Math.max(3, Math.min(dist, reach)), S = Math.min(4, 1.55 + 0.2 * d), D = Math.max(2.4, d - S * 0.72, S * (C.away ?? 0));
       const aim = at ? { p: eye.p.clone(), q: new THREE.Quaternion().setFromRotationMatrix(_m.lookAt(eye.p, vA.set(at.x, at.y, at.z), vB.set(0, 1, 0))), d: V(0, 0, 0), at: V(at.x, at.y, at.z), live } : null;
-      begin({ name, aim, twirl: !hold && quick === 1, dir: C.to === 'L' ? -1 : 1, hand: C.hand, at: C.at, e: { D, S, H: 0.577 / eye.k, L: Math.max(3.5, reach - S) }, line: !!C.line, disc: !!C.disc, cam: C.cam, T: [T1, T2, T3], beat: Math.max(0.24, T1 + (T2 - T1) * C.hit), end: T3, flip: false, hold }); A.end = C.to;
+      begin({ name, aim, twirl: !hold && quick === 1, dir: C.to === 'L' ? -1 : 1, hand: C.hand, ring: !!C.ring, at: C.at, e: { D, S, H: 0.577 / eye.k, L: Math.max(3.5, reach - S) }, line: !!C.line, disc: !!C.disc, cam: C.cam, T: [T1, T2, T3], beat: Math.max(0.24, T1 + (T2 - T1) * C.hit), end: T3, flip: false, hold }); A.end = C.to;
       C.at(0, k0, A.act.e); const near = Math.abs(k0.q.dot(sp.q)); A.act.flip = Math.abs(tQ.copy(k0.q).multiply(half()).dot(sp.q)) > near;   // both edges cut: the nearer one
       return A.contact = T1 + (T2 - T1) * C.hit;
     },
@@ -294,21 +325,24 @@ export function makeFlyer(hand, sword, bones) {
       outw(sp, w0); const mid = V(0, 0, -0.5 * w0.s).applyQuaternion(w0.q).add(w0.p), v = V(0, 0, 0); if (A.act && wakeN > 6) { const i = (wakeAt - 5 + WN) % WN; v.subVectors(wakeU[wakeAt], wakeU[i]).multiplyScalar(48); }
       const seen = new Map(), G = goals.map((g) => { const id = g.id ?? g; if (!seen.has(id)) seen.set(id, V(g.x, g.y, g.z)); return seen.get(id); }), far = Math.max(...G.map((g) => g.distanceTo(eye.p))), S = Math.min(5, 1.4 + 0.16 * far + 0.08 * Math.max(0, far - 6)), size = S * (0.45 + 0.55 / eye.k);
       const c = makeCourse(style, { p: mid, v }, G, { eye: eye.p, size, pace: k, rnd }), dir = rnd() < 0.5 ? -1 : 1, hd = { drill: 'push', needle: 'push', fang: 'flick', bolt: 'flick', dive: 'up', rise: 'low', hook: dir < 0 ? 'r' : 'l', loop: 'flick' }[style] ?? 'r', many = both && G.length > 2;
-      begin({ name: style, course: c, goals, was: G, size, line: c.line, disc: !c.line, cam: [0.03 * dir, 0.02, 0.03 * dir, both ? 5 : 2.5], hand: both ? HANDS.weave : HANDS[hd], ball: many, beat: Math.max(both ? 0.32 : 0.24, c.hits[0]), twirl: true, dir, T: [Math.min(0.12, c.hits[0] * 0.5), c.T, c.T + HOME], end: c.T + HOME }); A.end = 'R'; A.contact = c.hits[0]; return c.hits;
+      begin({ name: style, course: c, goals, was: G, size, line: c.line, disc: !c.line, cam: [0.03 * dir, 0.02, 0.03 * dir, both ? 5 : 2.5], hand: both ? HANDS.weave : HANDS[ST?.hands[hd] ?? hd], ball: many, beat: Math.max(both ? 0.32 : 0.24, c.hits[0]), twirl: true, dir, T: [Math.min(0.12, c.hits[0] * 0.5), c.T, c.T + HOME], end: c.T + HOME }); A.end = 'R'; A.contact = c.hits[0]; return c.hits;
     },
     update(dt, sprint = 0, charge = 0) {
       { const a = A.act; if (a?.course) a.goals.forEach((g, i) => { const p = g.live?.(); if (p) a.course.shift(i, vA.set(p.x, p.y, p.z).sub(a.was[i])); }); else if (a?.aim?.live && a.t < a.T[1]) { const p = a.aim.live(); if (p) a.aim.d.set(p.x, p.y, p.z).sub(a.aim.at); } }
-      heed(dt); if (A.look > 0 && (A.look += dt) > LOOK_T) A.look = 0; A.t += dt; if (!A.act && !A.look) A.ease += dt; A.sprint = sprint; A.charge = charge; idle(A.t); const a = A.act; let heat = 0.28 + 0.10 * Math.sin(A.t * 1.9);
+      heed(dt); if (A.look > 0 && (A.look += dt) > (ST?.look ?? LOOK_T)) A.look = 0; A.t += dt; if (!A.act && !A.look) A.ease += dt; A.sprint = sprint; A.charge = charge; idle(A.t); const a = A.act; let heat = 0.28 + 0.10 * Math.sin(A.t * 1.9);
       wasQ.copy(sp.q); if (a) { a.t += dt; if (a.hold) a.t = Math.min(a.t, a.T[0]); drift(a.t, steel(a.t, sp)); palm(a.t, hp); heat = a.name === 'summon' ? 1 - 0.7 * clamp01(a.t / a.end) : a.t < a.T[1] ? 1 : 1 - 0.7 * clamp01((a.t - a.T[1]) / (a.T[2] - a.T[1])); if (a.t >= a.end) { A.act = null; if (A.wish) { A.wish = false; A.look = 1e-3; } } }   // asked for while it was still on its way
       else { drift(0, steel(0, sp)); palm(0, hp); } heat = Math.max(heat, charge); if (a?.name !== 'summon' && dt > 0 && wasQ.angleTo(sp.q) > 100 * dt) sp.q.copy(wasQ.rotateTowards(sp.q, 100 * dt));   // two turns that meet head on: the shorter way is not taken in a single frame
       A.span = (A.span ?? 1) + ((a?.course && a.t < a.T[1] + 0.15 ? 2 : 1) - (A.span ?? 1)) * (1 - Math.exp(-dt * 7)); trace(dt); flesh(dt); other(dt); if (a?.name !== 'summon') apart(); A.glow += (heat - A.glow) * (1 - Math.exp(-dt * 12)); swing(dt); show(); remember(dt);
     },
+    /** Where the steel was `sec` seconds ago (a quarter of a second at most), in the hands' own space: a blade in pieces flies its own path. */
+    past(sec, o) { const x = Math.max(0, Math.min(PN - 2, sec * 240)); if (x <= 0) { o.p.copy(sp.p); o.q.copy(sp.q); o.s = sp.s; return o; } const i = Math.floor(x), a = i ? pastP[(pastN - i + 1 + PN) % PN] : sp, b = pastP[(pastN - i + PN) % PN]; return mix(a, b, x - i, o); },
+    get lookAt() { return A.look; },
     /** Fills a ribbon with the last `win` seconds of the path (a second at most), its edges moved out by `fat`; returns how strongly it shows. */
     trail(tr, TN, win, g, fat = 0) {
       const n = Math.min(wakeN - 1, Math.round(win * 240)); if (n < 4 || wakeK < 0.02) return 0;
       for (let j = 0; j < TN; j++) {
         const x = n * j / (TN - 1), i = Math.floor(x), f = x - i, i0 = (wakeAt - i + WN) % WN, i1 = (wakeAt - Math.min(n, i + 1) + WN) % WN;
-        inP(u.lerpVectors(wakeU[i0], wakeU[i1], f), u); inP(v.lerpVectors(wakeV[i0], wakeV[i1], f), v); const e = smooth(clamp01((j / (TN - 1) - 0.3) / 0.7)); if (cross > 0.02) { const m = tU.addVectors(u, v).multiplyScalar(0.5), q = cross * (1 - Math.min(1, j / (TN * 0.22)) * (1 - e)); u.lerp(m, q); v.lerp(m, q); } else v.lerp(u, 0.94 * e); const w = fat * (0.4 + j / TN) * (1 - 0.6 * e); hD.subVectors(u, v);   // it thins to a point behind, like a stroke of a brush
+        inP(u.lerpVectors(wakeU[i0], wakeU[i1], f), u); inP(v.lerpVectors(wakeV[i0], wakeV[i1], f), v); const e = smooth(clamp01((j / (TN - 1) - 0.3) / 0.7)); if (cross > 0.02) { const m = tU.addVectors(u, v).multiplyScalar(0.5), q = cross * (1 - Math.min(1, j / (TN * 0.22)) * (1 - e)); u.lerp(m, q); v.lerp(m, q); } else v.lerp(u, 0.94 * e); if (ST) v.lerp(u, 0.96 * (1 - flow(i, n))); const w = fat * (0.4 + j / TN) * (1 - 0.6 * e); hD.subVectors(u, v);   // it thins to a point behind, like a stroke of a brush
         u.addScaledVector(hD, w * 0.5); v.addScaledVector(hD, -w);
         u.applyMatrix4(g.matrix); v.applyMatrix4(g.matrix); if (u.z > -0.16) u.z = -0.16; if (v.z > -0.16) v.z = -0.16;
         tr.pos[j * 6] = u.x; tr.pos[j * 6 + 1] = u.y; tr.pos[j * 6 + 2] = u.z; tr.pos[j * 6 + 3] = v.x; tr.pos[j * 6 + 4] = v.y; tr.pos[j * 6 + 5] = v.z;

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
 import { gripFrame } from '../vmArms.js';
 import { feudNow } from '../feud.js';
-import { wakeOf } from '../../progression/skins.js';
+import { SKINS, wakeOf } from '../../progression/skins.js';
 import { armFit, layFit } from '../armFit.js';
 import { SOLVED } from './solved.js';   // keys of every swing fitted to the arm (tools/swing-solve.mjs)
 import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
@@ -271,7 +271,7 @@ const TN = 112;
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform sampler2D uN; varying vec2 vT; varying float vZ;
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform float uThr; uniform sampler2D uN; varying vec2 vT; varying float vZ;
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
   float n1 = texture2D(uN, vec2(v * 2.6 + uSeed, age * 0.42 + uSeed * 3.1)).r, n2 = texture2D(uN, vec2(v * 7.5 + uSeed * 5.0, age * 0.8 - uSeed)).g;
@@ -280,6 +280,10 @@ void main(){
     float q1 = texture2D(uN, vec2(v * 0.8 + uSeed, age * 0.9 - uSeed * 2.0)).r, side = smoothstep(0.0, 0.10 + 0.25 * q1, v) * (1.0 - smoothstep(0.45 + 0.4 * q1, 1.0, v)), nz = smoothstep(0.3, 0.9, vZ);
     if (uHaze > 1.5) { float s = side * smoothstep(0.02, 0.2, age) * pow(1.0 - age, 1.1) * (0.35 + 0.65 * smoothstep(0.30, 0.62, q1 * 0.65 + n2 * 0.35)) * uK; gl_FragColor = vec4(uCol * 0.05 * s, s * 0.62) * nz; return; }
     float edge = 1.0 - smoothstep(0.0, 0.05 + 0.04 * n2, v), s = (1.0 - smoothstep(0.15, 0.95, v)) * smoothstep(age * 1.05 - 0.35, age * 1.05 + 0.1, fib) * pow(1.0 - age, 1.2) * uK, w = edge * pow(1.0 - age, 2.2) * uK;
+    if (uThr > 0.0) {                               // the moon's: ink let into water, and one bright thread inside it that is the last to go
+      float at = 0.20 + 0.16 * (texture2D(uN, vec2(uSeed, age * 0.55 - uSeed)).r - 0.5) + 0.05 * sin(age * 15.0 + uSeed * 9.0), d = abs(v - at), fw = max(fwidth(v), 0.004), th = (1.0 - smoothstep(0.55 * fw, 0.55 * fw + 0.009, d)) * (0.40 + 0.60 * smoothstep(0.42, 0.66, texture2D(uN, vec2(age * 1.9 + uSeed, 0.31)).g)) * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 0.7) * uK, ink = smoothstep(0.0, 0.07, age) * clamp(s * (0.45 + 0.55 * smoothstep(0.35, 0.65, n1)), 0.0, 1.0);
+      gl_FragColor = vec4(uCol * (ink * 0.85 + w * 0.8) + vec3(0.38, 0.44, 0.55) * th * uThr, clamp(ink * 0.62 + w * 0.3 + th * 0.4, 0.0, 0.8)) * nz; return;
+    }
     gl_FragColor = vec4(uCol * (s * (0.35 + 0.65 * fib) + w * 0.9), clamp(s * 0.42 + w * 0.35, 0.0, 0.7)) * nz; return;
   }
   float reach = 0.42 + 0.5 * n1;                    // ragged inner border
@@ -300,7 +304,7 @@ function makeTrail(scene) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
+  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uThr: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh);
   return { mesh, pos, mat, g };
@@ -564,7 +568,7 @@ if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when t
       if (S.cur.fly) {
         const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); f.update(adt, S.sprintK, S.chargeShown);
         if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
-        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, (i ? 0.46 : 0.26) * f.span, f.still, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); } tr.mesh.visible = k > 0; }
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, (i ? 0.46 : 0.26) * f.span, f.still, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); tr.mat.uniforms.uThr.value = SKINS[S.cur.skin]?.body ? 1 : 0; } tr.mesh.visible = k > 0; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way

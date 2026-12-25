@@ -5,11 +5,11 @@ import { makeTableUi } from './ui/tableUi.js';
 import { makeHallUi } from './ui/hallUi.js';
 import { feedSkin } from './combat/vmSkin.js';
 import { makeDeathMarks } from './combat/deathMarks.js';
-import { echoLook, wornOn } from './progression/skins.js';
+import { SKINS, echoLook, wornOn } from './progression/skins.js';
 import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
-import { feudOf, feudMul, swearFeud, endOath } from './combat/feud.js';
+import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
@@ -92,7 +92,7 @@ import './ui/pactArt.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeSwarm } from './combat/melee/swarm.js';
 import { weaponHunt, huntCooldown, callHunt, aimAt, chainFrom, goalOf } from './combat/hunt.js';
-import { callProcession, processionSteps, hunterOf, aheadOf, weaponArt } from './combat/swordArt.js';
+import { CROWN, callProcession, processionSteps, hunterOf, aheadOf, weaponArt } from './combat/swordArt.js';
 import { stopReload } from './combat/reload.js';
 import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
@@ -129,7 +129,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.53.1 — both hands';
+const VERSION = '0.54.0 — the moon they never buried';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -342,7 +342,8 @@ function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficu
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
-vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
+vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
+vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; });   // the flower over the forefinger lives on what the sword has killed
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -1099,7 +1100,7 @@ const dirCtx = {
 };
 let artCall = false;   // the art was called in this step: the sword comes to hand at once and cuts the arc
 const artShow = (at, look) => ({
-  crown: (n) => swarm.crown(n, at, look), loose: (L, i, p, T) => swarm.loose(L, i, p, T), fall: (p, T) => swarm.fall(p, T, look),
+  crown: (n) => { if (look.moon) hud.eclipse(CROWN.loose + CROWN.step * n + 1.5, at() === player ? 0.8 : 0.35); return swarm.crown(n, at, look); }, loose: (L, i, p, T) => swarm.loose(L, i, p, T), fall: (p, T) => swarm.fall(p, T, look),
   land(L, i, p, hit) { swarm.land(L, i, p); if (hit) { fx.im.splash(p.x, p.y, p.z, 1.1, 0x8a0812, 0.4, 0); fx.blood(p.x, p.y, p.z, 7, 0, 1.4, 0, 3, p.y - 1.2); } else fx.im.crack(p.x, p.y, p.z, 0.9, 0x3a060c, 2.5, 1); },
   crash(p) { fx.im.crack(p.x, p.y, p.z, 4.6, 0x7a0812, 4, 1); fx.im.wall(p.x, p.y, p.z, 0.5, 5, 2.6, 0x7a0812, 0.6, 0.92); fx.im.wall(p.x, p.y, p.z, 0.3, 2.8, 1.5, 0x1c1418, 0.7, 1); if (Math.hypot(p.x - player.x, p.z - player.z) < 30) rig.shake = Math.max(rig.shake, 0.5); },
 });

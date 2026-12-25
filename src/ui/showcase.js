@@ -10,6 +10,7 @@ import { ready } from '../combat/vmSignature.js';
 import { makeCreature } from '../combat/vmSignature2.js';
 import { hasFamiliar, makeFamiliar } from '../combat/vmFamiliars.js';
 import { SKIN } from '../combat/vmTime.js';
+import { loadMoon, moonReady, makeLotus, makeMoon, stillFlyer } from '../combat/vmMoon.js';
 import { SKINS } from '../progression/skins.js';
 import { CASKETS, makeCasket } from './caskets.js';
 import { makeAvatar } from '../net/avatar.js';
@@ -74,12 +75,12 @@ export function makeShowcase() {
     const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
     for (const c of w.children) c.position.sub(m); w.scale.setScalar(k); o.add(w);
     if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); }
-    return (made[id] = o);
+    if (flies) o.userData.one = one; return (made[id] = o);
   }
   // the creature of a signature skin: it takes off as soon as the weapon has risen, then again every now and then
   let soul = null, soulT = 0; const G4 = new THREE.Matrix4(), HP = { p: new THREE.Vector3(), s: 2.5 }, EY = new THREE.Vector3(), PM = [new THREE.Matrix4(), new THREE.Matrix4()], PH = { p: HP.p, s: 3.4 };
   function ensoul() {
-    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } const fam = coat?.r === 'condemned' && !coat.creature && hasFamiliar(coat.gun); if (soul || !cur || !fam && !coat?.creature || !ready()) return;
+    if (soul && (soul.of !== cur || soul.skin !== coat?.id)) { scene.remove(soul.root); soul = null; } const fam = coat?.r === 'condemned' && !coat.creature && !coat.body && hasFamiliar(coat.gun); if (soul || !cur || !fam && !coat?.creature || !ready()) return;
     const env = scene.environment; soul = fam ? makeFamiliar(coat.gun, env) : makeCreature(coat.creature, env); soul.kind ??= 'fam'; soul.of = cur; soul.skin = coat.id; soulT = 0; scene.add(soul.root);
     if (soul.kind === 'pair') soul.guns = cur.children.slice(0, 2).map((o) => { let r = null; o.traverse((c) => { if (!r && c.name === 'cylinder') r = c.parent; }); return r; });
   }
@@ -89,11 +90,20 @@ export function makeShowcase() {
     if (soul.kind === 'angel') { if (T > 1.3 && T - dt <= 1.3) soul.fly(4.6); let r = null; cur.traverse((c) => { if (!r && c.name === 'eye0') r = c.parent; }); r ??= cur; r.updateWorldMatrix(true, false); G4.copy(r.matrixWorld); HP.p.set(rack.position.x, 1.18, 1.75); soul.update(t, dt, { gun: G4, eye: EY, hover: HP, n: 14 + 14 * Math.sin(soulT * 0.4) }); return; }
     if (T > 1.3 && T - dt <= 1.3) soul.fly(5.2); soul.guns.forEach((g, i) => { g.updateWorldMatrix(true, false); PM[i].copy(g.matrixWorld); }); HP.p.set(rack.position.x, 1.10, 1.7); SKIN.fold.value = 0.35 - 0.35 * Math.sin(soulT * 0.7); soul.update(t, dt, { guns: PM, eye: EY, hover: PH, n: 0.5 + 0.4 * Math.sin(soulT * 0.4), thick: 1.8 });
   }
+  // a coat that is a sword of its own (vmMoon.js) hangs in the place of the bare one, with its flower beside it: grey, then awake, then grey again
+  let moon = null, lotus = null, inside = null; const HANG = stillFlyer(), mA = new THREE.Vector3(), mU = new THREE.Vector3(0, 1, 0), mD = new THREE.Vector3(0, 0, -1);
+  const clothe = (o, id) => dress(o, coat?.body ? null : coat, WEAPONS[id].slot === 2, id);
+  function embody(dt) {
+    const one = coat?.body && cur?.userData.one || null; if (inside && inside !== one) { for (const c of inside.children) c.visible = true; moon.dispose(); lotus.root.removeFromParent(); inside = null; }
+    if (!one) return; if (!moonReady()) { loadMoon(); return; } const env = Object.values(glbTemplate(coat.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap ?? scene.environment; moon ??= makeMoon(env); lotus ??= makeLotus(env);
+    if (!inside) { inside = one; for (const c of one.children) c.visible = false; one.add(moon.root, moon.loose, lotus.root); moon.fresh(); } one.updateWorldMatrix(true, false); G4.copy(one.matrixWorld).invert(); camera.getWorldPosition(EY).applyMatrix4(G4);
+    const k = 0.5 - 0.5 * Math.cos(Math.max(0, showT - 1) * 0.55); mA.set(0.27, 0.02, 0.30); lotus.update(t, dt, { at: mA, up: mU, along: mD, k, scale: 2.6 }); moon.update(t, dt, { fly: HANG, fed: k, lotus: mA, eye: EY });
+  }
   const drop = () => { if (soul) { scene.remove(soul.root); soul = null; } if (cur) rack.remove(cur); cur = null; curId = null; };
   const api = {
     scene, camera,
     /** What hangs before the wall: a weapon id (and the coat on it) or null. from: it rises out of the open box, spinning. */
-    show(id, from = false, skin = null) { want = id; coat = SKINS[skin] ?? null; if (id === curId && !from) { if (cur && WEAPONS[id]) dress(cur, coat, WEAPONS[id].slot === 2, id); return; } drop(); showT = 0; rise = from ? 1 : 0; spin = from ? -2.6 : 0.5; spinV = from ? 5.2 : 0; tilt = tiltV = 0; zoomTo = 1; },
+    show(id, from = false, skin = null) { want = id; coat = SKINS[skin] ?? null; if (id === curId && !from) { if (cur && WEAPONS[id]) clothe(cur, id); return; } drop(); showT = 0; rise = from ? 1 : 0; spin = from ? -2.6 : 0.5; spinV = from ? 5.2 : 0; tilt = tiltV = 0; zoomTo = 1; },
     /** The row of boxes, standing at number i. */
     row(on, i = atTo, jump = false) { if (!built) build(); if (on && !row) jump = true; row = on; atTo = i; roomAt = i; if (jump) at = i; if (!on) { openT = -1; } },
     /** Opens the box you stand at (sec long). shut() closes it. */
@@ -120,11 +130,11 @@ export function makeShowcase() {
       const cx = row ? at * STEP : 0; if (openT >= 0) openT = Math.min(1, openT + dt * openSpeed);
       const down = cur && (!rise || showT > 1.1) ? 1 : 0; sink += (down - sink) * (1 - Math.exp(-(down ? 3.2 : 9) * dt)); if (sink < 0.001) sink = 0;   // once the thing hangs there the box goes back into the ground, so nothing stands behind it
       CASKETS.forEach((id, i) => { const seen = row && sink < 0.97 && Math.abs(i - at) < 1.7 && !(doll && cur === doll.o); let b = boxes[id]; if (seen && !b) { b = boxes[id] = makeCasket(id); if (b) { b.group.position.set(i * STEP, 0, 0); if (id === 'vestry') b.group.scale.setScalar(0.8); scene.add(b.group); const q = new THREE.Mesh(shadeG, shadeM); q.position.y = 0.006; b.group.add(q); } } if (!b) return; b.group.visible = seen; if (!seen) return; b.update(dt); const mine = i === Math.round(atTo); if (mine && openT >= 0 && b.k !== openT) b.open(openT); else if ((!mine || openT < 0) && b.k > 0) b.open(0); b.group.position.y = -1.9 * sink; b.group.rotation.y = -0.32 + 0.05 * Math.sin(t * 0.4 + i) + (i - at) * 0.25; });
-      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; if (WEAPONS[want]) dress(o, coat, WEAPONS[want].slot === 2, want); rack.add(o); showT = 0; } }
+      if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; if (WEAPONS[want]) clothe(o, want); rack.add(o); showT = 0; } }
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
       if (doll && cur === doll.o) { DP.n++; doll.a.update(dt, DP); }
-      ensoul(); if (soul) tickSoul(dt);
+      ensoul(); if (soul) tickSoul(dt); embody(dt);
       halo.position.x = cx; halo.material.opacity = cur ? 0.13 * ease(showT / 0.6) + (rise ? 0.35 * Math.max(0, 1 - showT / 1.6) : 0) : 0; rooms(); W.uS.value = aspect < 1 ? 0.58 : 0.66; W.uC.value.set(cx, 1.15); wall.position.x = floor.position.x = cx; key.position.x = cx - 2.6; rimL.position.x = cx + 2.5; rimL.target.position.x = cx; key.target.position.x = cx; dust.position.x = cx;
       const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const v = 0.6 + (i % 7) * 0.16; let y = p.getY(i) + dt * air[0] * v; if (y > 3) y = 0; else if (y < 0) y = 3; p.setY(i, y); p.setX(i, p.getX(i) + dt * air[1] * Math.sin(t * 0.8 + i * 1.7)); } p.needsUpdate = true;
       zoom += (zoomTo - zoom) * (1 - Math.exp(-8 * dt)); const tall = aspect < 1, D = (tall ? (row && !cur ? 6.4 : 5.4) : row && !cur ? 4.4 : near ? 3.5 : 4.3), sh = tense * tense * 0.012; camera.aspect = aspect; camera.zoom = zoom; camera.position.set(cx + Math.sin(t * 0.21) * 0.06 + Math.sin(t * 41) * sh, (row && !cur ? 1.3 : 1.35) + Math.sin(t * 53) * sh, D); camera.lookAt(cx, tall ? 0.95 : row && !cur ? 0.62 : 1.0, 0);

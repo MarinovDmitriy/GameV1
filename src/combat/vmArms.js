@@ -302,7 +302,7 @@ export function makeArms(scene, env) {
     /** Glow of the golden blood on the bare hands, 0..1. */
     set ichor(v) { ICHOR.value = v; },
     set spread(v) { spread = v; },
-    get ready() { return !!TPL; },
+    get ready() { return !!TPL; }, get shown() { return root.visible && !!sockets.R; },
     /** Pose both arms onto the current sockets (call after the viewmodel group has been animated). */
     update(dt = 1 / 60) {
       if (!root.visible || !rig) return;

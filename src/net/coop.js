@@ -121,8 +121,8 @@ export function makeCoop(G) {
   // ---------- receiving
   function wire() {
     const n = net, on = (type, fn) => n.on(type, (d) => { if (net === n) fn(d); });   // ignore a closed session's stragglers
-    on('connected', () => { co.status = 'connected'; co.partner = null; n.send('who', G.whoAmI?.() ?? {}); G.onNet?.('connected'); });
-    on('disconnected', (why) => { const was = co.active; co.active = false; remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
+    on('connected', () => { co.status = 'connected'; n.send('who', G.whoAmI?.() ?? {}); G.onNet?.('connected'); });
+    on('disconnected', (why) => { const was = co.active; co.active = false; co.partner = null; /* not in 'connected': that waits for both channels, and the name may come by the first of them before it */ remote.present = false; remote.picking = remote.away = false; co.remoteScale = 1; G.onNet?.('lost', { was, why }); });
     on('u', (buf) => {
       const kind = new DataView(buf).getUint8(0);
       if (kind === PK_POSE) { Object.assign(remote, decodePose(buf)); remote.n = ((remote.n ?? 0) + 1) & 0xffff; remote.present = co.active; }

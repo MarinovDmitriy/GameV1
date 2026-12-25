@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.54.0', name: 'The Moon They Never Buried', lines: [
+    '**The first Condemned of The Unburied.** Seven long splinters of black glass on a thread of moonlight, and a dead hand closed around an eclipse.',
+    '**It lies in every coffin**, whichever place you open.',
+    '**It fights its own way:** strokes that close into circles, its own gestures, inspect, wake and hitmarker.',
+    '**The Procession becomes the phases of the moon**, and an eclipse hangs over it.',
+    '**A lotus floats above the index finger.** Grey at first, turquoise on a long streak. It stays when you draw the other weapon.',
+    '**Damage, speed and reach are those of the plain sword.**',
+  ], ru: { name: 'Луна, которую не похоронили', lines: [
+    '**Первый смертник The Unburied.** Семь длинных осколков чёрного стекла на лунной нити и мёртвая кисть, сжавшая затмение.',
+    '**Лежит в каждом гробу**, какую бы карту ты ни открывал.',
+    '**Дерётся по-своему:** удары замыкаются в круги, свои жесты, осмотр, шлейф и хитмаркер.',
+    '**Процессия превращается в фазы луны**, а над ней висит затмение.',
+    '**Над указательным пальцем парит лотос.** Сначала серый, на длинной серии бирюзовый. Со вторым стволом в руках не исчезает.',
+    '**Урон, скорость и дальность как у обычного меча.**',
+  ] } },
   { v: '0.53.1', name: 'Both Hands', lines: [
     '**The Unburied at a distance:** it no longer shrinks into a dot over the foe. It comes in from the side, goes through him, turns and goes through again.',
     '**The thrust is gone** from its third strikes, and after a cut the sword comes home at once.',

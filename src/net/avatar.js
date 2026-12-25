@@ -11,6 +11,7 @@ import { LONE } from '../combat/melee/course.js';
 import { makePartnerPose, BONES } from './partnerPose.js';
 import { GRIPS } from '../combat/vmArms.js';
 import { dress } from '../combat/vmSkin.js';
+import { loadMoon, moonReady, makeMoon } from '../combat/vmMoon.js';
 import { SKINS } from '../progression/skins.js';
 import { WARDROBE } from '../progression/wardrobe.js';
 import { ready } from '../combat/vmSignature.js';
@@ -31,7 +32,7 @@ function makeHeld(parent, prep) {
   function build(w, skin) {
     const W = WEAPONS[w], tpl = glbTemplate(w), blade = W.slot === 2, o = new THREE.Group(); o.userData.stub = !tpl;
     if (tpl) {
-      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true); if (w === 'unburied') { o.add(c); o.userData.gun = c; return o; }
+      const c = w === 'unburied' ? afloat(tpl.scene) : tpl.scene.clone(true); c.traverse((m) => { if (m.isMesh) { if (!skin || SKINS[skin].body) m.material = matOf(m.material); m.frustumCulled = false; m.castShadow = true; } }); if (skin && !SKINS[skin].body) dress(c, SKINS[skin], blade, w); c.updateMatrixWorld(true); if (w === 'unburied') { o.add(c); o.userData.gun = c; return o; }
       const b = new THREE.Box3().setFromObject(c); const len = blade ? b.max.y : -b.min.z; c.scale.multiplyScalar(Math.min(1.5, Math.max(0.3, (blade ? 1.22 * len : longGun(w) ? Math.max(0.48, len) : 0.62 * len) / Math.max(0.05, len)))); o.add(c); o.userData.gun = c;   // true to size: a rifle is a rifle
     } else {
       const m = new THREE.MeshStandardMaterial({ color: blade ? 0xb8bcc8 : 0x2a2a30, metalness: 0.5, roughness: 0.4 }), L = blade ? 1 : W.slot === 1 ? 0.3 : 0.7;
@@ -47,7 +48,7 @@ function makeHeld(parent, prep) {
   }
   // what lives in a Condemned weapon, seen from a distance: it takes off when the partner looks the weapon over, and goes back when they are done
   function tick(t, dt, act, look) {
-    const s = SKINS[id?.split('|')[1]], fam = s?.r === 'condemned' && !s.creature && hasFamiliar(s.gun); if (!fam && !s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
+    const s = SKINS[id?.split('|')[1]], fam = s?.r === 'condemned' && !s.creature && !s.body && hasFamiliar(s.gun); if (!fam && !s?.creature || !cur?.userData.gun) return; if (!ready()) { loadGrowthKit(); return; }
     const env = Object.values(glbTemplate(s.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap;
     if (!soul) { soul = souls[s.id]; if (!soul) { soul = souls[s.id] = fam ? makeFamiliar(s.gun, env, { few: true }) : makeCreature(s.creature, env, { few: true }); prep?.(soul.root); } soul.seen = look; parent.add(soul.root); }
     if (look !== soul.seen) { soul.seen = look; if (look) soul.fly?.(fam ? 3.9 : undefined); else soul.land?.(); }
@@ -55,13 +56,21 @@ function makeHeld(parent, prep) {
     if (soul.halves) { A.set(-0.5, 1.62, -1.6); HOV.p.set(-0.02, 1.62, -0.62); into(PM[0], gl); into(PM[1], g); soul.update(t, dt, { guns: PM, eye: A, hover: HOV, n: 0.4, shots: (soul.at ?? [-9, -9]).map((x) => t - x), thick: 1.6 }); return; }
     g.updateMatrix(); cur.updateMatrix(); const q = cur.userData.gun; q.updateMatrix(); GM.copy(g.matrix).multiply(cur.matrix).multiply(q.matrix); A.set(-0.5, 1.62, -1.6); HOV.p.set(fam ? -0.05 : -0.02, 1.62, -0.62); soul.update(t, dt, { gun: GM, eye: A, hover: HOV, n: shot < 2 ? 26 : 14, shot });
   }
+  // a sword with a body of its own (vmMoon.js) stands in the place of the bare one
+  let moon = null; const MA = new THREE.Matrix4(), look = new THREE.Vector3(), lookL = new THREE.Vector3(); let mt = 0;
+  function embody(dt) {
+    const on = !!SKINS[id?.split('|')[1]]?.body && !!fly; if (!on) { if (moon?.on) { moon.on = false; moon.dispose(); for (const c of steel.children) c.visible = true; } return; }
+    if (!moonReady()) { loadMoon(); return; } if (!moon) { moon = makeMoon(Object.values(glbTemplate('unburied')?.set.mats ?? {}).find((m) => m.envMap)?.envMap, { few: true }); prep?.(moon.root); prep?.(moon.loose); moon.loose.children[0].onBeforeRender = (r, s, c) => look.setFromMatrixPosition(c.matrixWorld); }
+    if (!moon.on || moon.root.parent !== steel) { moon.on = true; steel.add(moon.root); air.add(moon.loose); moon.fresh(); } for (const c of steel.children) c.visible = c === moon.root;
+    moon.loose.position.copy(fly.still.cp); moon.loose.quaternion.copy(fly.still.cq); moon.loose.updateWorldMatrix(true, false); lookL.copy(look).applyMatrix4(MA.copy(moon.loose.matrixWorld).invert()); moon.update(mt += dt, dt, { fly, fed: 0.4, lotus: null, eye: lookL });
+  }
   // the flying sword: orders come one by one
   const air = new THREE.Group(), steel = new THREE.Group(); air.position.y = 1.5; air.add(steel); parent.add(air); let fly = null, blow = 0; const eyeP = new THREE.Vector3(), eyeQ = new THREE.Quaternion(), eyeS = new THREE.Vector3();
   /** pitch: where the partner looks; at() → { x, y, z, yaw } of the partner in the world, for the swords that come along. */
   function flight(dt, act, pitch, dash, at, ghostCrown, art, prey, hunt) {
     if (art) { ghostCrown?.(at, id?.split('|')[1]); if (fly && id?.startsWith('unburied|')) fly.strike('crown', 1, { dist: 3, reach: 6 }); }
-    const on = id?.startsWith('unburied|') && cur && !cur.userData.stub; air.visible = !!on; if (!on) { fly = null; return; }
-    if (cur.parent !== steel) { steel.clear(); steel.add(cur); } if (!fly) { fly = makeFlyer(new THREE.Object3D(), steel, {}); fly.summon(); blow = 0; }
+    const on = id?.startsWith('unburied|') && cur && !cur.userData.stub; air.visible = !!on; if (!on) { fly = null; embody(dt); return; }
+    if (cur.parent !== steel) { steel.clear(); steel.add(cur); } if (!fly) { fly = makeFlyer(new THREE.Object3D(), steel, {}); fly.summon(); blow = 0; } fly.style = SKINS[id.split('|')[1]]?.body ?? null;
     air.rotation.x = pitch * 0.6; air.updateWorldMatrix(true, false); air.matrixWorld.decompose(eyeP, eyeQ, eyeS); fly.see(eyeP, eyeQ, 1);   // it flies in the world here too, at the same bodies
     if (hunt || (act && !dash)) {
       const fin = blow % 3 === 2, G = prey?.({ x: eyeP.x, y: eyeP.y, z: eyeP.z }, at().yaw, pitch, hunt ? 6 : fin ? 4 : 1, hunt ? 24 : 15) ?? []; blow++;
@@ -69,9 +78,9 @@ function makeHeld(parent, prep) {
       else if (G.length && (Math.hypot(G[0].x - eyeP.x, G[0].z - eyeP.z) > 4.6 || Math.random() < 0.55)) fly.hunt(G.length > 1 ? ['serpent', 'needle', 'rings'][blow % 3] : LONE[Math.floor(Math.random() * LONE.length)], G);
       else fly.strike(fly.next(fin), 1, G.length ? { at: G[0], live: G[0].live, reach: 14 } : { dist: 4, reach: 8 });
     } else if (act) fly.strike('sweep', 1, { dist: 4, reach: 8 });
-    fly.update(dt);
+    fly.update(dt); embody(dt);
   }
-  return { g, gl, set, tick, flight };
+  return { g, get moon() { return moon; }, gl, set, tick, flight };
 }
 
 /** bare: only the hunter, no marks over the head (the hall dresses one). */
