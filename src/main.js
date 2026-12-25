@@ -7,6 +7,7 @@ import { feedSkin } from './combat/vmSkin.js';
 import { makeDeathMarks } from './combat/deathMarks.js';
 import { SKINS, echoLook, wornOn } from './progression/skins.js';
 import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
+import { HANDS, wornHands } from './progression/hands.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
@@ -333,8 +334,8 @@ const table = makeTableUi(ui, { scene: showcase, wallet: () => wallet, guns: myG
   worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); } });
 const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, scares: () => settings.scares !== false, setFast: (v) => { settings.fastReel = v; saveSettings(); },
   pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => { vm.redress(); putOn(); } });
-/** What the hunter wears out of the vestry: the interface and the sleeves (the partner gets the coat with every pose). */
-function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); }
+/** What the hunter wears out of the vestry and off the butcher's table: the interface, the sleeves, the hands (the partner gets coat and hands with every pose). */
+function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); vm.hands(HANDS[wornHands(wallet)]?.look ?? null); }
 function openHall() { meta = loadMeta(localStorage); menus.close(); hall.show(); }
 function closeHall() { hall.hide(); refreshTitle(); menus.open('title'); }
 let tableBack = 'title';
@@ -1839,7 +1840,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), hunt: !!(skillFx.hunts & 1), sande: skills.sandeT > 0, look: vm.looking }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), hands: wornHands(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), hunt: !!(skillFx.hunts & 1), sande: skills.sandeT > 0, look: vm.looking }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
