@@ -916,7 +916,10 @@ const combatFx = {
     const n = Math.min(14, 3 + Math.round((dmg / Math.max(1, m.maxHp ?? 100)) * 30) + (crit ? 4 : 0));
     fx.blood(m.x - dx / L * (m.radius ?? 0.5) * 0.6, (m.y ?? 0) + h * (0.45 + Math.random() * 0.25), m.z - dz / L * (m.radius ?? 0.5) * 0.6, n, dx / L * 0.6, 0.25, dz / L * 0.6, 3.2, m.y ?? 0);
   },
-  blast(x, y, z, r, c) { fx.blast(x, y, z, r, c); },
+  blast(x, y, z, r, c) {
+    if (c === 0x6a0a18 && doomed()) { for (let i = 0; i < 7; i++) { const a = i * 0.898 + x, v = r * 1.5; fx.emit(x + Math.cos(a) * 0.4, y - 0.75, z + Math.sin(a) * 0.4, Math.cos(a) * v, 0.25, Math.sin(a) * v, 0.5, 0x120e0b, 0.34, { a: 0.4 }); } return; }      // the goodbye of the headsman: what falls is the blade, and the dust runs from it. No cloud over what it does
+    fx.blast(x, y, z, r, c);
+  },
   bolt(ax, ay, az, bx, by, bz, col = 0x9fe0ff) {   // Censer Arc: thick jagged lightning (lines doubled + glow beads)
     const n = Math.max(3, Math.min(9, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 1.4))), J = 0.45;
     let px = ax, py = ay, pz = az;
