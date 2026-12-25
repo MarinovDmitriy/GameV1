@@ -1,6 +1,7 @@
 // What outlives a vigil: souls (from every body), coins (from bosses) and the guns they bought. Local, one per browser; each hunter of a co-op pair earns
 // for themselves. Nothing here can be bought with real money. Everything that pays asks counts(run): a vigil given up to the Trials earns nothing.
 import { WEAPONS, START_LOADOUT } from '../data/weapons.js';
+import { DIFFICULTIES } from '../data/balance.js';
 import { counts } from './deeds.js';
 import { SKINS, PLACES } from './skins.js';
 import { WARDROBE } from './wardrobe.js';
@@ -29,9 +30,11 @@ export function loadWallet(storage, meta = null) {
 }
 export function saveWallet(storage, w) { try { storage.setItem(WALLET_KEY, JSON.stringify(w)); return true; } catch { return false; } }
 
+/** Coins for a Bell: never less than one. */
+export const coinsFor = (difficulty, loc) => Math.max(1, Math.round(COINS[Math.max(0, Math.min(COINS.length - 1, loc))] * (DIFFICULTIES[difficulty]?.coins ?? 1)));
 /** Pay for a kill / for a Bell. Returns what was paid (0 in a vigil that does not count). run.purse keeps this vigil's own total for the last page. */
-export function earnSouls(run, w, cost) { if (!counts(run) || !(cost > 0)) return 0; const n = cost * SOULS_PER_COST; w.souls += n; (run.purse ??= { souls: 0, coins: 0 }).souls += n; return n; }
-export function earnCoins(run, w, loc) { if (!counts(run)) return 0; const n = COINS[Math.max(0, Math.min(COINS.length - 1, loc))]; w.coins += n; (run.purse ??= { souls: 0, coins: 0 }).coins += n; return n; }
+export function earnSouls(run, w, cost) { if (!counts(run) || !(cost > 0)) return 0; const n = cost * SOULS_PER_COST * (DIFFICULTIES[run.difficulty]?.souls ?? 1); w.souls += n; (run.purse ??= { souls: 0, coins: 0 }).souls += n; return n; }
+export function earnCoins(run, w, loc) { if (!counts(run)) return 0; const n = coinsFor(run.difficulty, loc); w.coins += n; (run.purse ??= { souls: 0, coins: 0 }).coins += n; return n; }
 
 /** Every gun this hunter may walk in with. deeds: guns given by deeds. */
 export const arsenal = (w, deeds = []) => [...new Set([START_LOADOUT[1], START_LOADOUT[2], ...deeds, ...w.guns])].filter((id) => WEAPONS[id]);

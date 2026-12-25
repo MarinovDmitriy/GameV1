@@ -1,0 +1,39 @@
+// What a returning hunter is told once after an update, newest first. Every release adds an entry here (tests/unit/news.test.js holds the first one to package.json).
+// English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
+export const NEWS_KEY = 'lastbell.seen.v1';
+export const NEWS = [
+  { v: '0.45.0', name: 'The Price of Mercy', lines: [
+    '**Souls and coins now depend on the difficulty.** Vigil pays less, Requiem pays as before, and it only gets richer from there: Open Grave gives ×2.5 souls and ×3 coins.',
+    'The multipliers stand beside every difficulty, in the co-op lobby too.',
+    '**This page.** After every update it tells you once what is new. To read it again: What’s New in the main menu.',
+  ], ru: { name: 'Цена милосердия', lines: [
+    '**Души и монеты зависят от сложности.** Vigil платит меньше, Requiem как раньше, дальше всё щедрее: Open Grave даёт ×2.5 душ и ×3 монет.',
+    'Множители подписаны прямо в выборе сложности и в лобби на двоих.',
+    '**Это окно.** После каждого обновления оно один раз расскажет, что нового. Перечитать: What’s New в главном меню.',
+  ] } },
+  { v: '0.44.0', name: 'Who Is Calling', lines: [
+    '**Friends.** Play Together → Enter a Code: type a friend’s code once. From then on you see who is in the game and call them with one press.',
+    'A call also reaches a vigil played alone: answer from the pause menu, the vigil is saved.',
+    '**Portraits.** You can tell who calls by the coat: each one has its own ruined face.',
+  ], ru: { name: 'Кто зовёт', lines: [
+    '**Друзья.** Play Together → Enter a Code, один раз ввести код друга. Дальше видно, кто в сети, и можно позвать одной кнопкой.',
+    'Вызов приходит и в одиночный забег: ответь из паузы, забег сохранится.',
+    '**Портреты.** Кто зовёт, видно по плащу: у каждого своё жуткое лицо.',
+  ] } },
+  { v: '0.43.0', name: 'Every Blow Has a Face', lines: [
+    '**Boss strikes are remade.** A wind-up, a follow-through, a heavy recovery, and a silhouette of its own for every move.',
+    'Ten bosses each turn into their second phase in their own way.',
+    'New walks: Bellwarden, Verdigris, Stag, Hunter, Ghoul and others no longer slide.',
+  ], ru: { name: 'У каждого удара своё лицо', lines: [
+    '**Удары боссов переделаны.** Замах, занос и тяжёлый возврат, у каждого приёма свой силуэт.',
+    'Десять боссов по-своему превращаются во второй фазе.',
+    'Новые походки: Bellwarden, Verdigris, Stag, Hunter, Ghoul и другие больше не скользят.',
+  ] } },
+];
+const num = (v) => String(v).split('.').map(Number), older = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
+/** What to show on this visit; marks it as seen. known: this browser has played before (a newcomer has nothing to catch up on). */
+export function unseenNews(storage, known, all = NEWS) {
+  let was = null; try { was = storage.getItem(NEWS_KEY); if (was !== all[0].v) storage.setItem(NEWS_KEY, all[0].v); } catch { return []; }   // no storage: it would come back every time
+  if (!was) return known ? all.slice(0, 1) : [];
+  return all.filter((n) => older(was, n.v)).slice(0, 3);
+}

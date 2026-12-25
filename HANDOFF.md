@@ -483,3 +483,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Портреты: `tools/skins/summons.mjs` (рендер модели в плаще) → `summons.py` (рисует безумие, 2 кадра) → `src/assets/summons/<плащ>.webp`. Новый плащ = строка в POSE и CFG, ветка в draw() и импорт в `portraits.js`.
 - `peerOptions`: добавлены публичные TURN из умолчаний PeerJS.
 
+
+## v0.45.0 «the price of mercy»
+- Души и монеты умножаются на сложность (`balance.js` DIFFICULTIES → `wallet.js`). Каждому игроку платят по сложности общего забега.
+- `data/news.js` + `ui/newsUi.js`: патчноут один раз после обновы (`lastbell.seen.v1`); новичку не показывается. Кириллица: `cormorant-cyr*.woff2` через unicodeRange.

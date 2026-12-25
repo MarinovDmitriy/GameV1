@@ -1,10 +1,11 @@
 // Single source of truth for numbers. Mirrors DESIGN.md; tools/sim.py must agree.
+// souls / coins: what the same body and the same Bell pay (wallet.js)
 export const DIFFICULTIES = {
-  vigil:     { id: 'vigil',     name: 'Vigil',     D: 1 },
-  requiem:   { id: 'requiem',   name: 'Requiem',   D: 2 },
-  damnation: { id: 'damnation', name: 'Damnation', D: 3 },
-  perdition: { id: 'perdition', name: 'Perdition', D: 5 },
-  grave:     { id: 'grave',     name: 'Open Grave', D: 8 },
+  vigil:     { id: 'vigil',     name: 'Vigil',     D: 1, souls: 0.6, coins: 0.5 },
+  requiem:   { id: 'requiem',   name: 'Requiem',   D: 2, souls: 1, coins: 1 },
+  damnation: { id: 'damnation', name: 'Damnation', D: 3, souls: 1.35, coins: 1.5 },
+  perdition: { id: 'perdition', name: 'Perdition', D: 5, souls: 1.8, coins: 2 },
+  grave:     { id: 'grave',     name: 'Open Grave', D: 8, souls: 2.5, coins: 3 },
 };
 export const SCALING = {
   timeK: 0.0506, stageMul: 1.15, levelPerCoeff: 0.33,

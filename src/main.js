@@ -67,6 +67,8 @@ import { makeDirector, creditRate, tickDirector, findSpawnPoint } from './enemie
 import { makeCombat, tickCombat, damageMob, killProcs, IMPLEMENTED_CARDS } from './combat/combat.js';
 import { makeCoop, shadowBoss, COOP_CREDIT_MUL, COOP_BOSS_HP, COOP_MOB_HP, TURN_KEY } from './net/coop.js';
 import { makeFriends, readCode, showCode, isFriendCode } from './net/friends.js';
+import { makeNewsUi } from './ui/newsUi.js';
+import { NEWS, unseenNews } from './data/news.js';
 import { makeCodeSlab, makeCallUi } from './ui/summonUi.js';
 import { NET_ERRORS, peerOptions } from './net/net.js';
 import { makeAvatar } from './net/avatar.js';
@@ -117,7 +119,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.44.0 — who is calling';
+const VERSION = '0.45.0 — the price of mercy';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -260,6 +262,7 @@ const titleMenu = menus.define('title', {
     { label: 'Armoury & Deeds', action: () => { refreshArmoury(); menus.open('armoury'); } },
     { label: 'Profile', action: () => { refreshProfile(); menus.open('profile'); } },
     { label: 'Run History', action: () => showHistory(true) },
+    { label: 'What’s New', action: () => news.show(NEWS.slice(0, 3)) },
     { label: 'Credits', action: () => menus.open('credits') },
   ],
 });
@@ -343,6 +346,7 @@ function refreshArmoury() {
 }
 const DIFF_DESC = { vigil: 'GENTLE · FOES GROW SLOWLY WITH TIME', requiem: 'AS INTENDED · FOES GROW TWICE AS FAST', damnation: 'MERCILESS · THREE TIMES AS FAST', perdition: 'NO MERCY LEFT · FIVE TIMES AS FAST', grave: 'IT IS ALREADY DUG · EIGHT TIMES AS FAST' };
 // Modifiers (the Bloodmoon Mask's bargains) taken before the run even starts. Shown beside the difficulty and in the co-op lobby (host decides).
+const payOf = (id) => { const d = DIFFICULTIES[id]; return `✦ ×${d.souls} · ◉ ×${d.coins}`; };   // souls and coins, beside every difficulty
 const startPacts = () => (settings.pacts ?? []).filter((id) => PACTS[id] && !PACTS[id].secret);
 const pactSide = {
   title: 'MODIFIERS', empty: 'Press a sign to read it and take it. Press again to let it go. They last the whole vigil.',
@@ -354,7 +358,7 @@ const diffMenu = menus.define('difficulty', {
   title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ▸ — modifiers · ○ / Esc — back',
   items: [
     { label: 'Weapons', action: () => openTable('difficulty') },
-    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <small>${DIFF_DESC[d.id].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</small>`, action: () => { settings.difficulty = d.id; saveSettings(); coop.leave(); startRun(d.id); } })),
+    ...Object.values(DIFFICULTIES).map((d) => ({ label: `${d.name}  <small>${DIFF_DESC[d.id].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</small><small style="color:#c79a4e;font:600 12px Cinzel,serif;letter-spacing:.04em;white-space:nowrap;margin-left:14px">${payOf(d.id)}</small>`, action: () => { settings.difficulty = d.id; saveSettings(); coop.leave(); startRun(d.id); } })),
     { label: 'Back', action: () => menus.open('title') },
   ],
 });
@@ -508,7 +512,8 @@ const slab = makeCodeSlab(ui, { read: readCode, done: ({ room, friend }) => {
   if (room) { startJoin(room); return; }
   const r = friends.add(friend); coopMsg = r === 'self' ? 'THAT IS YOUR OWN CODE' : r === 'known' ? 'ALREADY YOUR FRIEND' : r === 'full' ? 'THE LIST IS FULL' : 'ASKED · THEY WILL SEE IT AS SOON AS THEY ARE IN THE GAME'; openCoop();
 } });
-const callUi = makeCallUi(ui);
+const callUi = makeCallUi(ui), news = makeNewsUi(ui, { get: () => settings.newsLang ?? 'en', set: (v) => { settings.newsLang = v; saveSettings(); } });
+let unread = unseenNews(localStorage, (meta.runs ?? 0) > 0 || loadHistory(localStorage).length > 0 || !!solo());
 let coopMsg = '', calling = null, called = null, ring = null, forget = false;   // calling: the friend I want in my lobby; called: they have been told; ring: { f, code, coat, t } a friend's call to me
 const friends = makeFriends({ storage: localStorage, name: () => loadProfile(localStorage).name, coat: () => wornCoat(wallet), options: () => peerOptions(location.search, coop.turn()), on: friendNews });
 const coopMenu = menus.define('coop', { title: 'PLAY TOGETHER', sub: '', items: [], onBack: () => { if (forget) { forget = false; refreshCoop(); menus.rerender(); } else menus.open('title'); } });
@@ -563,7 +568,7 @@ setInterval(() => {
   if (called && !hosting) { if (!coop.connected) friends.tell(called.id, 'uncall'); called = null; }
   if (ring && (performance.now() - ring.t > 90000 || coop.active || coop.connected)) { if (callUi.key === 'ring') callUi.hide(); ring = null; }
   const title = ring ? `${ring.f.name} calls · ${TAB}` : TAB; if (document.title !== title) document.title = title;
-  const free = t && !callUi.open && !slab.open && !hall.open && !table.open && !controlsOpen && !historyOpen;
+  const free = t && !news.open && !callUi.open && !slab.open && !hall.open && !table.open && !controlsOpen && !historyOpen;
   if (ring && !ring.told) {
     const name = ring.f.name.toUpperCase();
     if (free) { ring.told = true; callUi.show({ key: 'ring', coat: ring.coat, title: `${name} CALLS YOU`, text: 'The Bell will not wait long for two.', yes: 'Answer', no: 'Not now', onYes: answer, onNo: () => { const r = ring; ring = null; if (r) friends.tell(r.f.id, 'nah'); } }); }
@@ -604,7 +609,7 @@ function refreshLobby() {
       if (navigator.share) navigator.share({ title: 'LAST BELL', text: `Join my vigil — code ${n.code}`, url }).catch(() => {});
       else navigator.clipboard?.writeText(url).then(() => { lobbyMsg = 'LINK COPIED'; refreshLobby(); }, () => {});
     } },
-    { label: 'Difficulty', values: Object.keys(DIFFICULTIES), get: () => lobbyDiff, set: (v) => { lobbyDiff = v; }, format: (v) => DIFFICULTIES[v].name },
+    { label: 'Difficulty', values: Object.keys(DIFFICULTIES), get: () => lobbyDiff, set: (v) => { lobbyDiff = v; }, format: (v) => `${DIFFICULTIES[v].name} <small style="font-style:normal">${payOf(v)}</small>` },
     { label: `Weapons  <small>${handsText()}</small>`, action: () => openTable('lobby') },
     ...more,
     { label: on ? '» Begin the Vigil' : 'Waiting for partner…', disabled: !on, action: () => { if (coop.connected) coop.begin(lobbyDiff, startPacts()); } },
@@ -1843,6 +1848,7 @@ const loop = makeLoop({
 
     menuFace.set(!menus.active || menus.active === 'viewmodel' || fsm.state === S.PAUSE ? '' : menus.active === 'title' || menus.active === 'gameover' ? 'near' : 'far'); menuFace.tick(dt);
     // overlays first: they can be open while the title still waits for "press any button"
+    if (news.open) { news.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); inp.anyPressed = false; return; }
     if (callUi.open) { if (fsm.state !== S.TITLE) callUi.hide(); else { callUi.update(inp, !!pad?.buttons[PAD.CROSS]?.pressed); inp.anyPressed = false; return; } }
     if (slab.open) { if (slab.update(inp)) openCoop(); inp.anyPressed = false; return; }
     if (controlsOpen) { if (inp.back || inp.confirm) showControls(false); return; }
@@ -1855,7 +1861,7 @@ const loop = makeLoop({
         // First device used picks the default control mode (only if the player never chose one in Settings)
         if (!settings.inputMode) { inp.mode = pad && pad.buttons.some((b) => b.pressed) ? 'gamepad' : 'kbm'; }
         titleReady = true; titleMenu.sub = SOFTWARE_GPU ? SOFT_MSG : input.state.padBlocked ? PAD_BLOCKED : '';
-        menus.open('title'); if (joinParam) { const c = joinParam; joinParam = null; startJoin(c); }
+        menus.open('title'); if (joinParam) { const c = joinParam; joinParam = null; startJoin(c); } else if (unread.length) { news.show(unread); unread = []; }
       }
       inp.anyPressed = false; return;
     }

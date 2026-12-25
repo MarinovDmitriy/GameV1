@@ -1,5 +1,6 @@
+import { DIFFICULTIES } from '../../src/data/balance.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWallet, saveWallet, earnSouls, earnCoins, caseOdds, caseCost, openGunCase, gunPrice, buyGun, arsenal, GUN_CASE, COINS, WALLET_KEY } from '../../src/progression/wallet.js';
+import { loadWallet, saveWallet, earnSouls, earnCoins, caseOdds, caseCost, openGunCase, gunPrice, buyGun, arsenal, GUN_CASE, COINS, coinsFor, WALLET_KEY } from '../../src/progression/wallet.js';
 import { WEAPONS } from '../../src/data/weapons.js'; import { makeRun } from '../../src/progression/run.js'; import { wakeMul, forge, WAKE } from '../../src/progression/bonds.js'; import { reel } from '../../src/progression/reliquary.js'; import { makeRng } from '../../src/core/rng.js';
 import { exportAll, importAll } from '../../src/progression/profile.js'; import { applyArmoury, loadMeta } from '../../src/progression/deeds.js';
 const store = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) }; };
@@ -32,4 +33,8 @@ test('the guns wake: every tier grows with the bosses, the gap between first and
 });
 test('777 deals mostly cards; a boss never deals a relic', () => {
   const r = makeRng(2), N = {}; for (let i = 0; i < 6000; i++) { const k = reel(r, false); N[k] = (N[k] ?? 0) + 1; assert.notEqual(reel(r, true), 'relic'); } assert.ok(N.card > 3000 && N.gun > 1500 && N.relic > 600);
+});
+test('mercy is paid less: the same work on every difficulty, each pays more than the one before', () => {
+  let s0 = 0, c0 = 0; for (const d of Object.keys(DIFFICULTIES)) { const w = loadWallet(store()), run = makeRun(d, 1), s = earnSouls(run, w, 800), c = earnCoins(run, w, 3); assert.ok(s > s0 && c > c0, d); s0 = s; c0 = c; for (let l = 0; l < 8; l++) { const n = coinsFor(d, l); assert.ok(Number.isInteger(n) && n >= 1); } }
+  assert.equal(coinsFor('requiem', 3), COINS[3]); assert.equal(coinsFor('vigil', 0), 1); assert.equal(coinsFor('grave', 0), 3);
 });

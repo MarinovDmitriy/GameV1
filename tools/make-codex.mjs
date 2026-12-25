@@ -9,7 +9,7 @@ import { MOBS, AFFIXES } from '../src/data/enemies.js';
 import { RELICS } from '../src/progression/relics.js';
 import { COVENANTS, COV_AT, familyOf } from '../src/progression/covenants.js';
 import { BONDS, temperMul, TEMPER, WAKE, wakeMul } from '../src/progression/bonds.js';
-import { GUN_CASE, COINS, SOULS_PER_COST, gunPrice } from '../src/progression/wallet.js';
+import { GUN_CASE, COINS, SOULS_PER_COST, coinsFor, gunPrice } from '../src/progression/wallet.js';
 import { WARDROBE, GRADE, GRADES, CLOTH } from '../src/progression/wardrobe.js';
 import { SKINS, RARITY, TIERS, PLACES, COFFIN, skinsIn, skinOdds } from '../src/progression/skins.js';
 import { REEL } from '../src/progression/reliquary.js';
@@ -74,6 +74,7 @@ head('Семья', 'Оружие', `${COV_AT[0]} карты`, `${COV_AT[1]} ка
 w('### Стволы просыпаются', `Оружие выбрано до забега и меняться почти не будет, поэтому растёт оно само: с каждым из первых ${WAKE.full} боссов все стволы становятся сильнее. Множитель урона на стадиях 1–5: ${[0, 1, 2, 3, 4].map((t) => `${t ? `T${t}` : 'старт'} ${[0, 1, 2, 3, 4].map((s) => '×' + wakeMul(t, s).toFixed(2)).join(' → ')}`).join('; ')}. Лучший тир остаётся сильнее стартового примерно на треть, не больше.`);
 w('### Закалка: любимый ствол растёт', `Каждый второй босс, с которого ствол снял больше всех HP, делает его чуть сильнее, максимум ${TEMPER.max} раза. Полная закалка: T1 ×${temperMul(1, 3).toFixed(2)}, T2 ×${temperMul(2, 3).toFixed(2)}, T3 ×${temperMul(3, 3).toFixed(2)}, T4 ×${temperMul(4, 3).toFixed(2)}.`);
 const R = B.SPIN_TABLES;
+w('### Плата по сложности', ...Object.values(B.DIFFICULTIES).map((d) => `- **${d.name}**: души ×${d.souls}, монеты ×${d.coins} (за колокол по картам: ${COINS.map((_, i) => coinsFor(d.id, i)).join(' / ')})`));
 w('### Откуда берётся оружие', `- **Кейс (The Coffin of Iron)**: ${GUN_CASE.cost} душ, каждый следующий на ${GUN_CASE.per} дороже. Шансы: ${Object.entries(GUN_CASE.odds).map(([t, p]) => `T${t} ${p}%`).join(', ')}. Дублей не бывает: пустой тир отдаёт свою долю остальным.`, '- **Купить конкретный ствол**: втрое дороже средней цены из кейса, цены в таблицах выше.', '- **Деяния** дают часть стволов бесплатно.', `- **Души** падают с каждого убитого (стоимость моба / ${1 / SOULS_PER_COST}), **монеты** с боссов: ${COINS.join(' / ')} по картам. В коопе каждый получает полностью. Забег, отданный Trials, не платит ничего. Монеты пойдут на скины.`, `- **777 в забеге**: реликвия ${pct(REEL.relic)} (только сундуки), ствол взаймы до конца забега ${pct(REEL.gun)} (с босса ${pct(REEL.bossGun)}), иначе карта. Редкость по барабанам:`);
 head('Источник', 'T1', 'T2', 'T3', 'T4'); row('Обычный реликварий', ...[1, 2, 3, 4].map((t) => R.random[t] + '%')); row('После босса', ...[1, 2, 3, 4].map((t) => R.boss[t] + '%')); out.push('');
 w(`T3 открывается с ${R.unlockT3Stage + 1}-й стадии, T4 с ${R.unlockT4Stage + 1}-й (стадия = убитые боссы + 1). Нет сундука ${B.CHEST.pity / 60} мин: следующее убийство выронит гарантированно.`);
