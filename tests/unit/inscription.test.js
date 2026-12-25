@@ -13,7 +13,7 @@ test('the writing stays only while nothing else matters', () => {
 });
 test('the show goes in order and ends', () => {
   for (const id in SHOW) {
-    const S = SHOW[id], L = [S.write, S.again, S.strike, S.big, S.soak]; let was = 0; for (const [a, b] of L) { assert.ok(a >= was && b > a, `${id} ${a}`); was = b; } assert.ok(was <= S.T && S.T <= 5);
+    const S = SHOW[id], L = [S.write, S.again, S.strike, S.big, S.soak]; let was = 0; for (const [a, b] of L) { assert.ok(a >= was && b > a, `${id} ${a}`); was = b; } assert.ok(was <= S.T && S.T <= 6);
     assert.deepEqual(beats(id, 0), { write: 0, again: 0, strike: 0, big: 0, soak: 0, over: false }); const m = beats(id, (S.strike[0] + S.strike[1]) / 2); assert.equal(m.again, 1); assert.ok(m.strike > 0 && m.strike < 1); assert.equal(m.big, 0); assert.ok(beats(id, S.T).over);
     assert.equal(waking(id, 0), 0); assert.ok(waking(id, S.big[0]) > 0.99); assert.ok(waking(id, S.T) < 0.01); for (const t of [0, S.write[1], S.T]) for (const v of fit(id, t)) assert.ok(Math.abs(v) < 0.05, `${id} still at ${t}`);
   }

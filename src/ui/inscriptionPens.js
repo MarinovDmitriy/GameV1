@@ -66,11 +66,13 @@ export function hack(word, [bx, by, bw, bh], rnd, w, step) {
 // ---- ink ---------------------------------------------------------------------------------------
 export const INK = {
   victoria: { edge: 'rgba(16,4,34,0.62)', body: [[76, 34, 146], [112, 60, 188], [146, 98, 214]], sheen: 'rgba(222,198,255,0.55)' },
+  'victoria.x': { edge: 'rgba(10,3,24,0.85)', stain: 'rgba(7,2,16,0.085)', body: [[118, 82, 182], [160, 126, 220], [204, 182, 248]], sheen: 'rgba(240,228,255,0.6)' },   // written over her own violet feathers: paler, in a stain of dark
   sayonara: { edge: 'rgba(28,4,4,0.66)', body: [[142, 98, 40], [184, 136, 62], [212, 168, 92]], sheen: 'rgba(255,232,186,0.55)' },
 };
 /** Lays the samples a..b of a pen stroke: a dark wet edge under it, the ink pooling and thinning, a sheen on the thick parts. */
 export function layInk(g, q, a, b, C, px) {
   g.globalCompositeOperation = 'destination-over'; g.fillStyle = C.edge; for (let i = a; i < b; i += 2) { const s = q[i]; g.beginPath(); g.arc(s.x + 0.5 * px, s.y + 0.9 * px, s.w + 1.1 * px, 0, 6.2832); g.fill(); }
+  if (C.stain) { g.fillStyle = C.stain; for (let i = a; i < b; i += 4) { const s = q[i]; for (const r of [5, 10, 17]) { g.beginPath(); g.arc(s.x, s.y + 2 * px, s.w + r * px, 0, 6.2832); g.fill(); } } }
   g.globalCompositeOperation = 'source-over';
   for (let i = a; i < b; i++) { const s = q[i], t = 1 + 0.9 * Math.sin(i * 0.031 + q.length) + 0.35 * Math.sin(i * 0.17), m = Math.max(0, Math.min(1.999, t)), c = C.body[m | 0], d = C.body[(m | 0) + 1], f = m % 1; g.fillStyle = `rgb(${c.map((v, k) => (v + (d[k] - v) * f) | 0).join()})`; g.beginPath(); g.arc(s.x, s.y, s.w, 0, 6.2832); g.fill(); }
   g.fillStyle = C.sheen; for (let i = Math.max(0, a - 9); i < b - 9; i++) { const s = q[i]; if (s.w > 2.1 * px) { g.beginPath(); g.arc(s.x - s.w * 0.30, s.y - s.w * 0.22, s.w * 0.20, 0, 6.2832); g.fill(); } }

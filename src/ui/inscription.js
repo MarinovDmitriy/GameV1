@@ -63,7 +63,7 @@ export function makeInscription(root) {
     stop() { if (!P || off) return; el.classList.add('off'); off = setTimeout(free, GONE * 1000 + 30); },
     update(dt, keep = true) {
       if (!P || off) return; if (!keep || innerWidth !== Math.round(W / px)) { api.stop(); return; } t += dt; const k = beats(id, t); if (k.over) { free(); return; }
-      const C = INK[gunOf(id)], pen = (q, a, b) => { if (a >= 0) layInk(gi, q, a, b, C, px); };
+      const C = INK[id] ?? INK[gunOf(id)], pen = (q, a, b) => { if (a >= 0) layInk(gi, q, a, b, C, px); };
       if (k.write > 0) lay(P.first, cur.a, k.write * P.cost1 * 1.001, pen); if (k.again > 0) lay(P.second, cur.b, k.again * P.cost2 * 1.001, pen);
       if (P.torn && k.strike > 0) { if (!cur.torn) { cur.torn = true; tear(); } if (cur.bits) fall(dt); }
       if (k.strike > 0 && P.strikes.length) lay(P.strikes, cur.c, k.strike * total(P.strikes) + 1, brush(P.u1 * 0.16, 2));

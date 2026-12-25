@@ -438,6 +438,7 @@ export function makeViewmodelLayer() {
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
       if (weapon?.verdict) st.gem = weapon.judge && judged.n < JUDGE.verdict ? 0 : count % weapon.verdict.every || weapon.verdict.every;   // the stones stay dark for a hand that cannot aim
+      if (weapon?.verdict && st.gem === weapon.verdict.every && weapon.judge) { st.verdictT = st.t; if (st.living && !rel.on && pendingId == null) stage.verdict(cur.skin); }
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (st.t - st.lastShot > 0.6) st.burst = 0;
       st.burst++; st.lastShot = st.t; if (st.living) jolt(1); st.wake = Math.min(st.wake ?? 0, 0.12);
@@ -465,7 +466,7 @@ export function makeViewmodelLayer() {
       if (!cur || pendingId != null) return; st.insSkip = st.insT > -1; st.wake = Math.min(st.wake ?? 0, 0.12); rel.start(cur, curId, T, from, M, st.living, weapon);
       if (st.living && cur.soul && cur.soul.S.flight >= 0) cur.soul.land?.(); if (cur.soul?.kind === 'pair') cur.soul.S.talkT = 1.5;   // the halves mutter while they are fed
     },
-    /** She has broken loose and floats before the hands (vmStage.js). */ get loose() { return stage.flying; }, get stage() { return stage; }, get presence() { return presence; }, get env() { return hasDom ? envTex() : null; }, /** fn() → the skin of a VICTORIA that is carried but not held, or null (vmPresence.js) */ kept(fn) { kept = fn; },
+    /** She has broken loose and floats before the hands (vmStage.js). */ get loose() { return stage.flying; }, get stage() { return stage; }, get bones() { return arms._dbg.bones; }, get presence() { return presence; }, get env() { return hasDom ? envTex() : null; }, /** fn() → the skin of a VICTORIA that is carried but not held, or null (vmPresence.js) */ kept(fn) { kept = fn; },
     reloadStop() { rel.stop(); }, reloadDone() { rel.done(); }, reloadJam(t) { rel.jam(t); }, shellIn() {},
     swap() { if (cur && pendingId == null) { pendingId = curId; st.lower = 0; } },
     // world-space muzzle position for tracers: muzzle in vm-camera space mapped onto the main camera
@@ -646,7 +647,7 @@ export function makeViewmodelLayer() {
           const u = cur.gems[i].userData, all = st.gem >= cur.gems.length, on = i < (st.gem ?? 0) ? 1 : 0; if (!u.mat) continue;
           u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
         }
-        if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; if (st.living && !rel.on && pendingId == null) stage.verdict(cur.skin); }
+        if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; }
         if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.3 + 0.7 * judged.n / JUDGE.full, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
         // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {

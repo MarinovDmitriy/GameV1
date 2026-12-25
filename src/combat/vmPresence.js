@@ -25,7 +25,7 @@ export function makePresence(scene, camera, arms, h) {
       if (!skin) { if (S.on) hide(); S.on = null; return; } if (S.on !== skin) { hide(); S.on = skin; S.wait = 4; S.drop = 5; }
       if (skin === 'victoria.x') {
         if (!seraphReady()) { loadSeraph(); return; } const env = h.env(); if (!env) return;
-        if (!eye) { eye = makeSeraphActor(env, { wings: false }); eye.group.position.copy(eye.E).negate(); eye.root = new THREE.Group(); eye.root.add(eye.group); eye.root.visible = false; scene.add(eye.root); plume = makeFeathers(1, env, 4.2); scene.add(plume.mesh); h.prep?.(eye.root); h.prep?.(plume.mesh); }
+        if (!eye) { eye = makeSeraphActor(env, { wings: false }); eye.group.position.copy(eye.E).negate(); eye.root = new THREE.Group(); eye.root.add(eye.group); eye.root.visible = false; scene.add(eye.root); plume = makeFeathers(1, env, 4.2); scene.add(plume.mesh); plume.mesh.material.envMapIntensity = 3.2; h.prep?.(eye.root); h.prep?.(plume.mesh); }
         if (!h.few() && (S.drop -= dt) <= 0) { S.drop = rnd(KEEP.feather); const s = Math.random() < 0.6 ? -1 : 1, t = Math.tan(camera.fov * PI / 360), z = 0.85; camera.getWorldPosition(a); plume.burst(a.x + s * z * t * camera.aspect * (0.70 + 0.16 * Math.random()), a.y + z * t * 1.12, a.z - z, 0.03, 0.17, z * t * 2.5); } plume.update(dt);
         const B = arms._dbg?.bones, has = B && arms.shown; S.side = has && arms.has?.('L') === false ? 'R' : 'L'; S.wait -= dt; const shy = !o.calm || o.looked; if (S.want && ((S.stay -= dt) <= 0 || shy)) { S.want = 0; S.wait = rnd(KEEP.eye); S.quick = shy; } else if (!S.want && S.wait <= 0 && !shy && has) { S.want = 1; S.stay = rnd(KEEP.stay); }
         S.open += (S.want - S.open) * (1 - exp(-(S.want ? 3.4 : S.quick ? 20 : 5) * dt)); const on = has && S.open > 0.02; eye.root.visible = !!on; if (!on) return;
@@ -37,9 +37,9 @@ export function makePresence(scene, camera, arms, h) {
         return;
       }
       if (skin !== 'victoria.y') return; if (S.rest > 0) S.rest -= dt; if (!ovationReady()) { loadOvation(); return; } const env = h.env(); if (!env) return;
-      if (!pair) { pair = makeGloves(1, env); pair.mesh.name = 'gloves'; pair.U.uRing.value = 0; pair.U.uSize.value = 2.5; pair.U.uSink.value = 0.24; pair.U.uWay.value = 0.45; scene.add(pair.mesh); h.prep?.(pair.mesh); }
+      if (!pair) { pair = makeGloves(1, env); pair.mesh.name = 'gloves'; pair.U.uRing.value = 0; pair.U.uSize.value = 2.5; pair.U.uSink.value = 0.24; pair.U.uWay.value = 0.45; if (pair.mesh.material.envMapIntensity != null) pair.mesh.material.envMapIntensity *= 1.7; scene.add(pair.mesh); h.prep?.(pair.mesh); }
       if (S.clap < 0) return; const t = (S.clap += dt), T = KEEP.clapT; if (t > T) { S.clap = -1; pair.mesh.visible = false; return; } const k = Math.tan(camera.fov * PI / 360), z = 0.62; camera.getWorldPosition(a);
-      pair.mesh.visible = true; pair.mesh.position.set(a.x - z * k * camera.aspect * 0.76, a.y - z * k * 0.84, a.z - z); pair.U.uRise.value = ease(t / 0.55) * (1 - ease((t - 1.65) / 0.55)); pair.U.uApart.value = 1.25; const u = clamp((t - 0.45) / 1.05); pair.U.uClap.value = 0.35 + 0.65 * (u < 0.45 ? 0.23 * ease(u / 0.45) : u < 0.62 ? 0.23 + 0.77 * ((u - 0.45) / 0.17) ** 2 : 1 + 0.40 * ease((u - 0.72) / 0.28));
+      pair.mesh.visible = true; pair.mesh.position.set(a.x - z * k * camera.aspect * 0.74, a.y - z * k * 0.70, a.z - z); pair.U.uRise.value = ease(t / 0.55) * (1 - ease((t - 1.65) / 0.55)); pair.U.uApart.value = 1.25; const u = clamp((t - 0.45) / 1.05); pair.U.uClap.value = 0.35 + 0.65 * (u < 0.45 ? 0.23 * ease(u / 0.45) : u < 0.62 ? 0.23 + 0.77 * ((u - 0.45) / 0.17) ** 2 : 1 + 0.40 * ease((u - 0.72) / 0.28));
     },
   };
 }

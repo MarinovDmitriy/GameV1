@@ -5,11 +5,11 @@
 // Called once a frame after everything else has moved the gun, before the arms are solved. No allocation per frame.
 import * as THREE from 'three';
 import { basis, fingerQuats, FINGERS } from './vmArms.js';
+import { CUT, FLY } from './actTimes.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, { sin, cos, min, max, exp, PI, floor, abs } = Math, TAU = PI * 2;
 const cl = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, seg = (t, a, b) => ez((t - a) / (b - a)), hump = (t, c, w) => exp(-(((t - c) / w) ** 2)), arc = (t, a, b) => sin(PI * cl((t - a) / (b - a)));
 const XX = new V3(1, 0, 0);
-export const CUT = 0.13, FLY = { wait: 0.30, last: 2.0, home: 0.62 };
 /** A way through points that does not stop at them. K: rows [second, ...values]; out: the values at t. */
 export function track(K, t, out) {
   const n = K.length, m = K[0].length - 1; if (t <= K[0][0]) { for (let j = 0; j < m; j++) out[j] = K[0][j + 1]; return out; } if (t >= K[n - 1][0]) { for (let j = 0; j < m; j++) out[j] = K[n - 1][j + 1]; return out; }
@@ -50,11 +50,11 @@ export function makeStage(root, arms) {
   // ---- "She Never Looks Away" ----------------------------------------------------------------------------------------------------------
   const TOSS = [[0.40, 0, 0.030, 0, 0, 0.10, 0], [0.58, -0.09, 0.150, -0.14, 1.7, 1.05, 0], [0.80, -0.19, 0.195, -0.20, 5.3, 1.38, 0], [1.02, -0.22, 0.095, -0.18, TAU + 0.14, 1.30, 0], [1.26, -0.22, 0.125, -0.17, TAU - 0.05, 1.18, 0], [1.75, -0.22, 0.110, -0.10, TAU + 0.10, 0.80, 0.04], [2.20, -0.22, 0.105, 0.02, TAU - 0.17, 0.14, -0.03], [2.62, -0.22, 0.110, 0.13, TAU + 0.19, 0.02, -0.02], [2.90, -0.22, 0.100, 0.20, TAU + 0.04, 0, 0], [3.70, -0.22, 0.108, 0.17, TAU - 0.07, -0.02, 0], [4.15, -0.17, 0.130, 0.06, TAU, 0.05, 0], [4.42, -0.06, 0.150, 0.01, TAU, 0.04, 0.03], [4.52, -0.02, 0.125, 0, TAU, 0.02, 0.02], [4.68, 0, 0, 0, TAU, 0, 0]];
   function seraphLook(t, dt, cur, fx) {
-    const flown = seg(t, 0.40, 0.46) * (1 - seg(t, 4.60, 4.70)), g0 = -0.042 * hump(t, 0.24, 0.10) + 0.030 * seg(t, 0.30, 0.41) * (1 - seg(t, 0.41, 0.42)); track(TOSS, t, row); const wing = seg(t, 0.78, 0.92) * (1 - seg(t, 4.16, 4.34)), bob = sin((t - 0.86) * 7.4) * wing;
+    const g0 = -0.042 * hump(t, 0.24, 0.10) + 0.030 * seg(t, 0.30, 0.41) * (1 - seg(t, 0.41, 0.42)); track(TOSS, t, row); const wing = seg(t, 0.78, 0.92) * (1 - seg(t, 4.16, 4.34)), bob = sin((t - 0.86) * 7.4) * wing;
     const drop = dip(t - 4.67, 0.070), sh = seg(t, 2.70, 2.74) * exp(-max(0, t - 2.74) * 2.2); G.k = t < 5.45 ? 1 : 0; pose(B.at.x + (t < 0.40 ? 0 : row[0]) + 0.004 * sh * sin(t * 71), B.at.y + (t < 0.40 ? g0 : row[1]) + 0.010 * bob - drop + 0.004 * sh * sin(t * 83), B.at.z + (t < 0.40 ? 0 : row[2]) + 0.30 * drop, t < 0.40 ? -0.05 * hump(t, 0.24, 0.10) : row[3] - 0.10 * drop, t < 0.40 ? 0.12 * seg(t, 0.28, 0.40) : row[4], t < 0.40 ? 0.12 * hump(t, 0.24, 0.10) : row[5] - 1.1 * drop);
     X.on = true; X.up = max(0.10, 1.02 * wing) + 0.17 * bob; X.lo = max(0.08, 0.98 * wing) - 0.14 * bob; X.flap = bob; X.lid = t < 0.78 ? 0.25 : 0.80 + 0.45 * hump(t, 2.95, 0.35) + 0.15 * seg(t, 1.9, 2.4) - 0.45 * hump(t, 2.25, 0.16) - 0.8 * hump(t, 3.95, 0.09); X.pupil = t < 1.2 ? 0.85 : 0.85 - 0.70 * seg(t, 1.9, 2.55) - 0.12 * seg(t, 2.8, 2.9) + 0.5 * seg(t, 4.0, 4.4);
     // the hands: they have thrown her, they stay open, they flinch, they come up to take her
-    const up = seg(t, 4.22, 4.58), fl = hump(t, 2.86, 0.16), i = sin(t * 1.9) * 0.004, L = H.L, R = H.R; R.w = L.w = flown; put(R, 0.215 - 0.01 * up, -0.245 + 0.045 * up - 0.030 * fl + i, -0.455 + 0.05 * fl, -0.34, 0.30 - 0.2 * up, -0.92, 0.30, -0.90, -0.35); put(L, -0.125 + 0.105 * up, -0.262 + 0.055 * up - 0.034 * fl - i, -0.50 - 0.08 * up + 0.05 * fl, 0.42, 0.34 - 0.2 * up, -0.84, -0.28, -0.90, -0.33);
+    const up = seg(t, 4.22, 4.58), fl = hump(t, 2.86, 0.16), i = sin(t * 1.9) * 0.004, L = H.L, R = H.R; R.w = seg(t, 0.40, 0.54) * (1 - seg(t, 4.60, 4.70)); L.w = seg(t, 0.385, 0.64) * (1 - seg(t, 4.58, 4.70)); put(R, 0.215 - 0.01 * up, -0.245 + 0.045 * up - 0.030 * fl + i, -0.455 + 0.05 * fl, -0.34, 0.30 - 0.2 * up, -0.92, 0.30, -0.90, -0.35); put(L, -0.125 + 0.105 * up, -0.262 + 0.055 * up - 0.034 * fl - i, -0.50 - 0.08 * up + 0.05 * fl, 0.42, 0.34 - 0.2 * up, -0.84, -0.28, -0.90, -0.33);
     shape(R, 'R', 'wait', 0.10 * sin(t * 1.3) * 0.4 - 0.22 * fl - 0.12 * up, dt); shape(L, 'L', 'wait', 0.10 * sin(t * 1.3 + 1) * 0.4 - 0.22 * fl - 0.12 * up, dt); R.f = L.f = seg(t, 0.36, 0.46) * (1 - seg(t, 4.58, 4.72));
     if (S.was < 0.41 && t >= 0.41) fx.jolt(0.6); if (S.was < 0.86 && t >= 0.86) fx.jolt(1.0); if (S.was < 2.72 && t >= 2.72) fx.jolt(1.6); if (S.was < 4.67 && t >= 4.67) fx.jolt(1.3);
   }
@@ -63,7 +63,7 @@ export function makeStage(root, arms) {
     const T = FLY.home, out = seg(t, 0.10, 0.42), over = hump(t, 0.34, 0.10), b = back < 0 ? 0 : seg(back, 0.10, 0.40), k = out * (1 - b), hop = back < 0 ? 0 : hump(back, 0.12, 0.09), drop = back < 0 ? 0 : dip(back - 0.38, 0.055), bob = sin(t * 8.2) * k, tug = hump(t, 0.07, 0.05) * (1 - out);
     G.k = 1; pose(B.at.x + 0.070 * k + 0.020 * over + 0.003 * sin(t * 2.3) * k, B.at.y + 0.012 * k + 0.030 * over + 0.045 * hop + 0.007 * bob - drop + 0.012 * tug, B.at.z - 0.27 * k + 0.014 * tug + S.kick * 0.045 * k + 0.25 * drop, -0.10 * k + 0.05 * sin(t * 1.9) * k + 0.18 * over, 0.10 * k, (0.05 + 0.05 * S.kick) * k - 0.9 * drop + 0.05 * tug);
     X.on = true; X.up = 0.12 + 0.42 * k + 0.13 * bob + 0.25 * over; X.lo = 0.12 + 0.78 * k - 0.15 * bob; X.lid = 1; X.pupil = 0.16; X.flap = bob;
-    const w = seg(t, 0.13, 0.24) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.41))), R = H.R, L = H.L, sw = sin(t * 1.4) * 0.006, call = back < 0 ? 0 : seg(back, 0.02, 0.26), p = S.kick; R.w = L.w = w; R.f = seg(t, 0.10, 0.22) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.46))); L.f = R.f;
+    const w = seg(t, 0.12, 0.28) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.41))), R = H.R, L = H.L, sw = sin(t * 1.4) * 0.006, call = back < 0 ? 0 : seg(back, 0.02, 0.26), p = S.kick; R.w = w; L.w = seg(t, 0.10, 0.38) * (1 - (back < 0 ? 0 : seg(back, 0.26, 0.42))); R.f = seg(t, 0.10, 0.22) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.46))); L.f = R.f;
     put(R, 0.120 + sw + 0.085 * call, -0.262 + 0.4 * sw + 0.02 * call, -0.455 - 0.012 * p - 0.025 * call, -0.12, 0.60 - 0.45 * call, -0.78, 0.05 + 0.2 * call, 0.62 - 1.45 * call, 0.62 - 0.9 * call); put(L, -0.12 + 0.10 * call, -0.385 + 0.155 * call, -0.44 - 0.10 * call, 0.42, 0.30, -0.86, -0.28, -0.90, -0.33);
     shape(R, 'R', call > 0.5 ? 'wait' : 'lead', call > 0.5 ? 0 : 0.16 * p, dt, 22); shape(L, 'L', 'wait', 0, dt);
   }
@@ -71,7 +71,7 @@ export function makeStage(root, arms) {
   function seraphLoad(k, T, dt, cur, fx) {
     const t = k * T, a = min(0.14, 0.24 / T), o = seg(k, 0.02, 0.02 + a), b = seg(k, 0.86, 0.95), up = o * (1 - b), d = (k - 0.945) * T, drop = d > 0 ? dip(d, 0.045) : 0, bob = sin(t * 7.6) * up;
     G.k = 1; pose(B.at.x - 0.015 * up, B.at.y + 0.066 * up + 0.006 * bob + 0.03 * hump(k, 0.84, 0.03) - drop, B.at.z - 0.05 * up + 0.2 * drop, 0.05 * sin(t * 2.1) * up, 0.05 * up, 0.03 * up - 0.8 * drop); X.on = true; X.up = 0.10 + 0.72 * up + 0.15 * bob; X.lo = -1; X.lid = 0.9; X.pupil = -1; X.flap = bob;
-    const w = seg(k, 0.03, 0.03 + a * 0.6) * (1 - seg(k, 0.885, 0.945)), rise = seg(k, 0.74, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(k, 0.02, 0.10) * (1 - seg(k, 0.90, 0.98)); put(R, 0.238 - 0.03 * rise, -0.298 + 0.080 * rise + 0.004 * sin(t * 2), -0.455, -0.34, 0.26, -0.92, 0.30, -0.90, -0.35); put(L, -0.080 + 0.090 * rise, -0.325 + 0.095 * rise + 0.004 * sin(t * 2 + 1), -0.48 - 0.08 * rise, 0.42, 0.30, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.10 * rise, dt); shape(L, 'L', 'wait', -0.10 * rise, dt);
+    const w = seg(k, 0.03, 0.03 + a * 0.6) * (1 - seg(k, 0.885, 0.945)), rise = seg(k, 0.74, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(k, 0.02, 0.10) * (1 - seg(k, 0.90, 0.98)); put(R, 0.262 - 0.054 * rise, -0.310 + 0.092 * rise + 0.004 * sin(t * 2), -0.455, -0.34, 0.26, -0.92, 0.30, -0.90, -0.35); put(L, -0.118 + 0.128 * rise, -0.325 + 0.095 * rise + 0.004 * sin(t * 2 + 1), -0.48 - 0.08 * rise, 0.42, 0.30, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.10 * rise, dt); shape(L, 'L', 'wait', -0.10 * rise, dt);
   }
 
   // ---- "A Standing Ovation" --------------------------------------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ export function makeStage(root, arms) {
     const D = arms._dbg?.bones; if (!D) return; const r = cur.pivot.children[0]; for (const s of ['R', 'L']) for (let i = 0; i < 5; i++) { const n = FINGERS[i], a = D[`${s}_${n}2`], b = D[`${s}_${n}3`], o = X.keys[i + (s === 'L' ? 5 : 0)]; if (!a || !b) continue; a.getWorldPosition(v); b.getWorldPosition(u); w3.copy(u).sub(v).multiplyScalar(0.85).add(u); r.worldToLocal(w3); o.x = w3.z; o.y = S.press[i + (s === 'L' ? 5 : 0)] * (H[s].w > 0.5 ? 1 : 0); S.tip ??= {}; (S.tip[s + i] ??= new V3()).copy(w3); }
   }
   const strike = (fx, i, k) => { PV[i] = k; S.note++; X.note = S.note; fx.jolt(0.35 + 0.25 * k); };
-  const PIANO = [[0, 0, 0, 0, 0, 0, 0], [0.55, -0.150, 0.010, 0.02, 0.30, 0.86, 0.10], [1.50, -0.160, 0.016, 0.04, 0.26, 0.94, 0.12], [2.55, -0.150, 0.012, 0.05, 0.30, 0.90, 0.10], [2.80, -0.150, 0.000, 0.05, 0.22, 0.82, 0.10], [4.30, -0.170, 0.004, 0.09, 0.16, 0.70, 0.08], [4.95, -0.10, 0.004, 0.04, 0.12, 0.40, 0.05], [5.55, 0, 0, 0, 0, 0, 0]], HAND = [[0.88, -0.150, 0.012], [0.98, -0.140, 0], [1.42, -0.040, 0], [1.52, -0.050, 0.022], [1.60, -0.092, 0.004], [2.02, -0.078, 0.004], [2.40, -0.060, 0.004], [2.52, -0.066, 0.046], [2.62, -0.076, 0], [3.30, -0.076, 0], [3.55, -0.074, 0.020]];
+  const PIANO = [[0, 0, 0, 0, 0, 0, 0], [0.55, -0.150, 0.022, 0.02, 0.30, 0.86, 0.10], [1.50, -0.160, 0.030, 0.04, 0.26, 0.94, 0.12], [2.55, -0.150, 0.028, 0.05, 0.30, 0.90, 0.10], [2.80, -0.150, 0.030, 0.05, 0.22, 0.82, 0.10], [4.30, -0.170, 0.036, 0.09, 0.16, 0.70, 0.08], [4.95, -0.10, 0.004, 0.04, 0.12, 0.40, 0.05], [5.55, 0, 0, 0, 0, 0, 0]], HAND = [[0.88, -0.150, 0.012], [0.98, -0.140, 0], [1.42, -0.040, 0], [1.52, -0.050, 0.022], [1.60, -0.092, 0.004], [2.02, -0.078, 0.004], [2.40, -0.060, 0.004], [2.52, -0.066, 0.046], [2.62, -0.076, 0], [3.30, -0.076, 0], [3.55, -0.074, 0.020]];
   function ovationLook(t, dt, cur, fx) {
     track(PIANO, t, row); G.tilt = 0.17 * seg(t, 0.1, 0.8) * (1 - seg(t, 2.6, 3.3)); const hit = hump(t, LAST + 0.05, 0.06); G.k = 1; pose(B.at.x + row[0], B.at.y + row[1] - 0.014 * hit, B.at.z + row[2], row[3], row[4], row[5] - 0.05 * hit);
     X.on = true; X.act = seg(t, 0.55, 0.95) * (1 - seg(t, 4.9, 5.4)); X.rate = t > 1.0 && t < LAST ? 2.6 + 1.1 * seg(t, 1.5, 2.4) : 0.7; X.hang = seg(t, LAST, LAST + 0.16) * (1 - seg(t, 4.55, 5.05)); X.crowd = 0; X.late = arc(t, 4.55, 5.75); X.lateGap = 1 - hump(t, 5.10, 0.055); X.play = seg(t, 0.4, 0.6) * (1 - seg(t, 5.2, 5.5));
@@ -98,7 +98,7 @@ export function makeStage(root, arms) {
   const FLYO = [2, 7, 1, 8, 3, 6, 2, 9, 4, 7, 1, 6];
   function ovationFly(t, back, dt, cur, fx) {
     const out = seg(t, 0.05, 0.42), b = back < 0 ? 0 : seg(back, 0.10, 0.42), k = out * (1 - b), drop = back < 0 ? 0 : dip(back - 0.40, 0.045), hop = back < 0 ? 0 : hump(back, 0.14, 0.09), bob = sin(t * 2.6) * k;
-    G.k = 1; pose(B.at.x - 0.140 * k, B.at.y - 0.050 * k + 0.004 * bob + 0.03 * hop - drop, B.at.z - 0.15 * k + 0.030 * S.kick * k, 0.012 * bob, -0.02 * k, (0.03 + 0.03 * S.kick) * k - 0.8 * drop); X.on = true; X.act = k; X.rate = 2.2; X.hang = 0; X.crowd = k; X.late = 0; X.play = k; X.lift = k;
+    G.k = 1; pose(B.at.x - 0.105 * k, B.at.y - 0.046 * k + 0.004 * bob + 0.03 * hop - drop, B.at.z - 0.19 * k + 0.030 * S.kick * k, 0.012 * bob, -0.02 * k, (-0.075 + 0.03 * S.kick) * k - 0.8 * drop); X.on = true; X.act = k; X.rate = 2.2; X.hang = 0; X.crowd = k; X.late = 0; X.play = k; X.lift = k;
     if (S.shotNow && k > 0.6) { const i = FLYO[S.fnd = (S.fnd + 1) % FLYO.length]; PV[i] = 1; S.note++; X.note = S.note; }
     const w = seg(t, 0.12, 0.38) * (1 - (back < 0 ? 0 : seg(back, 0.24, 0.42)));
     for (const s of ['R', 'L']) { const h = H[s], o = s === 'L' ? 5 : 0, wander = 0.022 * sin(t * (s === 'L' ? 1.7 : 1.3) + o); h.w = w; h.f = seg(t, 0.08, 0.22) * (1 - (back < 0 ? 0 : seg(back, 0.30, 0.46))); over(cur, h, s, (s === 'L' ? -0.085 : -0.060) + wander, 0.012 * arc(t, 0.10, 0.44) - 0.003 * S.press[o + 2] + 0.004 * (1 - max(S.press[o + 1], S.press[o + 2], S.press[o + 3])), arc(t, 0.12, 0.40) + arc(back, 0.22, 0.44), 0.62); shape(h, s, 'keys', curl(s, h, 0), dt, 60); }
@@ -113,10 +113,10 @@ export function makeStage(root, arms) {
   const v2 = new V3(), v3 = new V3();
 
   // ---- the plain gun: thrown once round, and caught ---------------------------------------------------------------------------------------
-  const FLIP = [[0.30, 0, 0.020, 0, 0, 0, 0], [0.48, -0.06, 0.145, -0.12, 1.9, 0.75, 0], [0.70, -0.08, 0.158, -0.14, 5.0, 0.75, 0], [0.92, 0, 0, 0, TAU, 0, 0]];
+  const FLIP = [[0.30, 0, 0.020, 0, 0, 0, 0], [0.48, -0.06, 0.190, -0.12, 1.9, 0.75, 0], [0.70, -0.08, 0.200, -0.14, 5.0, 0.75, 0], [0.92, 0, 0, 0, TAU, 0, 0]];
   function plainLook(t, dt, cur, fx) {
     const w = seg(t, 0.30, 0.36) * (1 - seg(t, 0.86, 0.94)), drop = dip(t - 0.92, 0.055); if (t > 1.7) { G.k = 0; H.R.w = H.L.w = H.R.f = H.L.f = 0; return; } track(FLIP, t, row); G.k = 1; const g0 = -0.035 * hump(t, 0.17, 0.08); pose(B.at.x + (t < 0.30 ? 0 : row[0]), B.at.y + (t < 0.30 ? g0 + 0.020 * seg(t, 0.22, 0.30) : row[1]) - drop, B.at.z + (t < 0.30 ? 0 : row[2]) + 0.2 * drop, t < 0.30 ? 0 : row[3], t < 0.30 ? 0 : row[4], (t < 0.30 ? 0.10 * hump(t, 0.17, 0.08) : 0) - 0.9 * drop);
-    const up = seg(t, 0.62, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(t, 0.27, 0.36) * (1 - seg(t, 0.85, 0.97)); put(R, 0.205, -0.225 + 0.02 * up, -0.455, -0.30, 0.25, -0.92, 0.45, -0.85, -0.3); put(L, -0.02 + 0.02 * up, -0.255 + 0.04 * up, -0.56, 0.42, 0.25, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.1 * up, dt, 24); shape(L, 'L', 'wait', -0.1 * up, dt, 24); if (S.was < 0.92 && t >= 0.92) fx.jolt(0.8);
+    const up = seg(t, 0.62, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(t, 0.27, 0.36) * (1 - seg(t, 0.85, 0.97)); put(R, 0.225 - 0.02 * up, -0.292 + 0.087 * up, -0.455, -0.30, 0.25, -0.92, 0.45, -0.85, -0.3); put(L, -0.075 + 0.075 * up, -0.318 + 0.103 * up, -0.56, 0.42, 0.25, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.1 * up, dt, 24); shape(L, 'L', 'wait', -0.1 * up, dt, 24); if (S.was < 0.92 && t >= 0.92) fx.jolt(0.8);
   }
 
   const SCORES = { 'victoria.x': { look: seraphLook, fly: seraphFly, load: seraphLoad, c: [0, 0.070, 0] }, 'victoria.y': { look: ovationLook, fly: ovationFly, load: ovationLoad, c: [0, 0.050, -0.040] }, victoria: { look: plainLook, c: [0, 0.040, -0.120] } };
