@@ -59,6 +59,8 @@ for (const [place, P] of Object.entries(PLACES)) {
     add({ ...base, relief: 1, soft: 0.7, keep: 0.25, mm: 1, mr: 0.42, hm: 1, hr: 0.3, env: 2.5, coat: 0.3, coatR: 0.25, ...P.carve[i % P.carve.length], id: `${gun}.c`, gun, name: CARVED[place][gun], r: 'carved' });
   });
 }
+// The flying sword is not painted: its coats are matter of their own (combat/vmSwordCoat.js)
+for (const [k, matter, name] of [['a', 'soot', 'Still Burning'], ['b', 'bone', 'Cut from the Giant'], ['c', 'glass', 'Name Scratched Out']]) Object.assign(SKINS[`unburied.${k}`], { matter, name });
 // Gilded: old gold over black, and something is awake in the hollows. grow: what has grown on it (combat/vmGrowth.js: t along the weapon 0..1, angle seen from behind, size in metres).
 const gold = { relief: 1, soft: 0.8, keep: 0.12, mm: 1, mr: 0.36, hm: 1, hr: 0.24, env: 2.7, coat: 0.35, coatR: 0.2, mid: 0x15110e, hi: 0x786044, lo: 0x050303, live: 1.0, flow: 0.55, base: 0.1, cut: [0.3, 0.55] };
 const GILDED = [
@@ -120,8 +122,8 @@ export const skinsOf = (gun) => Object.values(SKINS).filter((s) => s.gun === gun
 export const skinsIn = (place) => Object.values(SKINS).filter((s) => s.place === place);
 
 // The wake of the flying sword: a colour of its own for every coat. Kept dark on purpose, the black haze round it does the rest.
-const WAKE = { 'unburied.a': 0xb06a1c, 'unburied.b': 0x8f8a6a, 'unburied.c': 0x7a2ab0 };
+const WAKE = { 'unburied.a': 0xb8480e, 'unburied.b': 0x8f8058, 'unburied.c': 0x6a22a8 };
 // The copies the art calls: a plain dark body and chaotic lines, both taken from the skin on the blade.
-const ECHO = { 'unburied.a': [0x1e1812, 0x8a7450], 'unburied.b': [0x6e6654, 0x22140e], 'unburied.c': [0x1e0e18, 0xa89c88] };
+const ECHO = { 'unburied.a': [0x14100e, 0xc04a10], 'unburied.b': [0x7a6a4c, 0x1e100a], 'unburied.c': [0x0c0814, 0x7a2ec0] };
 export const echoLook = (id) => { const [body, line] = ECHO[id] ?? (SKINS[id]?.glow ? [0x0d0a0c, SKINS[id].glow] : [0x1a1518, 0xb8842c]); return { body, line, smoke: wakeOf(id) }; };
 export const wakeOf = (id) => WAKE[id] ?? SKINS[id]?.glow ?? 0xb00c1c;

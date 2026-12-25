@@ -10,6 +10,7 @@
 // which seats the hand on the real surface and bakes p, f, b, k; look at it with tools/arms-check.mjs <id>.
 import { coatable } from '../net/coatLook.js';
 import * as THREE from 'three';
+import { turn } from './muscle.js';
 import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
 import { POSES } from './armPoses.js';
@@ -74,6 +75,21 @@ export const GRIPS = {
   stormcrow: { R: { p: [0.0643, -0.0586, 0.1767], f: [-0.103, -0.039, -0.994], b: [0.968, 0.225, -0.109], c: 'pistol', k: { thumb: [0.485, 0.145, 0.04], point: [0.15, 0, 0], middle: [-0.6, -0.4, -0.085], ring: [-0.66, -0.48, -0.03], pink: [-0.225, -0.2, -0.005], thumbAbd: -0.335 } }, L: { p: [-0.0901, -0.0301, -0.1433], f: [0.802, 0.057, -0.595], b: [-0.16, -0.939, -0.305], c: 'fore', k: { thumb: [0.12, -0.03, 0], point: [-0.45, -0.4, -0.04], middle: [-0.6, -0.37, 0.005], ring: [-0.3, -0.2, -0.005], pink: [-0.09, -0.08, 0.01], thumbAbd: 0.06 } } },
   doomsday:  { R: { p: [0.0618, -0.048, 0.1746], f: [-0.038, 0.065, -0.997], b: [0.954, 0.299, -0.017], c: 'pistol', k: { thumb: [0.425, 0.13, -0.005], point: [-0.15, -0.05, -0.02], middle: [-0.21, -0.06, 0], ring: [-0.18, -0.03, 0], pink: [-0.21, 0.03, 0.015], thumbAbd: -0.17 } }, L: { p: [-0.0677, -0.0605, -0.0624], f: [0.495, 0.015, -0.869], b: [-0.284, -0.942, -0.178], c: 'fore', k: { thumb: [0.26, 0.105, 0], point: [-0.3, -0.08, -0.14], middle: [-0.6, -0.08, -0.095], ring: [-0.33, -0.2, -0.14], pink: [0.03, 0.03, -0.045], thumbAbd: 0.59 } } },
 };
+
+// What the hand that commands the flying sword can say: per finger the pose it starts from and the curls on top. (melee/flying.js names them, every joint eases over.)
+const all = (c, k) => Object.fromEntries(FINGERS.map((f) => [f, [c, k[f] ?? k.rest ?? [0, 0, 0]]])), SHUT = [0.2, 0.3, 0.1];
+export const SIGNS = {
+  seal: { ...all('seal', {}), ring: ['seal', SHUT], pink: ['seal', SHUT] },                                   // the sword fingers
+  one: { ...all('fist', { rest: [0.1, 0.15, 0] }), point: ['open', [0.05, 0.08, 0.05]] },                         // one finger, stirring
+  palm: all('open', { rest: [-0.06, 0.03, 0.02] }),                                                              // pushed away with the whole hand
+  claw: all('open', { thumb: [0.15, 0.25, 0.2], rest: [0.30, 0.85, 0.55] }),                                      // torn out of the ground
+  loose: all('open', { thumb: [0.1, 0.1, 0], point: [0.12, 0.22, 0.12], middle: [0.22, 0.32, 0.16], ring: [0.32, 0.42, 0.2], pink: [0.38, 0.46, 0.22] }),
+  orchid: { ...all('open', { point: [0.02, 0.12, 0.06], ring: [0.10, 0.20, 0.10], pink: [-0.08, 0.08, 0.05] }), thumb: ['fist', [0, 0, 0]], middle: ['fist', [0.25, -0.1, -0.1]] },
+  snap: { ...all('fist', { rest: [-0.05, 0, 0] }), point: ['fist', [-0.25, -0.3, -0.2]], middle: ['fist', [0.1, -0.25, -0.2]] },
+  fist: all('fist', { rest: [0.15, 0.2, 0.05] }),
+};
+const signQ = {};
+function signOf(name, side) { return (signQ[name + side] ??= (() => { const o = {}; for (const f of FINGERS) fingerQuats(SIGNS[name][f][0], { [f]: SIGNS[name][f][1] }, side, o, f); return o; })()); }
 
 const GHOST = { p: [-0.06, -0.3, 0.05], f: [0.62, 0.42, -0.66], b: [-0.6, -0.7, -0.38], c: 'fist' };
 let TPL = null;
@@ -219,7 +235,8 @@ export function makeArms(scene, env) {
     B.quaternion.multiply(tq.setFromAxisAngle(ax, twistOf(tq, ax))); B.updateMatrixWorld(true);
     setWorldQ(C, _q.copy(qW));
     // fingers
-    const fq = sock.userData.fq, sq = squeeze[s];
+    const fq = sock.userData.fq, sq = squeeze[s], say = sock.userData.sign;
+    if (say && SIGNS[say]) { const to = signOf(say, s), fv = sock.userData.fv ??= FINGERS.map(() => [0, 1, 2].map(() => new THREE.Vector3())); FINGERS.forEach((fn, i) => { for (let j = 0; j < 3; j++) if (fresh) fq[fn][j].copy(to[fn][j]); else turn(fq[fn][j], to[fn][j], fv[i][j], 27 - 1.8 * i - 1.5 * j, dt); }); }   // the little finger is always the last to arrive
     for (const fn of FINGERS) for (let j = 0; j < 3; j++) {
       const b = bones[`${s}_${fn}${j + 1}`]; b.quaternion.copy(fq[fn][j]);
       const op = sock.userData.open; if (op && sock.userData.spin) {      // whirling round the trigger finger: that one stays, the rest let go, the thumb lifts
@@ -257,6 +274,7 @@ export function makeArms(scene, env) {
           const b0 = cur.blades[0], k0 = Math.abs(b0.model.scale.y);
           cur.armSockets.R = makeSocket(b0.obj, sc(G.R, k0), 'R', true);
           if (G.dual && cur.blades[1]) cur.armSockets.L = makeSocket(cur.blades[1].obj, sc(MIRROR(G.R), Math.abs(cur.blades[1].model.scale.y)), 'L', true);
+          else if (cur.offHand) { cur.armSockets.L = makeSocket(cur.offHand, MIRROR(G.R), 'L', true); cur.armSockets.L.userData.ghost = true; }   // a hand of its own, there only when it is called
           else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L', true), cur.armSockets.L.userData.off = true;
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side

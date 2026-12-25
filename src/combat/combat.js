@@ -1,6 +1,7 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazines (reload.js), crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
 import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
+import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
 import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
@@ -309,18 +310,19 @@ const vertOk = (m, ey, pad = 1.2) => Math.abs(m.y + m.height * 0.5 - ey) <= m.he
 
 // One blade action. mode: 'strike' (combo step) | 'heavy' | 'dash' | 'plunge' (start; damage lands in plungeLand)
 const comboStep = (cb, run) => { cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t; cb.swingN = (cb.swingN ?? 0) + 1; return cb.combo; };
-/** The flying sword: the order goes out now, to the nearest body in the way of it; what it cuts is counted when the steel gets there. */
+/** The flying sword: the order goes out now, at the one the hunter means; what it cuts is counted when the steel gets there. */
 function sendBlade(cb, w, ctx, mode) {
-  const { run, mobs, eye } = ctx, d = viewDir(ctx.yaw, ctx.pitch), fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl, F = feudReach(run, w), reach1 = 1 + (run.stats.meleeReach ?? 0);
-  const combo = mode === 'strike' ? comboStep(cb, run) : cb.combo, fin = mode === 'strike' && combo === 2, reach = fin ? (w.finisher.line ?? 0) + F.line : (w.range + F.range) * reach1;
-  let dist = 0, best = 1e9; for (const m of mobs.near(eye.x, eye.z, reach + 2)) { if (!alive(m)) continue; const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz), c = L < 0.3 ? 1 : (mx * fx + mz * fz) / L; if (c < 0.6 || L > reach + m.radius) continue; const s = L * (2 - c); if (s < best) { best = s; dist = L; } }
-  const wall = ctx.world ? rayBlocked(ctx.world, eye.x, eye.y - 0.3, eye.z, fx, 0, fz, reach) : reach; run.guardT = run.t + MELEE.guardT;
-  const t = ctx.fx?.meleeSend?.({ mode: 'send', dash: mode === 'dash', fin, combo, dist: Math.min(dist || reach * 0.55, wall), reach: Math.max(3, wall), weapon: w }) ?? w.send;
-  cb.sent ??= []; cb.sent.push({ t, w, mode, at: { combo, dist: dist || reach * 0.55, x0: cb.dashX0, z0: cb.dashZ0 } }); if (mode === 'dash') cb.dashUsed = true;
+  const { run, eye } = ctx, F = feudReach(run, w), reach1 = 1 + (run.stats.meleeReach ?? 0), combo = mode === 'strike' ? comboStep(cb, run) : cb.combo, fin = mode === 'strike' && combo === 2;
+  const reach = fin ? Math.max(w.finisher.line ?? 0, w.range) + F.line : (w.range + F.range) * reach1, d = viewDir(ctx.yaw, ctx.pitch), fl = Math.hypot(d[0], d[2]) || 1; run.guardT = run.t + MELEE.guardT;
+  const main = mode === 'dash' ? null : aimAt(ctx, reach), L = main ? chainFrom(ctx, main, fin ? FLY.many : FLY.lone, reach) : [], wall = ctx.world ? rayBlocked(ctx.world, eye.x, eye.y - 0.3, eye.z, d[0] / fl, 0, d[2] / fl, reach) : reach, dist = main ? Math.hypot(main.x - eye.x, main.z - eye.z) : Math.min(reach * 0.55, wall);
+  const got = ctx.fx?.meleeSend?.({ mode: 'send', dash: mode === 'dash', fin, combo, dist, reach: main ? reach : Math.max(3, wall), goals: L.map(goalOf), weapon: w }) ?? w.send, through = Array.isArray(got), times = through ? got : [got];
+  cb.sent ??= []; times.forEach((t, i) => cb.sent.push({ t, w, mode, at: { combo, dist, x0: cb.dashX0, z0: cb.dashZ0, m: L[i] ?? null, spot: L[i] ? { x: L[i].x, y: L[i].y, z: L[i].z } : null, r: (through ? FLY.through : FLY.cut) * reach1 + (fin ? 0.6 : 0), mul: i ? FLY.next : 1 } }));
+  if (through) cb.cool = Math.max(cb.cool, times[times.length - 1] + 0.05);   // the next order waits until it has been to all of them
+  if (mode === 'dash') cb.dashUsed = true;
 }
 export function meleeStrike(cb, w, ctx, mode = 'strike', sent = null) {
-  const { run, rng, mobs, eye, yaw, pitch } = ctx;
-  const d = viewDir(yaw, pitch);
+  const { run, rng, mobs, eye, yaw, pitch } = ctx, spot = sent?.spot ?? null, sm = sent?.m; if (spot && sm && alive(sm)) { spot.x = sm.x; spot.y = sm.y; spot.z = sm.z; }
+  const d = spot ? [spot.x - eye.x, 0, spot.z - eye.z] : viewDir(yaw, pitch);
   const st = run.stats, reach = 1 + (st.meleeReach ?? 0), HS = MELEE.hitstop;
   const fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl;
   if (w.dual) cb.hand = (cb.hand ?? 0) ^ 1;
@@ -368,16 +370,16 @@ export function meleeStrike(cb, w, ctx, mode = 'strike', sent = null) {
     return Math.hypot(m.x - (seg.x0 + vx * t), m.z - (seg.z0 + vz * t)) < seg.w + m.radius;
   };
   let hitAny = false, dealt = 0; const reaped = [], cut = [];
-  const R = Math.max(range, lineLen) + 2 + (seg ? Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0) : 0);
+  const R = spot ? Math.hypot(d[0], d[2]) + sent.r + 2 : Math.max(range, lineLen) + 2 + (seg ? Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0) : 0);
   for (const m of mobs.near(eye.x, eye.z, R)) {
     if (m.state === 'dead' || m.state === 'spawn') continue;
     const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
-    if (!vertOk(m, eye.y, seg ? 1.6 : 1.2)) continue;
-    const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= (L <= w.range + m.radius && !fin ? inner : cos));
-    const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
+    if (spot ? Math.abs(m.y - spot.y) > 2.6 : !vertOk(m, eye.y, seg ? 1.6 : 1.2)) continue;
+    const inArc = spot ? m === sm || Math.hypot(m.x - spot.x, m.z - spot.z) <= sent.r + m.radius : L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= (L <= w.range + m.radius && !fin ? inner : cos));
+    const onLine = !inArc && !spot && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
     if (!inArc && !onLine && !onSeg) continue;
     const { dmg, crit } = hitDamage(run, w, rng);
-    let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1) * (w.feud ? feudMul(run, w, m.boss || !!m.linkTo) : 1);
+    let dd = dmg * targetMul(run, m, L) * mul * (onLine && heavy ? heavy.lineMul : 1) * (spot ? sent.mul * (m === sm ? 1 : FLY.side) : 1) * (w.feud ? feudMul(run, w, m.boss || !!m.linkTo) : 1);
     const body = m.linkTo ?? m;
     if (w.brand && fin?.confess && body.brand > 0) { dd *= 1 + fin.confess * body.brand; body.brand = 0; body.brandT = 0; ctx.fx?.blast?.(m.x, m.y + m.height * 0.5, m.z, 1.6, 0xff3a2a); }   // Penance: CONFESSION burns the brands
     else if (w.brand) { body.brand = Math.min(w.brand.max, (body.brand ?? 0) + 1); body.brandT = w.brand.t; body.brandPer = w.brand.per; }
@@ -390,7 +392,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike', sent = null) {
   ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
   ctx.fx?.melee?.({ mode, landed: !!sent, combo: cb.combo, fin: !!fin, heavy: heavy?.kind ?? null, hand: cb.hand, hit: hitAny, hits: cut, seg, weapon: w });
   if (hs) ctx.fx?.hitstop?.(hs);
-  if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w, sent?.dist);
+  if (fin && !spot) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w, sent?.dist);
   if (heavy) ctx.fx?.heavy?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, heavy, w);
   leech(ctx, dealt, cut, w.drink);
   if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }

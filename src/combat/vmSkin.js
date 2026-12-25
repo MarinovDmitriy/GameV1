@@ -12,6 +12,7 @@ export function reliefTexture(k) {
 import { SKIN, tickSkins, feedSkin, jolt } from './vmTime.js';
 import './vmCondemned.js';
 import { grow } from './vmGrowth.js';
+import { swordCoat } from './vmSwordCoat.js';
 export { SKIN, tickSkins, feedSkin, jolt };
 
 const KEEP = new Set(['goldText', 'ember']);   // the engravings VICTORIA and SAYONARA are never painted over
@@ -24,6 +25,7 @@ function uniformsOf(s, blade) {
 const made = new Map();
 /** The material m in the coat s (skins.js). Shared: one per material and skin. */
 export function skinned(m, s, blade) {
+  if (s.matter) return swordCoat(m, s);
   if (GLOW.has(m.name) || (KEEP.has(m.name) && !(s.text && m.name === 'goldText'))) return m; const k = `${m.uuid}|${s.id}`; if (made.has(k)) return made.get(k);
   const c = m.clone(); made.set(k, c); if (m.name === 'goldText') { c.color.setHex(s.text); return c; }   // on a gilded coat the engraving turns pale so it can still be read
   c.userData = { ...m.userData, skin: s.id };

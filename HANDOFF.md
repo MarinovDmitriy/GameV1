@@ -543,3 +543,10 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - **Загрузка:** index.template.html рвёт запрос, если 10 с нет байтов, и просит заново (6 раз). Проверка: `tests/boot-stall.mjs`.
 - **Листы картинок `t_<place>.webp`: строка = место ствола в `CARVED`.** Новое оружие добавлять только в конец списка места и дописывать строку в лист.
 
+## v0.52.0 «The Serpent»: меч видит цель
+- `src/combat/hunt.js`: `aimAt` (ближайший к прицелу, стены закрывают), `chainFrom` (следующие, прыжок до 9 м), `goalOf`, навык `HUNTS.serpent` + `callHunt`, `weaponHunt(run)`; кулдаун `run.huntCd`, `shaveRelic` режет его вполовину. Навык на месте реликвии (`callSerpent` в main.js), реликвия спит (`relicCtx.asleep`).
+- `melee/course.js` строит гладкий путь через цели, `melee/flying.js`: `see()` (глаз мира), `strike(…, { at, live })`, `hunt(style, goals)`, `off` (вторая рука), `sign` (жест). Выбор удара или пролёта: `melee/anim.js order()`. Урон: `combat.js sendBlade` кладёт в `cb.sent` по записи на каждую цель (`spot`).
+- Руки: жесты `SIGNS` в `vmArms.js`, вторая рука через `offHand`/`MIRROR`. **`combat/muscle.js`**: критически демпфированные `pull`/`turn`; любую новую цель для кисти и пальцев вести через них, иначе будут рывки.
+- Скины меча `matter: soot|bone|glass` в `vmSwordCoat.js` читают маски (золото, сталь, ткань) из текстуры меча.
+- Кооп: бит 128 в байте флагов `snapshot.js` = «Змейка»; `avatar.js flight()` сам ищет цели призраку через `prey` из main.js. Нужна одинаковая версия у обоих.
+- Проверка: `tools/preview-hunt.mjs` (пути; `AUDIT=60` скорость и рывки рук, `SIGNS=1` жесты крупно, `COATS=…` скины).

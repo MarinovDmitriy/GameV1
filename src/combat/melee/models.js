@@ -241,10 +241,10 @@ function glbHands(id, n) {
 }
 /** The Unburied: the hand and the sword are two things (melee/flying.js). blades[0].obj is the hand. */
 function buildFlying(id) {
-  const group = new THREE.Group(), hand = new THREE.Group(), sword = new THREE.Group(), bones = {}; group.name = `vm-${id}`; group.add(hand, sword);
+  const group = new THREE.Group(), hand = new THREE.Group(), sword = new THREE.Group(), offHand = new THREE.Group(), bones = {}; group.name = `vm-${id}`; group.add(hand, sword, offHand);
   const tpl = glbTemplate(id); if (tpl) { const c = skinned(tpl.scene); sword.add(c); c.traverse((o) => { if (o.isBone) bones[o.name] = o; }); }
   const model = new THREE.Group(); hand.add(model);
-  return { group, kind: 'melee', id, blades: [{ obj: hand, model, tip: marker(model, 0, 0, -0.2), base: marker(model, 0, 0, 0), centre: new THREE.Vector3() }], fly: makeFlyer(hand, sword, bones) };
+  return { group, kind: 'melee', id, offHand, blades: [{ obj: hand, model, tip: marker(model, 0, 0, -0.2), base: marker(model, 0, 0, 0), centre: new THREE.Vector3() }], fly: makeFlyer(hand, sword, bones) };
 }
 export function buildMeleeViewmodel(id) {
   if (id === 'unburied') return buildFlying(id);

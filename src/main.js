@@ -88,6 +88,7 @@ import { pactIcon, pactDeal } from './ui/pactIcons.js';
 import './ui/pactArt.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeSwarm } from './combat/melee/swarm.js';
+import { weaponHunt, huntCooldown, callHunt, aimAt, chainFrom, goalOf } from './combat/hunt.js';
 import { callProcession, processionSteps, hunterOf, aheadOf, weaponArt } from './combat/swordArt.js';
 import { stopReload } from './combat/reload.js';
 import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
@@ -125,7 +126,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.51.0 — the long arm';
+const VERSION = '0.52.0 — the serpent';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -215,7 +216,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
-const swarm = makeSwarm(scene, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin)), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const swarm = makeSwarm(scene, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin), (eye, yaw, pitch, n, reach) => { const c = { mobs, world: arena.world, eye, yaw, pitch }, m = aimAt(c, reach); return m ? chainFrom(c, m, n, reach).map(goalOf) : []; }), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
@@ -336,7 +337,7 @@ function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficu
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
-vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
+vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -808,7 +809,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
-const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
+const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic || weaponHunt(run))));
 // Play-style bias: the bigger the blade share of your damage, the more blade cards show up.
 function styleBias() {
   const b = run.dmgBySlot ?? {}, tot = (b[1] ?? 0) + (b[2] ?? 0);
@@ -910,7 +911,7 @@ const combatFx = {
 };
 const skillFx = {
   // Vampiric Wave: a wall of blood runs out, the struck burst, and threads of it come home to you
-  arts: 0, casts: 0,   // co-op: the partner sees the gesture
+  arts: 0, hunts: 0, casts: 0,   // co-op: the partner sees the gesture
   wave(x, y, z, R, power) {
     this.casts++;
     const c = power < 1 ? 0x8a1028 : 0xd01024;
@@ -1104,6 +1105,18 @@ function callArt(auto) {
   skillFx.arts++; player.dash.iframes = Math.max(player.dash.iframes, 0.6); player.fovKick = Math.max(player.fovKick, 6);
   const { x, y, z } = player; fx.im.crack(x, y, z, 3.2, 0x5a0610, 3, 1); fx.im.wall(x, y, z, 0.6, 4.2, 1.5, 0x2a0a10, 0.6, 0.9); return callProcession({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, show: artShow(() => player, echoLook(coatOf('unburied'))) });
 }
+/** The Serpent: L2 / G while the sword is carried. auto: a pact calls it, silently. */
+function callSerpent(H, auto) {
+  if (run.huntCd > 0) { if (!auto) hud.banner('', `${H.name.toUpperCase()} · ${Math.ceil(run.huntCd)} S`, 0.8); return; }
+  if (!aimAt({ mobs, world: arena.world, eye: eyePos, yaw: player.yaw, pitch: player.pitch }, H.range)) { if (!auto) hud.banner('', 'NOBODY IN SIGHT', 0.8); return; }
+  if (run.slot !== H.slot && (run.stats.cursed_duel || run.wager)) return;
+  if (run.slot !== H.slot) { run.slot = H.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
+  if (vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot], true);
+  const go = callHunt({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, pitch: () => player.pitch, send: (goals, style) => vm.melee?.strike({ mode: 'hunt', goals, style, weapon: H.w }),
+    bite: (p) => { fx.im.splash(p.x, p.y, p.z, 1.2, 0x8a0812, 0.4, 0); fx.blood(p.x, p.y, p.z, 8, 0, 1.4, 0, 3, p.y - 1.2); } });
+  if (!go) return; const T = go.times[go.times.length - 1]; if (combat.sent) combat.sent.length = 0; combat.cool = Math.max(combat.cool, T + 0.1); combat.plunge = null;
+  run.huntCd = huntCooldown(run, H); skillFx.hunts++; player.dash.iframes = Math.max(player.dash.iframes, 0.3); player.fovKick = Math.max(player.fovKick, 5);
+}
 const skillCtx = {
   art: callArt,
   onWave: (n) => vow('wave', { n }),
@@ -1182,6 +1195,7 @@ function doSpin(boss, done) {
 
 // ---------- relics and shrines
 const relicCtx = {
+  get asleep() { return !!weaponHunt(run); },
   get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get yaw() { return player.yaw; }, mobs, world: arena.world, fx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts), later: (t, fn) => later.push({ t, fn }),
   seeker: (from, dmg, color) => seeker(combatCtx, from, dmg, color), iframes: (s) => { player.dash.iframes = Math.max(player.dash.iframes, s); },
@@ -1717,7 +1731,9 @@ function simulate(dt, wdt, inp) {
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
   if (!dead && inp.look2) vm.inspect();
-  if (!dead && inp.relic && run.relic) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
+  const hunt = weaponHunt(run); if (run.huntCd > 0) run.huntCd = Math.max(0, run.huntCd - dt * omenK(run, 'cd'));   // the sword has a skill of its own in the relic's place
+  if (!dead && hunt && (inp.relic || (run.stats.cursed_gesture && run.slot === hunt.slot && !(combat.cool > 0)))) callSerpent(hunt, !inp.relic);
+  if (!dead && inp.relic && run.relic && !hunt) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
   tickRelics(relicSt, dt, relicCtx);
   // combat from the eye
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
@@ -1805,7 +1821,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), sande: skills.sandeT > 0, look: vm.looking }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), hunt: !!(skillFx.hunts & 1), sande: skills.sandeT > 0, look: vm.looking }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
@@ -1989,12 +2005,12 @@ function draw(dt) {
     if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); swarm.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
-    hud.update(dt, {
+    const hunt = weaponHunt(run); hud.update(dt, {
       run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 4, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
-        relic: ((id) => id ? { name: RELICS[id].name, icon: RELICS[id].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(run.relic),
+        relic: hunt ? { name: hunt.name, icon: hunt.icon, cd: run.huntCd, k: Math.min(1, run.huntCd / huntCooldown(run, hunt)) } : ((id) => id ? { name: RELICS[id].name, icon: RELICS[id].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(run.relic),
         sande: { art: weaponArt(run), cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
       boss: (() => { const b = bell.boss; if (!b) { packTop = 0; return null; } const m = b.m, all = bossesOf(bell), n = b.n ?? 1, call = MOVE_CALL[all.find((o) => MOVE_CALL[o.move])?.move];

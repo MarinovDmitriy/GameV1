@@ -11,15 +11,17 @@ import { aimQuat } from './flying.js';
 
 export const SWARM = 56;
 export const LOOK = { body: 0x1a1518, line: 0xb8842c, smoke: 0xb00c1c };   // the bare sword: black, gold run through it
-const SPAN = 1.5, R0 = 1.75, AHEAD = 4.5, HIGH = 1.45, SIZE = 1.7, HOLD = 0.32, FADE = 0.28;
+const SPAN = 1.5, AHEAD = 5.2, HIGH = 1.35, SIZE = 1.9, WIDE = { x: 4.6, y: 2.7 },   // WIDE: how far out the arc stands, sideways and upwards; follows the hunter's own field of view
+  HOLD = 0.32, FADE = 0.28;
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), smooth = (x) => x * x * (3 - 2 * x), back = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 const D = new THREE.Vector3(), U = new THREE.Vector3(), F = new THREE.Vector3(), R = new THREE.Vector3(), Q = new THREE.Quaternion(), P1 = new THREE.Vector3(), T1 = new THREE.Vector3();
 
 /** Its place in the crown. w.at() = the hunter { x, y, z, yaw }. */
 function crownAt(w, o) {
   const c = w.at(), a = w.a, s = Math.sin(a), k = Math.cos(a); F.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)); R.set(Math.cos(c.yaw), 0, -Math.sin(c.yaw));
-  D.copy(R).multiplyScalar(s).addScaledVector(F, 0.28); D.y += k; D.normalize(); U.copy(F).addScaledVector(D, -F.dot(D));
-  o.p.set(c.x, c.y + HIGH + 0.05 * Math.sin(w.t * 3.1 + w.i * 1.7), c.z).addScaledVector(F, AHEAD).addScaledVector(D, R0 + 0.10 * Math.sin(w.t * 2.3 + w.i)); aimQuat(D, U, o.q); return o;
+  D.copy(R).multiplyScalar(s).addScaledVector(F, 0.28); D.y += k; D.normalize(); U.copy(F).addScaledVector(D, -F.dot(D)); const deep = AHEAD + (w.i % 3 - 1) * 0.8 - 1.3 * s * s;   // the ends come round towards him, and no three stand in one plane
+ 
+  o.p.set(c.x, c.y + HIGH + 0.05 * Math.sin(w.t * 3.1 + w.i * 1.7), c.z).addScaledVector(F, deep).addScaledVector(R, s * WIDE.x * deep / AHEAD); o.p.y += k * WIDE.y * deep / AHEAD + 0.10 * Math.sin(w.t * 2.3 + w.i); aimQuat(D, U, o.q); return o;
 }
 /** Pose of one sword → false once it is over. o = { p, q, s: Vector3, streak, heat } */
 export function swordAt(w, o) {
@@ -71,8 +73,9 @@ export function makeSwarm(scene, { prep = null, camera = null } = {}) {
   return {
     mesh, smoke, slots, get busy() { return slots.some((w) => w.on); },
     /** at() → the hunter { x, y, z, yaw }. Returns the crown to be given back to loose / land. */
-    crown(n, at, look = LOOK) { const L = []; for (let i = 0; i < Math.min(n, SWARM - 6); i++) { const k = n > 1 ? i / (n - 1) : 0.5, w = take('crown', CROWN.from + CROWN.sweep * k, SIZE); w.a = SPAN * (1 - 2 * k); w.at = at; w.i = i; w.look = look; L.push([w, w.gen]); } return L; },
-    loose(L, i, p, T) { const [w, g] = L?.[i] ?? []; if (!w || w.gen !== g || !w.on) return; w.t = Math.max(w.t, 0.24); crownAt(w, o); w.p0.copy(o.p); w.q0.copy(o.q); w.u.copy(U); w.p1.copy(o.p).addScaledVector(D, 1.5).addScaledVector(F, -0.5); w.to.set(p.x, p.y, p.z); w.T = T; w.fl = 0; w.at = null; },
+    crown(n, at, look = LOOK) { const L = []; if (camera?.fov) { const v = Math.tan(camera.fov * Math.PI / 360) * AHEAD; WIDE.y = Math.max(1.6, Math.min(3.6, v * 0.62)); WIDE.x = Math.max(2.2, Math.min(7, v * (camera.aspect ?? 1.7) * 0.74)); } for (let i = 0; i < Math.min(n, SWARM - 6); i++) { const k = n > 1 ? i / (n - 1) : 0.5, w = take('crown', CROWN.from + CROWN.sweep * k, SIZE); w.a = SPAN * (1 - 2 * k); w.at = at; w.i = i; w.look = look; L.push([w, w.gen]); } return L; },
+    loose(L, i, p, T) { const [w, g] = L?.[i] ?? []; if (!w || w.gen !== g || !w.on) return; w.t = Math.max(w.t, 0.24); crownAt(w, o); w.p0.copy(o.p); w.q0.copy(o.q); w.u.copy(U); w.p1.copy(o.p).addScaledVector(D, 2.2 + 1.4 * (w.i % 2)).addScaledVector(R, Math.sin(w.a) * 3.2); w.p1.y += 0.8 + 1.3 * ((w.i * 7) % 3) / 2; w.p1.lerp(P1.set(p.x, p.y + 3.2, p.z), 0.28);   // out like a fan first, then down on them from the side and from above
+    w.to.set(p.x, p.y, p.z); w.T = T; w.fl = 0; w.at = null; },
     /** Whatever it was sent at may have moved: it ends where the blow lands. */
     land(L, i, p) { const [w, g] = L?.[i] ?? []; if (!w || w.gen !== g || !w.on || w.fl < 0) return; w.to.set(p.x, p.y, p.z); w.fl = Math.max(w.fl, w.T); },
     fall(p, T, look = LOOK, s = 5.5) { const w = take('fall', 0, s); w.look = look; w.to.set(p.x, p.y, p.z); w.T = T; w.a = Math.random() * 6.283; },

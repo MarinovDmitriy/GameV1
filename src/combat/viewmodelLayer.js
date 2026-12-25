@@ -385,6 +385,8 @@ export function makeViewmodelLayer() {
     scene, camera, equip, warmUp, foresee, melee: mel,
     /** fn(gun) → the skin id worn on it, or null. Call redress() after the choice changes. */
     skins(fn, on) { skinOf = fn; onSkin = on; dressUp(); }, redress: () => dressUp(), jolt: (k) => { if (st.living) jolt(k); },
+    /** The eye of the world: what the flying sword is laid under (melee/flying.js). */
+    set eye(cam) { const e = { p: cam.position, q: cam.quaternion, k: 1 }; mel.eye = () => { e.k = Math.tan(camera.fov * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360); return e; }; },
     /** Player framing: { gun, melee, dual: {x,y,z,fov}, bob }. */
     setPlace(o) { place.gun = vmPlace(o?.gun); place.melee = vmPlace(o?.melee); place.dual = vmPlace(o?.dual); place.bob = Number.isFinite(o?.bob) ? Math.max(0, Math.min(1.5, o.bob)) : 1; applyPlace(); },
     get kind() { return kindOf(); },
@@ -503,7 +505,10 @@ export function makeViewmodelLayer() {
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
         if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
-      arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
+      arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap);
+        if (cur.fly && cur.armSockets) {   // what the hands say, and the second one when it is called
+          const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
+        } }
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
           for (let h = 0; h < cur.hands.length; h++) {

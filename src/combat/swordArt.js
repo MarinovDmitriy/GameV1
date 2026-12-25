@@ -8,7 +8,7 @@ import { rayBlocked, groundAt } from '../world/collision.js';
 
 export const ARTS = {
   procession: { name: 'The Procession', icon: '<svg viewBox="0 0 100 100"><g fill="url(#hgBone)"><path id="ps" d="M50 60l-5-10V18l5-10 5 10v32z"/><path d="M39 50h22v-5H39zM48 62h4v-3h-4z"/></g><g fill="url(#hgBone)" opacity=".62"><g transform="rotate(-42 50 84)"><path d="M50 58l-4-8V22l4-9 4 9v28z"/><path d="M41 50h18v-4H41z"/></g><g transform="rotate(42 50 84)"><path d="M50 58l-4-8V22l4-9 4 9v28z"/><path d="M41 50h18v-4H41z"/></g></g><g fill="url(#hgBone)" opacity=".34"><g transform="rotate(-78 50 84)"><path d="M50 58l-4-8V24l4-8 4 8v26z"/></g><g transform="rotate(78 50 84)"><path d="M50 58l-4-8V24l4-8 4 8v26z"/></g></g><path d="M12 84a38 38 0 0 1 76 0" fill="none" stroke="#c8142a" stroke-width="3" stroke-linecap="round"/></svg>',
-    brief: 'One arc, nine swords, and each finds its own', cd: 20, n: [9, 13, 17], at: [0, 35, 70], mul: 1.4, splash: 1.9, range: 28, last: 5 },
+    brief: 'One arc, nine swords, and each finds its own', cd: 20, n: [9, 13, 17], at: [0, 35, 70], mul: 1.2, splash: 1.9, range: 28, last: 5 },
 };
 /** The art of the weapons at hand: { ...ARTS[id], id, w, slot } or null. */
 export function weaponArt(run) { for (const s in run.loadout) { const w = WEAPONS[run.loadout[s]]; if (w?.art) return { ...ARTS[w.art], id: w.art, w, slot: +s }; } return null; }
@@ -16,8 +16,8 @@ export const artStage = (run, A) => { const F = Math.max(feudOf(run), oathOf(run
 /** How many step out: the feud brings more, and every second a card would add to Sandevistan brings two. */
 export const artCount = (run, A) => A.n[artStage(run, A)] + 2 * Math.round(run.stats.sandeTime ?? 0);
 
-export const CROWN = { sweep: 0.5, from: 0.12, loose: 0.74, step: 0.055 };   // s: the blade's way over the head, the first copy, the first departure, and from one to the next
-export const flightTime = (d) => 0.24 + Math.min(d, 30) * 0.012;
+export const CROWN = { sweep: 0.6, from: 0.12, loose: 0.86, step: 0.075 };   // s: the blade's way over the head, the first copy, the first departure, and from one to the next
+export const flightTime = (d) => 0.42 + Math.min(d, 30) * 0.013;
 
 /** The steps both machines run. o = { n, last, later(t, fn), show, pick(i) → mob | null, ahead(i) → {x,y,z}, hit(mob, i, p), tough() → mob | null, final(mob, p), eye() → {x,y,z} } */
 export function processionSteps(o) {

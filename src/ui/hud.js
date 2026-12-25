@@ -310,7 +310,7 @@ export function makeHud(root) {
       // wave / sandevistan
       if (g.skills) {
         const rl = g.skills.relic; sty(skEl.relic, 'display', rl ? '' : 'none');
-        if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').textContent = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
+        if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').innerHTML = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
         const art = g.skills.sande.art; if ((art?.name ?? '') !== lastArt) { lastArt = art?.name ?? ''; skEl.sande.querySelector('.lbl').innerHTML = art?.icon ?? SKILL.sande; skEl.sande.title = lastArt; }
         for (const k of ['wave', 'sande', 'relic']) {
           const sk = g.skills[k], e = skEl[k]; if (!sk) continue;

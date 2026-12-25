@@ -19,7 +19,8 @@ export const RELIC_IDS = Object.keys(RELICS);
 export const relicCooldown = (run, id) => RELICS[id].cd * Math.max(0.3, 1 - (run.stats.relicCdr ?? 0)) * (run.stats.cursed_gesture ? 0.6 : 1);
 
 /** Kills take seconds off the relic, but never more than leaves 30% of its base cooldown to sit out. */
-export function shaveRelic(run, sec) { const k = Math.min(sec, run.relicCd, run.relicShave ?? 1e9); if (k <= 0) return; run.relicCd -= k; if (run.relicShave !== undefined) run.relicShave -= k; }
+export function shaveRelic(run, sec) { if (run.huntCd > 0) run.huntCd = Math.max(0, run.huntCd - sec * 0.5);   // the sword's own skill is short: half of it
+  const k = Math.min(sec, run.relicCd, run.relicShave ?? 1e9); if (k <= 0) return; run.relicCd -= k; if (run.relicShave !== undefined) run.relicShave -= k; }
 
 export function makeRelicState() { return { zones: [], stars: [], chaliceT: 0 }; }
 
@@ -67,7 +68,7 @@ export function useRelic(st, ctx) {
 export function tickRelics(st, dt, ctx) {
   const { run, fx } = ctx;
   run.relicCd = Math.max(0, run.relicCd - dt * omenK(run, 'cd'));
-  if (run.stats.cursed_gesture && run.relic && run.relicCd <= 0) useRelic(st, ctx);   // Gesture of the Drowned
+  if (run.stats.cursed_gesture && run.relic && run.relicCd <= 0 && !ctx.asleep) useRelic(st, ctx);   // Gesture of the Drowned
   if (st.chaliceT > 0) { st.chaliceT -= dt; ctx.heal(ctx.maxHp() * 0.2 * dt); }
   for (let i = st.zones.length - 1; i >= 0; i--) {
     const z = st.zones[i]; z.t -= dt; z.tick -= dt;

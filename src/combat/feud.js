@@ -3,7 +3,7 @@
 //   the feud   - kills in a row, up to a hundred: the first `bite` of them add damage, all of them let it fly further; a pause lets it bleed away;
 //   the oath   - when the Bell brings its master the feud stands still and is sworn against him: that much more damage to him and his kin
 //                until he falls. Then half of it is left to go on with.
-export const FEUD = { every: 10, per: 0.06, max: 40, top: 100, bite: 30, kill: 0.01, boss: 0.02, hold: 4, fade: 0.8, keep: 0.5, reach: 9.5, line: 9 };
+export const FEUD = { every: 10, per: 0.07, max: 40, top: 100, bite: 30, kill: 0.01, boss: 0.02, hold: 4, fade: 0.8, keep: 0.5, reach: 9, line: 7 };
 export const FEUD_ID = 'unburied';
 
 /** What the viewmodel reads: how sharp the local hunter's blade is. */

@@ -5,8 +5,8 @@ const o = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vect
 const whole = (k) => { for (const v of [...o.p.toArray(), ...o.q.toArray(), ...o.s.toArray(), o.streak]) assert.ok(Number.isFinite(v), k); assert.ok(o.p.length() < 40, k); };
 test('they step out one by one from right to left, hang before the hunter, fly and are gone', () => {
   for (const dt of [1 / 144, 1 / 60, 1 / 15]) {
-    const s = makeSwarm(new THREE.Scene()), L = s.crown(9, () => me); s.update(dt); for (let t = dt; t < 0.72; t += dt) s.update(dt); assert.equal(s.mesh.count, 9);
-    const X = L.map(([w]) => { swordAt(w, o); whole('crown'); assert.ok(o.p.z < me.z - 2.5 && o.p.y > 0.6, `${o.p.toArray()}`); return o.p.x; }); for (let i = 1; i < 9; i++) assert.ok(X[i] < X[i - 1]);
+    const s = makeSwarm(new THREE.Scene()), L = s.crown(9, () => me); s.update(dt); for (let t = dt; t < 0.82; t += dt) s.update(dt); assert.equal(s.mesh.count, 9);
+    const X = L.map(([w]) => { swordAt(w, o); whole('crown'); assert.ok(o.p.z < me.z - 2.5 && o.p.y > 0.6, `${o.p.toArray()}`); return (o.p.x - me.x) / (me.z - o.p.z); }); for (let i = 1; i < 9; i++) assert.ok(X[i] < X[i - 1]);
     const to = { x: 4, y: 1, z: -9 }; L.forEach((_, i) => s.loose(L, i, to, 0.4)); const last = L.map(([w]) => { swordAt(w, o); return o.p.clone(); });
     for (let t = 0; t < 0.4; t += dt) { s.update(dt); L.forEach(([w], i) => { if (!w.on || !swordAt(w, o)) return; whole('loose'); assert.ok(o.p.distanceTo(last[i]) < 110 * dt + 0.05, `jump ${o.p.distanceTo(last[i]).toFixed(2)} at ${w.fl}`); last[i].copy(o.p); }); }
     s.land(L, 0, to); swordAt(L[0][0], o); const tip = new THREE.Vector3(0, 0, -L[0][0].s).applyQuaternion(o.q).add(o.p); assert.ok(tip.distanceTo(new THREE.Vector3(4, 1, -9)) < 0.9, 'the point is in it'); for (let t = 0; t < 1.2; t += dt) s.update(dt); assert.ok(!s.busy && s.mesh.count === 0 && s.smoke.count === 0);

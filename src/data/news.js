@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.52.0', name: 'The Serpent', lines: [
+    '**The Unburied sees whom you look at.** It flies to him wherever he stands, aside or in the air, follows if he walks, goes through the crowd and whirls home beside your hand.',
+    '**L2 / G is its own skill now: The Serpent.** One long way through five of them (up to nine with the feud) and back, every 9 s. Your relic sleeps meanwhile.',
+    '**The Procession is as wide as your view.** The copies go out like a fan and come down from the sides and from above. Both hands call them.',
+    '**Eight gestures of the hand,** and hands and fingers that gather speed and lose it instead of jumping.',
+    '**The sword is weaker at first:** 86 damage instead of 134, drinks 1.6 instead of 2, but every ten kills sharpen it by 7%.',
+    '**Its three plain coats are new:** live coal, old bone, black glass. No more print over the blade.',
+  ], ru: { name: 'Змейка', lines: [
+    '**The Unburied видит, на кого ты смотришь.** Летит к нему вбок и вверх, догоняет, проходит сквозь толпу и прокручивается у руки на возврате.',
+    '**На L2 / G теперь навык меча, «Змейка».** Один длинный путь сквозь пятерых (до девяти с серией) и домой, раз в 9 с. Реликвия на это время спит.',
+    '**«Процессия» во весь экран.** Копии расходятся веером и падают с боков и сверху. Зовут их обе руки.',
+    '**Восемь жестов,** а кисти и пальцы теперь разгоняются и тормозят, а не прыгают.',
+    '**На старте меч слабее:** 86 урона вместо 134, лечит 1,6 вместо 2, зато каждые 10 убийств точат его на 7%.',
+    '**Три простых скина меча сделаны заново:** живой уголь, старая кость, чёрное стекло. Без узора поверх клинка.',
+  ] } },
   { v: '0.51.0', name: 'The Long Arm', lines: [
     '**The Unburied leaves the hand for real.** Thicker, wider, it flies out to the one you look at, grows on the way and cuts across the whole view. Eight strikes, four finishers.',
     '**The Procession takes the place of Sandevistan:** L1 + R1 / Q. The sword comes to hand by itself, cuts an arc, copies step out along it and hunt the nearest. L2 / G is your relic again.',
