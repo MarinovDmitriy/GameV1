@@ -58,15 +58,21 @@ const HOLE = `${SHAPE} ${FACES} uniform vec3 uO, uR, uU, uF; uniform vec4 uGuest
     #endif
     }
     // whoever stands behind the whole sign
-    if (uGuest.w > 0.004) { vec2 g = (P(uGuest.z) - uGuest.xy) / uGuest2.x; vec4 fc = litFace(vec2(g.x / 0.738, -g.y) + 0.5, uGuest2.y, uGuest2.z); c = mix(c, pow(max(fc.rgb, 0.0) * 1.15, vec3(0.4545)), fc.a * uGuest.w); }
+    if (uGuest.w > 0.004) { vec2 g = (P(uGuest.z) - uGuest.xy) / uGuest2.x; vec4 fc = litFace(vec2(g.x / 0.738, -g.y) + 0.5, uGuest2.y, uGuest2.z); c = mix(c, pow(max(fc.rgb, 0.0) * 0.70, vec3(0.4545)), fc.a * uGuest.w); }
     // the brink: the cloth goes over it and down
     float lip = min(0.30 * vD.y, 0.055), k = 1.0 - clamp(in_ / max(lip, 1e-4), 0.0, 1.0); vec2 dr = vSide * (vX.x < 0.0 ? -1.0 : 1.0); if (uWarp > 0.5) c = mix(c, worldAt(dr * (0.62 * vM - (1.0 - k) * lip * 5.0) * vPx) * 0.42, k * k * 0.85); else c *= 1.0 - 0.6 * k;
     float up = 0.5 + 0.5 * dr.y; c = mix(c, vec3(0.42, 0.37, 0.355), rim * (0.10 + 0.50 * up) * (0.45 + 0.55 * texture2D(uGr, vec2(vD.x * 0.7, uSeed)).g)); al = max(al * mix(0.97, 0.90, uGone), rim * 0.75);
     c = mix(c, vec3(0.30, 0.22, 0.19), thr * (1.0 - 0.3 * k)); al = max(al, thr * 0.9); al *= uFade; gl_FragColor = vec4(c * al, al); }`;
 
+// While the sign stands open he leans on what is left of the world between its strokes: his face comes through it as through a sheet. Nothing is painted here, the world is only bent and creased.
+const PRESS = `varying vec2 vP; ${BEND} ${FACES} uniform float uK, uWho, uSt;
+  void main() { vec2 q = vP; float k = uSt - floor(uSt), row = floor(uSt), E = 0.0130; vec3 h = faceAt(q, uWho, row, k); vec2 d = vec2(faceAt(q + vec2(E, 0.0), uWho, row, k).r - h.r, faceAt(q + vec2(0.0, E), uWho, row, k).r - h.r) / E;
+    float in_ = smoothstep(0.09, 0.27, h.r) * smoothstep(0.0, 0.10, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y))), a = uK * in_; if (a < 0.004 || uWarp < 0.5) discard; vec3 N = normalize(vec3(-d.x / 0.738, d.y, 0.62)); float up = dot(N, vec3(-0.52, 0.62, 0.59)), sh = 0.16 + 1.22 * smoothstep(-0.45, 1.0, up);
+    vec3 c = worldAt(-N.xy * 0.045 * uK - (q - 0.5) * vec2(1.0, -1.0) * 0.05 * uK) ; sh *= (1.0 - 0.88 * h.g) * (1.0 - 0.35 * h.b); a = smoothstep(0.0, 0.6, a); sh = mix(1.0, sh, a); c *= sh * 0.45 * a; c += a * 0.06 * pow(max(0.0, dot(N, vec3(-0.36, 0.42, 0.83))), 18.0); gl_FragColor = vec4(c, min(1.0, sh * (1.0 - 0.45 * a))); }`;
+
 export function makeInk(scene, { prep = null, room = null, floor = null, rnd = Math.random } = {}) {
-  const few = (GFX.texMax ?? 4096) < 1024, POOL = few ? 4 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null;
-  const T = V(), P = V(), D = V(), A = V(), B = V();
+  const few = (GFX.texMax ?? 4096) < 1024, POOL = few ? 4 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null, press = null, pt = 9;
+  const X = new THREE.Matrix4(), T = V(), P = V(), D = V(), A = V(), B = V();
   function build() {
     if (ready || !riftReady() || typeof document === 'undefined') return ready; ready = true; const F = faceUniforms(), idx = [];
     for (let i = 0; i < N - 1; i++) for (let j = 0; j < COLS - 1; j++) { const a = i * COLS + j; idx.push(a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS); } const RI = idx.length; for (let i = 0; i < DROPS; i++) { const a = N * COLS + i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -78,7 +84,9 @@ export function makeInk(scene, { prep = null, room = null, floor = null, rnd = M
       const mk = (name, frag, order) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, uniforms: { ...U, uNear: { value: order < 7 ? 0.92 : 0.95 } }, defines: few ? { FEW: 1 } : {}, vertexShader: VERT, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); prep?.(m); return m; };
       const cloth = mk('inkcloth', SKIRT, 6), hole = mk('inkhole', HOLE, 7); cloth.onBeforeRender = (r) => { grabWorld(r); };
       pool.push({ g, U, pos, tan, d, RI, cloth, hole, on: false, n: 0, s: 0, step: 0.05, open: 0, from: 1, state: '', t: 0, group: 0, eye: V(), pr: 0, lifted: 0, wide: 0.2, room: 99 });
-    } return true;
+    }
+    if (!few) { press = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ name: 'inkpress', uniforms: { ...WORLD, ...F, uK: { value: 0 }, uWho: { value: 0 }, uSt: { value: 1 }, uGaze: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vP; void main() { vP = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform sampler2D uGr; ${PRESS}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); press.frustumCulled = false; press.visible = false; press.renderOrder = 6.5; press.onBeforeRender = (r) => { grabWorld(r); }; scene.add(press); prep?.(press); }
+    return true;
   }
   const show = (k, on) => { k.on = on; k.cloth.visible = k.hole.visible = on; };
   const put = (k, i, p, pr, birth) => { const { pos, d } = k; for (let j = 0; j < COLS; j++) { const a = i * COLS + j; pos.array[a * 3] = p.x; pos.array[a * 3 + 1] = p.y; pos.array[a * 3 + 2] = p.z; d.array[a * 4] = k.s; d.array[a * 4 + 1] = pr; d.array[a * 4 + 2] = birth; } };
@@ -117,15 +125,16 @@ export function makeInk(scene, { prep = null, room = null, floor = null, rnd = M
   }
   /** The whole sign, and who is behind it: one head as large as all the strokes together, seen through every one of them. */
   function stand(k) {
-    const U0 = k.U; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const inn = (q) => q.on && q.group === k.group && q.set; const who = [1, 2, 4, 5, 0][Math.floor(rnd() * 5)];
+    const U0 = k.U; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const inn = (q) => q.on && q.group === k.group && q.set; const who = [1, 2, 4][Math.floor(rnd() * 3)];
     for (const q of pool) if (inn(q)) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < q.n; i += 4) { at(q, i, A).sub(U0.uO.value); const x = clamp(A.dot(U0.uR.value), -5, 5), y = clamp(A.dot(U0.uU.value), -4, 4); a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } q.cx = (a + b) / 2; q.cy = (c + d) / 2; x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, c); y1 = Math.max(y1, d); }
-    const cx = clamp((x0 + x1) / 2, -1.6, 1.6), cy = clamp((y0 + y1) / 2, -0.6, 0.9), size = clamp(Math.max(x1 - x0, y1 - y0) * 1.25, 4, 8); sign.who = who;
+    const cx = clamp((x0 + x1) / 2, -1.6, 1.6), cy = clamp((y0 + y1) / 2, -0.6, 0.9), size = clamp(Math.max(x1 - x0, y1 - y0) * 1.2, 5.6, 6.8); sign.who = who;
     // they are drawn together: strokes that were cut apart become one character
     for (const q of pool) if (inn(q)) { (q.pull ??= V()).copy(U0.uR.value).multiplyScalar((cx - q.cx) * 0.62).addScaledVector(U0.uU.value, (cy - q.cy) * 0.45); }
     // one of his eyes is where the ink is widest, near the middle
     let best = -1; for (const q of pool) if (inn(q)) for (let i = 4; i < q.n - 4; i += 3) { at(q, i, A).add(q.pull); B.copy(A).sub(U0.uO.value); const x = B.dot(U0.uR.value) - cx, y = B.dot(U0.uU.value) - cy - 0.3, w = q.d.array[i * COLS * 4 + 1] / q.wide * Math.exp(-(x * x + y * y) / 1.6); if (w > best) { best = w; T.copy(A); } }
-    const Z = 2.4, eyes = EYES.filter((e) => e[0] === who), e = eyes[Math.floor(rnd() * eyes.length)]; T.sub(k.eye); const f = T.dot(U0.uF.value) || 1; B.copy(k.eye).sub(U0.uO.value); T.multiplyScalar((Z - B.dot(U0.uF.value)) / f).add(B); const gx = T.dot(U0.uR.value) - (e[1] - 0.5) * 0.738 * size, gy = T.dot(U0.uU.value) + (e[2] - 0.5) * size;
+    const Z = 2.4, eyes = EYES.filter((e) => e[0] === who), e = eyes[Math.floor(rnd() * eyes.length)]; T.sub(k.eye); const f = T.dot(U0.uF.value) || 1; B.copy(k.eye).sub(U0.uO.value); T.multiplyScalar((Z - B.dot(U0.uF.value)) / f).add(B); const gx = clamp(T.dot(U0.uR.value) - (e[1] - 0.5) * 0.738 * size, cx - 0.9, cx + 0.9), gy = clamp(T.dot(U0.uU.value) + (e[2] - 0.5) * size, cy - 0.5, cy + 0.5);
     for (const q of pool) if (inn(q)) { q.state = 'sign'; q.t = 0; q.from = q.open; const U = q.U; for (const n of ['uO', 'uR', 'uU', 'uF']) U[n].value.copy(U0[n].value); U.uGuest.value.set(gx, gy, Z, 0); U.uGuest2.value.set(size, who, 1, 0); }
+    if (press) { const u = press.material.uniforms; P.copy(U0.uO.value).addScaledVector(U0.uF.value, Z).addScaledVector(U0.uR.value, gx).addScaledVector(U0.uU.value, gy).sub(k.eye); const l = P.length(), free = room ? room(k.eye, U0.uF.value.x, U0.uF.value.z, 12) - 0.35 : 12, m = clamp(free / l, 0.25, 1); press.position.copy(k.eye).addScaledVector(P, m); X.makeBasis(U0.uR.value, U0.uU.value, T.crossVectors(U0.uR.value, U0.uU.value)); press.quaternion.setFromRotationMatrix(X); press.scale.set(size * 0.738 * m, size * m, 1); u.uWho.value = who; pt = 0; }
   }
   function update(dt) {
     if (!ready) return; clock.value += dt; const now = clock.value; if (cur && now - cur.born > 4) lift(); if (cur?.moved) { cur.moved = false; dirty(cur); cur.U.uS1.value = cur.s; cur.U.uWide.value = cur.wide; }
@@ -136,11 +145,12 @@ export function makeInk(scene, { prep = null, room = null, floor = null, rnd = M
       else if (k.state === 'shut') { const L = k.all ? INK.shutAll : INK.shut, u = clamp(k.t / L); k.open = k.from * tug(u, k.all ? 5 : 4); U.uPinch.value = smooth(u / 0.16) * (1 - smooth((u - 0.94) / 0.06)); U.uGuest.value.w *= u > 0.5 ? Math.exp(-7 * dt) : 1; U.uGuest2.value.z = Math.max(1, U.uGuest2.value.z); if (u >= 1) { k.state = 'scar'; k.t = 0; k.all = false; } }
       else if (k.state === 'scar') { k.open = 0.045; U.uFade.value = 1 - smooth(k.t / INK.scar); U.uPinch.value = 0; if (k.t > INK.scar) show(k, false); }
       U.uOpen.value = k.open; U.uS1.value = k.s; }
+    if (press) { pt += dt; const u = press.material.uniforms, k = smooth((pt - 0.05) / 0.22) * (pt < INK.sign ? 1 : tug(clamp((pt - INK.sign) / 0.55), 2)); press.visible = pt < INK.sign + 0.55 && k > 0.01; u.uK.value = k * (1 + 0.05 * Math.sin(now * 31)); u.uSt.value = 1 + 1.9 * smooth((pt - 0.22) / 0.20); }
   }
   return {
     pool, mark, update, build, lift, get on() { return ready && mayWarp(); }, get busy() { return pool.some((k) => k.on); }, clock, get sign() { return sign; },
     /** Gets the faces and the shaders ahead of the first cut. */ wake() { loadRift().then((K) => K && build()); },
     /** fn(strokes): the whole sign has just been thrown open. */ onSign(fn) { onSign = fn; },
-    reset() { cur = act = sign = null; last = -9; fresh = true; for (const k of pool) show(k, false); },
+    reset() { cur = act = sign = null; last = -9; fresh = true; for (const k of pool) show(k, false); pt = 9; if (press) press.visible = false; },
   };
 }
