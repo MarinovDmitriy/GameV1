@@ -265,11 +265,12 @@ export function makeMobRender(scene) {
         .replace('#include <opaque_fragment>', `
   vec3 Vd = normalize(vViewPosition);
   float rim = pow(1.0 - abs(dot(normal, Vd)), 3.0) * (0.25 + 0.75 * (1.0 - abs(dot(normalize(vRimN), Vd))));
-  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.3;
+  outgoingLight = outgoingLight * (1.0 - 0.3 * vFx.x) + vec3(0.42, 0.014, 0.02) * vFx.x * (0.16 + rim);   // a blow shows dark and red at the edges: a crowd hit at once must not blind
+  outgoingLight += vRimC.rgb * rim * vRimC.a;
   outgoingLight += (vAcc * 0.6 + vec3(1.0, 0.45, 0.15)) * burn * 2.5;
 #include <opaque_fragment>`)
         .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
-  if (vMatV.w > 0.5) gl_FragColor.rgb = vAcc * vGlowK * (1.0 + 2.0 * burn) + vec3(1.0, 0.9, 0.8) * vFx.x * 0.3;`);
+  if (vMatV.w > 0.5) gl_FragColor.rgb = vAcc * vGlowK * (1.0 + 2.0 * burn) + vec3(0.42, 0.014, 0.02) * vFx.x * 0.4;`);
     };
     mat.customProgramCacheKey = () => 'mob-anim-' + type;
     mats[type] = mat;

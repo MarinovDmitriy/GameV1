@@ -3,7 +3,7 @@ import sys,numpy as np,os
 from PIL import Image
 raw,out,spec=sys.argv[1:4]; W,H=320,150; COL=['','.a','.b','.c','.g','.x','.y']
 for part in spec.split(';'):
-    place,guns=part.split(':'); COL=['','.a','.b','.c','.g','.x']+(['.y'] if place=='coven' else []); guns=guns.split(','); sheet=Image.new('RGBA',(W*len(COL),H*5))
+    place,guns=part.split(':'); COL=['','.a','.b','.c','.g','.x']+(['.y'] if place=='coven' else []); guns=guns.split(','); sheet=Image.new('RGBA',(W*len(COL),H*max(5,len(guns))))
     for y,g in enumerate(guns):
         box=None
         for x,c in enumerate(COL):

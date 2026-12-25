@@ -87,3 +87,8 @@ test('kills shave a relic only down to 30% of its base cooldown', () => {
   const run = makeRun('requiem', 1); run.relic = 'blink'; useRelic(makeRelicState(), { run, player: { x: 0, y: 0, z: 0 }, yaw: 0, world: WORLD, mobs: { near: () => [] }, iframes() {}, later() {} });
   const full = run.relicCd; for (let i = 0; i < 500; i++) shaveRelic(run, 0.5); assert.ok(Math.abs(run.relicCd - full * 0.3) < 1e-6, `${run.relicCd} of ${full}`);
 });
+test('The Unburied cuts when the steel arrives, not when the order goes out; a long feud lets it reach further', () => {
+  const s = scene('unburied', { at: [[0, -5]] }); s.go(0.15); assert.equal(s.lost(), 0); s.go(0.15); assert.ok(s.lost() > 0); const one = s.lost(); s.go(0.2, false); assert.equal(s.lost(), one, 'one order, one cut');
+  const far = [[0, -13]], a = scene('unburied', { at: far }), b = scene('unburied', { at: far }); a.go(0.5); assert.equal(a.lost(), 0); b.run.feudN = 100; b.run.feudT = 1e9; b.go(0.5); assert.ok(b.lost() > 0);
+  const d = scene('unburied', { at: [[0, -5], [0, -5.5], [1, -5]] }); d.go(3); assert.ok(d.list.every((m) => m.hp < m.maxHp)); const e = scene('unburied', { at: [[0, -5]] }); e.go(0.05); e.run.hp = 0; e.go(0.4, false); assert.equal(e.lost(), 0, 'the dead give no orders');
+});

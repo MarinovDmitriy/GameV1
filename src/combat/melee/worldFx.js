@@ -5,7 +5,7 @@ import { makeHealFx } from './healFx.js';
 
 const RED = 0xff1e3c, DEEP = 0x8a0a1c;
 
-export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project, swarm = null }) {
+export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }) {
   const heal = makeHealFx();
   const hs = { delay: 0, t: 0 };
   // Everything a blade does is matter: arcs of blood with a body (fx.im), pools, cracked floors. No flat lines.
@@ -25,13 +25,13 @@ export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project, swarm =
   };
   return {
     // combat -> viewmodel animation + world hit feedback
+    meleeSend(info) { return vm.melee?.strike(info) || undefined; },
     melee(info) {
-      vm.melee?.strike(info); vm.jolt?.(info.hits?.length ? 1.2 : 0.7);
+      if (!info.landed) vm.melee?.strike(info); vm.jolt?.(info.hits?.length ? 1.2 : 0.7);
       if (info.hits?.length) {
         const dirX = info.combo % 2 ? -1 : 1, k = info.fin || info.heavy || info.mode === 'plungeLand' ? 1.6 : info.mode === 'dash' ? 1.3 : 1;
         for (const m of info.hits.slice(0, 10)) slashMark(m, dirX, k);
       }
-      if (info.mode === 'dash' && info.weapon?.feud) swarm?.wheel(() => getPlayer());
       if (info.mode === 'dash' && info.seg) {   // the path of the cut hangs in the air as torn crescents
         const s = info.seg, y = (getPlayer()?.y ?? 0) + 1.1, dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = Math.hypot(dx, dz) || 1, n = Math.max(2, Math.round(L / 1.8));
         for (let i = 0; i < n; i++) { const t = (i + 0.7) / n; wound(s.x0 + dx * t, y, s.z0 + dz * t, dx / L, dz / L, 1.5, i % 2 ? 0.25 : -0.3, i % 2 ? 1 : -1, 0.4); }
@@ -49,7 +49,6 @@ export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project, swarm =
       hud.hitmarker(true);
     },
     plunge(x, y, z, r, w) {
-      if (w?.feud) swarm?.graves(x, y, z, r);
       fx.im.crack(x, y, z, r * 1.05, 0xff3018, 2); fx.im.wall(x, y, z, 0.6, r, 2.1, 0x9a0a16, 0.6, 0.92); fx.im.wall(x, y, z, 0.3, r * 0.6, 1.2, 0x2a2024, 0.7, 1);
       const p = getPlayer(); if (p) { p.fovKick = Math.max(p.fovKick, 7); p.landKick = Math.max(p.landKick ?? 0, 0.12); }
     },

@@ -22,7 +22,7 @@ self.addEventListener('fetch', (e) => {
       const hit = await c.match(req, { ignoreSearch: true });
       if (hit) return hit;
       const r = await fetch(req);
-      if (r.ok) c.put(req, r.clone());
+      if (r.ok) c.put(url.origin + url.pathname, r.clone()).catch(() => {});   // a full disk or a broken download is not the page's trouble
       return r;
     }));
   } else if (req.mode === 'navigate') {

@@ -50,6 +50,7 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 /** Crosshair marks of the Condemned, 34x34, drawn once; the colour comes from the page (currentColor). */
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
 export const HITMARKS = {
+  blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),
   hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')), drown: mk(four('<path d="M0-6Q-3-8.4 0-10.6Q3-12.8 0-15.4M2.2-7Q0-9 2.4-11.4"/>')),
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),
   petal: mk(four('<path d="M0-6.5Q-3.2-9 -1-13.5Q0-15.5 1.6-15Q3-10 0-6.5"/>')), verdict: mk('<path d="M-14 0Q0-11 14 0Q0 11 -14 0M0-5Q2.6 0 0 5Q-2.6 0 0-5M-9-7.5L-11.5-11M9-7.5L11.5-11M0-9V-14"/>'),

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { buildMeleeViewmodel, MELEE_IDS } from './models.js';
 import { gripFrame } from '../vmArms.js';
 import { feudNow } from '../feud.js';
+import { wakeOf } from '../../progression/skins.js';
 import { armFit, layFit } from '../armFit.js';
 import { SOLVED } from './solved.js';   // keys of every swing fitted to the arm (tools/swing-solve.mjs)
 import { ARSENAL_SHAPES, ARSENAL_CAM, ARSENAL_SPEC, makeFlailSim, makeRingHand } from './arsenal.js';   // Penance, Corvid Rings
@@ -269,11 +270,17 @@ const TN = 112;
 const trailVS = `attribute vec2 aT; varying vec2 vT; varying float vZ; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position,1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 // The wake of the blade: a sheet of blood mist drawn out into fibres. Bright only at the very edge and only for a moment;
 // behind it the sheet darkens, tears along the fibres and is gone. Premultiplied: matter in front of light.
-const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform sampler2D uN; varying vec2 vT; varying float vZ;
+const trailFS = `uniform vec3 uCol; uniform vec3 uCore; uniform float uK; uniform float uSeed; uniform float uHaze; uniform sampler2D uN; varying vec2 vT; varying float vZ;
 void main(){
   float age = vT.x, v = vT.y;                       // v: 0 = tip edge, 1 = inner edge
   float n1 = texture2D(uN, vec2(v * 2.6 + uSeed, age * 0.42 + uSeed * 3.1)).r, n2 = texture2D(uN, vec2(v * 7.5 + uSeed * 5.0, age * 0.8 - uSeed)).g;
   float fib = n1 * 0.62 + n2 * 0.38;
+  if (uHaze > 0.0) {                                // the wake of the flying sword. 1: a sheet of its own colour one can see through; 2: black haze that rolls off behind it
+    float q1 = texture2D(uN, vec2(v * 0.8 + uSeed, age * 0.9 - uSeed * 2.0)).r, side = smoothstep(0.0, 0.10 + 0.25 * q1, v) * (1.0 - smoothstep(0.45 + 0.4 * q1, 1.0, v)), nz = smoothstep(0.3, 0.9, vZ);
+    if (uHaze > 1.5) { float s = side * smoothstep(0.02, 0.2, age) * pow(1.0 - age, 1.1) * (0.35 + 0.65 * smoothstep(0.30, 0.62, q1 * 0.65 + n2 * 0.35)) * uK; gl_FragColor = vec4(uCol * 0.05 * s, s * 0.62) * nz; return; }
+    float edge = 1.0 - smoothstep(0.0, 0.05 + 0.04 * n2, v), s = (1.0 - smoothstep(0.15, 0.95, v)) * smoothstep(age * 1.05 - 0.35, age * 1.05 + 0.1, fib) * pow(1.0 - age, 1.2) * uK, w = edge * pow(1.0 - age, 2.2) * uK;
+    gl_FragColor = vec4(uCol * (s * (0.35 + 0.65 * fib) + w * 0.9), clamp(s * 0.42 + w * 0.35, 0.0, 0.7)) * nz; return;
+  }
   float reach = 0.42 + 0.5 * n1;                    // ragged inner border
   float sheet = (1.0 - smoothstep(reach - 0.3, reach, v)) * smoothstep(0.0, 0.03, v + 0.012);
   float torn = smoothstep(age * 1.15 - 0.22, age * 1.15 + 0.06, fib);
@@ -292,7 +299,7 @@ function makeTrail(scene) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
+  const mat = new THREE.ShaderMaterial({ vertexShader: trailVS, fragmentShader: trailFS, uniforms: { uCol: { value: new THREE.Color() }, uCore: { value: new THREE.Color() }, uK: { value: 1 }, uSeed: { value: 0 }, uHaze: { value: 0 }, uN: { value: trailNoise ??= noiseTexture() } },
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 4; scene.add(mesh);
   return { mesh, pos, mat, g };
@@ -439,6 +446,8 @@ export function makeMeleeAnim(scene) {
 
   return {
     get cam() { return S.cam; },
+    /** What the flying sword is doing now (flying.js CUTS). */
+    get cut() { return S.cur?.fly?.act?.name ?? null; },
     set spread(v) { spread = v; },
     equip(cur) {
       for (const tr of trails) tr.mesh.visible = false;
@@ -446,7 +455,8 @@ export function makeMeleeAnim(scene) {
       if (!cur || cur.kind !== 'melee') { S.cur = null; return; }
       S.cur = cur; S.spec = SPEC[cur.id]; S.charge = S.chargeShown = 0; S.hsT = 0; S.hsPend = 0;
       S.rate = S.rateMap[cur.id] ?? 2.5;
-      if (cur.fly) { cur.fly.summon(); return; }
+      trails.forEach((t, i) => { t.mat.uniforms.uHaze.value = cur.fly ? i + 1 : 0; t.mesh.renderOrder = cur.fly && i ? 3 : 4; });
+      if (cur.fly) { cur.fly.summon(); S.hit = -1; for (const t of trails) t.mat.uniforms.uSeed.value = Math.random(); return; }
       cur.group.updateMatrixWorld(true);
       if (cur.id === 'chakram') for (const b of cur.blades) (b.ring ??= makeRingHand(b)).cancel();
       cur.blades.forEach((ch, i) => {
@@ -489,7 +499,11 @@ export function makeMeleeAnim(scene) {
       if (!S.cur) return;
       const sp = S.spec, dual = !!sp.dual, mode = info.mode;
       if (info.weapon?.rate) { S.rate = info.weapon.rate; S.rateMap[S.cur.id] = S.rate; }
-      if (S.cur.fly) { if (mode !== 'charged' && mode !== 'uncharge') { const k = Math.min(1, 1.4 / S.rate); if (mode === 'plunge') S.cur.fly.strike('dive', 1, true); else if (mode === 'plungeLand') S.cur.fly.strike('dive', 0.9, false, 0.25); else S.cur.fly.strike(mode === 'heavy' || mode === 'art' ? 'cleave' : mode === 'dash' ? 'sweep' : info.fin ? 'pierce' : info.combo % 2 ? 'back' : 'slash', k); trailColors(hands[0]); } return; }
+if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when the steel gets there (combat.js), so the time is handed back
+        const f = S.cur.fly, k = Math.min(1, 1.8 / S.rate), o = { dist: info.dist, reach: info.reach };
+        if (mode === 'plunge') return f.strike('dive', 1, { hold: true, dist: 3 }); if (mode === 'plungeLand') return f.strike('dive', 0.9, { quick: 0.25, dist: 3 });
+        if (mode === 'art') return f.strike('crown', 1, { dist: 4, reach: 9 }); if (mode === 'send') return f.strike(info.dash ? 'sweep' : f.next(info.fin), k, o); return;
+      }
       const main = dual ? (info.hand ? 0 : 1) : 0;     // combat toggles hand 1,0,1,0 -> right, left, right...
       const sideOf = (i) => (i === 1 ? -1 : 1);
       const go = (i, name, dur, o = {}) => { const h = hands[i]; const seq = play(h, name, dur, sideOf(i), { hit: info.hit, ...o }); trailColors(h); return seq; };
@@ -535,8 +549,9 @@ export function makeMeleeAnim(scene) {
       S.chargeShown += (S.charge - S.chargeShown) * Math.min(1, dt * (S.charge > S.chargeShown ? 14 : 20));
       g.updateMatrix();
       if (S.cur.fly) {
-        const f = S.cur.fly, tr = trails[0]; f.count = Math.floor(feudNow.marks / 10); f.update(adt, S.sprintK, S.chargeShown); const k = f.trail(tr, TN, 0.11, g);
-        if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; } tr.mesh.visible = k > 0;
+        const f = S.cur.fly, was = f.contact; f.update(adt, S.sprintK, S.chargeShown);
+        if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, i ? 0.46 : 0.26, g, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); } tr.mesh.visible = k > 0; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way
@@ -597,7 +612,7 @@ export function makeMeleeAnim(scene) {
         if (n) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = f; }
         tr.mesh.visible = n > 0;
       }
-      for (let i = S.cur.blades.length; i < 2; i++) trails[i].mesh.visible = false;
+      if (!S.cur.fly) for (let i = S.cur.blades.length; i < 2; i++) trails[i].mesh.visible = false;
       void swapK;
       // camera spring
       const C = S.cam; let n = Math.ceil(dt / (1 / 120)); const hh = dt / Math.max(1, n);

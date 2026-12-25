@@ -698,7 +698,8 @@ export function makeSkinnedMobs(scene, fx = null) {
   }
   if (uBoss > 0.5) outgoingLight += diffuseColor.rgb * 0.55 + (vRimC.rgb + 0.12) * pow(1.0 - abs(dot(normal, Vd)), 2.0) * (0.9 - uCloth * 0.65) * (uBoss * 2.0 - 1.0);   // bosses must read against a black nave at 40 m
   if (uCloth > 0.5 && !gl_FrontFacing) outgoingLight *= 0.22;
-  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(1.0, 0.82, 0.7) * vFx.x * 0.2 + vec3(0.9, 0.12, 0.04) * burn * 1.6;
+  outgoingLight = outgoingLight * (1.0 - 0.3 * vFx.x) + vec3(0.42, 0.014, 0.02) * vFx.x * (0.16 + rim);   // a blow shows dark and red at the edges: a crowd hit at once must not blind
+  outgoingLight += vRimC.rgb * rim * vRimC.a + vec3(0.9, 0.12, 0.04) * burn * 1.6;
 #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => 'skinned-mob-v4';   // one program per define set; tint/veins are per-material uniforms

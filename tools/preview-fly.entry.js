@@ -7,6 +7,6 @@ const L = makeViewmodelLayer(), P = { onGround: true, speedNow: 0, bobT: 0 }; le
 const run = (s) => { for (let i = Math.round(s * 60); i-- > 0;) L.update(1 / 60, P, 0, 0, W / H); };
 window.__ready = () => !!glbTemplate('unburied') && window.__VM.arms.ready;
 window.__equip = () => { L.equip('katana'); run(0.6); L.equip('unburied'); t = 0; };
-window.__strike = (n) => { L.melee.strike({ mode: n === 'h' ? 'heavy' : 'strike', fin: +n === 2 ? {} : null, combo: +n || 0, hit: false, weapon: { rate: 1.4 } }); t = 0; };
+window.__strike = (n, dist = 5, reach = 7) => { window.__VM.cur.fly.strike(n, 1, { dist, reach }); t = 0; };
 window.__at = (s) => { run(s - t); t = s; L.camera.aspect = W / H; L.camera.updateProjectionMatrix(); r.render(L.scene, L.camera); };
 window.__run = run;

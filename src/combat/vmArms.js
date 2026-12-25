@@ -42,7 +42,7 @@ export const GRIPS = {
   censer:    { R: { p: [0.0584, -0.0029, 0.1754], f: [-0.184, -0.172, -0.968], b: [0.977, 0.08, -0.2], c: 'pistol', k: { thumb: [-0.35, -0.35, -0.185], point: [-0.15, -0.28, -0.1], middle: [-0.03, -0.14, -0.005], ring: [0.12, -0.17, -0.14], pink: [0.36, 0.075, -0.045], thumbAbd: -0.2 } }, L: { p: [-0.0662, 0.0059, -0.1006], f: [0.634, -0.047, -0.772], b: [-0.517, -0.768, -0.378], c: 'fore', k: { thumb: [0.015, 0, 0], point: [0.075, 0.155, 0.035], middle: [0.135, 0, 0], ring: [0.3, 0.06, 0], pink: [0.51, 0.28, 0.16], thumbAbd: 0.32 } } },
   runecannon:{ R: { p: [0.0469, -0.0404, 0.092], f: [-0.129, 0.015, -0.992], b: [0.992, 0.014, -0.129], c: 'pistol', k: { thumb: [-0.305, 0, 0], point: [0.195, 0, 0], middle: [-0.03, -0.4, -0.19], ring: [-0.15, -0.28, -0.16], pink: [0, -0.4, -0.085], thumbAbd: -0.35 } } },
   // blades (melee/models.js space: grip at the origin, blade +Y, edge -Z)
-  unburied:  { melee: true, bare: true, R: { p: [0, 0, 0], f: [0, 0, -1], b: [0, 1, 0], c: 'seal', k: { thumb: [0, 0, 0], point: [0, 0, 0], middle: [0, 0, 0], ring: [0.2, 0.3, 0.1], pink: [0.2, 0.3, 0.1], thumbAbd: 0 } } },
+  unburied:  { melee: true, R: { p: [0, 0, 0], f: [0, 0, -1], b: [0, 1, 0], c: 'seal', k: { thumb: [0, 0, 0], point: [0, 0, 0], middle: [0, 0, 0], ring: [0.2, 0.3, 0.1], pink: [0.2, 0.3, 0.1], thumbAbd: 0 } } },
   katana:    { melee: true, R: { p: [0.0333, 0.0229, 0.1213], f: [-0.031, 0.14, -0.99], b: [0.997, 0.071, -0.021], c: 'fist', k: { thumb: [0.155, 0.205, -0.005], point: [0.015, 0.275, 0.08], middle: [0.045, 0.14, 0.005], ring: [0.03, 0.2, 0.065], pink: [0.06, 0.17, 0.02], thumbAbd: -0.09 } } },
   waveblade: { melee: true, R: { p: [0.0432, 0.0085, 0.1108], f: [-0.069, 0.073, -0.995], b: [0.998, 0.005, -0.068], c: 'fist', k: { thumb: [0.23, 0.385, 0.01], point: [0.06, 0, 0], middle: [0.135, 0, 0], ring: [0.12, 0, 0], pink: [0.24, 0.045, 0], thumbAbd: -0.35 } } },
   daggers:   { melee: true, dual: true, R: { p: [0.0403, 0.0009, 0.1247], f: [-0.108, 0.026, -0.994], b: [0.987, -0.115, -0.111], c: 'fist', k: { thumb: [-0.35, -0.23, -0.08], point: [0.03, 0.03, -0.03], middle: [0.21, 0, -0.12], ring: [0.24, 0, -0.03], pink: [0.27, 0.075, -0.015], thumbAbd: 0.35 } } },
@@ -137,15 +137,12 @@ export function makeArms(scene, env) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.62, 0.22, 0.03) * smoothstep(0.35, 0.95, texture2D(metalnessMap, vMetalnessMapUv).b) * uIchor;'); };
     m.customProgramCacheKey = () => 'ichor';
   }
-  // the set not worn is out of the scene altogether: hidden meshes would still have their shaders compiled and their textures sent
-  const dress = (bare) => { for (const o of meshes) { const on = o.material.name.startsWith('bare') === !!bare; o.visible = on; if (on) { if (!o.parent) o.userData.home.add(o); } else if (o.parent) o.removeFromParent(); } };
 
   function build() {
     if (rig || !TPL) return;
     rig = TPL.scene; root.add(rig);
     const LOOK = {
-      hand: { roughness: 1, envMapIntensity: 0.6 },
-      // the dead hands (G.bare): black to the knuckles, golden blood in the cracks
+      // the dead hands (every weapon): black to the knuckles, golden blood in the cracks
       bare: { roughness: 1, metalness: 1, envMapIntensity: 0.9 },
       bare_claw: { roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.1 },
       bare_gold: { roughness: 0.32, metalness: 1, envMapIntensity: 2.2 },
@@ -161,7 +158,7 @@ export function makeArms(scene, env) {
       o.material = new THREE.MeshPhysicalMaterial({ name: m.name, map: m.map, normalMap: m.normalMap, color: m.color, metalness: 0, roughnessMap: m.roughnessMap, envMap: env, ...L }); if (m.name === 'bare') { o.material.metalnessMap = m.metalnessMap; ichor(o.material); } if (/sleeve/.test(m.name)) { const f = coatable(o.material, false); coats.push(f); f(coat); }
       for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = 4;
     });
-    dress(false); bones = {};
+    bones = {};
     meshes[0].skeleton.bones.forEach((b) => { bones[b.name] = b; });
     rest = new Map(meshes[0].skeleton.bones.map((b) => [b, { q: b.quaternion.clone(), p: b.position.clone() }]));
   }
@@ -279,13 +276,7 @@ export function makeArms(scene, env) {
       }
       sockets = cur.armSockets; fresh = true;
       root.scale.setScalar(G.melee ? ARM_SCALE.melee : ARM_SCALE.gun);
-      dress(G.bare); root.visible = true;
-    },
-    /** The cursed hands before they are first seen: their textures go up one by one, their shaders compile beside the game. */
-    prewarm(renderer, camera, scene) {
-      build(); if (!rig || !renderer?.initTexture) return; const B = meshes.filter((o) => o.material.name.startsWith('bare')), todo = new Set(); if (B[0]?.parent) return;
-      for (const o of B) for (const k in o.material) if (o.material[k]?.isTexture && o.material[k].image) todo.add(o.material[k]);
-      const L = [...todo], next = () => { const t = L.shift(); if (t) { renderer.initTexture(t); setTimeout(next, 45); return; } if (B[0].parent) return; const v = root.visible; dress(true); root.visible = true; renderer.compileAsync?.(root, camera, scene).catch(() => {}); dress(false); root.visible = v; }; setTimeout(next, 60);
+      root.visible = true;
     },
     /** Glow of the golden blood on the bare hands, 0..1. */
     set ichor(v) { ICHOR.value = v; },

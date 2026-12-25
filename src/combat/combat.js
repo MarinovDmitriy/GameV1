@@ -1,7 +1,7 @@
 // Player combat: hitscan weapons (ray / pellets / cone / melee), magazines (reload.js), crits, on-hit & on-kill procs.
 // No ballistics anywhere: every hit is resolved the instant the trigger fires.
 import { roundsOf, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
-import { feudMul, feudKill, tickFeud } from './feud.js';
+import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
 import { judge, judgeMul, streakOf, landed, JUDGE, DUEL, duel, isHead, petalsOf, farewellMul } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
@@ -44,6 +44,7 @@ export function tickCombat(cb, dt, input, ctx) {
   if ((input.cycle || (input.slot && input.slot !== run.slot)) && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
     for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; stopReload(cb, ctx.fx); cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
+  if (cb.sent?.length) for (let i = 0; i < cb.sent.length; i++) { const s = cb.sent[i]; s.t -= dt; if (s.t > 0) continue; cb.sent.splice(i--, 1); if (run.hp > 0) meleeStrike(cb, s.w, ctx, s.mode, s.at); }
   if (cb.waves.list.length) tickWaves(cb.waves, dt, ctx.mobs, (v, m, L) => {
     const { dmg, crit } = hitDamage(run, v.weapon, ctx.rng), dd = dmg * v.mul * targetMul(run, m, L); damageMob(ctx, m, dd, { crit, proc: 0.7, weapon: v.weapon, x: m.x, y: m.y + m.height * 0.6, z: m.z }); leech(ctx, dd * 0.5, [m]); ctx.fx?.waveHit?.(v, m);
   }, (v) => ctx.fx?.waveEnd?.(v));
@@ -298,7 +299,7 @@ function tickMelee(cb, dt, input, ctx, w) {
     }
     if (mode === 'strike' && P && !cb.dashUsed && (cb.dashLive || run.t - cb.dashEndT < MELEE.dashStrike.window)) mode = 'dash';
     cb.cool = Math.max(cb.cool, 0) + fireInterval(run, w);
-    meleeStrike(cb, w, ctx, mode);
+    if (w.send && mode !== 'plunge') sendBlade(cb, w, ctx, mode); else meleeStrike(cb, w, ctx, mode);
     cb.sinceShot = 0; cb.shotCount++;
   }
 }
@@ -307,7 +308,17 @@ const alive = (m) => m.active !== false && m.state !== 'dead' && m.state !== 'sp
 const vertOk = (m, ey, pad = 1.2) => Math.abs(m.y + m.height * 0.5 - ey) <= m.height * 0.5 + pad;
 
 // One blade action. mode: 'strike' (combo step) | 'heavy' | 'dash' | 'plunge' (start; damage lands in plungeLand)
-export function meleeStrike(cb, w, ctx, mode = 'strike') {
+const comboStep = (cb, run) => { cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t; cb.swingN = (cb.swingN ?? 0) + 1; return cb.combo; };
+/** The flying sword: the order goes out now, to the nearest body in the way of it; what it cuts is counted when the steel gets there. */
+function sendBlade(cb, w, ctx, mode) {
+  const { run, mobs, eye } = ctx, d = viewDir(ctx.yaw, ctx.pitch), fl = Math.hypot(d[0], d[2]) || 1, fx = d[0] / fl, fz = d[2] / fl, F = feudReach(run, w), reach1 = 1 + (run.stats.meleeReach ?? 0);
+  const combo = mode === 'strike' ? comboStep(cb, run) : cb.combo, fin = mode === 'strike' && combo === 2, reach = fin ? (w.finisher.line ?? 0) + F.line : (w.range + F.range) * reach1;
+  let dist = 0, best = 1e9; for (const m of mobs.near(eye.x, eye.z, reach + 2)) { if (!alive(m)) continue; const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz), c = L < 0.3 ? 1 : (mx * fx + mz * fz) / L; if (c < 0.6 || L > reach + m.radius) continue; const s = L * (2 - c); if (s < best) { best = s; dist = L; } }
+  const wall = ctx.world ? rayBlocked(ctx.world, eye.x, eye.y - 0.3, eye.z, fx, 0, fz, reach) : reach; run.guardT = run.t + MELEE.guardT;
+  const t = ctx.fx?.meleeSend?.({ mode: 'send', dash: mode === 'dash', fin, combo, dist: Math.min(dist || reach * 0.55, wall), reach: Math.max(3, wall), weapon: w }) ?? w.send;
+  cb.sent ??= []; cb.sent.push({ t, w, mode, at: { combo, dist: dist || reach * 0.55, x0: cb.dashX0, z0: cb.dashZ0 } }); if (mode === 'dash') cb.dashUsed = true;
+}
+export function meleeStrike(cb, w, ctx, mode = 'strike', sent = null) {
   const { run, rng, mobs, eye, yaw, pitch } = ctx;
   const d = viewDir(yaw, pitch);
   const st = run.stats, reach = 1 + (st.meleeReach ?? 0), HS = MELEE.hitstop;
@@ -321,25 +332,27 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     ctx.fx?.melee?.({ mode: 'plunge', hand: cb.hand, hit: false, hits: [] });
     return;
   }
-  let fin = null, heavy = null, arc, range;
+  let fin = null, heavy = null, arc, range; const far = w.feud ? feudReach(run, w) : null;
   if (mode === 'strike') {
-    cb.combo = run.t - (cb.lastSwingT ?? -9) < MELEE.comboWindow ? (cb.combo + 1) % 3 : 0; cb.lastSwingT = run.t; cb.swingN = (cb.swingN ?? 0) + 1;
-    fin = cb.combo === 2 ? (w.finisher ?? MELEE.finisher) : null;
+    const step = sent ? sent.combo : comboStep(cb, run);
+    fin = step === 2 ? (w.finisher ?? MELEE.finisher) : null;
     arc = fin?.arc ?? Math.min(360, w.arc * reach); range = (w.range + (fin?.range ?? 0)) * reach;
+    if (w.feud && fin?.line) fin = { ...fin, line: fin.line + far.line };
   } else if (mode === 'heavy') {
     heavy = { ...MELEE.heavy, kind: 'spin', ...(w.heavy ?? {}) };
     if (heavy.kind === 'spin') { arc = 360; range = (w.range + heavy.spinRange) * reach; }
     else { arc = Math.min(360, heavy.cleaveArc * reach); range = (w.range + heavy.cleaveRange) * reach; }
     cb.combo = 0; cb.lastSwingT = -9;
   } else { arc = Math.min(360, w.arc * reach); range = w.range * reach; }
-  const cos = Math.cos((arc / 2) * DEG);
+  if (far) { range += far.range * reach; arc = Math.min(360, arc * far.arc); }
+  const cos = Math.cos((arc / 2) * DEG), inner = far ? Math.cos(Math.min(180, w.arc * reach / 2) * DEG) : cos;   // near the hunter it still sweeps as wide as ever
   // v0.11: no lunge / blink — strikes never pull the player toward enemies
   let mul = fin ? fin.mul + (st.finisherDmg ?? 0) : heavy ? heavy.mul : mode === 'dash' ? MELEE.dashStrike.mul : 1;
   // dash path segment (start of the dash -> a little past where you are now)
   let seg = null;
   if (mode === 'dash') {
     cb.dashUsed = true;
-    const P = ctx.player, x0 = cb.dashX0 ?? eye.x, z0 = cb.dashZ0 ?? eye.z, px = P?.x ?? eye.x, pz = P?.z ?? eye.z;
+    const P = ctx.player, x0 = sent?.x0 ?? cb.dashX0 ?? eye.x, z0 = sent?.z0 ?? cb.dashZ0 ?? eye.z, px = P?.x ?? eye.x, pz = P?.z ?? eye.z;
     let sx = px - x0, sz = pz - z0, sl = Math.hypot(sx, sz);
     if (sl < 0.5) { sx = fx; sz = fz; sl = 1; }
     sx /= sl; sz /= sl;
@@ -360,7 +373,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
     if (m.state === 'dead' || m.state === 'spawn') continue;
     const mx = m.x - eye.x, mz = m.z - eye.z, L = Math.hypot(mx, mz);
     if (!vertOk(m, eye.y, seg ? 1.6 : 1.2)) continue;
-    const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= cos);
+    const inArc = L <= range + m.radius && (L <= 0.3 || (mx * fx + mz * fz) / L >= (L <= w.range + m.radius && !fin ? inner : cos));
     const onLine = !inArc && lineHit(m), onSeg = !inArc && !onLine && segHit(m);
     if (!inArc && !onLine && !onSeg) continue;
     const { dmg, crit } = hitDamage(run, w, rng);
@@ -375,9 +388,9 @@ export function meleeStrike(cb, w, ctx, mode = 'strike') {
   const big = !!fin || !!heavy;
   const hs = !hitAny ? 0 : heavy ? HS.heavy : fin ? HS.finisher : mode === 'dash' ? HS.dash : w.rate >= 5 ? HS.fast : HS.strike;
   ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
-  ctx.fx?.melee?.({ mode, combo: cb.combo, fin: !!fin, heavy: heavy?.kind ?? null, hand: cb.hand, hit: hitAny, hits: cut, seg, weapon: w });
+  ctx.fx?.melee?.({ mode, landed: !!sent, combo: cb.combo, fin: !!fin, heavy: heavy?.kind ?? null, hand: cb.hand, hit: hitAny, hits: cut, seg, weapon: w });
   if (hs) ctx.fx?.hitstop?.(hs);
-  if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w);
+  if (fin) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w, sent?.dist);
   if (heavy) ctx.fx?.heavy?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, heavy, w);
   leech(ctx, dealt, cut, w.drink);
   if (st.meleeDashCdr) { const kills = cut.filter((m) => m.state === 'dead' || m.hp <= 0).length; if (kills) ctx.dashRefund?.(kills * st.meleeDashCdr); }

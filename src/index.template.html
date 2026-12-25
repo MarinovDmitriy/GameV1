@@ -56,24 +56,36 @@
     fill.style.width = drip.style.width = (k2 * 100).toFixed(1) + '%';
     pct.textContent = Math.floor(k2 * 100) + '%  ·  ' + (b / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB';
   }
-  function one(a, tries) {
+  // A phone that loses the network for a moment gets no error, only silence: with nothing new for STALL ms the file is asked for again.
+  var STALL = window.__STALL || 10000, TRIES = 6;
+  function one(a, n) {
     return new Promise(function (res) {
-      var x = new XMLHttpRequest(); x.open('GET', a.u); x.responseType = 'blob';
-      x.onprogress = function (e) { got[a.u] = e.loaded; show(); };
+      var x = new XMLHttpRequest(), over = false, last = Date.now(), dog = setInterval(function () { if (Date.now() - last > STALL) again(); }, 500);
+      function end() { over = true; clearInterval(dog); }
+      function again() {
+        if (over) return; end(); try { x.abort(); } catch (e) {} got[a.u] = 0; show();
+        if (n < TRIES) { err.textContent = 'the line went dead, asking again'; setTimeout(function () { one(a, n + 1).then(res); }, 400 * (n + 1)); }
+        else { err.textContent = 'could not load ' + a.u.split('/').pop() + ', going on without it'; res(); }
+      }
+      x.open('GET', a.u + (n && location.protocol.indexOf('http') === 0 ? '?r=' + n : '')); x.responseType = 'blob';
+      x.onprogress = function (e) { if (over) return; last = Date.now(); got[a.u] = Math.min(a.s, e.loaded); show(); };
       x.onload = function () {
-        if (x.status === 200 || (x.status === 0 && x.response && x.response.size)) { window.__ASSET_BLOB[a.u] = x.response; got[a.u] = a.s; show(); res(); }
-        else x.onerror();
+        if (over) return;
+        if (x.status === 200 && x.response && x.response.size === a.s || x.status === 0 && x.response && x.response.size) { end(); window.__ASSET_BLOB[a.u] = x.response; got[a.u] = a.s; if (n) err.textContent = ''; show(); res(); }
+        else again();
       };
-      x.onerror = function () { if (tries > 0) setTimeout(function () { one(a, tries - 1).then(res); }, 600); else { err.textContent = 'could not load ' + a.u.split('/').pop() + ' — continuing'; res(); } };
-      x.send();
+      x.onerror = again; x.send();
     });
   }
   var q = L.slice(), N = 4;
-  function worker() { var a = q.shift(); return a ? one(a, 2).then(worker) : Promise.resolve(); }
+  function worker() { var a = q.shift(); return a ? one(a, 0).then(worker) : Promise.resolve(); }
   var ws = []; for (var i = 0; i < N; i++) ws.push(worker());
   show();
   Promise.all(ws).then(function () {
-    (function go() { if (window.__BOOT) window.__BOOT(); else setTimeout(go, 0); })();
+    (function go() {
+      if (!window.__BOOT) { setTimeout(go, 0); return; }
+      try { window.__BOOT(); } catch (e) { err.textContent = 'the bell cracked: ' + (e && e.message || e) + ' · reload the page'; el.classList.remove('done'); el = { classList: { add: function () {} }, remove: function () {} }; throw e; }
+    })();
     setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 700); }, 120);
   });
 })();

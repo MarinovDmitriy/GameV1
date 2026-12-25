@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.51.0', name: 'The Long Arm', lines: [
+    '**The Unburied leaves the hand for real.** Thicker, wider, it flies out to the one you look at, grows on the way and cuts across the whole view. Eight strikes, four finishers.',
+    '**The Procession takes the place of Sandevistan:** L1 + R1 / Q. The sword comes to hand by itself, cuts an arc, copies step out along it and hunt the nearest. L2 / G is your relic again.',
+    '**No more swords hanging about** with ordinary strikes. They come only when called.',
+    '**The feud goes to 100:** the longer it is the further the sword flies (6.5 to 16 m) and the more copies answer (9, 13, 17).',
+    '**Loading no longer hangs** when the network drops for a moment. Pictures in the Arsenal are back in their places.',
+    '**The black hands are everyone\'s now.** Monsters no longer flash white when hit.',
+  ], ru: { name: 'Длинная рука', lines: [
+    '**The Unburied теперь правда улетает от руки.** Он толще и шире, летит к тому, на кого смотришь, растёт в полёте и рубит через весь экран. Восемь ударов и четыре добивающих.',
+    '**«Процессия» теперь вместо сандевистана:** L1 + R1 / Q. Меч сам прыгает в руку, чертит дугу, по ней выходят копии и бьют ближайших. На L2 / G снова реликвия.',
+    '**Лишние мечи рядом с твоим больше не висят.** Копии приходят только по навыку.',
+    '**Серия до 100:** чем она длиннее, тем дальше летит меч (от 6,5 до 16 м) и тем больше копий (9, 13, 17).',
+    '**Загрузка больше не зависает,** если сеть пропала на секунду. Картинки в арсенале вернулись на свои места.',
+    '**Чёрные руки теперь у всех.** Мобы больше не вспыхивают белым от ударов.',
+  ] } },
   { v: '0.50.0', name: 'The Procession', lines: [
     '**The Unburied no longer flies alone.** Every tenth step of its tally brings one more black blade behind it, up to three.',
     '**L2 / G is its own art now: The Procession.** Nine swords fall along your line for 800%, every 20 s, also with the gun in hand. Your relic sleeps while you carry the blade.',

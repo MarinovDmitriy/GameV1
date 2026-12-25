@@ -9,7 +9,7 @@ export const BONDS = {
   rail:      { f: 'eye',    t: [{ give: { charge: { t: 0.55 } }, text: 'charges in 0.55 s' }, { give: { charge: { mul: 4.2 } }, text: 'a full charge hits for ×4.2' }] },
   absolver:  { f: 'rust',   t: [{ give: { nails: { max: 5 }, tear: 2 }, text: 'the 5th hit carries out the sentence, every hit tears 2 armor off' }, { give: { nails: { mul: 4.5 }, tear: 4 }, text: 'the sentence hits for 450%, every hit tears 4' }] },
   widow:     { f: 'eye',    t: [{ give: { sting: { every: 3 } }, text: 'every 3rd round is a sure crit' }, { give: { sting: { pierce: true } }, text: 'those rounds go through everyone' }] },
-  unburied:  { f: 'blood',  t: [{ give: { feud: { every: 8 } }, text: 'every 8 kills sharpen it' }, { give: { feud: { top: 45 } }, text: 'the feud grows to 45' }] },
+  unburied:  { f: 'blood',  t: [{ give: { feud: { every: 8 } }, text: 'every 8 kills sharpen it' }, { give: { feud: { bite: 45 } }, text: 'the first 45 of the feud bite' }] },
   katana:    { f: 'steel',  t: [{ give: { finisher: { line: 13 } }, text: 'IAIDO cuts a 13 m line' }, { give: { dashCdr: 0.4 }, text: 'every kill brings the next dash 0.4 s closer' }] },
   twinkatana:{ f: 'steel',  t: [{ give: { finisher: { line: 14 } }, text: 'CROSS REQUIEM runs 14 m' }, { give: { finisher: { xcut: 2.1 } }, text: 'the X detonates for +50% more' }] },
   waveblade: { f: 'steel',  t: [{ give: { wave: { range: 42, width: 3.6 } }, text: 'crescents fly 42 m and are wider' }, { give: { wave: { dmg: 1.1 } }, text: 'crescents hit for 110%' }] },

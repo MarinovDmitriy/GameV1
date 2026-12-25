@@ -1,63 +1,89 @@
-// The other swords of The Unburied: dark copies that come for a moment and are gone. They live in the world, so both hunters see them.
-//   fan   - seven leave the shoulders together and run down the line (third strike)
-//   rain  - they fall along the line and stay standing in the floor for a breath (heavy)
-//   wheel - they circle the hunter (dash)
-//   graves- they come up through the floor round the place of the fall (plunge)
-// One InstancedMesh, no allocations while they fly; every pose is a function of the slot's own time.
+// The other swords of The Unburied. They come only when the art is called (combat/swordArt.js), never with an ordinary cut:
+//   crown - they step out one by one along the arc the blade has cut over the hunter's head, and hang there with their flat to the eye;
+//   loose - one of them turns and flies at what it was given;   land - it stands in it for a breath and is gone;   fall - the great one, from above.
+// Copies of the sword, black with lines in the colour of its skin (one InstancedMesh) and their smoke (another); no allocations while they fly.
 import * as THREE from 'three';
 import { gltfLoader } from '../../core/gltf.js';
 import { assetBuffer } from '../../core/assets.js';
 import echoGlb from '../../assets/weapons/unburied_echo.glb';
+import { CROWN } from '../swordArt.js';
 import { aimQuat } from './flying.js';
 
-export const SWARM = 28;
-let geo = null; const waiting = [];
-/** The shared light blade (tip -Z, flat ±Y, guard at the origin). */
-export function echoGeometry(cb) {
-  if (geo) { cb(geo); return; } waiting.push(cb); if (waiting.length > 1 || typeof document === 'undefined') return;
-  assetBuffer(echoGlb).then((b) => gltfLoader().parse(b, '', (g) => { g.scene.traverse((o) => { if (o.isMesh) geo ??= o.geometry; }); for (const f of waiting.splice(0)) f(geo); }, (e) => console.warn('echo glb', e))).catch((e) => console.warn('echo glb', e));
-}
-/** Black steel with a wet red edge where it turns away from the eye. Never bright. */
-export function echoMaterial(opts = {}) {
-  const m = new THREE.MeshStandardMaterial({ name: 'echo', color: 0x2a2529, roughness: 0.42, metalness: 0.35, ...opts });
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))); totalEmissiveRadiance += vec3(0.30, 0.014, 0.016) * pow(rim, 3.0) + vec3(0.010, 0.008, 0.010); }'); };
-  m.customProgramCacheKey = () => 'echo'; return m;
-}
+export const SWARM = 56;
+export const LOOK = { body: 0x1a1518, line: 0xb8842c, smoke: 0xb00c1c };   // the bare sword: black, gold run through it
+const SPAN = 1.5, R0 = 1.75, AHEAD = 4.5, HIGH = 1.45, SIZE = 1.7, HOLD = 0.32, FADE = 0.28;
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), smooth = (x) => x * x * (3 - 2 * x), back = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
+const D = new THREE.Vector3(), U = new THREE.Vector3(), F = new THREE.Vector3(), R = new THREE.Vector3(), Q = new THREE.Quaternion(), P1 = new THREE.Vector3(), T1 = new THREE.Vector3();
 
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), out3 = (x) => 1 - (1 - x) ** 3, smooth = (x) => x * x * (3 - 2 * x);
-const D = new THREE.Vector3(), U = new THREE.Vector3();
-/** Pose of one sword at second t of its life → false once it is over. o = { p, q, s: Vector3 } */
-export function swordAt(w, t, o) {
-  const [T1, T2, T3] = w.T; if (t >= T3) return false; const f = t > T2 ? smooth(clamp01((t - T2) / (T3 - T2))) : 0; let thin = 1 - f;
-  if (w.kind === 'fan') { const g = clamp01((t - 0.05) / (T1 - 0.05)), k = g * g * (2 - g) + 0.02 * clamp01(t / 0.05); o.p.set(w.x + w.dx * w.L * k, w.y - 0.25 * k, w.z + w.dz * w.L * k); D.set(w.dx, -0.02, w.dz); U.set(Math.sin(w.a) * w.dz, Math.cos(w.a), -Math.sin(w.a) * w.dx); }
-  else if (w.kind === 'rain') {
-    const k = clamp01(t / T1), h = 7 * (1 - k * k), sh = t > T1 ? Math.exp(-(t - T1) * 11) * Math.sin((t - T1) * 70) * 0.05 : 0; D.set(w.dx * 0.32 + sh, -1, w.dz * 0.32).normalize();
-    o.p.set(w.x - D.x * (0.62 * w.s) - w.dx * 0.32 * h, w.y + 0.62 * w.s + h - f * 0.5, w.z - D.z * (0.62 * w.s) - w.dz * 0.32 * h); U.set(Math.cos(w.a), 0, Math.sin(w.a));
-  } else if (w.kind === 'wheel') {
-    const c = w.at(), a = w.a + 9.5 * t, r = 1.45 + 0.35 * out3(clamp01(t / T3)), ca = Math.cos(a), sa = Math.sin(a); o.p.set(c.x + ca * r, c.y + 0.95 + 0.12 * Math.sin(w.a * 3), c.z + sa * r); D.set(-sa, 0.05, ca); U.set(ca * 0.4, 1, sa * 0.4); thin *= smooth(clamp01(t / 0.08));
-  } else {   // graves
-    const k = out3(clamp01(t / T1)); D.set(w.dx * 0.34, 1, w.dz * 0.34).normalize(); const up = -1.15 + 1.1 * k - 1.2 * f; o.p.set(w.x + D.x * up * w.s, w.y + up * w.s, w.z + D.z * up * w.s); U.set(Math.cos(w.a), 0, Math.sin(w.a)); thin = 1;
+/** Its place in the crown. w.at() = the hunter { x, y, z, yaw }. */
+function crownAt(w, o) {
+  const c = w.at(), a = w.a, s = Math.sin(a), k = Math.cos(a); F.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)); R.set(Math.cos(c.yaw), 0, -Math.sin(c.yaw));
+  D.copy(R).multiplyScalar(s).addScaledVector(F, 0.28); D.y += k; D.normalize(); U.copy(F).addScaledVector(D, -F.dot(D));
+  o.p.set(c.x, c.y + HIGH + 0.05 * Math.sin(w.t * 3.1 + w.i * 1.7), c.z).addScaledVector(F, AHEAD).addScaledVector(D, R0 + 0.10 * Math.sin(w.t * 2.3 + w.i)); aimQuat(D, U, o.q); return o;
+}
+/** Pose of one sword → false once it is over. o = { p, q, s: Vector3, streak, heat } */
+export function swordAt(w, o) {
+  o.streak = 0;
+  if (w.kind === 'fall') {
+    if (w.t > w.T + 0.75) return false; const k = clamp01(w.t / w.T), h = 11 * (1 - k * k * k), out = smooth(clamp01((w.t - w.T - 0.4) / 0.35)), g = smooth(clamp01(w.t / 0.16)) * (1 - out), sh = w.t > w.T ? Math.exp(-(w.t - w.T) * 10) * Math.sin((w.t - w.T) * 60) * 0.04 : 0;
+    D.set(0.10 + sh, -1, 0.06).normalize(); aimQuat(D, U.set(Math.sin(w.a), 0, Math.cos(w.a)), o.q); o.p.copy(w.to).addScaledVector(D, -0.78 * w.s - h); o.s.set(Math.max(0.001, g) * w.s, Math.max(0.001, g) * w.s, w.s); o.streak = k < 1 ? 7 * k : 0; return true;
   }
-  aimQuat(D, U, o.q); const n = Math.max(0.001, thin) * w.s; o.s.set(n, n, w.s * (0.7 + 0.3 * thin)); return true;
+  if (w.fl < 0) { crownAt(w, o); const g = clamp01(w.t / 0.24); o.s.setScalar(Math.max(0.001, back(g)) * w.s); return true; }
+  const k = clamp01(w.fl / w.T), over = w.fl - w.T; if (over > HOLD + FADE) return false;
+  const e = k ** 2.1, i = 1 - e; o.p.copy(w.p0).multiplyScalar(i * i).addScaledVector(w.p1, 2 * i * e).addScaledVector(w.to, e * e);   // it draws back along its own length, then goes
+  T1.copy(w.p1).sub(w.p0).multiplyScalar(2 * i).addScaledVector(P1.copy(w.to).sub(w.p1), 2 * e); if (k > 0.82) T1.copy(w.to).sub(w.p1); D.copy(T1).normalize(); aimQuat(D, w.u, Q); o.q.copy(w.q0).slerp(Q, smooth(clamp01(k / 0.42)));
+  if (over > 0) o.q.multiply(Q.setFromAxisAngle(P1.set(1, 0, 0), Math.exp(-over * 12) * Math.sin(over * 75) * 0.06));
+  o.p.addScaledVector(D, -0.62 * w.s * e); const g = 1 - smooth(clamp01((over - HOLD) / FADE)); o.s.set(Math.max(0.001, g) * w.s, Math.max(0.001, g) * w.s, w.s); o.streak = over > 0 ? Math.max(0, 1 - over / 0.18) * 3.5 : Math.min(4.5, 9 * e); return true;
 }
 
-export function makeSwarm(scene) {
-  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), echoMaterial(), SWARM); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
-  let has = false; echoGeometry((g) => { mesh.geometry = g; has = true; });
-  const slots = Array.from({ length: SWARM }, () => ({ on: false, t: 0, T: [0, 0, 0], kind: '', x: 0, y: 0, z: 0, dx: 0, dz: 1, a: 0, s: 1, L: 0, at: null })); let next = 0;
-  const M = new THREE.Matrix4(), o = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
-  const add = (kind, delay, T1, T2, T3, x, y, z, dx, dz, a, s = 1, L = 0, at = null) => { const w = slots[next]; next = (next + 1) % SWARM; w.on = true; w.kind = kind; w.t = -delay; w.T[0] = T1; w.T[1] = T2; w.T[2] = T3; w.x = x; w.y = y; w.z = z; w.dx = dx; w.dz = dz; w.a = a; w.s = s; w.L = L; w.at = at; };
+function smokeGeometry() {   // two crossed bands behind the grip: colour at the steel, black where it thins out
+  const g = new THREE.BufferGeometry(), P = [], C = [], I = [], N = 6; for (const v of [0, 1]) for (let j = 0; j <= N; j++) for (const s of [-1, 1]) { const k = j / N, r = (0.15 * (1 - k) ** 0.7 + 0.015) * s, c = Math.max(0, 1 - k * 1.7), n = v * (N + 1) * 2 + j * 2; P.push(v ? 0 : r, v ? r : 0, -0.08 * (1 - k) + k); C.push(c, c, c, 0.5 * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * k)) ); if (j < N && s < 0) I.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); return g;
+}
+
+/** Black steel and a tangle of lines run through it at random; both colours belong to the copy (the skin of the one who called it). */
+function echoMaterial() {
+  const m = new THREE.MeshStandardMaterial({ name: 'echo', color: 0xffffff, roughness: 0.42, metalness: 0.45 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iLine; varying vec3 vLine; varying vec3 vOb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = iLine; vOb = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vLine; varying vec3 vOb;
+float eh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float en(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(eh(i), eh(i + vec3(1, 0, 0)), f.x), mix(eh(i + vec3(0, 1, 0)), eh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(eh(i + vec3(0, 0, 1)), eh(i + vec3(1, 0, 1)), f.x), mix(eh(i + vec3(0, 1, 1)), eh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float vein(vec3 p, float w) { float n = abs(en(p) - 0.5), d = max(fwidth(n), 0.002); return (1.0 - smoothstep(w, w + d * 1.3, n)) * min(1.0, 0.03 / d + 0.25); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 q = vOb * vec3(6.5, 6.5, 3.6); q += 0.55 * vec3(en(q * 2.6), en(q * 2.6 + 7.0), en(q * 2.6 + 13.0)); float v = max(vein(q, 0.007), 0.6 * vein(q * 1.9 + 5.0, 0.006) * smoothstep(0.5, 0.65, en(q * 0.8 + 3.0)));
+  float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, vLine, v); totalEmissiveRadiance += vLine * v * 0.5 + (vLine * 0.22 + 0.02) * pow(rim, 2.5) + vec3(0.012, 0.010, 0.012); }`);
+  };
+  m.customProgramCacheKey = () => 'echo2'; return m;
+}
+
+/** prep(object) compiles ahead of the first call. */
+export function makeSwarm(scene, { prep = null, camera = null } = {}) {
+  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), echoMaterial(), SWARM), smoke = new THREE.InstancedMesh(smokeGeometry(), new THREE.MeshBasicMaterial({ name: 'echo-smoke', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), SWARM);
+  for (const m of [mesh, smoke]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); }
+  let has = false, next = 0, gen = 0; const V = () => new THREE.Vector3(), after = [];
+  if (typeof document !== 'undefined') assetBuffer(echoGlb).then((b) => gltfLoader().parse(b, '', (g) => { g.scene.traverse((o) => { if (o.isMesh) { o.geometry.setAttribute('iLine', line); mesh.geometry = o.geometry; } }); has = true; prep?.(mesh); prep?.(smoke); }, (e) => console.warn('echo glb', e))).catch((e) => console.warn('echo glb', e));
+  const slots = Array.from({ length: SWARM }, () => ({ on: false, gen: 0, kind: '', t: 0, i: 0, a: 0, s: 1, at: null, fl: -1, T: 1, p0: V(), p1: V(), to: V(), u: V(), q0: new THREE.Quaternion() }));
+  const line = new THREE.InstancedBufferAttribute(new Float32Array(SWARM * 3), 3), c3 = new THREE.Color(); for (const m of [mesh, smoke]) m.setColorAt(0, c3);
+  const M = new THREE.Matrix4(), o = { p: V(), q: new THREE.Quaternion(), s: V(), streak: 0 };
+  const take = (kind, delay, s) => { const w = slots[next]; next = (next + 1) % SWARM; w.on = true; w.gen = ++gen; w.kind = kind; w.t = -delay; w.s = s; w.fl = -1; w.i = 0; w.at = null; return w; };
   return {
-    mesh, slots, get busy() { return slots.some((w) => w.on); },
-    /** y = the floor under the hunter; (fx, fz) = where they look, on the flat. */
-    fan(x, y, z, fx, fz, L) { for (let i = -3; i <= 3; i++) { const a = i * 0.075, c = Math.cos(a), s = Math.sin(a), dx = fx * c - fz * s, dz = fz * c + fx * s; if (i) add('fan', 0.03 * Math.abs(i), 0.36, 0.33, 0.5, x - fz * i * 0.42 + fx * 1.6, y + 1.3 + 0.2 * (3 - Math.abs(i)), z + fx * i * 0.42 + fz * 1.6, dx, dz, i * 0.35, 1.3, L * (1 - 0.05 * Math.abs(i))); } },
-    rain(x, y, z, fx, fz, L) { const n = 9; for (let i = 0; i < n; i++) { const d = 1.6 + (L - 1.6) * (i + 0.6) / n, e = (i % 2 ? 1 : -1) * (0.35 + 0.35 * ((i * 7) % 3) / 2); add('rain', 0.022 * i, 0.15, 0.75 + 0.03 * i, 1.1 + 0.03 * i, x + fx * d - fz * e, y, z + fz * d + fx * e, fx, fz, i * 1.3, 1.6); } },
-    wheel(at) { for (let i = 0; i < 5; i++) add('wheel', 0, 0.1, 0.36, 0.52, 0, 0, 0, 0, 1, i * Math.PI * 0.4, 0.85, 0, at); },
-    graves(x, y, z, r) { const n = 9; for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n + 0.2, c = Math.cos(a), s = Math.sin(a), R = r * (i % 2 ? 0.72 : 0.48); add('graves', 0.015 * i, 0.12, 0.6, 0.95, x + c * R, y, z + s * R, c, s, a, 1.5); } },
+    mesh, smoke, slots, get busy() { return slots.some((w) => w.on); },
+    /** at() → the hunter { x, y, z, yaw }. Returns the crown to be given back to loose / land. */
+    crown(n, at, look = LOOK) { const L = []; for (let i = 0; i < Math.min(n, SWARM - 6); i++) { const k = n > 1 ? i / (n - 1) : 0.5, w = take('crown', CROWN.from + CROWN.sweep * k, SIZE); w.a = SPAN * (1 - 2 * k); w.at = at; w.i = i; w.look = look; L.push([w, w.gen]); } return L; },
+    loose(L, i, p, T) { const [w, g] = L?.[i] ?? []; if (!w || w.gen !== g || !w.on) return; w.t = Math.max(w.t, 0.24); crownAt(w, o); w.p0.copy(o.p); w.q0.copy(o.q); w.u.copy(U); w.p1.copy(o.p).addScaledVector(D, 1.5).addScaledVector(F, -0.5); w.to.set(p.x, p.y, p.z); w.T = T; w.fl = 0; w.at = null; },
+    /** Whatever it was sent at may have moved: it ends where the blow lands. */
+    land(L, i, p) { const [w, g] = L?.[i] ?? []; if (!w || w.gen !== g || !w.on || w.fl < 0) return; w.to.set(p.x, p.y, p.z); w.fl = Math.max(w.fl, w.T); },
+    fall(p, T, look = LOOK, s = 5.5) { const w = take('fall', 0, s); w.look = look; w.to.set(p.x, p.y, p.z); w.T = T; w.a = Math.random() * 6.283; },
+    /** A clock of its own for the partner's crown. */
+    later(t, fn) { after.push({ t, fn }); },
     update(dt) {
-      let n = 0; for (const w of slots) { if (!w.on) continue; w.t += dt; if (w.t < 0) continue; if (!swordAt(w, w.t, o)) { w.on = false; w.at = null; continue; } mesh.setMatrixAt(n++, M.compose(o.p, o.q, o.s)); }
-      if (n || mesh.count) { mesh.count = n; mesh.visible = has && n > 0; if (n) mesh.instanceMatrix.needsUpdate = true; }
+      for (let i = after.length - 1; i >= 0; i--) if ((after[i].t -= dt) <= 0) after.splice(i, 1)[0].fn();
+      let n = 0, k = 0; for (const w of slots) { if (!w.on) continue; w.t += dt; if (w.fl >= 0) w.fl += dt; if (w.t < 0) continue; if (!swordAt(w, o)) { w.on = false; w.at = null; continue; } if (camera) { D.set(0, 0, -0.5 * o.s.z).applyQuaternion(o.q).add(o.p); const d = Math.min(D.distanceTo(camera.position), o.p.distanceTo(camera.position) + 0.4), k1 = 0.22 + 0.78 * smooth(clamp01((d - 0.7) / 2.3)); if (k1 < 1) { o.p.lerp(D.set(0, 0, -o.s.z).applyQuaternion(o.q).add(o.p), 1 - k1); o.s.multiplyScalar(k1); o.streak *= k1; } }   // right before the face it draws in towards its own point: it must not shut the view
+        mesh.setColorAt(n, c3.setHex(w.look.body)); c3.setHex(w.look.line); line.setXYZ(n, c3.r, c3.g, c3.b); mesh.setMatrixAt(n++, M.compose(o.p, o.q, o.s)); if (o.streak > 0.05) { o.s.set(w.s, w.s, o.streak); smoke.setColorAt(k, c3.setHex(w.look.smoke)); smoke.setMatrixAt(k++, M.compose(o.p, o.q, o.s)); } }
+      if (n || mesh.count) { mesh.count = n; mesh.visible = has && n > 0; if (n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = line.needsUpdate = true; } if (k || smoke.count) { smoke.count = k; smoke.visible = has && k > 0; if (k) smoke.instanceMatrix.needsUpdate = smoke.instanceColor.needsUpdate = true; }
     },
-    reset() { for (const w of slots) { w.on = false; w.at = null; } mesh.count = 0; mesh.visible = false; },
+    reset() { for (const w of slots) { w.on = false; w.at = null; } after.length = 0; mesh.count = smoke.count = 0; mesh.visible = smoke.visible = false; },
   };
 }

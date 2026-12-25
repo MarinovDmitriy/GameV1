@@ -1,20 +1,30 @@
-// The art of The Unburied: it takes the relic's place on L2 while the sword is carried.
+// The Procession: the art of The Unburied, in the place of Sandevistan while the sword is carried.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeRun } from '../../src/progression/run.js'; import { useRelic, makeRelicState, relicOf, weaponArt, relicCooldown, ARTS, RELICS, RELIC_IDS } from '../../src/progression/relics.js';
-import { WEAPONS } from '../../src/data/weapons.js'; import { encodePose, decodePose } from '../../src/net/snapshot.js';
+import { makeRun } from '../../src/progression/run.js'; import { RELICS } from '../../src/progression/relics.js';
+import { weaponArt, callProcession, artCount, ARTS, CROWN, hunterOf } from '../../src/combat/swordArt.js'; import { makeSkills, tickSkills, sandeCooldown } from '../../src/combat/skills.js';
+import { makeWorld } from '../../src/world/collision.js'; import { WEAPONS } from '../../src/data/weapons.js'; import { encodePose, decodePose } from '../../src/net/snapshot.js';
 const mob = (x, z, o = {}) => ({ active: true, state: 'move', x, y: 0, z, radius: 0.4, height: 2, hp: 1e9, maxHp: 1e9, ...o });
-function cast(run, list, look = 0) {
-  const hits = [], q = [], shown = []; const ctx = { run, rng: { next: () => 0.99, range: (a) => a, chance: () => false }, player: { x: 0, y: 0, z: 0 }, yaw: look, world: { half: 40, boxes: [], colliders: [], near: () => [] }, mobs: { near: () => list, list }, damageMob: (m, d, o) => hits.push([m, d, o]), later: (t, f) => q.push(f), art: (...a) => shown.push(a), artHit: () => {} };
-  const ok = useRelic(makeRelicState(), ctx); for (const f of q) f(); return { ok, hits, shown };
+const armed = (n = 0) => { const run = makeRun('requiem', 1); run.loadout[2] = 'unburied'; run.slot = 2; run.feudN = n; return run; };
+function call(run, list, each = null) {
+  const hits = [], q = [], log = []; const show = { crown: (n) => { log.push(['crown', n]); return n; }, loose: (L, i, p, T, m) => log.push(['loose', i, m]), land: (L, i, p, h) => log.push(['land', i, h]), fall: () => log.push(['fall']), crash: () => log.push(['crash']) };
+  const ok = callProcession({ run, rng: { next: () => 0.99, range: (a) => a, chance: () => false }, player: { x: 0, y: 0, z: 0 }, eye: { x: 0, y: 1.6, z: 0 }, yaw: () => 0, world: null, mobs: { near: () => list, list }, damageMob: (m, d, o) => hits.push([m, d, o]), later: (t, fn) => q.push({ t, fn }), show });
+  let t = 0; for (; t < 5 && q.length; t += 1 / 60) { each?.(t); for (let i = q.length - 1; i >= 0; i--) if ((q[i].t -= 1 / 60) <= 0) q.splice(i, 1)[0].fn(); } return { ok, hits, log, t, of: (k) => log.filter((e) => e[0] === k) };
 }
-test('the sword takes the place of the relic, and gives it back', () => {
-  const run = makeRun('requiem', 1); run.relic = 'chalice'; assert.equal(relicOf(run), 'chalice'); run.loadout[2] = 'unburied'; assert.equal(relicOf(run), 'procession'); assert.equal(run.relic, 'chalice'); run.loadout[2] = 'katana'; assert.equal(relicOf(run), 'chalice');
-  assert.ok(!RELIC_IDS.includes('procession')); for (const id in WEAPONS) if (WEAPONS[id].art) assert.ok(ARTS[WEAPONS[id].art] && !RELICS[WEAPONS[id].art]);
+test('the sword puts its art in the place of Sandevistan and leaves the relic alone', () => {
+  const run = makeRun('requiem', 1); assert.equal(weaponArt(run), null); const slow = sandeCooldown(run); run.loadout[2] = 'unburied'; run.slot = 1; assert.equal(weaponArt(run).id, 'procession'); assert.equal(weaponArt(run).slot, 2); assert.ok(sandeCooldown(run) < slow);
+  for (const id in WEAPONS) if (WEAPONS[id].art) assert.ok(ARTS[WEAPONS[id].art] && !RELICS[WEAPONS[id].art]);
+  const sk = makeSkills(), calls = []; let scale = 1; const ctx = { run, player: { x: 0, y: 0, z: 0 }, mobs: { near: () => [] }, setWorldScale: (k) => { scale = k; }, art: (auto) => { calls.push(auto); return true; } };
+  tickSkills(sk, 1 / 60, { sande: true }, ctx); assert.deepEqual(calls, [false]); assert.equal(scale, 1, 'time does not slow'); assert.ok(sk.sandeCd > 19); tickSkills(sk, 1 / 60, { sande: true }, ctx); assert.equal(calls.length, 1);
+  run.noCdT = 9; for (let i = 0; i < 60; i++) tickSkills(sk, 1 / 60, { sande: true }, ctx); assert.equal(calls.length, 1, 'no second one while the first is in the air');
+  run.loadout[2] = 'katana'; run.noCdT = 0; sk.sandeCd = 0; tickSkills(sk, 1 / 60, { sande: true }, ctx); assert.ok(scale < 1 && sk.sandeT > 0);
 });
-test('it hits the line in front, once each, as the sword, and then rests', () => {
-  const run = makeRun('requiem', 1); run.loadout[2] = 'unburied'; run.slot = 1; const L = [mob(0, -3), mob(0, -14), mob(0, -22), mob(6, -5), mob(0, 4), mob(0, -6, { state: 'dead' })];
-  const a = cast(run, L); assert.ok(a.ok); assert.deepEqual(a.hits.map((h) => h[0]), [L[0], L[1]]); assert.equal(a.hits[0][2].weapon, WEAPONS.unburied); assert.equal(a.shown.length, 1); assert.ok(run.relicCd >= 19 && run.relicCd <= 20); assert.equal(cast(run, L).ok, false);
-  const base = a.hits[0][1]; run.relicCd = 0; run.killsByWeapon.unburied = 400; const b = cast(run, L); assert.ok(Math.abs(b.hits[0][1] / base - 3.4) < 0.01, 'the tally sharpens it');
+test('the pact that casts by itself waits for somebody to cast at', () => { const run = armed(); run.stats.cursed_heresy = 1; const sk = makeSkills(), calls = [], L = []; sk.waveCd = 99; const ctx = { run, player: { x: 0, y: 0, z: 0 }, mobs: { near: () => L }, setWorldScale() {}, art: (a) => { calls.push(a); return true; } }; tickSkills(sk, 0.1, {}, ctx); assert.equal(calls.length, 0); L.push(mob(1, 1)); tickSkills(sk, 0.1, {}, ctx); assert.deepEqual(calls, [true]); });
+test('nine step out, each flies at the nearest and they spread', () => {
+  const L = [mob(0, -3), mob(4, 4), mob(-6, 0), mob(0, -40), mob(1, -2, { state: 'dead' })], a = call(armed(), L); assert.ok(a.ok); assert.equal(a.of('crown')[0][1], 9); assert.equal(a.of('loose').length, 9); assert.equal(a.of('land').length, 9);
+  const hit = new Set(a.hits.map((h) => h[0])); assert.ok(hit.has(L[0]) && hit.has(L[1]) && hit.has(L[2]) && hit.size === 3); assert.equal(a.of('loose')[0][2], L[0], 'the nearest first'); assert.ok(a.hits.every((h) => h[2].weapon === WEAPONS.unburied)); assert.ok(a.t < 2.2, `over in ${a.t}`); assert.equal(a.of('fall').length, 0);
 });
-test('cooldown keeps the 30% floor', () => { const run = makeRun('requiem', 1); run.loadout[2] = 'unburied'; run.stats.relicCdr = 5; assert.ok(relicCooldown(run, weaponArt(run).id) >= 6 - 1e-9); });
+test('a long feud brings more of them, and the great one last', () => { assert.deepEqual([0, 35, 70].map((n) => artCount(armed(n), ARTS.procession)), [9, 13, 17]); const L = [mob(0, -5), mob(2, -9, { hp: 2e9 })], b = call(armed(80), L); assert.equal(b.of('fall').length, 1); const top = b.hits.reduce((x, y) => (y[1] > x[1] ? y : x)); assert.equal(top[0], L[1], 'at the strongest'); const r = armed(); r.stats.sandeTime = 2; assert.equal(artCount(r, ARTS.procession), 13); });
+test('one that dies on the way is not hit again; with nobody there they go into the floor', () => { const m = mob(0, -5), a = call(armed(), [m], (t) => { if (t > CROWN.loose + 0.4) { m.state = 'dead'; m.active = false; } }); assert.ok(a.hits.length >= 1 && a.hits.length < 9); assert.equal(a.of('land').length, 9); const c = call(armed(), []); assert.equal(c.hits.length, 0); assert.equal(c.of('land').filter((e) => e[2]).length, 0); });
+test('what stands behind a wall is not picked', () => { const wall = makeWorld([{ type: 'box', minX: -9, maxX: 9, minZ: -4, maxZ: -3, top: 9, bottom: 0 }], 40), H = hunterOf({ mobs: { near: () => [mob(0, -6), mob(0, 9)] }, world: wall, eye: () => ({ x: 0, y: 1.6, z: 0 }), range: 28 }); assert.equal(H.pick().z, 9); });
+test('on one target it is worth it, not a cheat: 10 to 40 blows of the blade', () => { for (const n of [0, 100]) { const run = armed(n), a = call(run, [mob(0, -5)]); let one = 0; const s = a.hits.reduce((x, h) => { one ||= h[1] / ARTS.procession.mul; return x + h[1]; }, 0) / one; assert.ok(s > 10 && s < 40, `${n}: ${s.toFixed(1)}`); } });
 test('the partner hears of it', () => { const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hpK: 1, alive: true, weapon: 'unburied' }; assert.equal(decodePose(encodePose({ ...p, art: true })).art, true); assert.equal(decodePose(encodePose({ ...p, art: false })).art, false); });

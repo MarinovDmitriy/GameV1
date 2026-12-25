@@ -1,11 +1,8 @@
 // Relics: one active item (RoR2 "Equipment"), fired with L2 / G, its own cooldown. Found at Relic Shrines and in some reliquaries.
 // Pure logic + fx calls; damage goes through ctx.damageMob so on-hit cards and co-op routing work.
 import { playerDmgMul } from './xp.js';
-import { hitDamage, targetMul } from './run.js';
-import { WEAPONS } from '../data/weapons.js';
-import { feudMul } from '../combat/feud.js';
 import { omenK } from './omens.js';
-import { rayBlocked, groundAt } from '../world/collision.js';
+import { rayBlocked } from '../world/collision.js';
 
 export const RELICS = {
   judgement: { name: 'Bell of Judgement', icon: '⚜', cd: 45, desc: 'A hammer-blow of sound: 2500% damage to everything within 12 m.' },
@@ -19,17 +16,7 @@ export const RELICS = {
 };
 export const RELIC_IDS = Object.keys(RELICS);
 
-// Arts: a weapon with `art` takes the relic's place on L2 for as long as it is one of the weapons you carry. The relic sleeps and comes back.
-export const ARTS = {
-  procession: { name: 'The Procession', art: true, icon: '<svg viewBox="0 0 100 100"><g fill="url(#hgBone)"><path d="M50 78l-6-12V24h12v42z"/><path d="M36 26h28v-6H36zM47 20h6V6h-6z"/></g><g fill="url(#hgBone)" opacity=".5"><path d="M22 92l-4-9V52h8v31zM12 53h20v-5H12zM20 48h4V37h-4zM78 92l-4-9V52h8v31zM68 53h20v-5H68zM76 48h4V37h-4z"/></g><path d="M8 94h30M34 82h32M62 94h30" stroke="#c8142a" stroke-width="3" stroke-linecap="round"/></svg>',
-    cd: 20, mul: 8, L: 15, w2: 2.2, desc: 'Nine swords fall along the line you face: 800% of the blade, sharpened by its tally and its feud.' },
-};
-export function weaponArt(run) { for (const s in run.loadout) { const w = WEAPONS[run.loadout[s]]; if (w?.art) return { ...ARTS[w.art], id: w.art, w }; } return null; }
-export const relicDef = (id) => RELICS[id] ?? ARTS[id];
-/** What L2 calls right now. */
-export const relicOf = (run) => weaponArt(run)?.id ?? run.relic ?? null;
-
-export const relicCooldown = (run, id) => relicDef(id).cd * Math.max(0.3, 1 - (run.stats.relicCdr ?? 0)) * (run.stats.cursed_gesture ? 0.6 : 1);
+export const relicCooldown = (run, id) => RELICS[id].cd * Math.max(0.3, 1 - (run.stats.relicCdr ?? 0)) * (run.stats.cursed_gesture ? 0.6 : 1);
 
 /** Kills take seconds off the relic, but never more than leaves 30% of its base cooldown to sit out. */
 export function shaveRelic(run, sec) { const k = Math.min(sec, run.relicCd, run.relicShave ?? 1e9); if (k <= 0) return; run.relicCd -= k; if (run.relicShave !== undefined) run.relicShave -= k; }
@@ -41,22 +28,11 @@ const alive = (m) => m.active && m.state !== 'dead' && m.state !== 'spawn' && !m
 
 // ctx: { run, rng, player, eye, yaw, mobs, world, damageMob(m, dmg, opts), fx, later(t, fn), seeker(from, dmg, color), iframes(s) }
 export function useRelic(st, ctx) {
-  const { run, player: P, fx } = ctx, id = relicOf(run);
+  const { run, player: P, fx } = ctx, id = run.relic;
   if (!id || run.relicCd > 0) return false;
-  run.relicCd = relicCooldown(run, id); run.relicShave = Math.max(0, run.relicCd - relicDef(id).cd * 0.3);
+  run.relicCd = relicCooldown(run, id); run.relicShave = Math.max(0, run.relicCd - RELICS[id].cd * 0.3);
   const B = baseDmg(run), fx0 = -Math.sin(ctx.yaw), fz0 = -Math.cos(ctx.yaw);
   switch (id) {
-    case 'procession': {
-      const A = weaponArt(run), w = A.w, x = P.x, z = P.z, y = groundAt(ctx.world, x, z, 0.4, P.y), L = Math.max(3, rayBlocked(ctx.world, x, y + 1.2, z, fx0, 0, fz0, A.L));
-      ctx.art?.(x, y, z, fx0, fz0, L);
-      ctx.later(0.2, () => {
-        let n = 0; for (const m of [...ctx.mobs.near(x + fx0 * L / 2, z + fz0 * L / 2, L / 2 + 4)]) {
-          const mx = m.x - x, mz = m.z - z, al = mx * fx0 + mz * fz0; if (!alive(m) || al < -0.5 || al > L + m.radius || Math.abs(mx * fz0 - mz * fx0) > A.w2 + m.radius || m.y > y + 5) continue;
-          const { dmg, crit } = hitDamage(run, w, ctx.rng); n++; ctx.damageMob(m, dmg * A.mul * targetMul(run, m, Math.hypot(mx, mz)) * feudMul(run, w, m.boss || !!m.linkTo), { crit, proc: 1, weapon: w, x: m.x, y: m.y + m.height * 0.6, z: m.z });
-        }
-        ctx.artHit?.(x, y, z, fx0, fz0, L, n);
-      }); break;
-    }
     case 'judgement':
       for (const m of ctx.mobs.near(P.x, P.z, 13)) if (alive(m) && Math.hypot(m.x - P.x, m.z - P.z) < 12 + m.radius) ctx.damageMob(m, B * 25, { proc: 1, x: m.x, y: m.y + 1, z: m.z });
       fx?.ring(P.x, P.y + 0.2, P.z, 1, 0xffd77a, 0.7, 11); fx?.blast(P.x, P.y + 1, P.z, 5, 0xfff0b0); break;
@@ -91,7 +67,7 @@ export function useRelic(st, ctx) {
 export function tickRelics(st, dt, ctx) {
   const { run, fx } = ctx;
   run.relicCd = Math.max(0, run.relicCd - dt * omenK(run, 'cd'));
-  if (run.stats.cursed_gesture && relicOf(run) && run.relicCd <= 0) useRelic(st, ctx);   // Gesture of the Drowned
+  if (run.stats.cursed_gesture && run.relic && run.relicCd <= 0) useRelic(st, ctx);   // Gesture of the Drowned
   if (st.chaliceT > 0) { st.chaliceT -= dt; ctx.heal(ctx.maxHp() * 0.2 * dt); }
   for (let i = st.zones.length - 1; i >= 0; i--) {
     const z = st.zones[i]; z.t -= dt; z.tick -= dt;

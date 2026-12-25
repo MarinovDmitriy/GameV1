@@ -5,7 +5,7 @@ import { makeTableUi } from './ui/tableUi.js';
 import { makeHallUi } from './ui/hallUi.js';
 import { feedSkin } from './combat/vmSkin.js';
 import { makeDeathMarks } from './combat/deathMarks.js';
-import { wornOn } from './progression/skins.js';
+import { echoLook, wornOn } from './progression/skins.js';
 import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
@@ -88,11 +88,13 @@ import { pactIcon, pactDeal } from './ui/pactIcons.js';
 import './ui/pactArt.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeSwarm } from './combat/melee/swarm.js';
+import { callProcession, processionSteps, hunterOf, aheadOf, weaponArt } from './combat/swordArt.js';
+import { stopReload } from './combat/reload.js';
 import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
 import { makeSpinUi } from './ui/spinUi.js';
 import { makeInventoryUi } from './ui/inventoryUi.js';
-import { RELICS, RELIC_IDS, weaponArt, relicOf, relicDef, makeRelicState, useRelic, tickRelics, relicCooldown } from './progression/relics.js';
+import { RELICS, RELIC_IDS, makeRelicState, useRelic, tickRelics, relicCooldown } from './progression/relics.js';
 import { makeShrines, tickShrines, spawnShrine, nearestShrine, makeShrineRender, SHRINE, SHRINE_TYPES } from './world/shrines.js';
 import { rollRarity } from './progression/cards.js';
 import { makeReliquaries } from './world/reliquary3d.js';
@@ -123,7 +125,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.50.0 — the procession';
+const VERSION = '0.51.0 — the long arm';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -213,7 +215,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
-const swarm = makeSwarm(scene), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), swarm), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const swarm = makeSwarm(scene, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin)), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
@@ -334,7 +336,7 @@ function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficu
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
-vm.skins(coatOf, (s) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind); });
+vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -806,7 +808,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
 }
 
 // ---------- level-up flow: one card pick per level, chained while levels are pending
-const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || relicOf(run))));
+const allowedCards = () => new Set([...IMPLEMENTED_CARDS].filter((id) => ((id !== 'fuel' && id !== 'catalyst' && id !== 'gesture') || run.relic)));
 // Play-style bias: the bigger the blade share of your damage, the more blade cards show up.
 function styleBias() {
   const b = run.dmgBySlot ?? {}, tot = (b[1] ?? 0) + (b[2] ?? 0);
@@ -847,8 +849,7 @@ function bossCard(title = 'BOSS TRIBUTE') {
 
 // fx adapter for combat (tracers from the viewmodel muzzle, hit feedback, damage numbers)
 const combatFx = {
-  finisher(x, y, z, fx0, fz0, range, fin, w) {
-    if (w?.feud) swarm.fan(x, y, z, fx0, fz0, fin.line);
+  finisher(x, y, z, fx0, fz0, range, fin, w, dist) {
     const col = fin.quake ? 0x7a3414 : 0x8a0a18;   // the finisher is blood, not a flash of gold
     if (fin.line) { for (let k = 1; k <= 8; k++) fx.emit(x + fx0 * k * fin.line / 8, y + 1.2, z + fz0 * k * fin.line / 8, 0, 0.5, 0, 0.3, col, 0.5, { a: 0.9 }); fx.line(x, y + 1.2, z, x + fx0 * fin.line, y + 1.2, z + fz0 * fin.line, col, 0.25); }
     else if (!fin.waves) fx.ring(x, y + 0.15, z, 1, col, 0.45, range * 1.7);
@@ -935,7 +936,7 @@ function tickThreads(dt) {
 }
 const eyePos = { x: 0, y: 0, z: 0 };
 // Blade style II: melee animation events, hit feedback, lifesteal wisps, hitstop clock
-Object.assign(combatFx, makeMeleeWorldFx({ swarm, fx, vm, hud, getPlayer: () => player, eye: eyePos,
+Object.assign(combatFx, makeMeleeWorldFx({ fx, vm, hud, getPlayer: () => player, eye: eyePos,
   project: (x, y, z) => { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 }; } }));
 Object.assign(combatFx, makeWeaponFx({ fx, vm, scene, camera, rig, hud, getPlayer: () => player }));
 // A personal vow moved forward: once kept, a boss-grade card is queued
@@ -958,7 +959,7 @@ const combatCtx = {
   spawnGhost(x, y, z) { const M = minionStats(run); if (ghosts.length < M.max) ghosts.push({ x, y, z, t: M.life, life: M.life, cd: 0.6, a: Math.random() * 6 }); },
   onKill(m) {
     hud.hitmarker(true); if (burstKind) deathMarks.mark(burstKind, m.x, m.y, m.z, m.height, groundAt(arena.world, m.x, m.z, 0.4, m.y + 0.5)); feedSkin(m.boss ? 1 : 0.3); bloodyKill(m.boss ? 0.6 : m.elite ? 0.2 : 0.05);
-    vow('kill', { slot: run.slot, near: Math.hypot(m.x - player.x, m.z - player.z) < 5, elite: !!m.elite, sande: skills.sandeT > 0, air: !player.onGround });
+    vow('kill', { slot: run.slot, near: Math.hypot(m.x - player.x, m.z - player.z) < 5, elite: !!m.elite, sande: skills.sandeT > 0 || skills.artT > 0, air: !player.onGround });
     questKill(run); wagerKill(run); { const l = omenSum(run, 'leech'); if (l) heal(run, maxHp(run) * l); }
     if (coop.isClient) return;   // client: puff + orb came with the host's kill event
     sharedKill(m);
@@ -1083,7 +1084,28 @@ const dirCtx = {
   hordeOk: () => bell.phase !== 'tolling' && (fsm.state === S.PLAYING || openLive()),
   onHorde: (n) => { if (n < 8) return; hud.banner('THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`, 3); player.fovKick = 6; if (coop.isHost) coop.send('fx', ['banner', 'THE HORDE', `${n} DAMNED POUR IN FROM EVERY SIDE`]); },
 };
+let artCall = false;   // the art was called in this step: the sword comes to hand at once and cuts the arc
+const artShow = (at, look) => ({
+  crown: (n) => swarm.crown(n, at, look), loose: (L, i, p, T) => swarm.loose(L, i, p, T), fall: (p, T) => swarm.fall(p, T, look),
+  land(L, i, p, hit) { swarm.land(L, i, p); if (hit) { fx.im.splash(p.x, p.y, p.z, 1.1, 0x8a0812, 0.4, 0); fx.blood(p.x, p.y, p.z, 7, 0, 1.4, 0, 3, p.y - 1.2); } else fx.im.crack(p.x, p.y, p.z, 0.9, 0x3a060c, 2.5, 1); },
+  crash(p) { fx.im.crack(p.x, p.y, p.z, 4.6, 0x7a0812, 4, 1); fx.im.wall(p.x, p.y, p.z, 0.5, 5, 2.6, 0x7a0812, 0.6, 0.92); fx.im.wall(p.x, p.y, p.z, 0.3, 2.8, 1.5, 0x1c1418, 0.7, 1); if (Math.hypot(p.x - player.x, p.z - player.z) < 30) rig.shake = Math.max(rig.shake, 0.5); },
+});
+const eyeOf = (P) => ({ x: P.x, y: (P.y ?? 0) + 1.6, z: P.z });
+/** The partner's crown: the same steps on this machine, only for the eye. */
+function ghostCrown(at, skin) { const P = at(), H = hunterOf({ mobs, world: arena.world, eye: () => eyeOf(at()), range: 28 }); processionSteps({ n: 13, last: false, later: swarm.later, show: artShow(at, echoLook(skin)), pick: H.pick, tough: H.tough, eye: () => eyeOf(at()), ahead: (i) => aheadOf(arena.world, P, P.yaw, i, 13) }); }
+const artCtx = {
+  get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get eye() { return eyePos; }, yaw: () => player.yaw, mobs, get world() { return arena.world; }, later: (t, fn) => { const r = run; later.push({ t, fn: () => { if (run === r) fn(); } }); }, damageMob: (m, dmg, opts) => { damageMob(combatCtx, m, dmg, opts); hud.hitmarker(false); },
+};
+/** auto: called by a pact, not by the hunter: it does not take the gun out of the hand. */
+function callArt(auto) {
+  const A = weaponArt(run); if (!A) return false;
+  if (!auto && run.slot !== A.slot && !run.stats.cursed_duel && !run.wager) { run.slot = A.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
+  if (WEAPONS[run.loadout[run.slot]] === A.w) { combat.cool = Math.max(combat.cool, 0.8); if (combat.sent) combat.sent.length = 0; artCall = true; }
+  skillFx.arts++; player.dash.iframes = Math.max(player.dash.iframes, 0.6); player.fovKick = Math.max(player.fovKick, 6);
+  const { x, y, z } = player; fx.im.crack(x, y, z, 3.2, 0x5a0610, 3, 1); fx.im.wall(x, y, z, 0.6, 4.2, 1.5, 0x2a0a10, 0.6, 0.9); return callProcession({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, show: artShow(() => player, echoLook(coatOf('unburied'))) });
+}
 const skillCtx = {
+  art: callArt,
   onWave: (n) => vow('wave', { n }),
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
@@ -1123,11 +1145,11 @@ function equipWeapon(slot, id) {
   run.loadout[slot] = id; combat.railT = 0;
   if (!run.stats.cursed_duel && !run.wager) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
   vm.equip(run.loadout[run.slot]);
-  const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${art.desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}${run.relic ? ' · YOUR RELIC SLEEPS MEANWHILE' : ''}`, 4);
+  const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${input.state.mode === 'gamepad' ? 'L1 + R1' : 'Q'} · ${art.brief.toUpperCase()}`, 4);
 }
 function giveRelic(id) {
-  const old = run.relic, art = weaponArt(run); run.relic = id;   // a running cooldown goes on: swapping at an altar is not a free recharge
-  hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${art ? `SLEEPS WHILE ${art.w.name.toUpperCase()} IS WITH YOU` : input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
+  const old = run.relic; run.relic = id;   // a running cooldown goes on: swapping at an altar is not a free recharge
+  hud.banner(RELICS[id].name.toUpperCase(), `${RELICS[id].desc.toUpperCase()} · ${input.state.mode === 'gamepad' ? 'L2' : 'G'}`, 3.2);
   return old;
 }
 // 777: which cards wake this weapon, and how far you already are
@@ -1164,9 +1186,6 @@ const relicCtx = {
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts), later: (t, fn) => later.push({ t, fn }),
   seeker: (from, dmg, color) => seeker(combatCtx, from, dmg, color), iframes: (s) => { player.dash.iframes = Math.max(player.dash.iframes, s); },
   heal: (n) => heal(run, n), maxHp: () => maxHp(run),
-  // the look of an art: the blade in hand cuts down with it, the partner sees it too
-  art(x, y, z, fx0, fz0, L) { skillFx.arts++; swarm.rain(x, y, z, fx0, fz0, L); if (WEAPONS[run.loadout[run.slot]]?.feud) vm.melee?.strike({ mode: 'art' }); player.fovKick = Math.max(player.fovKick, 5); },
-  artHit(x, y, z, fx0, fz0, L, n) { for (let i = 0; i < 4; i++) { const d = 1.6 + (L - 1.6) * (i + 0.6) / 4; fx.im.crack(x + fx0 * d, y, z + fz0 * d, 1.5, 0x6a0610, 3, 1); fx.im.wall(x + fx0 * d, y, z + fz0 * d, 0.2, 1.2, 1.1, 0x7a0812, 0.4, 0.9); } if (n) { hud.hitmarker(true); combatFx.hitstop(80); } },
 };
 const shrineCtx = {
   get rng() { return rng; }, get player() { return player; }, get half() { return arena.world.half; },
@@ -1698,7 +1717,7 @@ function simulate(dt, wdt, inp) {
     : null;
   if (!dead) tickSkills(skills, dt, inp, skillCtx);
   if (!dead && inp.look2) vm.inspect();
-  if (!dead && inp.relic && relicOf(run)) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `${relicDef(relicOf(run)).art ? 'THE GRAVES ARE CLOSED' : 'RELIC'} · ${Math.ceil(run.relicCd)} S`, 0.8); }
+  if (!dead && inp.relic && run.relic) { if (!useRelic(relicSt, relicCtx) && run.relicCd > 0) hud.banner('', `RELIC · ${Math.ceil(run.relicCd)} S`, 0.8); }
   tickRelics(relicSt, dt, relicCtx);
   // combat from the eye
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
@@ -1706,7 +1725,8 @@ function simulate(dt, wdt, inp) {
   const prevId = run.loadout[run.slot];
   if (inp.mode === 'gamepad' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
-  if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot]);
+  if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot], artCall);
+  if (artCall) { artCall = false; if (WEAPONS[run.loadout[run.slot]]?.feud) vm.melee?.strike({ mode: 'art' }); }
   // world
   dirCtx.yaw = player.yaw;
   if (coop.isClient) {   // the host runs the world; ease toward its snapshots
@@ -1974,8 +1994,8 @@ function draw(dt) {
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
-        relic: ((id) => id ? { name: relicDef(id).name, icon: relicDef(id).icon, art: relicDef(id).art, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(relicOf(run)),
-        sande: { cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
+        relic: ((id) => id ? { name: RELICS[id].name, icon: RELICS[id].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(run.relic),
+        sande: { art: weaponArt(run), cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
       boss: (() => { const b = bell.boss; if (!b) { packTop = 0; return null; } const m = b.m, all = bossesOf(bell), n = b.n ?? 1, call = MOVE_CALL[all.find((o) => MOVE_CALL[o.move])?.move];
         let hp = 0, top = 0; for (const o of all) { hp += Math.max(0, o.m.hp) + (o.m.shield ?? 0); top += o.m.maxHp + (o.m.shieldMax ?? 0); }

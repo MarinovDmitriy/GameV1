@@ -38,7 +38,7 @@ export const PLACES = {
 };
 // weapon: the name of its carving
 const CARVED = {
-  monastery: { unburied: 'Name Scratched Out', sayo: 'Unanswered Psalm', katana: 'Vow in the Margin', carillon: 'Vespers for No One', flail: 'Penitent Verse', absolver: 'Confession, Struck Out' },
+  monastery: { sayo: 'Unanswered Psalm', katana: 'Vow in the Margin', carillon: 'Vespers for No One', flail: 'Penitent Verse', absolver: 'Confession, Struck Out', unburied: 'Name Scratched Out' },
   ossuary: { skullmg: 'Ten Thousand Teeth', digger: 'Bone Sexton', waveblade: 'Charnel Tide', harpoon: 'Marrow Hook' },
   cathedral: { autodafe: 'Window of Martyrs', cinder: 'Rose of Embers', beam: 'The Saint Who Watched', martyr: 'Leaded Mercy', crossbow: 'Transept Fire' },
   cloister: { nocturne: 'Orrery of Ice', stormcrow: 'White Migration', censer: 'Frozen Incense', vesper: 'Star Chart', daggers: 'Rime Twins' },
@@ -118,3 +118,10 @@ export function openTen(w, place, rnd = Math.random) { if (w.coins < COFFIN.ten 
 export const wornOn = (w, gun) => (w.skins.includes(w.wear[gun]) ? w.wear[gun] : null);
 export const skinsOf = (gun) => Object.values(SKINS).filter((s) => s.gun === gun);
 export const skinsIn = (place) => Object.values(SKINS).filter((s) => s.place === place);
+
+// The wake of the flying sword: a colour of its own for every coat. Kept dark on purpose, the black haze round it does the rest.
+const WAKE = { 'unburied.a': 0xb06a1c, 'unburied.b': 0x8f8a6a, 'unburied.c': 0x7a2ab0 };
+// The copies the art calls: a plain dark body and chaotic lines, both taken from the skin on the blade.
+const ECHO = { 'unburied.a': [0x1e1812, 0x8a7450], 'unburied.b': [0x6e6654, 0x22140e], 'unburied.c': [0x1e0e18, 0xa89c88] };
+export const echoLook = (id) => { const [body, line] = ECHO[id] ?? (SKINS[id]?.glow ? [0x0d0a0c, SKINS[id].glow] : [0x1a1518, 0xb8842c]); return { body, line, smoke: wakeOf(id) }; };
+export const wakeOf = (id) => WAKE[id] ?? SKINS[id]?.glow ?? 0xb00c1c;

@@ -6,14 +6,16 @@ import { heal, maxHp } from '../progression/run.js';
 import { playerDmgMul } from '../progression/xp.js';
 import { omenK } from '../progression/omens.js';
 
+import { weaponArt } from './swordArt.js';
+
 export const WAVE_BASE_DMG = 120;   // ×player level scaling ×Sin
 
 export function makeSkills() {
-  return { waveCd: 0, sandeCd: 0, sandeT: 0, sandeMax: 0, echoes: [] };
+  return { waveCd: 0, sandeCd: 0, sandeT: 0, sandeMax: 0, artT: 0, echoes: [] };
 }
 export const waveRadius = (run) => PLAYER.wave.radius * (1 + (run.stats.waveRadius ?? 0));
 export const waveCooldown = (run) => cooldown(PLAYER.wave.cd, run.stats);
-export const sandeCooldown = (run) => cooldown(PLAYER.sande.cd, run.stats);
+export const sandeCooldown = (run) => cooldown(weaponArt(run)?.cd ?? PLAYER.sande.cd, run.stats);   // The Unburied puts its own art in this place
 export const sandeDuration = (run) => PLAYER.sande.duration + (run.stats.sandeTime ?? 0);
 
 // ctx: { run, player, mobs, damageMob(m, dmg, opts), fx:{wave(x,y,z,r,power), sandeOn(), sandeOff()}, setWorldScale(s) }
@@ -32,7 +34,9 @@ export function tickSkills(sk, dt, input, ctx) {
   }
   for (let i = sk.echoes.length - 1; i >= 0; i--) if ((sk.echoes[i].t -= dt) <= 0) { castWave(ctx, sk.echoes[i].power); sk.echoes.splice(i, 1); }
 
-  if ((input.sande || (auto && sk.sandeT <= 0)) && sk.sandeCd <= 0 && sk.sandeT <= 0) {
+  sk.artT = Math.max(0, sk.artT - dt);
+  if (weaponArt(run) && sk.sandeT <= 0) { if ((input.sande || (auto && ctx.mobs.near(ctx.player.x, ctx.player.z, 14).some?.((m) => m.active && m.state !== 'dead'))) && sk.sandeCd <= 0 && sk.artT <= 0 && ctx.art?.(!input.sande)) { sk.artT = 2.4; sk.sandeCd = sandeCooldown(run); } }
+  else if ((input.sande || (auto && sk.sandeT <= 0)) && sk.sandeCd <= 0 && sk.sandeT <= 0) {
     sk.sandeT = sk.sandeMax = sandeDuration(run);
     ctx.setWorldScale(1 - PLAYER.sande.slow); ctx.fx?.sandeOn?.();
   }

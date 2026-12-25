@@ -36,7 +36,7 @@ export function makeBossRender(scene, env = {}) {
   }
   function hide() { for (const mat of lit) mat.emissive.setRGB(0, 0, 0); if (cur) { cur.group.visible = false; for (const g of cur.extra) g.visible = false; } cur = null; curId = null; }
 
-  const lit = bossLitMaterials(), flashC = new THREE.Color(), enrage = new THREE.Color(0xff2040), hitC = new THREE.Color(1, 0.95, 0.9);
+  const lit = bossLitMaterials(), flashC = new THREE.Color(), enrage = new THREE.Color(0xff2040), hitC = new THREE.Color(0.5, 0.02, 0.03);
   let t = 0;
   return {
     prewarm(ids) { for (const id of ids) get(id); },
@@ -55,7 +55,7 @@ export function makeBossRender(scene, env = {}) {
         if (id === 'choir') { g.position.set(boss.cx, m.y - boss.cfg.hover, boss.cz); g.rotation.y = 0; }
         else { g.position.set(m.x, m.y - (1 - dk) * 2, m.z); g.rotation.y = m.yaw; }
         const ph2 = boss.phase === 2, mv = boss.move, k = boss.mt;
-        // hit flash (white) + phase-2 ember pulse (red) on the shared lit materials
+        // hit flash (dark red) + phase-2 ember pulse (red) on the shared lit materials
         flashC.setRGB(0, 0, 0);
         if (ph2) flashC.copy(enrage).multiplyScalar(0.08 + 0.06 * Math.sin(t * 5));
         if (m.hitFlash > 0) flashC.lerp(hitC, Math.min(1, m.hitFlash) * 0.35);

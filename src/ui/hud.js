@@ -16,7 +16,8 @@ const CSS = `
 #hud .aim{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;letter-spacing:.1em;color:#e6d4bc;text-shadow:0 0 3px #000,0 1px 2px #000;display:none}#hud .aim.lo{color:#9a8c82}#hud .aim.hi{color:#ff5a40}#hud .aim i{font-style:normal;font-size:12px;opacity:.8}
 #hud .hm{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
 #hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#f3e6d4;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #f3e6d4}
-#hud .hm.own{transform:translate(-50%,-50%);color:#d8c8ae;filter:drop-shadow(0 0 1px #000)}#hud .hm.own.kill{color:#c01024}#hud .hm.own:before,#hud .hm.own:after{display:none}
+#hud .hm.own{transform:translate(-50%,-50%);color:#d8c8ae;filter:drop-shadow(0 0 1px #000)}#hud .hm.own.kill{color:#c01024}#hud .hm.blades svg g{transform-box:view-box}#hud .hm.blades.go svg{animation:hmStab .2s cubic-bezier(.2,1.5,.4,1)}#hud .hm.blades.kill.go svg{animation:hmTurn .3s cubic-bezier(.15,1.2,.3,1)}@keyframes hmStab{0%{transform:scale(1.9)}60%{transform:scale(.86)}100%{transform:none}}@keyframes hmTurn{0%{transform:scale(2.3) rotate(-90deg)}65%{transform:scale(.8) rotate(6deg)}100%{transform:none}}
+#hud .hm.own:before,#hud .hm.own:after{display:none}
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
@@ -250,7 +251,7 @@ export function makeHud(root) {
   let banT = 0, lastBoss = '', cineT = 0, storyT = 0, storyAge = 0, lastModal = false;
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
-  let lastPrompt = '', lastKeys = '', lastRelic = '';
+  let lastPrompt = '', lastKeys = '', lastArt = '', lastRelic = '';
   let hmK = null; const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
   // being struck: u runs along the edge, v (0..100) goes inwards; the smear is torn anew every time
   const smears = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'smear'; el.prepend(e); return { el: e, t: 0 }; });
@@ -276,8 +277,8 @@ export function makeHud(root) {
     story(lines = [], secs = 9) { storyEl.innerHTML = lines.map((l, i) => `<p style="animation-delay:${0.9 + i * 1.8}s">${l}</p>`).join(''); storyT = secs; storyAge = 0; storyEl.classList.add('on'); el.classList.add('titled'); },
     banner(a, b = '', secs = 3) { if (a && storyT > 0 && storyAge > 0.5) storyT = 0.01; ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     /** Its own crosshair mark for a Condemned weapon; null brings the plain one back. */
-    hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.innerHTML = HITMARKS[k] ?? ''; },
-    hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); },
+    hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.classList.toggle('blades', k === 'blades'); hm.innerHTML = HITMARKS[k] ?? ''; },
+    hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); if (hmK === 'blades') { const a = hm.firstChild?.getAnimations?.()[0]; if (a && hm.classList.contains('go')) { a.currentTime = 0; a.play(); } else hm.classList.add('go'); } },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */
     struck(angle = 0) {
@@ -309,7 +310,8 @@ export function makeHud(root) {
       // wave / sandevistan
       if (g.skills) {
         const rl = g.skills.relic; sty(skEl.relic, 'display', rl ? '' : 'none');
-        if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl')[rl.art ? 'innerHTML' : 'textContent'] = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
+        if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').textContent = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
+        const art = g.skills.sande.art; if ((art?.name ?? '') !== lastArt) { lastArt = art?.name ?? ''; skEl.sande.querySelector('.lbl').innerHTML = art?.icon ?? SKILL.sande; skEl.sande.title = lastArt; }
         for (const k of ['wave', 'sande', 'relic']) {
           const sk = g.skills[k], e = skEl[k]; if (!sk) continue;
           const cdv = e._cdv ??= e.querySelector('.cdv'), kk = Math.min(1, Math.max(0, sk.k)); sty(cdv, '--cd', `${Math.round(kk * 360)}deg`); sty(cdv, '--cdo', kk > 0.001 && kk < 0.999 ? '1' : '0');

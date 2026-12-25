@@ -151,7 +151,7 @@ const backOut = (x) => { const s = 1.6; x -= 1; return x * x * ((s + 1) * x + s)
 
 export function makeViewmodelLayer() {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(VM_FOV.gun, 1, 0.01, 10);
+  const camera = new THREE.PerspectiveCamera(VM_FOV.gun, 1, 0.01, 40);
   const hasDom = typeof document !== 'undefined';
   // torch-lit rig: cool fill from above, warm key from the lower right (the torch in your hand side),
   // a cold rim from behind-left so silhouettes separate from the dark arena
@@ -267,7 +267,7 @@ export function makeViewmodelLayer() {
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); ensoul(s); }
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s, isMeleeId(curId), curId); ensoul(s); }
   // the two signature weapons have a creature of their own (vmSignature.js), the other Condemned something that comes out to perform (vmFamiliars.js). Each is built once
   const souls = {};
   function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature ? makeCreature(s.creature, envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind ??= 'fam'; return (souls[k] = o); }
@@ -310,7 +310,9 @@ export function makeViewmodelLayer() {
     });
   }
   if (hasDom) loadArms(() => { if (cur) arms.attach(cur, curId); });
-  function equip(id) {
+  /** now: no lowering of what is in the hand (the sword is called by its art). */
+  function equip(id, now = false) {
+    if (now && cur && id !== curId) { pendingId = null; st.lower = 0; doEquip(id); st.swap = 0; return; }
     if (id === (pendingId ?? curId)) return;
     if (!cur) { doEquip(id); return; }
     if (pendingId == null) st.lower = 0;
@@ -375,7 +377,6 @@ export function makeViewmodelLayer() {
 
   // The prize of a 777 goes to the GPU a picture at a time while the reels turn: all at once it was a stutter as the machine opened.
   function warmUp(id, renderer) {
-    if (cache[id]?.fly || id === 'unburied') arms.prewarm(renderer, camera, scene);
     const tpl = glbTemplate(id), todo = new Set(); if (!tpl || cache[id] || !renderer?.initTexture) return;
     (tpl.scene ?? tpl.group ?? tpl).traverse?.((o) => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture && m[k].image) todo.add(m[k]); });
     const L = [...todo], next = () => { const t = L.shift(); if (!t) return; renderer.initTexture(t); setTimeout(next, 45); }; setTimeout(next, 120);
@@ -502,7 +503,7 @@ export function makeViewmodelLayer() {
         g.position.y += tap * 0.012; g.rotation.x -= tap * 0.05;
         if (cur.glb?.mag) cur.glb.mag.position.y = cur.glb.magY - Math.max(0, Math.sin(clamp01((insK - 0.56) / 0.08) * Math.PI)) * 0.006 * insW;
       }
-      if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap); if (cur.fly) arms.ichor = cur.fly.glow; }
+      arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') mel.update(cur, g, dt, p, st.swap);
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
           for (let h = 0; h < cur.hands.length; h++) {

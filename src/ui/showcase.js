@@ -1,5 +1,6 @@
 // The hall: a small scene of its own. A long dark wall somebody has been drawing on for years, nine boxes in front of it, and whatever you are looking at
 // hanging before the wall. Drawn instead of the world, so it costs less than the title screen. No shadows; nothing is read back from the screen.
+import { clone as withBones } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as THREE from 'three';
 import { glbTemplate } from '../combat/vmGlb.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -68,8 +69,8 @@ export function makeShowcase() {
   function hunter() { if (!doll) { const o = new THREE.Group(), a = makeAvatar(o, true); o.scale.setScalar(0.62); o.rotation.y = Math.PI; doll = { o: new THREE.Group(), a }; o.position.y = -0.42; doll.o.add(o); } return doll; }
   function hang(id) {   // a gun lies along -z, a blade stands on +y: both are laid level, about a metre and a half long
     if (id.startsWith('c.')) { DP.coat = id; return hunter().o; } if (made[id]) return made[id]; const tpl = glbTemplate(id); if (!tpl) return null;
-    const blade = WEAPONS[id].slot === 2, o = new THREE.Group(), one = tpl.scene.clone(true); if (blade) one.rotation.z = -Math.PI / 2; else one.rotation.y = Math.PI / 2;
-    const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); if (blade) { const z = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()); if (z.z > z.y * 1.05) { const q = new THREE.Group(); q.rotation.x = Math.PI / 2; q.add(one); w.add(q); w.updateMatrixWorld(true); } }   // flat side to the eye
+    const blade = WEAPONS[id].slot === 2, o = new THREE.Group(), flies = !!WEAPONS[id].feud, one = flies ? withBones(tpl.scene) : tpl.scene.clone(true); if (flies) one.setRotationFromMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); else if (blade) one.rotation.z = -Math.PI / 2; else one.rotation.y = Math.PI / 2;
+    const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); if (blade && !flies) { const z = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()); if (z.z > z.y * 1.05) { const q = new THREE.Group(); q.rotation.x = Math.PI / 2; q.add(one); w.add(q); w.updateMatrixWorld(true); } }   // flat side to the eye
     const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
     for (const c of w.children) c.position.sub(m); w.scale.setScalar(k); o.add(w);
     if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); }
