@@ -57,7 +57,7 @@ const CSS = `
 #reel.done .win{opacity:0;transform:translateY(26%);transition:transform .45s cubic-bezier(.6,0,.9,.4),opacity .4s}#reel.done .ptr{opacity:0}
 #reel.beat .cell.at .tag{animation:rlBeat .86s ease-in-out infinite}@keyframes rlBeat{0%,60%,100%{transform:scale(1)}12%{transform:scale(1.09)}26%{transform:scale(1.02)}38%{transform:scale(1.07)}}
 #reeldim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 12%,#000 62%);opacity:0;pointer-events:none;transition:opacity .7s}#reeldim.on{opacity:.92}
-#reelname{position:absolute;left:50%;bottom:calc(var(--rb,17vh));transform:translateX(-50%);text-align:center;display:none;pointer-events:none;width:92vw}#reelname.on{display:block}
+#reelname{position:absolute;left:50%;bottom:calc(var(--rb,max(17vh,82px)));transform:translateX(-50%);text-align:center;display:none;pointer-events:none;width:92vw}#reelname.on{display:block}
 #reelname .t{font:600 clamp(11px,2.2vh,16px)/1.2 ${SERIF};letter-spacing:.34em;text-transform:uppercase;color:var(--c);animation:rnUp .5s .15s both}
 #reelname .n{font:400 clamp(28px,8vh,70px)/1.05 ${GORE};color:#ece4d4;text-shadow:0 3px 0 #000,0 0 22px #000;animation:rnHit .42s cubic-bezier(.2,1.5,.4,1) both}
 #reelname .d{font:italic 500 clamp(12px,2.4vh,18px)/1.35 ${BOOK};color:#b9b0a0;max-width:720px;margin:.6vh auto 0;animation:rnUp .5s .3s both}
