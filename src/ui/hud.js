@@ -98,10 +98,6 @@ const CSS = `
 #hud .rl{position:absolute;left:50%;top:50%;width:84px;height:4px;margin:34px 0 0 -42px;background:rgba(4,2,2,.72);box-shadow:0 0 0 1px rgba(0,0,0,.8);opacity:0}
 #hud .rl b{position:absolute;inset:0;background:#d8c8a8;transform-origin:0 50%;transform:scaleX(0)}
 #hud .rl u{position:absolute;top:-3px;bottom:-3px;left:40%;width:16%;background:rgba(200,16,30,.8);opacity:0}
-#hud .fin{position:absolute;left:50%;top:50%;margin:30px 0 0 -20px;width:40px;height:19px;opacity:0;transition:opacity .18s}
-#hud .fin i{position:absolute;top:0;width:12px;height:16px;background:rgba(6,3,3,.8);clip-path:polygon(82% 0,100% 6%,74% 40%,40% 74%,0 100%,22% 62%,52% 28%);transition:background .1s}
-#hud .fin i:nth-child(1){left:0}#hud .fin i:nth-child(2){left:12px}#hud .fin i:nth-child(3){left:24px;width:15px;height:19px}
-#hud .fin.a i:nth-child(1),#hud .fin.b i:nth-child(-n+2){background:#cfc0a4}#hud .fin.b i:nth-child(3){background:#c0101e}
 #hud .rl.mark u{opacity:1}#hud .rl.jam b{background:#a00c18}
 #hud .slots{position:relative;display:flex;gap:clamp(4px,.6vw,8px);align-items:flex-end}
 #hud .sl{position:relative;width:clamp(92px,10vw,138px);height:clamp(54px,6.4vh,64px);opacity:.5;transition:transform .18s,opacity .18s;
@@ -220,7 +216,7 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="fin"><i></i><i></i><i></i></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="vig"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -240,7 +236,7 @@ export function makeHud(root) {
   function wear(f) {
     if ((f?.id ?? null) === faceOn) return; faceOn = f?.id ?? null; s.textContent = (f ? skinCss(CSS, f) : CSS) + ORN_CSS; skinArt(el, f); blood.paint(f?.blood ?? null); const c = f ? corner(f) : ''; $('.orn').innerHTML = f ? `<i>${c}</i><i>${c}</i><i>${c}</i><i>${c}</i>` : '';
   }
-  const amEl = $('.am'), amBar = $('.sl .ramp i'), rlEl = $('.rl'), finEl = $('.fin'), rlBar = $('.rl b'); let amN = -1, amM = -1, amV = false;
+  const amEl = $('.am'), amBar = $('.sl .ramp i'), rlEl = $('.rl'), rlBar = $('.rl b'); let amN = -1, amM = -1, amV = false;
   const slotEls = [...el.querySelectorAll('.sl')], timeEl = $('.diff .time'), labEl = $('.diff .lab'), cands = $('.diff .cands'), subEl = $('.diff .sub');
   const skEl = { wave: $('#sk-wave'), sande: $('#sk-sande'), relic: $('#sk-relic') }, promptEl = $('.prompt'), sandeEl = $('.sande'), sandeBar = $('.sande .bar i');
   { let d = 'M0 30'; for (let i = 0, x = 0; x < 660; i++) { const w = 12 + (i * 7) % 13, h = 6 + (i * 11) % 9; d += `L${x + w * 0.35} ${14 - h}L${x + w} 13`; x += w; } d += 'L660 30'; for (let i = 0, x = 660; x > 0; i++) { const w = 14 + (i * 5) % 15, h = 4 + (i * 13) % 8; d += `L${x - w * 0.6} ${33 + h}L${Math.max(0, x - w)} 31`; x -= w; } $('.boss .th path').setAttribute('d', d + 'Z'); }
@@ -382,7 +378,6 @@ export function makeHud(root) {
         if (A.n !== amN || A.M !== amM || A.vein !== amV) { amN = A.n; amM = A.M; amV = A.vein; amEl.innerHTML = A.vein ? 'BLOOD' : `${A.n}<i> / ${A.M}</i>`; amEl.classList.toggle('vein', A.vein); amEl.classList.toggle('low', !A.vein && A.n <= A.M / 4); amBar.style.width = `${Math.round(A.n / A.M * 100)}%`; }
         const on = A.k >= 0; sty(rlEl, 'opacity', on ? 1 : 0); if (on) { sty(rlBar, 'transform', `scaleX(${A.k.toFixed(2)})`); cls(rlEl, 'jam', A.jam); cls(rlEl, 'mark', A.mark); }
       }
-      { const c = run.slot === 2 && g.chain ? g.chain : 0; sty(finEl, 'opacity', c ? 0.95 : 0); if (c) { cls(finEl, 'a', c === 1); cls(finEl, 'b', c === 2); } }   // two strikes in a row: the third is the finisher
       // timer + difficulty
       const t = Math.floor(run.t); txt(timeEl, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
       if (g.labelIdx !== lastLabel) { labEl.textContent = g.label.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase()); lastLabel = g.labelIdx; }

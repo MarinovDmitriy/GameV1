@@ -315,8 +315,8 @@ function sendBlade(cb, w, ctx, mode) {
   const { run, eye } = ctx, F = feudReach(run, w), reach1 = 1 + (run.stats.meleeReach ?? 0), combo = mode === 'strike' ? comboStep(cb, run) : cb.combo, fin = mode === 'strike' && combo === 2;
   const reach = fin ? Math.max(w.finisher.line ?? 0, w.range) + F.line : (w.range + F.range) * reach1, d = viewDir(ctx.yaw, ctx.pitch), fl = Math.hypot(d[0], d[2]) || 1; run.guardT = run.t + MELEE.guardT;
   const main = mode === 'dash' ? null : aimAt(ctx, reach), L = main ? chainFrom(ctx, main, fin ? FLY.many : FLY.lone, reach) : [], wall = ctx.world ? rayBlocked(ctx.world, eye.x, eye.y - 0.3, eye.z, d[0] / fl, 0, d[2] / fl, reach) : reach, dist = main ? Math.hypot(main.x - eye.x, main.z - eye.z) : Math.min(reach * 0.55, wall);
-  const got = ctx.fx?.meleeSend?.({ mode: 'send', dash: mode === 'dash', fin, combo, dist, reach: main ? reach : Math.max(3, wall), goals: L.map(goalOf), weapon: w }) ?? w.send, through = Array.isArray(got), times = through ? got : [got];
-  cb.sent ??= []; times.forEach((t, i) => cb.sent.push({ t, w, mode, at: { combo, dist, x0: cb.dashX0, z0: cb.dashZ0, m: L[i] ?? null, spot: L[i] ? { x: L[i].x, y: L[i].y, z: L[i].z } : null, r: (through ? FLY.through : FLY.cut) * reach1 + (fin ? 0.6 : 0), mul: i ? FLY.next : 1 } }));
+  const out = Math.max(2.5, Math.min(wall - 0.7, reach * 0.85)), far = main || mode === 'dash' ? null : { x: eye.x + d[0] * out, y: Math.max((ctx.player?.y ?? 0) + 0.8, eye.y + d[1] * out), z: eye.z + d[2] * out }, info = { mode: 'send', dash: mode === 'dash', fin, combo, dist, reach: main ? reach : Math.max(3, wall), goals: L.map(goalOf), ahead: far, weapon: w }, got = ctx.fx?.meleeSend?.(info) ?? w.send, through = Array.isArray(got), times = through ? got : [got];
+  cb.sent ??= []; times.forEach((t, i) => cb.sent.push({ t, w, mode, at: { combo, dist, x0: cb.dashX0, z0: cb.dashZ0, m: L[i] ?? null, spot: L[i] ? { x: L[i].x, y: L[i].y, z: L[i].z } : far && through ? { x: far.x, y: far.y - 1, z: far.z } : null, fall: info.falls, r: (through ? FLY.through : FLY.cut) * reach1 + (fin ? 0.6 : 0), mul: i ? FLY.next : 1 } }));
   if (through) cb.cool = Math.max(cb.cool, times[times.length - 1] + 0.05);   // the next order waits until it has been to all of them
   if (mode === 'dash') cb.dashUsed = true;
 }
@@ -392,6 +392,7 @@ export function meleeStrike(cb, w, ctx, mode = 'strike', sent = null) {
   ctx.fx?.slash?.(hitAny, cb.combo, !!fin);
   ctx.fx?.melee?.({ mode, landed: !!sent, combo: cb.combo, fin: !!fin, heavy: heavy?.kind ?? null, hand: cb.hand, hit: hitAny, hits: cut, seg, weapon: w });
   if (hs) ctx.fx?.hitstop?.(hs);
+  if (spot && sent.fall) ctx.fx?.swordFall?.(spot.x, spot.y, spot.z, fin);
   if (fin && !spot) ctx.fx?.finisher?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, fin, w, sent?.dist);
   if (heavy) ctx.fx?.heavy?.(eye.x, eye.y - 1.5, eye.z, fx, fz, range, heavy, w);
   leech(ctx, dealt, cut, w.drink);

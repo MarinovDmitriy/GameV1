@@ -550,3 +550,5 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 - Скины меча `matter: soot|bone|glass` в `vmSwordCoat.js` читают маски (золото, сталь, ткань) из текстуры меча.
 - Кооп: бит 128 в байте флагов `snapshot.js` = «Змейка»; `avatar.js flight()` сам ищет цели призраку через `prey` из main.js. Нужна одинаковая версия у обоих.
 - Проверка: `tools/preview-hunt.mjs` (пути; `AUDIT=60` скорость и рывки рук, `SIGNS=1` жесты крупно, `COATS=…` скины).
+- **0.52.1:** `flying.js`: `frame(p, r, g)` вынимает сталь из тряски группы рук (рука в `g`, меч в неподвижной рамке); `heed`/`drift` = инерция от движения глаза; `HOMES` + `whirl` = возвраты; `inspect()` = осмотр; `fall()` = удары сверху, высота от FOV (`e.H`). `combat.js` передаёт `ahead`, когда целей нет. `worldFx.swordFall` = удар об пол.
+- Ногти: `hands_build.py`, блок `bare_claw` (после сборки `hands_glb.py`, потом `arms_prune.py … bare`). Смотреть вблизи: `NAILS=1 node tools/preview-hunt.mjs <папка>`; возвраты `HOMES=whirl,flip,…`, осмотр `LOOK=1`.

@@ -79,10 +79,10 @@ export const GRIPS = {
 // What the hand that commands the flying sword can say: per finger the pose it starts from and the curls on top. (melee/flying.js names them, every joint eases over.)
 const all = (c, k) => Object.fromEntries(FINGERS.map((f) => [f, [c, k[f] ?? k.rest ?? [0, 0, 0]]])), SHUT = [0.2, 0.3, 0.1];
 export const SIGNS = {
-  seal: { ...all('seal', {}), ring: ['seal', SHUT], pink: ['seal', SHUT] },                                   // the sword fingers
+seal: { ...all('seal', {}), point: ['seal', [-0.03, 0.04, 0.03]], middle: ['seal', [0.05, 0.10, 0.06]], ring: ['seal', SHUT], pink: ['seal', [0.08, 0.16, 0.06]] },   // the sword fingers: one a little before the other, the little one not quite shut
   one: { ...all('fist', { rest: [0.1, 0.15, 0] }), point: ['open', [0.05, 0.08, 0.05]] },                         // one finger, stirring
-  palm: all('open', { rest: [-0.06, 0.03, 0.02] }),                                                              // pushed away with the whole hand
-  claw: all('open', { thumb: [0.15, 0.25, 0.2], rest: [0.30, 0.85, 0.55] }),                                      // torn out of the ground
+  palm: all('open', { thumb: [0.05, 0.06, 0], point: [-0.08, 0.02, 0.02], middle: [-0.02, 0.07, 0.04], ring: [0.05, 0.13, 0.07], pink: [0.02, 0.10, 0.06] }),                                                              // pushed away with the whole hand
+  claw: all('open', { thumb: [0.15, 0.25, 0.2], point: [0.14, 0.66, 0.48], middle: [0.26, 0.80, 0.55], ring: [0.36, 0.88, 0.58], pink: [0.34, 0.80, 0.55] }),                                      // torn out of the ground
   loose: all('open', { thumb: [0.1, 0.1, 0], point: [0.12, 0.22, 0.12], middle: [0.22, 0.32, 0.16], ring: [0.32, 0.42, 0.2], pink: [0.38, 0.46, 0.22] }),
   orchid: { ...all('open', { point: [0.02, 0.12, 0.06], ring: [0.10, 0.20, 0.10], pink: [-0.08, 0.08, 0.05] }), thumb: ['fist', [0, 0, 0]], middle: ['fist', [0.25, -0.1, -0.1]] },
   snap: { ...all('fist', { rest: [-0.05, 0, 0] }), point: ['fist', [-0.25, -0.3, -0.2]], middle: ['fist', [0.1, -0.25, -0.2]] },
@@ -236,9 +236,10 @@ export function makeArms(scene, env) {
     setWorldQ(C, _q.copy(qW));
     // fingers
     const fq = sock.userData.fq, sq = squeeze[s], say = sock.userData.sign;
-    if (say && SIGNS[say]) { const to = signOf(say, s), fv = sock.userData.fv ??= FINGERS.map(() => [0, 1, 2].map(() => new THREE.Vector3())); FINGERS.forEach((fn, i) => { for (let j = 0; j < 3; j++) if (fresh) fq[fn][j].copy(to[fn][j]); else turn(fq[fn][j], to[fn][j], fv[i][j], 27 - 1.8 * i - 1.5 * j, dt); }); }   // the little finger is always the last to arrive
+    if (say && SIGNS[say]) { const to = signOf(say, s), fv = sock.userData.fv ??= FINGERS.map(() => [0, 1, 2].map(() => new THREE.Vector3())); FINGERS.forEach((fn, i) => { for (let j = 0; j < 3; j++) if (fresh) fq[fn][j].copy(to[fn][j]); else turn(fq[fn][j], to[fn][j], fv[i][j], 21 - 1.9 * i - 2.2 * j, dt); }); }   // a wave from the forefinger to the little one and from the knuckle to the claw   // the little finger is always the last to arrive
     for (const fn of FINGERS) for (let j = 0; j < 3; j++) {
       const b = bones[`${s}_${fn}${j + 1}`]; b.quaternion.copy(fq[fn][j]);
+      const al = sock.userData.alive; if (al && fn !== 'thumb') b.quaternion.multiply(_q.setFromAxisAngle(HINGE, (s === 'R' ? 1 : -1) * al * (0.055 + 0.02 * j) * Math.sin(sock.userData.clock * 1.35 - 0.62 * FINGERS.indexOf(fn) - 0.45 * j)));   // never quite still
       const op = sock.userData.open; if (op && sock.userData.spin) {      // whirling round the trigger finger: that one stays, the rest let go, the thumb lifts
         if (fn === 'thumb') b.quaternion.multiply(_q.setFromAxisAngle(s === 'R' ? THUMB[j] : THUMB_L[j], -op * [0.55, 0.45, 0.3][j])); else if (fn !== 'point') b.quaternion.multiply(_q.setFromAxisAngle(HINGE, (s === 'R' ? -1 : 1) * op * [0.95, 1.0, 0.5][j]));
       } else if (op && fn !== 'thumb') b.quaternion.multiply(_q.setFromAxisAngle(HINGE, (s === 'R' ? -1 : 1) * op * [0.55, 0.8, 0.4][j]));   // thrown weapon: the fist opens

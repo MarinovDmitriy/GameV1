@@ -78,7 +78,7 @@ export const WEAPONS = {
   // Doomsday: siege launcher; the blast throws bomblets
   doomsday:  { name: 'Doomsday',   slot: 1, tier: 4, kind: 'ray',    dmg: 665, rate: 1.05, mag: 4, reload: 2.4, spread: 0.2, blast: { r: 6, mul: 0.7 }, cluster: { n: 4, mul: 0.3, r: 3 }, tracer: 0xff5028 },
   // The Unburied: nobody holds it. Dull at first, sharpened by its own kills (combat/feud.js); reaches as far as it can fly
-  unburied:  { name: 'The Unburied', slot: 2, tier: 5, kind: 'melee', dmg: 86, rate: 1.8, mag: 4, arc: 150, range: 7, send: 0.24, drink: 1.6, art: 'procession', hunt: 'serpent', feud: { every: 10 }, finisher: { mul: 2.2, arc: 60, line: 13, lineW: 1.6, name: 'NO GRAVE' }, heavy: { kind: 'cleave', mul: 2.8, line: 11 } },
+  unburied:  { name: 'The Unburied', slot: 2, tier: 5, kind: 'melee', dmg: 86, rate: 1.8, mag: 4, arc: 150, range: 12, send: 0.24, drink: 1.6, art: 'procession', hunt: 'serpent', feud: { every: 10 }, finisher: { mul: 2.2, arc: 60, line: 15, lineW: 1.6, name: 'NO GRAVE' }, heavy: { kind: 'cleave', mul: 2.8, line: 11 } },
 };
 export const START_LOADOUT = { 1: 'sayo', 2: 'katana' };
 export const SLOTS = [1, 2];
@@ -137,6 +137,6 @@ export const TRAIT = {
   autodafe: 'Every 4th round ignites. ×1.5 to anything that burns, whoever lit it.',
   stormcrow: 'Every 14th hit calls down thunder: ×5 across 3.5 m.',
   doomsday: 'The shell takes out 6 m and throws four bomblets around.',
-  unburied: 'It is not held, it is sent: at the one you look at, wherever he stands, and it drinks deeper than any other. Every 10 kills with it sharpen it by 7% for the whole vigil, up to 40 times. Kills in a row feed the feud, up to 100: +1% damage for each of the first 30, and the longer it is the further the blade flies, from 7 to 16 m. When the Bell brings its master the feud is sworn against him: +2% damage to him for each. While you carry it, The Serpent stands in the place of your relic (L2 / G): the sword goes through five of them one after another for 120% and comes home, through seven from a feud of 35 and nine from 70, every 9 s. The Procession stands in the place of Sandevistan (L1 + R1 / Q): the sword comes to your hand and cuts one arc, nine copies step out along it, and each flies by itself at the nearest enemy for 120%. From a feud of 35 there are 13, from 70 there are 17, and a great one falls last.',
+  unburied: 'It is not held, it is sent: at the one you look at, wherever he stands, and it drinks deeper than any other. Every 10 kills with it sharpen it by 7% for the whole vigil, up to 40 times. Kills in a row feed the feud, up to 100: +1% damage for each of the first 30, and the longer it is the further the blade flies, from 12 to 18 m. When the Bell brings its master the feud is sworn against him: +2% damage to him for each. While you carry it, The Serpent stands in the place of your relic (L2 / G): the sword goes through five of them one after another for 120% and comes home, through seven from a feud of 35 and nine from 70, every 9 s. The Procession stands in the place of Sandevistan (L1 + R1 / Q): the sword comes to your hand and cuts one arc, nine copies step out along it, and each flies by itself at the nearest enemy for 120%. From a feud of 35 there are 13, from 70 there are 17, and a great one falls last.',
   organ: 'Spins up while you hold the trigger. Then it does not stop.',
 };

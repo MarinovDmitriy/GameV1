@@ -26,3 +26,7 @@ test('a flight bites each of them once, when it is there; a stroke bites round t
   const L = [mob(0, -5), mob(3, -5), mob(-4, -5)], h = go([0.2, 0.4], L, 0.6); assert.deepEqual(h[8], [false, false, false]); assert.deepEqual(h[18], [true, false, false]); assert.deepEqual(h.at(-1), [true, true, false]);
   const M = [mob(0, -5), mob(1.5, -5), mob(1, -2)], k = go(0.2, M, 0.4); assert.deepEqual(k.at(-1), [true, true, false], 'not everything in between'); assert.ok(M[0].hp < M[1].hp);
 });
+test('with nobody near it is sent out along the look all the same, and from afar it always flies', () => {
+  const ask = (L) => { let got = null; const run = armed(), cb = makeCombat(); tickCombat(cb, 1 / 60, { fire: true }, { run, rng: { next: () => 0.99, range: (a) => a, chance: () => false, int: (a) => a, pick: (a) => a[0] }, eye, yaw: 0, pitch: 0, world: null, player: { x: 0, y: 0, z: 0, onGround: true, dash: { t: 0, id: 0 } }, mobs: { ...near(L), kill() {} }, fx: { meleeSend: (i) => { got = i; return [0.3]; }, number: () => {} } }); return { got, cb }; };
+  const a = ask([]); assert.equal(a.got.goals.length, 0); assert.ok(a.got.ahead.z < -9, `${a.got.ahead.z}`); assert.ok(a.cb.sent[0].at.spot); const b = ask([mob(0, -11)]); assert.equal(b.got.goals.length, 1); assert.equal(b.got.ahead, null);
+});

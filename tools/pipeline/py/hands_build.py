@@ -196,13 +196,21 @@ def join(L):
         o += len(g[0])
     return [np.concatenate(v) for v in out]
 cl = []
+# A nail, not a horn: a thin plate that lies in the finger and follows its roundness, sides nearly straight to the fingertip,
+# then a long stiletto drawn to a point, bowed a little downward, hollow underneath.
 for f in FN:
-    h_, t, d, u, v = frame(f, 3); L = np.linalg.norm(t - h_); near = P[BW.argmax(1) == SEG.index(f + '3')]; q = near - h_; x, y, s = q @ d / L, q @ u, q @ v; hf = lambda a: y[np.abs(x - a) < .12].max(); wd = np.abs(s[np.abs(x - .7) < .12]).max(); tip = x.max(); ln = {'thumb': .013, 'pink': .013}.get(f, .017) / L; rows = []
-    for k in range(15):
-        a = k / 14; xx = .50 + (tip - .50 + ln) * a; over = max(0, xx - tip + .22); base = np.interp(xx, [.5, .7, .85, 1.0, 1.1], [hf(.5), hf(.7), hf(.85), hf(.85) * .80, hf(.85) * .66]) - 0.0002; drop = 0.0075 * (over / (ln + .22)) ** 2.0; wide = wd * 0.74 * (1 - 0.10 * a) * (1 - sm(.45, 1.03, a) * .97) * sm(-.18, .10, a); thick = 0.0011 * (1 - .75 * a) + 0.0002; row = []
-        for i in range(17):
-            g_ = i / 16 * 2 * np.pi; cs, sn = np.cos(g_), np.sin(g_); arch = 1 - cs * cs; row.append(h_ + d * xx * L + v * wide * cs + u * (base - drop + (0.42 * wide * arch * (1 if sn > 0 else .82) - 0.42 * wide * .55) + thick * sn))
-        rows.append(row)
+    h_, t, d, u, v = frame(f, 3); L = np.linalg.norm(t - h_); near = P[BW.argmax(1) == SEG.index(f + '3')]; q = near - h_; x, y, s = q @ d / L, q @ u, q @ v; tip = x.max(); B_ = np.abs(x - .72) < .12; sc = (s[B_].max() + s[B_].min()) / 2; tp = lambda c: y[B_ & (np.abs(s - sc - c) < .0022)].max(); wd = (s[B_].max() - s[B_].min()) / 2; ro = np.clip((tp(wd * .45) - tp(-wd * .45)) / (wd * .9), -.35, .35); print('N nail', f, round(sc * 1e3, 2), round(ro, 2)); ln = {'thumb': .014, 'pink': .014}.get(f, .018) / L
+    hf = lambda a: y[(np.abs(x - a) < .09) & (np.abs(s - sc) < .003)].max(); x0 = tip - .58; xs = np.linspace(x0, tip - .16, 6); sl, y0 = np.polyfit(xs, [hf(a) for a in xs], 1); sl = np.clip(sl, -.0045, .0005); y0 = np.mean([hf(a) - sl * a for a in xs])
+    R_ = wd * 1.02; rows = []; W0 = wd * .70; NK, NI = 26, 11
+    for k in range(NK):
+        a = k / (NK - 1); xx = x0 + (tip + ln - x0) * a; o = np.clip((xx - tip + .10) / (ln + .10), 0, 1)   # o: how far along the free edge
+        wide = W0 * (1 + .04 * np.sin(np.pi * min(1, a * 2))) * np.sqrt(max(1e-4, 1 - (1 - min(1, a / .13)) ** 2)) * (1 - o ** 1.25) + .00012
+        mid = y0 + sl * xx + (.0012 if f == 'middle' else .00035) * sm(0, .10, a) - .00035 * (1 - sm(0, .08, a)) - .0034 * o ** 2.1; th = .00050 * (1 - .55 * o); row = []
+        for side in (1, -1):
+            for i in range(NI):
+                c = (1 - 2 * i / (NI - 1)) * side; z_ = wide * c; r = R_ * (1 - .45 * o); low = r - np.sqrt(max(0, r * r - z_ * z_)); edge = 1 - .75 * abs(c) ** 6
+                row.append(h_ + d * xx * L + v * (sc + z_) + u * (mid + ro * z_ - low - .00030 * (1 - o) * abs(c) ** 4 + (th * edge if side > 0 else -th * edge * .6)))
+        row.append(row[0]); rows.append(row)
     cl.append(grid(np.array(rows), one(f + '3')))
 c_ = join(cl); part('bare_claw', *c_)
 

@@ -445,9 +445,9 @@ export function makeMeleeAnim(scene) {
   // At somebody: a big stroke right at him, or a flight through him (and the next one, and on the third strike everybody near); never the same twice in a row.
   const PASS = { two: ['serpent', 'needle'], many: ['serpent', 'bolt', 'rings', 'needle'] }, ways = [];
   function order(f, info, k, o) {
-    const G = info.goals ?? []; if (!G.length) return f.strike(f.next(info.fin), k, o);
-    const r = Math.random(), any = (L) => { const q = L.filter((x) => !ways.includes(x)), n = (q.length ? q : L)[Math.floor(Math.random() * (q.length || L.length))]; ways.push(n); if (ways.length > 3) ways.shift(); return n; };
-    if (r < (info.fin ? 0.35 : 0.5)) return f.strike(f.next(info.fin), k, { ...o, at: G[0], live: G[0].live });
+    const G = info.goals ?? [], far = info.dist > 4.6; if (!G.length) return info.ahead ? f.hunt(any(['hook', 'loop', 'drill', 'rise']), [info.ahead], k) : f.strike(f.next(info.fin), k, o);   // nobody there: it goes out all the same, where he looks
+    const r = Math.random(); function any(L) { const q = L.filter((x) => !ways.includes(x)), n = (q.length ? q : L)[Math.floor(Math.random() * (q.length || L.length))]; ways.push(n); if (ways.length > 3) ways.shift(); return n; }
+    if (r < (info.fin ? 0.4 : far ? 0 : 0.45)) return f.strike(f.next(info.fin), k, { ...o, at: G[0], live: G[0].live });
     if (info.fin) return G.length > 1 ? f.hunt(any(PASS.many), G, k) : f.hunt(any(['loop', 'drill', 'hook']), G, k * 1.1, { both: true });
     return G.length > 1 && r < 0.72 ? f.hunt(any(PASS.two), G.slice(0, 2), k * 0.95) : f.hunt(any(LONE), G.slice(0, 1), k * 0.95);
   }
@@ -562,9 +562,9 @@ if (S.cur.fly) {   // the order goes out at once; what it cuts is counted when t
       S.chargeShown += (S.charge - S.chargeShown) * Math.min(1, dt * (S.charge > S.chargeShown ? 14 : 20));
       g.updateMatrix();
       if (S.cur.fly) {
-        const f = S.cur.fly, was = f.contact; look(); f.update(adt, S.sprintK, S.chargeShown);
+        const f = S.cur.fly, was = f.contact; f.frame(S.cur.basePos ?? g.position, S.cur.baseRot ?? g.rotation, g); look(); f.update(adt, S.sprintK, S.chargeShown);
         if (was > 0 && f.contact <= 0 && f.act?.cam) { const c = f.act.cam; S.cam.vr += c[0] * 26; S.cam.vp += c[1] * 26; S.cam.vy += c[2] * 26; S.cam.fov = Math.max(S.cam.fov, c[3]); }   // the blow pulls the head after it
-        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, (i ? 0.46 : 0.26) * f.span, g, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); } tr.mesh.visible = k > 0; }
+        const col = wakeOf(S.cur.skin); for (let i = 0; i < 2; i++) { const tr = trails[i], k = f.trail(tr, TN, (i ? 0.46 : 0.26) * f.span, f.still, i ? 0.35 : 0); if (k) { tr.g.attributes.position.needsUpdate = true; tr.mat.uniforms.uK.value = k; tr.mat.uniforms.uCol.value.setHex(col); } tr.mesh.visible = k > 0; }
       } else for (let i = 0; i < S.cur.blades.length; i++) {
         const h = hands[i], obj = S.cur.blades[i].obj, seq = h.seq;
         // a pair: while one hand cuts across, the other tucks out of its way

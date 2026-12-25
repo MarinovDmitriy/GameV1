@@ -296,6 +296,7 @@ export function makeViewmodelLayer() {
     OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); D.f(k, OFF, st.t); g.position.addScaledVector(OFF.p, w); g.rotation.x += OFF.r.x * w; g.rotation.y += OFF.r.y * w; g.rotation.z += OFF.r.z * w; if (D.hold && w >= 1) jolt(D.hold(k)); for (const [b, j, f] of D.beats) if (k0 < b && k >= b) { jolt(j); feedSkin(f); }
   }
   function startInspect(id) {
+    if (cur.fly) { cur.fly.inspect(); return; }
     inspected.add(id);
     st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
     if (cur.soul?.fly) cur.soul.fly();
@@ -507,7 +508,7 @@ export function makeViewmodelLayer() {
       }
       arms.ichor = cur.fly ? cur.fly.glow : 0.22; if (cur.kind === 'melee') { mel.update(cur, g, dt, p, st.swap);
         if (cur.fly && cur.armSockets) {   // what the hands say, and the second one when it is called
-          const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
+          const F = cur.fly, L = cur.armSockets.L; cur.armSockets.R.userData.sign = F.sign; for (const k in cur.armSockets) { const u = cur.armSockets[k]?.userData; if (u) { u.alive = 1; u.clock = st.t + (k === 'L' ? 1.7 : 0); } } cur.offHand.position.copy(F.off.p); cur.offHand.quaternion.copy(F.off.q); if (L) { L.userData.sign = F.off.sign; L.userData.show = F.off.k > 0.02; }
         } }
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set

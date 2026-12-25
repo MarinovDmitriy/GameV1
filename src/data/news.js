@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.52.1', name: 'Off the Leash', lines: [
+    '**The Unburied flies far more.** It reaches 12 m from the start, 18 with the feud, and goes all the way there. With nobody around it flies out where you look.',
+    '**Overhead strikes start high up.** It climbs over the target, hangs, and falls with everything it has. The floor breaks.',
+    '**At rest it hangs point down** and is no longer fastened to you: late after a jump, late after a turn. Six ways to come home.',
+    '**It can be looked at:** the inspect button, both hands.',
+    '**The hands are graceful now:** the wrist leads, the fingers follow one by one. New nails: long, thin, black and sharp.',
+    'The short pecks are gone, and so are the three strokes under the crosshair.',
+  ], ru: { name: 'Сорвался с поводка', lines: [
+    '**The Unburied летает намного чаще.** Достаёт на 12 м сразу (18 с серией) и сам долетает до любого, кто дальше вытянутой руки. Никого нет: улетает туда, куда смотришь.',
+    '**Удары сверху начинаются высоко.** Меч взлетает над целью, зависает и падает всем весом. Пол трескается.',
+    '**В покое висит лезвием вниз** и больше не приклеен: отстаёт в прыжке и на повороте. Шесть разных возвратов.',
+    '**Появился осмотр:** обычная кнопка осмотра, обе руки.',
+    '**Руки стали изящнее:** кисть ведёт, пальцы догоняют волной. Новые ногти: длинные, тонкие, чёрные, острые.',
+    'Короткие тычки убраны, три полоски под прицелом тоже.',
+  ] } },
   { v: '0.52.0', name: 'The Serpent', lines: [
     '**The Unburied sees whom you look at.** It flies to him wherever he stands, aside or in the air, follows if he walks, goes through the crowd and whirls home beside your hand.',
     '**L2 / G is its own skill now: The Serpent.** One long way through five of them (up to nine with the feud) and back, every 9 s. Your relic sleeps meanwhile.',

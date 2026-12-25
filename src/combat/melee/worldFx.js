@@ -25,7 +25,12 @@ export function makeMeleeWorldFx({ fx, vm, hud, getPlayer, eye, project }) {
   };
   return {
     // combat -> viewmodel animation + world hit feedback
-    meleeSend(info) { return vm.melee?.strike(info) || undefined; },
+    meleeSend(info) { const t = vm.melee?.strike(info) || undefined; info.falls = /^(hatchet|guillotine)$/.test(vm.melee?.cut ?? ''); return t; },
+    /** The flying sword came down from above: the floor breaks under it, dust and stone go up. All dark. */
+    swordFall(x, y, z, big) {
+      const r = big ? 2.4 : 1.6; fx.im.crack(x, y, z, r, 0x3a060c, big ? 3 : 2, 1); fx.im.splash(x, y + 0.5, z, r * 0.9, 0x4a060c, 0.45, 0); fx.ring(x, y + 0.08, z, 0.5, 0x2a1214, 0.4, r * 2.2);
+      for (let i = 0; i < (big ? 18 : 11); i++) { const a = i * 2.4, v = 2 + (i % 4); fx.emit(x, y + 0.15, z, Math.cos(a) * v, 3 + (i % 5), Math.sin(a) * v, 0.16 + 0.05 * (i % 3), i % 3 ? 0x2c2226 : 0x5a0a12, 0.6, { drag: 1.6, g: -15, a: 0.9 }); }
+    },
     melee(info) {
       if (!info.landed) vm.melee?.strike(info); vm.jolt?.(info.hits?.length ? 1.2 : 0.7);
       if (info.hits?.length) {

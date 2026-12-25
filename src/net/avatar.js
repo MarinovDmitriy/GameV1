@@ -64,9 +64,9 @@ function makeHeld(parent, prep) {
     if (cur.parent !== steel) { steel.clear(); steel.add(cur); } if (!fly) { fly = makeFlyer(new THREE.Object3D(), steel, {}); fly.summon(); blow = 0; }
     air.rotation.x = pitch * 0.6; air.updateWorldMatrix(true, false); air.matrixWorld.decompose(eyeP, eyeQ, eyeS); fly.see(eyeP, eyeQ, 1);   // it flies in the world here too, at the same bodies
     if (hunt || (act && !dash)) {
-      const fin = blow % 3 === 2, G = prey?.({ x: eyeP.x, y: eyeP.y, z: eyeP.z }, at().yaw, pitch, hunt ? 6 : fin ? 4 : 1, hunt ? 24 : 12) ?? []; blow++;
+      const fin = blow % 3 === 2, G = prey?.({ x: eyeP.x, y: eyeP.y, z: eyeP.z }, at().yaw, pitch, hunt ? 6 : fin ? 4 : 1, hunt ? 24 : 15) ?? []; blow++;
       if (hunt) { if (G.length) fly.hunt(['serpent', 'bolt', 'rings'][blow % 3], G); else fly.strike('millstone', 1, { dist: 5, reach: 8 }); }
-      else if (G.length && Math.random() < 0.5) fly.hunt(G.length > 1 ? ['serpent', 'needle', 'rings'][blow % 3] : LONE[Math.floor(Math.random() * LONE.length)], G);
+      else if (G.length && (Math.hypot(G[0].x - eyeP.x, G[0].z - eyeP.z) > 4.6 || Math.random() < 0.55)) fly.hunt(G.length > 1 ? ['serpent', 'needle', 'rings'][blow % 3] : LONE[Math.floor(Math.random() * LONE.length)], G);
       else fly.strike(fly.next(fin), 1, G.length ? { at: G[0], live: G[0].live, reach: 14 } : { dist: 4, reach: 8 });
     } else if (act) fly.strike('sweep', 1, { dist: 4, reach: 8 });
     fly.update(dt);
