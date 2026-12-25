@@ -6,7 +6,7 @@
 // figure-eight walk bob, look-lag sway, landing dip.
 // Cost: the weapon is merged per material (~8-14 draw calls); effects add at most +4 at once
 // (flash sprites, smoke, casings, heat shell). No per-frame allocations.
-import { tickEngrave, ENGRAVE } from './vmEngrave.js';
+import { tickEngrave, ENGRAVE } from './vmEngrave.js'; import { SHOW, waking, poseOne, posePair } from './vmShow.js';
 import * as THREE from 'three';
 import { buildViewmodel, buildGlbViewmodel, mat, envTex, VM_FOV } from './viewmodels.js';
 import { tickBlood } from './vmNoir.js';
@@ -319,12 +319,12 @@ export function makeViewmodelLayer() {
     if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
     OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); D.f(k, OFF, st.t); g.position.addScaledVector(OFF.p, w); g.rotation.x += OFF.r.x * w; g.rotation.y += OFF.r.y * w; g.rotation.z += OFF.r.z * w; if (D.hold && w >= 1) jolt(D.hold(k)); for (const [b, j, f] of D.beats) if (k0 < b && k >= b) { jolt(j); feedSkin(f); }
   }
-  function startInspect(id) {
+  function startInspect(id, show = false) {   // show: looked at on purpose, one of the two signature guns (vmShow.js)
     if (cur.fly) { cur.fly.inspect(); return; }
     inspected.add(id);
-    st.insT = -0.12; st.insW = 1; st.insSkip = false;           // starts as the raise settles
-    if (cur.soul?.fly) cur.soul.fly();
-    if (id === 'sayonara' && !cur.soul) for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
+    st.insT = show ? 0 : -0.12; st.insW = 1; st.insSkip = false; st.show = show;           // starts as the raise settles
+    if (cur.soul?.fly) cur.soul.fly(show ? SHOW[id].T - 0.4 : undefined);
+    if (id === 'sayonara' && !cur.soul && !show) for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
   }
   // Blender models replace the procedural stand-in as soon as they are parsed (a few frames after startup)
   if (hasDom) {
@@ -420,7 +420,7 @@ export function makeViewmodelLayer() {
     wear(c) { arms.wear(c); },
     /** The hand turns it over to look: key V. */
     get looking() { return st.insT > -1 && !st.insSkip; },
-    inspect() { if (cur && pendingId == null && !(st.insT > -1)) startInspect(curId); },
+    inspect() { if (!cur || pendingId != null || st.insT > -1) return null; const show = !!(cur.glb && SHOW[curId] && !rel.on && st.firing <= 0); startInspect(curId, show); return show ? curId : null; },   // → the gun whose name is to be written over the view (ui/inscription.js)
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
     newRun() {
       inspected.clear();
@@ -517,11 +517,13 @@ export function makeViewmodelLayer() {
       if (st.insT > -1) {
         st.insT += dt;
         if (st.insSkip) st.insW -= dt * 9;
-        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2;
+        const D = st.living && !(cur.soul && cur.soul.kind !== 'fam') ? DRAW[curId] : null, T0 = D ? (cur.soul ? 3.9 : D.T + 1.5) : cur.soul ? (cur.soul.kind === 'pair' ? 3.6 : 3) : INSPECT_T[curId] ?? 1.2, T = st.show ? SHOW[curId].T : T0;
         if (st.insW <= 0 || st.insT >= T) { st.insT = -1; st.insW = 0; }
         else if (st.insT > 0) { insK = st.insT / T; insW = st.insW; }
       }
-      if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
+      const showT = st.show && insK >= 0 ? st.insT : -1, posed = showT >= 0 && !(cur.soul && cur.soul.kind !== 'fam'); ENGRAVE.show = showT >= 0 && !st.insSkip ? waking(curId, showT) : 0;
+      if (posed && !cur.hands) poseOne(curId, showT, g, insW);
+      else if (insK >= 0 && !cur.hands) {     // Victoria: tilt the left flank to the eye, rack the bolt, tap the mag
         const own = st.living && !(cur.soul && cur.soul.kind !== 'fam') && DRAW[curId]; if (own) { const T = cur.soul ? 3.9 : own.T + 1.5, k0 = ((insK * T - dt) - 0.75) / own.T, k = (insK * T - 0.75) / own.T; if (k > 0 && k < 1) playDraw(own, Math.max(0.001, k0), k, 0.75 * insW * smooth(clamp01(k / 0.12)), g); }   // turned to the eye, it does its piece
         const tilt = smooth(clamp01(insK / 0.22)) * (1 - smooth(clamp01((insK - 0.74) / 0.26))) * insW;
         if (cur.kind === 'melee' && st.living) { g.position.x += 0.10 * tilt; g.position.y -= 0.13 * tilt; g.rotation.z -= 0.16 * tilt; }   // held aside: the arm must not hide what comes out of the blade
@@ -544,7 +546,8 @@ export function makeViewmodelLayer() {
             if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
               const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
               hd.position.x += sd * j * (0.035 + 0.02 * q); hd.position.y -= j * (0.045 + 0.02 * q) - 0.012 * home; hd.position.z += 0.03 * j + 0.02 * home; hd.rotation.y -= sd * 0.22 * j; hd.rotation.x += 0.20 * j + 0.16 * home + 0.006 * q * Math.sin(st.t * 47 + h * 2); hd.rotation.z -= sd * 0.30 * j;
-            } else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
+            } else if (posed) posePair(curId, showT, hd, Math.sign(cur.handPos[h].x), insW);
+            else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
               const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
               hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;
               if (wh) { const a = -Math.PI * 2 * e * insW, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); }
@@ -567,7 +570,7 @@ export function makeViewmodelLayer() {
           st.bolt = Math.max(0, st.bolt - dt * st.boltRate);
           const b = st.bolt, k = b > 0.7 ? (1 - b) / 0.3 : b / 0.7;   // 0 -> 1 fast, 1 -> 0 slower
           let rack = 0;
-          if (insK >= 0 && cur.glb) rack = (insK < 0.32 ? 0 : insK < 0.42 ? smooth((insK - 0.32) / 0.1) : insK < 0.5 ? 1 : Math.max(0, 1 - (insK - 0.5) / 0.03)) * insW;
+          if (insK >= 0 && cur.glb && !posed) rack = (insK < 0.32 ? 0 : insK < 0.42 ? smooth((insK - 0.32) / 0.1) : insK < 0.5 ? 1 : Math.max(0, 1 - (insK - 0.5) / 0.03)) * insW;
           for (let i = 0; i < cur.bolts.length; i++) cur.bolts[i].position.z = cur.boltZ[i] + (cur.boltTravel ?? 0.03) * Math.max(smooth(clamp01(k)), rack);
         }
         // shotgun pump: slide back and forward after each shot (+ a small tilt of the whole gun), shell out at the back stroke
