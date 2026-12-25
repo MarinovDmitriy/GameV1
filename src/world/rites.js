@@ -8,7 +8,7 @@ export const RITE = { first: 40, every: [70, 95] };
 const B = (name, t, K) => ({ name, t, K });
 export const RITES = {
   monastery: { name: 'Vespers', t: 45, color: '#ffc870', text: 'LIGHT THE THREE ALTARS BEFORE THE HYMN ENDS', win: 'THE CHOIR SINGS FOR YOU', lose: 'THE CANDLES GUTTER OUT', bless: B('Hymn', 30, { dmg: 1.4 }), heal: 0.35 },
-  ossuary:   { name: 'The Black Tide', t: 24, color: '#50ffb8', text: 'THE WATER IS RISING · STAND ON THE BONE ISLES, LET IT TAKE THE HORDE', win: 'THE TIDE GOES OUT', lose: '', bless: B('Undertow', 25, { leech: 0.015 }) },
+  ossuary:   { name: 'The Black Tide', t: 24, color: '#50ffb8', text: 'THE WATER IS RISING · STAND ON THE BONE ISLES, LET IT TAKE THE HORDE', win: 'THE TIDE GOES OUT', lose: '', bless: B('Undertow', 25, { leech: 0.009 }) },
   cathedral: { name: 'Cinderfall', t: 22, color: '#ff7a30', text: 'THE ROOF IS COMING DOWN · IT BURNS THEM AS WELL AS YOU', win: 'UNBURNED', lose: 'THE EMBERS SETTLE', bless: B('Unburned', 30, { dmg: 1.35 }) },
   cloister:  { name: 'The Long Cold', t: 30, color: '#9fd8ff', text: 'STAY WARM · THE THREE FIRES ARE ALL THERE IS', win: 'THE COLD LETS GO', lose: 'YOU ARE STILL SHIVERING', bless: B('Embers', 30, { cd: 2 }) },
   hangedwood:{ name: 'The Nooses', t: 35, color: '#ffa050', text: 'LEAD THE DAMNED UNDER THE ROPES · HANG {n}', need: 14, win: 'THE BRANCHES ARE FULL', lose: 'THE ROPES HANG EMPTY', bless: B('Harvest', 30, { chest: 4, xp: 1.3 }) },

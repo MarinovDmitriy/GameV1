@@ -3,7 +3,7 @@
 export const COV_AT = [3, 5];
 export const COVENANTS = {
   blood:  { name: 'Covenant of Blood',  color: '#e0283c', icon: '♆', cards: ['pact', 'harvest', 'tide', 'hymn', 'scythe', 'chalice', 'holywater', 'tithe', 'echo', 'bloodedge'],
-    tiers: [{ give: { leech: .02, healMul: .25 }, text: '+2% lifesteal, +25% healing' }, { give: { waveEcho: 1, waveRadius: .3 }, text: 'Vampiric Wave repeats once more, +30% radius' }] },
+    tiers: [{ give: { leech: .012, healMul: .25 }, text: '+1.2% lifesteal, +25% healing' }, { give: { waveEcho: 1, waveRadius: .3 }, text: 'Vampiric Wave repeats once more, +30% radius' }] },
   ash:    { name: 'Covenant of Ash',    color: '#ff7a2a', icon: '✹', cards: ['lantern', 'pyre', 'cinderbrand', 'charm', 'cannon', 'burstheart', 'bands'],
     tiers: [{ give: { burnChance: .10 }, text: '+10% chance to ignite' }, { give: { wildfire: 1, killBlast: 1 }, text: 'Wildfire: fire jumps to 8 bodies, 60% further. Kills explode for +100%' }] },
   storm:  { name: 'Covenant of Storm',  color: '#8fd8ff', icon: 'ϟ', cards: ['spark', 'ninth', 'predator', 'litany', 'mantle', 'spear'],

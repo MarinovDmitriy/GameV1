@@ -9,7 +9,7 @@ export const OMENS = {
   tempest:  { name: 'Tempest',          t: 35, color: '#8fd8ff', text: 'LIGHTNING HUNTS THE HORDE', K: {}, beat: 0.3 },
   tollkeeper: { name: 'The Tollkeeper', t: 30, color: '#ffc94a', text: 'A GILDED THIEF RUNS WITH THE COLLECTION · CATCH IT', K: {}, hunt: 'thief' },
   hunt:     { name: 'The Wild Hunt',    t: 60, color: '#ff7a2a', text: 'CHAMPIONS HAVE YOUR SCENT · SLAY THEM ALL FOR A RELIQUARY', K: {}, hunt: 'pack' },
-  crows:    { name: 'Feast of Crows',   t: 35, color: '#d0142a', text: 'EVERY KILL CLOSES YOUR WOUNDS', K: { leech: 0.03, credit: 1.4 } },
+  crows:    { name: 'Feast of Crows',   t: 35, color: '#d0142a', text: 'EVERY KILL CLOSES YOUR WOUNDS', K: { leech: 0.018, credit: 1.4 } },
   stars:    { name: 'Falling Stars',    t: 28, color: '#cfe0ff', text: 'THE SKY COMES DOWN ON EVERYONE · LEAD THEM UNDER IT', K: { xp: 1.5 }, beat: 0.55 },
   duel:     { name: 'The Pale Duellist', t: 75, color: '#e8e0ff', text: 'ONE CHALLENGER, WORTH AN ARMY · BRING IT DOWN', K: {}, hunt: 'duel' },
   unburied: { name: 'The Unburied',     t: 25, color: '#b8c890', text: 'THE FLOOR GIVES UP ITS DEAD ALL AROUND YOU', K: { xp: 1.6 }, beat: 1.6 },

@@ -11,7 +11,7 @@ export const WEAPONS = {
   waveblade: { name: 'Riptide', slot: 2, tier: 2, kind: 'melee',  dmg: 70, rate: 2.2, mag: 4,  arc: 110, range: 3.6, wave: { dmg: 0.8, range: 30, width: 2.8, speed: 34, big: 1.5, fan: 0.24 }, finisher: { mul: 1.6, arc: 140, waves: 3, name: 'TIDEBREAK' }, heavy: { kind: 'cleave', mul: 2.4 } },
   skullmg:   { name: 'Glutton',    slot: 1, tier: 3, kind: 'ray',    dmg: 81, rate: 12,  mag: 100, reload: 2.8, spread: 1.6, pierce: 1, feast: { per: 0.04, max: 10, t: 4 } },
   victoria:  { name: 'Victoria',   slot: 1, tier: 5, kind: 'ray',    dmg: 145, rate: 10,  mag: 50, reload: 2, spread: 0.5, splash: { r: 3.5, mul: 0.6 }, verdict: { every: 8, mul: 3, r: 5 }, judge: true },
-  sayonara:  { name: 'SAYONARA',   slot: 1, tier: 5, kind: 'ray',    dmg: 115, rate: 12,  mag: 30, reload: 1.5, spread: 0, dual: true, pierce: 1, farewell: { below: 0.3, mul: 1.4 }, duel: true },
+  sayonara:  { name: 'SAYONARA',   slot: 1, tier: 5, kind: 'ray',    dmg: 115, rate: 12,  mag: 30, reload: 1.5, spread: 0, dual: true, pierce: 2, farewell: { below: 0.3, mul: 1.4 }, duel: true },
   // ---- v0.8 arsenal
   // Gravemaul: slow overhead slam; the head hits the arc, then a ground shockwave rolls out in front of you
   maul:      { name: 'The Woodcutter',  slot: 2, tier: 1, kind: 'melee',  dmg: 95, rate: 1.15, mag: 4, arc: 130, range: 3.8, quake: { dmg: 0.55, r: 5.5, ahead: 2.6, delay: 0.16 }, finisher: { mul: 2.2, arc: 200, range: 0.5, quake: true, name: 'SUNDER' }, heavy: { kind: 'cleave', mul: 2.8, line: 7 } },
@@ -49,7 +49,7 @@ export const WEAPONS = {
   // Absolver: battle rifle; hits on one body in a row build a sentence, the 6th carries it out
   absolver:  { name: 'Absolver',   slot: 1, tier: 3, kind: 'ray',    dmg: 72, rate: 8.5, mag: 30, reload: 1.75, spread: 0.6, pierce: 1, nails: { max: 6, mul: 3.0, r: 2.6 }, tracer: 0xff4a38 },
   // Reaper: a scythe the dead climb; wide sweeps, the weak are harvested outright and every harvest heals
-  reaper:    { name: 'The Reaper', slot: 2, tier: 3, kind: 'melee',  dmg: 150, rate: 1.55, mag: 4, arc: 200, range: 4.6, harvest: { below: 0.18, heal: 0.012 }, finisher: { mul: 1.9, arc: 360, range: 1.4, name: 'HARVEST' }, heavy: { kind: 'spin', mul: 2.6 } },
+  reaper:    { name: 'The Reaper', slot: 2, tier: 3, kind: 'melee',  dmg: 150, rate: 1.55, mag: 4, arc: 200, range: 4.6, harvest: { below: 0.18, heal: 0.0072 }, finisher: { mul: 1.9, arc: 360, range: 1.4, name: 'HARVEST' }, heavy: { kind: 'spin', mul: 2.6 } },
   // Longinus: hold to charge, release to loose a lance through every body AND every wall on the line
   rail:      { name: 'Longinus',   slot: 1, tier: 3, kind: 'rail',   dmg: 200, rate: 2.6, mag: 5, reload: 1.8, charge: { t: 0.85, mul: 3.2 }, width: 0.35, range: 120, tracer: 0xff5a3a },
   // Monstrance: a held beam that burns hotter the longer it stays on the same body
@@ -64,7 +64,7 @@ export const WEAPONS = {
   // Locust: every 9th hit looses a homing locust
   locust:    { name: 'Locust',     slot: 1, tier: 2, kind: 'ray',    dmg: 28, rate: 13,  mag: 36, reload: 1.4, spread: 1.8, swarm: { every: 9, mul: 1.5 }, tracer: 0xffa060 },
   // Butcher: pump gun with a chainsaw for a bayonet; up close it drinks
-  butcher:   { name: 'The Butcher', slot: 1, tier: 2, kind: 'pellets', dmg: 22, rate: 1.45, mag: 7, reload: 0.4, shells: true, pellets: 8, spread: 5.5, drink: { range: 6, heal: 0.0012, cap: 0.012 }, tracer: 0xff9050 },
+  butcher:   { name: 'The Butcher', slot: 1, tier: 2, kind: 'pellets', dmg: 22, rate: 1.45, mag: 7, reload: 0.4, shells: true, pellets: 8, spread: 5.5, drink: { range: 6, heal: 0.00072, cap: 0.0072 }, tracer: 0xff9050 },
   // Martyr: a musket loaded with your own blood
   martyr:    { name: 'Martyr',     slot: 1, tier: 3, kind: 'ray',    dmg: 385, rate: 1.3, mag: 5, reload: 1.9, spread: 0, pierce: 2, tithe: { cost: 0.04, back: 0.04 }, tracer: 0xff2030 },
   // Pallbearer: heavy machine gun; every hit lays another plate of barrier on you
@@ -87,7 +87,7 @@ export const TIER_POOL = { 1: ['shotgun', 'smg', 'crossbow', 'maul', 'daggers', 
 export const LIMIT = { free: 4.5, k: 0.5 };
 // Blade style: combo resets after comboWindow s; every 3rd strike is the weapon's finisher (default: a 360° spin);
 // a lunge closes up to lungeReach m onto the target; guardT s of damage reduction after each swing (base + Iron Stance).
-export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard: 0.2, baseMove: 0.1, leech: 0.03, leechCap: 0.035, finisher: { mul: 1.8, arc: 360, range: 1.2, name: 'WHIRL' },
+export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard: 0.2, baseMove: 0.1, leech: 0.018, leechCap: 0.021, finisher: { mul: 1.8, arc: 360, range: 1.2, name: 'WHIRL' },
   // hold fire past `tap` s after a strike to charge; full after `t` more s; release = heavy (spin 360° or forward cleave + ground line)
   heavy: { tap: 0.2, t: 0.4, mul: 2.6, spinRange: 1.2, cleaveArc: 150, cleaveRange: 1.4, lineW: 2.4, lineMul: 0.7, cdK: 1.5 },
   // attack during / right after a dash: slash along the whole dash path
@@ -100,7 +100,7 @@ export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard
 // Player-facing one-liners (inventory, reel)
 export const TRAIT = {
   sayo: 'Death knell: the last round of every drum hits for ×3.',
-  sayonara: 'A round only scratches (×0.3), but plants a petal in whoever it hits, up to 15. Reloading tears them all out of everyone at once: up to ×18. Press reload again on the beat: +25%. Overfeed one body and the flower sheds. Farewell: +40% below 30% HP.',
+  sayonara: 'A round only scratches (×0.4), but plants a petal in everyone it goes through, up to 15. A miss costs nothing. Reloading tears them all out of everyone at once: up to ×22, and 80% of it bursts on those within 4 m. Press reload again on the beat: +25%. Farewell: +40% below 30% HP.',
   hexnail: 'Each hit drives a nail. The 5th on one body detonates the hex: 350% around it.',
   carillon: 'The bullet rings on to 3 more bodies within 11 m, +20% louder with every bounce.',
   katana: 'IAIDO: the third strike cuts a 9 m line.',
@@ -125,7 +125,7 @@ export const TRAIT = {
   reaper: 'Harvest: whatever drops below 18% HP dies on the blade and gives you back 1.2% HP. Bosses are not wheat.',
   rail: 'Hold to charge, release to loose: up to ×3.2, through every body and every wall.',
   beam: 'The longer the beam stays on one body, the hotter it burns: ×0.6 to ×1.6.',
-  victoria: 'She feeds on rounds that land in a row: ×0.15 to ×1.4 at 30. A miss halves the streak, a new magazine starts it over. Under 8 there is no VERDICT. VERDICT: every 8th round is a burning lance, ×3 through the whole line.',
+  victoria: 'Every round that lands and every kill feeds her; a miss or a reload takes nothing back. Fed full she breaks loose: VIOLENCE, 5 s of nearly double damage without spending a round, a quarter less harm to you, and kills prolong it up to 9 s. VERDICT: every 8th round (every 4th in VIOLENCE) is a burning lance, ×3 through the whole line.',
   midwife: 'What it bites takes 6% more damage from you. Every 20 kills with it hatch a blood-eye.',
   sunday: 'Opening: the first 14 rounds after a weapon swap or a dash hit for ×1.8.',
   widow: 'Every 4th round is a sure crit.',

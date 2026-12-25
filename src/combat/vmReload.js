@@ -29,6 +29,9 @@ export const RELOADS = {
 // the Condemned: which weapon breaks the rule and how
 const OWN = { carillon: 'toll', skullmg: 'bite', autodafe: 'ash', doomsday: 'gulp', organ: 'tongue', victoria: 'handed', sayonara: 'kiss' };
 
+/** What drives a gun that is alive itself; its own names the way it reloads. */
+export const rigOf = (cur) => (cur?.glb?.mag?.parent ?? cur?.rl?.root)?.userData.rig ?? null;
+
 const cuts = new Map();
 /** Triangles of `mesh` whose middle is inside the polygon (root space, side view): [the rest, the piece] as index arrays, or null. */
 function split(mesh, toRoot, poly) {
@@ -95,7 +98,7 @@ export function makeReload(scene, env) {
   const pinch = fingerQuats('fist', { thumb: [0, 0, 0], point: [-0.15, -0.35, 0], middle: [-0.1, -0.25, 0], ring: [0.05, 0, 0], pink: [0.1, 0, 0] }, 'L');
   // embers and ash for those who load without hands: normal blending, dark, they never whiten the screen
   const pos = new Float32Array(NP * 3).fill(9), col = new Float32Array(NP * 3), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
-  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.008, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.008, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); pts.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n vec2 fl = gl_PointCoord - 0.5; if (dot(fl, fl) + 0.10 * sin(fl.x * 9.0 + fl.y * 5.0) > 0.17) discard;"); }; pts.frustumCulled = false; pts.visible = false; scene.add(pts);
   const mote = Array.from({ length: NP }, () => ({ t: 9, L: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, c: 0 })); let nm = 0;
   const spark = (p, vx, vy, vz, L, hot) => { const m = mote[nm]; nm = (nm + 1) % NP; m.t = 0; m.L = L; m.x = p.x; m.y = p.y; m.z = p.z; m.vx = vx; m.vy = vy; m.vz = vz; m.c = hot; };
   const props = {}; const prop = (name, make) => props[name] ??= make();
@@ -118,7 +121,11 @@ export function makeReload(scene, env) {
 
   // ---- the ways of loading: k = 0..1 up to the moment the rounds count, a = how much of the pose is on
   const HOLD = new V();
+  function ashes(g, k, fx) {   // his own hands do it (vmSaint.js): here only what it does to the ones that hold him
+    if (pass(0.10)) fx.pulse(0.004, 0.012, 0.012); if (pass(0.48)) fx.pulse(-0.006, 0.014, 0.0); if (pass(0.74)) { fx.pulse(0.010, 0.018, 0.0); fx.jolt(0.6); } if (pass(0.885)) { fx.pulse(0.022, 0.035, -0.01); fx.jolt(1.0); }
+  }
   function mag(cur, L, g, k, dt, t, fx) {
+    if (S.own === 'ashes') { ashes(g, k, fx); return; }
     const R = L.R, own = S.own, out = R.out, handless = own === 'ash' || own === 'bite' || own === 'handed' || own === 'winged' || own === 'prompted';
     const pull = seg(k, 0.2, 0.4), back = seg(k, 0.44, 0.76), seat = seg(k, 0.77, 0.83), fresh = k >= 0.43;
     off.set(0, 0, 0); rot.set(0, 0, 0); let vis = true;
@@ -150,7 +157,13 @@ export function makeReload(scene, env) {
     if (cur.bolts) fx.rack(seg(k, 0.88, 0.94) * (1 - seg(k, 0.955, 0.985)));
     if (cur.string) { cur.string.scale.z = 1 - 0.92 * (1 - seg(k, 0.2, 0.46)); if (cur.spinners && k > 0.2 && k < 0.46) for (const sp of cur.spinners) sp.rotation.x -= dt * 18; }
   }
+  function stoke(L, g, k, dt, t, fx) {   // the door falls open and what is left of the fire comes out as ash; then nobody touches it, and it shuts itself
+    const open = seg(k, 0.14, 0.24) * (1 - seg(k, 0.76, 0.82));
+    if (open > 0.3 && Math.random() < dt * (k < 0.45 ? 34 : 5)) { toWorld(L, (Math.random() - 0.5) * 0.05, 0.050 + Math.random() * 0.02, 0.122, v); spark(v, (Math.random() - 0.5) * 0.06, -0.05 - Math.random() * 0.10, 0.04 + Math.random() * 0.05, 0.75, k < 0.24 ? 0.55 : 0.05); }
+    if (pass(0.13)) { fx.pulse(0.008, 0.02, 0.02); fx.jolt(0.6); } if (pass(0.52)) fx.pulse(0.004, -0.012, 0.02); if (pass(0.64)) fx.pulse(0.006, 0.016, -0.02); if (pass(0.828)) { fx.pulse(0.035, 0.05, -0.02); fx.jolt(1.5); }
+  }
   function shells(cur, L, g, k, dt, t, fx) {
+    if (S.own === 'stoke') { stoke(L, g, k, dt, t, fx); return; }
     const R = L.R, n = S.n, u = Math.min(n - 1e-4, k * n), i = Math.floor(u), f = u - i, gulp = S.own === 'gulp', sh = prop(`sh${R.big ?? 1}`, () => shellMesh(R.big ?? 1.25));
     const up = seg(f, 0.08, 0.55), inn = seg(f, 0.58, 0.8), dn = seg(f, 0.82, 1), G = R.gate, last = i === n - 1;
     // the round: from below into the gate, nose first
@@ -204,7 +217,7 @@ export function makeReload(scene, env) {
     /** The same while the wings of the gun itself (vmSeraph.js) do it: wrap: how far they have closed over it, fresh: it is the new one. */
     clasped(o) { const L = S.cur?.rl; if (!S.on || S.own !== 'winged' && S.own !== 'prompted' || !L?.node) return null; o.k = seg(S.k, 0.03, 0.15) * (1 - seg(S.k, 0.83, 0.93)); if (o.k < 0.01) return null; o.wrap = seg(S.k, 0.33, 0.42) * (1 - seg(S.k, 0.50, 0.58)); o.fresh = S.k >= 0.45; o.p.copy(L.c).add(off); return o; },
     start(cur, id, T, from, M0, living, w) {
-      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (cur.glb?.mag?.parent?.userData.rig ? cur.glb.mag.parent.userData.rig.own ?? 'winged' : OWN[id] ?? null) : null;
+      stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (rigOf(cur) ? rigOf(cur).own ?? 'winged' : OWN[id] ?? null) : null;
       S.n = RELOADS[id].s === 'shells' ? RELOADS[id].one ? 1 : Math.max(1, Math.min(M0 - from, w?.mag ?? 8)) : 1; S.d = [0, 0]; S.q = [0, 0];
     },
     done() { if (S.on) { S.k = Math.max(S.k, 0.999); S.tail ||= 0.001; } },
@@ -218,8 +231,10 @@ export function makeReload(scene, env) {
       if (S.tail) { S.k = 1; S.tail = Math.min(1, S.tail + dt / 0.3); }
       const R = RELOADS[S.id], L = cur.rl ?? { R, root: g }, k = S.k, into = Math.min(1, seg(k * S.T, 0, Math.min(0.32, S.T * 0.18))), a = into * (1 - sm(S.tail)); S.gone = sm(c01(S.tail * 1.15));
       if (R.s !== 'pair') {   // the flank and the belly come round to the eye, the gun is drawn in; a jam rattles it
-        const q = (R.tilt ?? 0.55) * a, sd = R.side ?? 1, hv = R.heavy ? 1 : 0, own = S.own === 'ash' || S.own === 'bite' || S.own === 'handed' || S.own === 'winged' || S.own === 'gulp'; P.fill(0);
+        const q = (R.tilt ?? 0.55) * a, sd = R.side ?? 1, hv = R.heavy ? 1 : 0, own = S.own === 'ash' || S.own === 'bite' || S.own === 'handed' || S.own === 'winged' || S.own === 'gulp' || S.own === 'stoke' || S.own === 'ashes'; P.fill(0);
         if (R.s === 'mag' || R.s === 'shells') { P[0] = -0.075 * q; P[1] = 0.125 * q; P[2] = -0.02 * q; P[3] = (hv ? 0.12 : 0.2) * q; P[4] = 0.34 * q; P[5] = 0.42 * q * sd; } else { P[0] = -0.05 * a; P[1] = 0.035 * a; P[4] = 0.22 * a; P[5] = 0.12 * a; }
+        if (S.own === 'stoke') { const o = seg(k, 0.04, 0.2) * (1 - seg(k, 0.80, 0.97)) * a; P[0] = -0.075 * o; P[1] = 0.050 * o; P[2] = -0.02 * (q + o); P[3] = 0.10 * o; P[4] = -0.10 * o; P[5] = 0.06 * o; P[1] -= 0.012 * hump(k, 0.83, 0.03) * a; P[3] += 0.05 * hump(k, 0.83, 0.03) * a; }   // the door to the eye; it shuts with a blow
+        if (S.own === 'ashes') { const e = seg(k, 0.02, 0.16) * (1 - seg(k, 0.84, 0.99)) * a, dn = hump(k, 0.32, 0.12) * a, up = hump(k, 0.64, 0.11) * a; P[0] = -0.095 * e; P[1] = 0.060 * e - 0.012 * dn + 0.016 * up; P[2] = 0.110 * e; P[3] = 0.06 * e - 0.09 * dn + 0.09 * up; P[4] = 0.46 * e; P[5] = 0.12 * e + 0.08 * dn; }   // turned so that you see his hands; tipped to pour, lifted by his breath
         if (S.own === 'ash') { P[3] += 0.7 * a; P[5] -= 0.3 * a; P[1] -= 0.03 * a; } if (S.own === 'bite') { P[3] += 0.35 * bump(k, 0.02, 0.3) + 0.22 * bump(k, 0.55, 0.92); P[5] -= 0.25 * a; }
         if (R.s === 'mag' && !own) {   // it gives to the pull, floats up while it is light, comes down to meet the new one, and is let go of last
           const pull = hump(k, 0.27, 0.07), light = hump(k, 0.50, 0.10), meet = hump(k, 0.73, 0.06), m = a * (1.5 + 0.4 * hv);

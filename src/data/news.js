@@ -4,18 +4,18 @@ export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
   { v: '0.58.0', name: 'A Standing Ovation', lines: [
     '**A new box: the Butcher\'s Table.** 15 pairs of hands, 200 coins a pull, a Condemned pair within 40. They stay on with any weapon.',
-    '**The hands are alive.** Feathers with an eye, a lily under the skin, a night sky in porcelain. They notice when you kill.',
-    '**VICTORIA, A Standing Ovation:** a grand piano with a box at the back. She dances for your streak, and somebody in the pit applauds.',
-    '**Lose the streak** and the curtain comes down. The hands do not know what to do then.',
+    '**VICTORIA no longer punishes you.** Hits and kills fill her, a miss takes nothing. Full, she breaks loose: VIOLENCE, double damage and free rounds.',
+    '**SAYONARA:** a miss costs no petals, a round goes through two, and the goodbye bursts on everyone near.',
+    '**Vampirism is 40% weaker everywhere:** cards, blades, the wave. A few cards no longer outheal a crowd.',
+    '**VICTORIA, A Standing Ovation:** a grand piano with a box at the back. She dances while you feed her, and somebody in the pit applauds.',
     '**Reloading has weight now:** the gun gives to the pull, and the hand moves in curves. Walking, jumping and turning are smoother too.',
-    '**Looking at a plain gun** shows both of its sides.',
   ], ru: { name: 'Овации стоя', lines: [
     '**Новый ящик: стол мясника.** 15 пар рук, 200 монет за прокрут, пара смертника не позже 40-го. Видны с любым оружием.',
-    '**Руки живые.** Перья с глазом, лилия под кожей, ночное небо в фарфоре. Они замечают, когда ты убиваешь.',
-    '**VICTORIA, A Standing Ovation:** рояль с театральной ложей. Прима танцует под твою серию, а из ямы кто-то аплодирует.',
-    '**Потеряешь серию**, и занавес упадёт. Руки не знают, что им тогда делать.',
+    '**VICTORIA больше не наказывает.** Попадания и убийства наполняют её, промах ничего не отнимает. Полная, она срывается: VIOLENCE, двойной урон и бесплатные патроны.',
+    '**SAYONARA:** промах не срывает лепестки, пуля прошивает двоих, а прощание взрывом достаёт всех рядом.',
+    '**Вампиризм слабее на 40% везде:** карты, клинки, волна. Пара карт больше не перелечивает толпу.',
+    '**VICTORIA, A Standing Ovation:** рояль с театральной ложей. Прима танцует, пока ты её кормишь, а из ямы кто-то аплодирует.',
     '**У перезарядки появился вес:** оружие поддаётся рывку, рука ходит по дуге. Шаг, прыжок и поворот тоже стали плавнее.',
-    '**Осмотр обычного оружия** показывает его с двух сторон.',
   ] } },
   { v: '0.57.0', name: 'It Is Writing to You', lines: [
     '**They Are Closer writes now.** Every cut leaves a brush stroke hanging in the air, and the stroke is a hole with a dying sky in it.',

@@ -47,7 +47,7 @@ export const BELL = { appearAfter: 60, reappear: 60, holdout: 60, armour: [0.8, 
 export const PLAYER = {
   baseHp: 100, moveSpeed: 7.5, jumpVel: 7.2, gravity: 22, eyeHeight: 1.65, radius: 0.4,
   dash: { dist: 12, time: 0.2, cd: 3, iframes: 0.22, fovKick: 12, doubleTapMs: 260 },
-  wave: { radius: 15, healPerHitPct: 0.02, cd: 12 },
+  wave: { radius: 15, healPerHitPct: 0.012, cd: 12 },
   sande: { slow: 0.4, duration: 8, cd: 40 },
   cdFloor: 0.30,
 };

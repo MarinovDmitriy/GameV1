@@ -12,7 +12,7 @@ import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { makeLilyMarks } from './combat/lilyMarks.js'; import { makeNooseMarks, makeBlocks } from './combat/blockMarks.js';
-import { judged, judgeMul, streakOf, petalsOf, farewellMul } from './combat/judge.js';
+import { judged, judgeMul, streakOf, raging, JUDGE, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
 import { makeLoop } from './core/loop.js';
@@ -928,6 +928,7 @@ const combatFx = {
     }
     fx.sparks(bx, by, bz, col, 5, 5);
   },
+  /** VICTORIA is full. */ violence() { vm.violence?.(); },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
   zap(ax, ay, az, bx, by, bz, color = 0x8fd8ff) { fx.line(ax, ay, az, bx, by, bz, color, 0.15); fx.sparks(bx, by, bz, color, 3, 3); },
   waveHit(v, m) { fx.blood(m.x, m.y + m.height * 0.6, m.z, 8, v.dx * 5, 1.5, v.dz * 5, 3, m.y); },
@@ -1029,7 +1030,7 @@ function groundSlam(x, y, z, r) {
 }
 const CROWNS = {   // what a torn-off affix does for you
   ashen: ['+40% DAMAGE', { dmg: 1.4 }], stormbound: ['SKILLS RECOVER TWICE AS FAST', { cd: 2 }], rimebound: ['35% LESS DAMAGE TAKEN', { hurt: 0.65 }],
-  blighted: ['KILLS HEAL 3%', { leech: 0.03 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
+  blighted: ['KILLS HEAL 2%', { leech: 0.018 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
 };
 let kinType = null;   // the one brood of a Night of Kin
 function sharedKill(m) {
@@ -2034,7 +2035,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {
-      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: judged.n = streakOf(run), k: judgeMul(streakOf(run)), hi: 24, lo: 8 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, aim: WEAPONS[run.loadout[run.slot]]?.judge ? (judged.n = streakOf(run), judged.rage = run.rage ?? 0, { n: raging(run) ? run.rage.toFixed(1) : Math.floor(streakOf(run) / JUDGE.full * 100) + '%', k: judgeMul(run) / JUDGE.base, sign: raging(run) ? 'VIOLENCE ' : '', state: raging(run) ? ' vio' : '' }) : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
