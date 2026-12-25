@@ -73,14 +73,14 @@ const CSS = `
 #ui .menu:not(#menu-title):not(#menu-gameover):not(.dock){background:radial-gradient(ellipse 80% 90% at 50% 45%,rgba(10,2,4,.62),rgba(0,0,0,.95))}
 #ui .menu .duo{position:relative;z-index:1;display:flex;gap:clamp(14px,2.4vw,34px);align-items:stretch;justify-content:center;max-width:96vw}
 #ui .menu .duo .frame{align-self:flex-start}
-#ui .menu .side{width:clamp(230px,30vw,340px);box-sizing:border-box;padding:clamp(8px,1.6vh,16px);background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:0;border-left:2px solid #6d0a14;display:flex;flex-direction:column}
+#ui .menu .side{width:clamp(270px,34vw,420px);box-sizing:border-box;padding:clamp(8px,1.6vh,16px);background:linear-gradient(180deg,rgba(12,7,8,.72),rgba(6,3,4,.82));border:0;border-left:2px solid #6d0a14;display:flex;flex-direction:column}
 #ui .menu .side .st{display:flex;justify-content:space-between;font:600 clamp(10px,1.9vh,13px)/1 ${SERIF};letter-spacing:.22em;color:#e3c27a;margin-bottom:clamp(6px,1.3vh,12px)}#ui .menu .side .st b{color:#ff6a5a;font-weight:600;letter-spacing:.1em}
 #ui .menu .side .g{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(4px,.9vh,8px)}
 #ui .menu .side .c{aspect-ratio:1;max-height:13vh;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#9b8a72;background:rgba(0,0,0,.45);border:1px solid #4a3620;cursor:pointer;transition:.15s}
-#ui .menu .side .c svg{width:60%;height:60%}
+#ui .menu .side .c{position:relative;overflow:hidden}#ui .menu .side .c .pic{width:100%;height:100%;opacity:.82;transition:opacity .15s,transform .15s}#ui .menu .side .c:hover .pic,#ui .menu .side .c.cur .pic{opacity:1;transform:scale(1.07)}#ui .menu .side .c.on .pic{opacity:1}#ui .menu .side .c.on::after{content:'';position:absolute;right:0;top:0;border:11px solid;border-color:#e23a44 #e23a44 transparent transparent}
 #ui .menu .side .c.on{color:#ffe0b0;border-color:#e23a44;background:radial-gradient(circle,rgba(170,14,30,.75),rgba(50,3,8,.85));box-shadow:0 0 14px rgba(200,20,40,.55)}
 #ui .menu .side .c.cur{outline:2px solid #e8b75a;outline-offset:1px}
-#ui .menu .side .d{margin-top:clamp(6px,1.4vh,12px);min-height:5.6em;font:500 clamp(12px,2.1vh,15px)/1.3 ${BOOK};color:#cbb898}#ui .menu .side .d b{display:block;font:600 clamp(11px,2vh,14px)/1.3 ${SERIF};letter-spacing:.1em;color:#f3d99c}
+#ui .menu .side .d{margin-top:clamp(6px,1.4vh,12px);min-height:clamp(96px,23vh,150px);display:flex;gap:12px;font:500 clamp(12px,2.1vh,15px)/1.3 ${BOOK};color:#cbb898}#ui .menu .side .d p{margin:.35em 0 0}#ui .menu .side .d>.pic{flex:none;width:clamp(72px,17vh,112px);height:clamp(72px,17vh,112px);border:1px solid #4a3620}#ui .menu .side .d b{display:block;margin-bottom:.35em;font:600 clamp(11px,2vh,14px)/1.3 ${SERIF};letter-spacing:.1em;color:#f3d99c}
 @media (orientation:portrait){#ui .menu h2{font-size:clamp(16px,5.4vw,30px);letter-spacing:.16em;text-align:center}#ui .menu .duo .frame{align-self:center}#ui .menu .duo{flex-direction:column;align-items:center}#ui .menu .side{width:min(360px,88vw)}#ui .menu .side .g{grid-template-columns:repeat(6,1fr)}}
 `;
 
@@ -92,7 +92,7 @@ export function makeMenus(root) {
   function define(id, { title, sub = '', items, hint = '✕ / Enter — select · ○ / Esc — back', onBack, ver, dock, side }) {
     const el = document.createElement('div'); el.className = dock ? 'menu dock' : 'menu'; el.id = 'menu-' + id;
     root.appendChild(el);
-    menus[id] = { el, title, sub, items, hint, onBack, ver, side, sc: -1, sel: 0 };
+    menus[id] = { el, title, sub, items, hint, onBack, ver, get side() { return side?.cells.length ? side : null; }, sc: -1, sel: 0 };
     render(id);
     return menus[id];
   }
@@ -107,7 +107,7 @@ export function makeMenus(root) {
     list.scrollTop = keep;
     const sn = nodes[m.sel];   // keep the selection in view by scrolling the list only (scrollIntoView also scrolled #ui sideways)
     if (sn) { const t = sn.offsetTop, b = t + sn.offsetHeight; if (t < list.scrollTop) list.scrollTop = t; else if (b > list.scrollTop + list.clientHeight) list.scrollTop = b - list.clientHeight; }
-    m.el.querySelectorAll('.side .c').forEach((n) => { const i = +n.dataset.c; n.onclick = (e) => { e.stopPropagation(); m.sc = -1; m.sd = i; m.side.cells[i].toggle(); render(id); }; });
+    m.el.querySelectorAll('.side .c').forEach((n) => { const i = +n.dataset.c; n.onclick = (e) => { e.stopPropagation(); m.sc = -1; m.sd = i; m.side.cells[i].toggle(); render(id); }; n.onmouseenter = () => { if (m.sd !== i) { m.sd = i; tell(m); } }; });
     nodes.forEach((n) => {
       const it0 = m.items[+n.dataset.i], bar = n.querySelector('.sl');
       if (bar) {   // dragging repaints this row only: a re-render would take the bar away from under the pointer
@@ -125,8 +125,10 @@ export function makeMenus(root) {
   /** Panel beside the list: a grid of signs; a press reads and toggles one. m.sc = the sign under the pad (-1: the list has focus), m.sd = the one described. */
   function sideHtml(m) {
     const S = m.side; if (!S) return ''; const D = S.cells[m.sd ?? -1];
-    return `<div class="side"><div class="st"><span>${S.title}</span><b>${S.note()}</b></div><div class="g">${S.cells.map((c, i) => `<div class="c ${c.on() ? 'on' : ''} ${i === m.sc ? 'cur' : ''}" data-c="${i}">${c.icon}</div>`).join('')}</div><div class="d">${D ? `<b>${D.name}</b>${D.text}` : S.empty}</div></div>`;
+    return `<div class="side"><div class="st"><span>${S.title}</span><b>${S.note()}</b></div><div class="g">${S.cells.map((c, i) => `<div class="c ${c.on() ? 'on' : ''} ${i === m.sc ? 'cur' : ''}" data-c="${i}">${c.icon}</div>`).join('')}</div><div class="d">${about(S, D)}</div></div>`;
   }
+  const about = (S, D) => (D ? `${D.icon}<div><b>${D.name}</b>${D.deal ?? ''}<p>${D.text}</p></div>` : `<p>${S.empty}</p>`);
+  const tell = (m) => { m.el.querySelector('.side .d').innerHTML = about(m.side, m.side.cells[m.sd]); };   // pointing only rewrites the words: the sign under the pointer stays the same element
   const cols = (m) => getComputedStyle(m.el.querySelector('.side .g')).gridTemplateColumns.split(' ').length;
   const snap = (v, lo, hi, step) => +Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / step) * step)).toFixed(3);
   function paint(n, it) {
@@ -146,7 +148,7 @@ export function makeMenus(root) {
     define,
     open(id) {
       if (active) menus[active].el.classList.remove('on');
-      active = id; if (!id) return; menus[id].sc = -1;
+      active = id; if (!id) return; menus[id].sc = menus[id].sd = -1;
       menus[id].el.classList.add('on'); render(id); openedAt = performance.now(); waitRelease = true;
     },
     close() { if (active) menus[active].el.classList.remove('on'); active = null; },

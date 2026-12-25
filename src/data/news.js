@@ -2,6 +2,15 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.46.0', name: 'Read the Bargain', lines: [
+    '**Modifiers have new pictures**, in the hand of the boss portraits. You can tell what each one is about.',
+    '**Point at a modifier to read it.** Gold is what it gives, red is what it takes. Nothing is taken until you press.',
+    'The modifiers of a running vigil can be read again in the pause menu.',
+  ], ru: { name: 'Читай, на что подписался', lines: [
+    '**У модификаторов новые картинки** в стиле портретов боссов: видно, про что каждый.',
+    '**Наведи на модификатор и прочти.** Золотым написано, что даёт, красным, что забирает. Пока не нажмёшь, он не включится.',
+    'Модификаторы текущего забега можно перечитать в паузе.',
+  ] } },
   { v: '0.45.1', name: 'One Press, One Round', lines: [
     '**Guns no longer spit a handful of rounds at once.** A gun that had been silent for a while paid back every shot it had missed in a single instant. Now one press is one round.',
     'Victoria’s streak and SAYONARA’s petals count honestly again: no magazine burnt by one click.',

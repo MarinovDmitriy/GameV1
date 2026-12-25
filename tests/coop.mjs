@@ -148,11 +148,12 @@ check(await until(H, () => window.__SAYO.fsm.state === 'spin'), 'a reliquary pay
 for (const P of [C, H]) await P.evaluate(() => { window.__SAYO.spinUi.hide(); window.__SAYO.fsm.go('playing'); });
 
 // the Grinning Mask: called by the host, each has a gun and a count of their own
+for (const P of [C, H]) await P.evaluate(() => { const S = window.__SAYO; window.__keep = setInterval(() => { if (S.run.hp > 0) S.run.hp = S.maxHp(); }, 30); });   // the horde may not eat a bot before the Mask has called
 await H.evaluate(() => window.__SAYO.startWager('rifle'));
 check(await until(C, () => !!window.__SAYO.run.wager), 'the Mask comes to the partner too');
 await H.evaluate(() => { const W = window.__SAYO.run.wager; W.n = W.need; });
 check(await until(H, () => !window.__SAYO.run.wager && window.__SAYO.run.owned[1].includes('rifle')) && await C.evaluate(() => !!window.__SAYO.run.wager), 'each wins or loses alone');
-await C.evaluate(() => { window.__SAYO.run.wager.t = 0.01; }); check(await until(C, () => !window.__SAYO.run.wager), 'and it lets the partner go');
+await C.evaluate(() => { window.__SAYO.run.wager.t = 0.01; }); check(await until(C, () => !window.__SAYO.run.wager), 'and it lets the partner go'); for (const P of [C, H]) await P.evaluate(() => clearInterval(window.__keep));
 
 // boss: summoned on the host, mirrored on the client with hazards
 await H.evaluate(() => window.__SAYO.summonBoss(1));

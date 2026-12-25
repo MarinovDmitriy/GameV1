@@ -24,7 +24,7 @@ const CSS = `
 #vow{--c:#c79a4e;--e:#8e0e1c;--g:linear-gradient(90deg,#8e0e1c,#ff4a52)}#vow.done{--e:#f0c060;--g:#f0c060}#vow.done .c{color:#f0c060}
 #quest{--c:#8fc8ff;--e:#3a6a9a;--g:linear-gradient(90deg,#2a5a8a,#8fc8ff)}#quest.late{--e:#d0142a}#quest.late .tm{color:#ff4a52}
 #rite.warn .b i{background:#ff3048;box-shadow:0 0 8px #ff3048}
-#pacts{font:600 10px/1.7 ${SERIF};letter-spacing:.12em;color:#d8707c;text-transform:uppercase}#pacts b{display:inline-block;width:18px;color:#ff5a6a;font-size:13px}#pacts .pic{width:14px;height:14px;vertical-align:-3px}
+#pacts{font:600 10px/1.7 ${SERIF};letter-spacing:.12em;color:#d8707c;text-transform:uppercase}#pacts b{display:inline-block;width:28px;color:#ff5a6a;font-size:13px}#pacts .pic{width:20px;height:20px;vertical-align:-6px;border:1px solid #6d0a14}#pacts div{margin-bottom:3px}
 @media (max-height:460px){#trkL{gap:7px;top:130px}#trkL.co{top:168px}.trk .d{margin:2px 0 3px}#trkL .d{font-size:13px}#pacts{line-height:1.3}}
 `;
 export function makeOmenUi(hudRoot) {

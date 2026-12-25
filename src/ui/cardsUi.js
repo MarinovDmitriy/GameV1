@@ -55,7 +55,7 @@ const CSS = `
 @media (max-height:520px){#cards h2{font-size:22px}#cards .sub{margin:0 0 30px;font-size:8px}#cards .card{min-height:0;padding:0 11px}#cards .card .rar{margin-top:17px;padding-block:1px;font-size:9px}#cards .card .pips{margin-top:3px}
 #cards .card .med{width:38px;height:38px;margin:4px 0 3px}#cards .card .ico{font-size:25px}#cards .card .name{font-size:14px}#cards .card .desc{font-size:12.5px;line-height:1.16;margin-top:4px}#cards .card .foot{padding:5px 0 13px;gap:3px}#cards .card .cov{font-size:8px}
 #cards .rr{margin-top:34px;padding:5px 18px;font-size:10px}#cards .hint{display:none}#cards .card.sel{transform:translateY(-4px) scale(1.04)}}
-#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:0}#inv .c .pic,#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}
+#cards .sty{font:600 9px/1 ${SERIF};letter-spacing:.22em;color:#d8a0a8;opacity:.85;margin:0}#inv .c .pic,#cards .ico .pic{width:1.15em;height:1.15em;vertical-align:-.15em}#cards .ico .pic[class*=pact-]{width:clamp(76px,21vh,150px);height:clamp(76px,21vh,150px);border:1px solid #6d0a14}#cards .card.pact .med{width:auto;height:auto;background:none;border:0;box-shadow:none;margin:8px auto 8px}#cards .card.pact .med::before,#cards .card.pact .med::after{display:none}#cards .card.pact .ico{line-height:0}#cards .card.pact .rar{text-align:center}#cards .pact .deal{justify-content:center;margin-top:8px;gap:6px}
 @keyframes cdDrop{from{opacity:0;transform:translateY(-16px);letter-spacing:.3em}}
 @keyframes cdBob{50%{transform:translateY(-4px) scale(1.06)}}
 @keyframes cdPick{to{transform:translateY(-30px) scale(1.15);opacity:0;filter:brightness(2)}}

@@ -82,7 +82,8 @@ import { WAGER, startWager, tickWager, endWager, wagerDue, wagerKill, wagerWave,
 import { makeWagerUi } from './ui/wagerUi.js';
 import { makeEyeAllies } from './combat/eyeAllies.js';
 import { MINION, SUMMON_STATS, minionStats } from './combat/minions.js';
-import { pactIcon } from './ui/pactIcons.js';
+import { pactIcon, pactDeal } from './ui/pactIcons.js';
+import './ui/pactArt.js';
 import { makeViewmodelLayer } from './combat/viewmodelLayer.js';
 import { makeMeleeWorldFx } from './combat/melee/worldFx.js';
 import { makeCardsUi, fmtVal } from './ui/cardsUi.js';
@@ -119,7 +120,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.45.1 — one press, one round';
+const VERSION = '0.46.0 — read the bargain';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -349,10 +350,13 @@ const DIFF_DESC = { vigil: 'GENTLE · FOES GROW SLOWLY WITH TIME', requiem: 'AS 
 const payOf = (id) => { const d = DIFFICULTIES[id]; return `✦ ×${d.souls} · ◉ ×${d.coins}`; };   // souls and coins, beside every difficulty
 const startPacts = () => (settings.pacts ?? []).filter((id) => PACTS[id] && !PACTS[id].secret);
 const pactSide = {
-  title: 'MODIFIERS', empty: 'Press a sign to read it and take it. Press again to let it go. They last the whole vigil.',
+  title: 'MODIFIERS', empty: 'Point at a sign to read it. Press to take it, press again to let it go. They last the whole vigil.',
   note: () => (startPacts().length ? `${startPacts().length} TAKEN` : 'NONE TAKEN'),
-  cells: Object.keys(PACTS).filter((id) => !PACTS[id].secret).map((id) => ({ icon: pactIcon(id), name: PACTS[id].name, text: PACTS[id].text, on: () => startPacts().includes(id), toggle: () => { const p = startPacts(); settings.pacts = p.includes(id) ? p.filter((x) => x !== id) : [...p, id]; saveSettings(); } })),
+  cells: Object.keys(PACTS).filter((id) => !PACTS[id].secret).map((id) => ({ icon: pactIcon(id), name: PACTS[id].name, text: PACTS[id].text, deal: pactDeal(PACTS[id]), on: () => startPacts().includes(id), toggle: () => { const p = startPacts(); settings.pacts = p.includes(id) ? p.filter((x) => x !== id) : [...p, id]; saveSettings(); } })),
 };
+// The same signs in the pause menu, to be read again: the ones this vigil lives under
+const pactsNow = { title: 'BARGAINS', empty: 'Point at a sign to read it again.', note: () => `${run?.pacts?.length ?? 0} STRUCK`,
+  get cells() { return (run?.pacts ?? []).filter((id) => PACTS[id]).map((id) => ({ icon: pactIcon(id), name: PACTS[id].name, text: PACTS[id].text, deal: pactDeal(PACTS[id]), on: () => true, toggle() {} })); } };
 const diffMenu = menus.define('difficulty', {
   side: pactSide,
   title: 'CHOOSE YOUR VIGIL', onBack: () => menus.open('title'), hint: '✕ — begin · ▸ — modifiers · ○ / Esc — back',
@@ -364,6 +368,7 @@ const diffMenu = menus.define('difficulty', {
 });
 const refreshDiff = () => { diffMenu.items[0].label = `Weapons  <small>${handsText()}</small>`; };
 const pauseMenu = menus.define('pause', {
+  side: pactsNow,
   title: 'PAUSED', onBack: () => resume(),
   items: [
     { label: 'Resume', action: () => resume() },

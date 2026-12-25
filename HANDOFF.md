@@ -490,3 +490,7 @@ ghoul 60/8/37/8 · imp 16/4/8/12 (стаи) · acolyte 45/10/21/12 (луч) · b
 
 ## v0.45.1
 - `tickCombat`: `cool` не уходит ниже −dt. Раньше молчащий ствол копил долг и отдавал его пачкой в одном тике (с самой Stage 2). Сторож: `tests/unit/trigger.test.js`.
+
+## v0.46.0 «read the bargain»
+- Знаки модификаторов: `python -I tools/pipeline/py/pacts_ink.py <outdir> [id]` → `src/assets/pacts`: каждый знак это лицо из `assets/faces`, с которым что-то сделали (монеты в глазницах, гвозди, часы). Реквизит из Blender пользователь забраковал. `pactIcons.js` чистый (для node), картинки подключает `pactArt.js`.
+- `PACTS.plus/minus`: строки «даёт / забирает», `pactDeal()`. Панель `side` в menus.js: наведение меняет только текст (`tell`), пустая панель скрыта; в паузе `pactsNow`.
