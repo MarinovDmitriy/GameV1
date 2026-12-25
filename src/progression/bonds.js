@@ -37,8 +37,8 @@ export const BONDS = {
   digger:    { f: 'shadow', t: [{ give: { skillCdr: 0.25 }, text: 'every kill takes 0.25 s off your relic' }, { give: { dashCdr: 0.2 }, text: 'and 0.2 s off your dash' }] },
   // blood and brood: the most modest gifts, they already carry whole builds
   reaper:    { f: 'blood',  t: [{ give: { harvest: { below: 0.23 } }, text: 'harvests below 23% HP' }, { give: { harvest: { over: 0.15 } }, text: 'healing you have no room for becomes barrier, up to 15% of max HP' }] },
-  nocturne:  { f: 'blood',  t: [{ give: { finisher: { rift: { r: 8 } } }, text: 'the rift erupts 8 m wide' }, { give: { finisher: { rift: { drink: 0.0056 } } }, text: 'every body the rift takes heals 0.6% HP, five at most' }] },
-  beam:      { f: 'blood',  t: [{ give: { focus: { t: 1.4 } }, text: 'reaches full heat in 1.4 s' }, { give: { focus: { drink: 0.00042 } }, text: 'at full heat it feeds you a little' }] },
+  nocturne:  { f: 'blood',  t: [{ give: { finisher: { rift: { r: 8 } } }, text: 'the rift erupts 8 m wide' }, { give: { finisher: { rift: { drink: 0.0048 } } }, text: 'every body the rift takes heals 0.5% HP, five at most' }] },
+  beam:      { f: 'blood',  t: [{ give: { focus: { t: 1.4 } }, text: 'reaches full heat in 1.4 s' }, { give: { focus: { drink: 0.00036 } }, text: 'at full heat it feeds you a little' }] },
   butcher:   { f: 'powder',  t: [{ give: { drink: { range: 9 } }, text: 'drinks from 9 m away' }, { give: { pellets: 11 }, text: 'three more pellets' }] },
   martyr:    { f: 'blood',  t: [{ give: { tithe: { back: 0.055 } }, text: 'a kill gives back 5.5% HP' }, { give: { pierce: 99 }, text: 'goes through everyone' }] },
   hexnail:   { f: 'brood',  t: [{ give: { nails: { mul: 4.5 } }, text: 'the hex hits for 450%' }, { give: { nails: { hatch: 5 } }, text: 'the hex hatches a blood-eye, once in 5 s' }] },

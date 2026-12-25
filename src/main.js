@@ -1028,7 +1028,7 @@ function groundSlam(x, y, z, r) {
 }
 const CROWNS = {   // what a torn-off affix does for you
   ashen: ['+40% DAMAGE', { dmg: 1.4 }], stormbound: ['SKILLS RECOVER TWICE AS FAST', { cd: 2 }], rimebound: ['35% LESS DAMAGE TAKEN', { hurt: 0.65 }],
-  blighted: ['KILLS HEAL 2%', { leech: 0.021 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
+  blighted: ['KILLS HEAL 2%', { leech: 0.018 }], hallowed: ['+25% DAMAGE, 25% LESS TAKEN', { dmg: 1.25, hurt: 0.75 }], any: ['+35% DAMAGE', { dmg: 1.35 }],
 };
 let kinType = null;   // the one brood of a Night of Kin
 function sharedKill(m) {

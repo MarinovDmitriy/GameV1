@@ -89,7 +89,7 @@ export function makeEyes(root, env) {
       S.next -= dt; if (S.next <= 0 && verdict > 1.6) { S.bl = 0; S.dbl = S.dbl ? 0 : +(Math.random() < 0.22); S.next = S.dbl ? 0.24 : 1.7 + Math.random() * 4.2; }
       S.bl = Math.min(1, S.bl + dt / EYE.blink / 1.6);
       const shut = Math.sin(Math.PI * ease(S.bl));
-      const lazy = clamp((0.62 - acc) / 0.3, 0, 1) * 0.42;   // bored by a bad shot: the lid comes down
+      const lazy = clamp((0.62 - acc) / 0.3, 0, 1) * 0.10;   // hungry: the lid hangs a little, it never sleeps in your hands
       S.open += ((0.80 - lazy + 0.13 * (rubies / 8) + (verdict < 1.8 ? 0.26 : 0)) - S.open) * (1 - Math.exp(-dt * (verdict < 0.4 ? 26 : 5)));
       const flinch = shot < 0.16 ? 0.16 * (1 - shot / 0.16) : 0, op = clamp(S.open - flinch, 0, 1.25) * (1 - shut) * EYE.open;
       // pupil: a hair-line at the flash, wide in the dark between shots, a pin when all eight stones burn

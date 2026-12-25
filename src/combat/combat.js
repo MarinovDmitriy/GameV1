@@ -3,7 +3,7 @@
 import { roundsOf, setRounds, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, farewellMul, makeMarks, plant, slip, tickMarks } from './judge.js';
+import { judge, judgeMul, raging, tickJudge, verdictEvery, DUEL, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -42,7 +42,8 @@ function goodbye(cb, ctx, w, k) {
   const all = [...cb.marks.map]; cb.marks.map.clear(); cb.marks.last = null; ctx.run.petals = 0;
   for (const [m, q] of all) if (q.n > 0 && m.active && m.state !== 'dead') {
     const { dmg, crit } = hitDamage(ctx.run, w, ctx.rng), y = m.y + m.height * 0.6; ctx.fx?.farewell?.(m, q.n, k > 1);
-    damageMob(ctx, m, dmg * farewellMul(q.n) * k * traitMul(w, m, 0, ctx.run), { crit, proc: 1, weapon: w, x: m.x, y, z: m.z });
+    const all = dmg * farewellMul(q.n) * k, x = m.x, z = m.z; damageMob(ctx, m, all * traitMul(w, m, 0, ctx.run), { crit, proc: 1, weapon: w, x, y, z });
+    splash(ctx, x, y, z, DUEL.r, all * DUEL.burst, m, 0x6a0a18);   // those who stand close
   }
 }
 // ctx: { run, rng, mobs, world, eye:{x,y,z}, yaw, pitch, fx, onKill(m), cycleSlot }
@@ -112,7 +113,7 @@ function fireOnce(cb, w, ctx) {
       for (let h = 0; h < Math.min(pierce, hits.length); h++) {
         const [t, m] = hits[h]; endD = t;
         const { dmg: dmg0, crit } = hitDamage(run, w, rng, sure), dmg = dmg0 * J * (w.duel ? DUEL.body : 1);
-        if (w.duel && h === 0) plant(cb.marks, m);
+        if (w.duel) plant(cb.marks, m);   // in everyone it goes through
         const dd = dmg * targetMul(run, m, t) * (verdict ? w.verdict.mul : 1) * knell * open * traitMul(w, m, h, run);
         damageMob(ctx, m, dd, { crit, proc, weapon: w, x: eye.x + dir[0] * t, y: eye.y + dir[1] * t, z: eye.z + dir[2] * t });
         weaponHit(ctx, m, w, dmg, t, dir, cb);
@@ -120,7 +121,6 @@ function fireOnce(cb, w, ctx) {
         if (w.ricochet && h === 0) ricochet(ctx, m, w);
         if (w.splash) splash(ctx, eye.x + dir[0] * t, eye.y + dir[1] * t, eye.z + dir[2] * t, w.splash.r, dmg * w.splash.mul, m);
       }
-      if (w.duel && !hits.length && pd < 0) slip(cb.marks);
       if (hits.length > pierce - 1 && hits.length) endD = hits[Math.min(pierce, hits.length) - 1][0];
       ctx.fx?.tracer?.(dir, Math.min(endD, 120), hits.length > 0, verdict || knell > 1 ? 0xffe08a : sting ? 0xffffff : open > 1 ? 0xffe0a0 : w.tracer);
       if (verdict) {
@@ -540,7 +540,7 @@ function plungeLand(cb, w, ctx) {
 function leech(ctx, dealt, cut, drink = 1) {
   if (dealt <= 0) return;
   const { run } = ctx, st = run.stats, h0 = run.hp;
-  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)) * drink, maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.014 : 0)) * (1 + (drink - 1) * 0.6)));
+  heal(run, Math.min(dealt * (MELEE.leech + (st.meleeLeech ?? 0)) * drink, maxHp(run) * (MELEE.leechCap + (st.meleeLeech ? 0.012 : 0)) * (1 + (drink - 1) * 0.6)));
   const got = run.hp - h0;
   if (got > 0.05) { const m = cut[0]; ctx.fx?.leech?.(got, m?.x ?? ctx.eye.x, (m ? m.y + m.height * 0.6 : ctx.eye.y), m?.z ?? ctx.eye.z); }
 }

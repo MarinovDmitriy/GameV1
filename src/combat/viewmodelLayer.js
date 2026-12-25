@@ -259,7 +259,7 @@ export function makeViewmodelLayer() {
         cur.chargeMats = [...cm.values()];
       }
       if (cur.gems?.length) for (const o of cur.gems) o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); o.userData.mat = m.material; o.userData.k = 0; } });
-      if (cur.glb && curId === 'victoria') cur.eyes = makeEyes(cur.pivot, hasDom ? envTex() : null);
+      if (cur.glb && id === 'victoria') cur.eyes = makeEyes(cur.pivot, hasDom ? envTex() : null);
       if (cur.pilot) {   // own material clone so the flicker doesn't touch the shared glow material
         cur.pilotMat = null;
         cur.pilot.traverse((o) => { if (o.isMesh) { cur.pilotMat = cur.pilotMat ?? o.material.clone(); o.material = cur.pilotMat; } });
