@@ -178,14 +178,15 @@ export function makeReload(scene, env) {
       const hd = cur.hands[h], sd = Math.sign(cur.handPos[h].x), q = c01(k * 1.12 - (kiss ? 0 : h * 0.1)), open = seg(q, 0.1, 0.2) * (1 - seg(q, 0.86, 0.93)), up = bump(q, 0.08, 0.5), D = cur.drums[h], P = D.userData.rl0 ??= D.position.clone();
       hd.rotation.z -= sd * 0.75 * seg(q, 0.02, 0.18) * (1 - seg(q, 0.84, 0.95)); hd.rotation.x += 0.75 * up; hd.position.y += 0.05 * up; hd.position.x -= sd * 0.03 * open;
       D.position.set(P.x + sd * 0.036 * open * -1, P.y - 0.008 * open, P.z); S.d[h] += dt * (q > 0.5 && q < 0.93 ? 30 : 0); D.rotation.z += S.d[h];
-      if (S.q[h] < 0.26 && q >= 0.26) { for (let i = 0; i < 6; i++) { D.getWorldPosition(v); v.x += (Math.random() - 0.5) * 0.03; v.z += 0.04; fx.casing(v, 1.15); } fx.kick(h, 0.01, 0.03); }
-      if (kiss) { const u = seg(q, 0.42, 0.6) * (1 - seg(q, 0.78, 0.9)); hd.position.x -= sd * 0.125 * u; hd.rotation.y += sd * 0.55 * u; hd.position.z -= 0.03 * u; hd.position.y += 0.03 * u + 0.004 * u * Math.sin(t * 40 + h); if (u > 0.5 && Math.random() < dt * 40) { cur.muzzles[h].getWorldPosition(v); spark(v, (Math.random() - 0.5) * 0.12, -0.05 - Math.random() * 0.15, 0.03, 0.55, 0.55); } }
+      if (S.q[h] < 0.26 && q >= 0.26) { for (let i = 0; i < (cur.bleeds ? 14 : 6); i++) { D.getWorldPosition(v); v.x += (Math.random() - 0.5) * 0.03; v.z += 0.04; if (cur.bleeds) spark(v, (Math.random() - 0.5) * 0.10, -0.10 - Math.random() * 0.22, 0.02, 0.6, 0.22); else fx.casing(v, 1.15); } fx.kick(h, 0.01, 0.03); }
+      if (kiss) { const u = seg(q, 0.42, 0.6) * (1 - seg(q, 0.78, 0.9)); hd.position.x -= sd * (cur.bleeds ? 0.012 : 0.125) * u; hd.rotation.y += sd * (cur.bleeds ? 0.30 : 0.55) * u; hd.position.z -= 0.03 * u; hd.position.y += 0.03 * u + 0.004 * u * Math.sin(t * 40 + h); if (u > 0.5 && !cur.bleeds && Math.random() < dt * 40) { cur.muzzles[h].getWorldPosition(v); spark(v, (Math.random() - 0.5) * 0.12, -0.05 - Math.random() * 0.15, 0.03, 0.55, 0.55); } }
       else { const u = c01((q - 0.5) / 0.34), wh = cur.whirl?.[h], sock = cur.armSockets?.[sd > 0 ? 'R' : 'L'], e = u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, op = seg(u, 0, 0.2) * (1 - seg(u, 0.8, 1)); if (wh) { const a = -Math.PI * 2 * e, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = u >= 1 ? 0 : a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); if (sock) { sock.userData.open = op; sock.userData.spin = true; } } }
       if (S.q[h] < 0.92 && q >= 0.92) { fx.kick(h, 0.015, -0.04); fx.jolt(1.2); } S.q[h] = q;
     }
   }
   return {
     get on() { return S.on; },
+    /** How far the reload is, 0..1, or -1. */ get at() { return S.on ? S.k : -1; },
     /** Where the new magazine is, in the space of the gun model, while something else carries it: { p, k } (k how firmly it is held). */
     carried(o) { const c = S.cur, L = c?.rl; if (!S.on || S.own !== 'handed' || !L?.node) return null; o.k = seg(S.k, 0.36, 0.46) * (1 - seg(S.k, 0.84, 0.95)); if (o.k < 0.01) return null; L.node.updateWorldMatrix(true, false); if (L.piece) o.p.copy(L.root.worldToLocal(w3.set(0, 0, 0).applyMatrix4(L.node.matrixWorld))); else { M.copy(L.root.matrixWorld).invert().multiply(L.node.parent.matrixWorld); o.p.copy(L.node.position).applyMatrix4(M).sub(w3.copy(L.p0).applyMatrix4(M)).add(L.c); } return o; },
     start(cur, id, T, from, M0, living, w) {

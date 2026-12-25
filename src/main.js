@@ -838,7 +838,7 @@ function styleBias() {
 const ammoSt = { n: 0, M: 0, k: -1, jam: false, mark: false, vein: false };
 function ammoHud() {   // the gun in slot I, in the hand or on the back
   const w = weaponOf(run, 1); if (!w) return null; const r = combat.reload;
-  ammoSt.n = Math.floor(roundsOf(run, w)); ammoSt.M = magSize(run, w); ammoSt.k = r ? Math.min(1, r.t / r.T) : -1; ammoSt.jam = !!r && r.jam > 0; ammoSt.mark = !!r && !r.tried && !!run.stats.steady; ammoSt.vein = ammoSt.n < 1 && veinOpen(run); return ammoSt;
+  ammoSt.n = Math.floor(roundsOf(run, w)); ammoSt.M = magSize(run, w); judged.load = ammoSt.M ? ammoSt.n / ammoSt.M : 1; ammoSt.k = r ? Math.min(1, r.t / r.T) : -1; ammoSt.jam = !!r && r.jam > 0; ammoSt.mark = !!r && !r.tried && !!run.stats.steady; ammoSt.vein = ammoSt.n < 1 && veinOpen(run); return ammoSt;
 }
 const SAFE_AFTER = 1; let safeT = 0;
 const OPEN = new Set([S.LEVELUP, S.SPIN, S.PAUSE, S.SETTINGS]);

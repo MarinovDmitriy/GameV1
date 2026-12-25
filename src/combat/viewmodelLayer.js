@@ -17,7 +17,7 @@ import { hasFamiliar, makeFamiliar } from './vmFamiliars.js';
 import { SKINS } from '../progression/skins.js';
 import { loadWeaponGlbs, glbTemplate } from './vmGlb.js';
 import { makeEyes } from './vmEye.js';
-import { BODY } from './vmBody.js';
+import { BODY } from './vmBody.js'; import { SHELL } from './vmShell.js';
 import { judged, JUDGE } from './judge.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
@@ -236,7 +236,7 @@ export function makeViewmodelLayer() {
   }
   function doEquip(id) {
     rel.stop();
-    if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); }
+    if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); if (cur.tie) root.remove(cur.tie.root); }
     cur = cache[id];
     if (!cur) {
       const tpl = glbTemplate(id);
@@ -264,11 +264,11 @@ export function makeViewmodelLayer() {
         if (cur.pilotMat) { cur.pilotMat.blending = THREE.AdditiveBlending; cur.pilotMat.transparent = true; cur.pilotMat.depthWrite = false; }
       }
     }
-    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); if (cur.soul) root.add(cur.soul.root); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
+    curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); if (cur.soul) root.add(cur.soul.root); if (cur.tie) root.add(cur.tie.root); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); }
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); between(s); }
   // The Condemned of the flying sword are not worn over it, they stand in its place (vmMoon.js). The lotus belongs to the hand and stays there whatever the hand holds
   const moons = {}, charms = {}; let moon = null, lotus = null, bloom = () => -1, charmOf = () => 'moon'; const few = () => GFX.particles != null && GFX.particles < 0.6;
   function embody(s) {
@@ -277,6 +277,14 @@ export function makeViewmodelLayer() {
   }
   const lA = new THREE.Vector3(), lB = new THREE.Vector3(), lC = new THREE.Vector3(), lU = new THREE.Vector3(), lD = new THREE.Vector3(), lE = new THREE.Vector3(), lM = new THREE.Matrix4();
   /** After the arms have settled: the flower beside the finger, then the blade with its thread. */
+  // what lives between two pistols that grew (vmShell.js)
+  const pairs = {};
+  function between(s) { const c = cur; if (c.tie) { root.remove(c.tie.root); c.tie = null; } const S = SHELL[s?.shell]; c.bleeds = !!S?.pair && !!c.hands; if (!c.bleeds || !c.glb || !hasDom) return; if (!S.ready()) { S.load().then((k) => { if (k && cur === c && c.skin === s.id) between(s); }); return; } c.tie = pairs[s.shell] ??= S.pair(envTex()); root.add(c.tie.root); }
+  const TIE = { guns: null, rl: -1, load: 1, petals: 0 };
+  function tickTie(dt) {
+    root.updateWorldMatrix(true, true); rootI.copy(root.matrixWorld).invert(); for (let h = 0; h < 2; h++) pairM[h].multiplyMatrices(rootI, cur.hands[h].children[0].matrixWorld);
+    SKIN.fold.value += (0.88 * (1 - judged.petals / 15) - SKIN.fold.value) * (1 - Math.exp(-dt * 6)); TIE.guns = pairM; TIE.rl = rel.at; TIE.load = judged.load; TIE.petals = judged.petals; cur.tie.update(st.t, dt, TIE);
+  }
   function tickMoon(dt) {
     const k = bloom(), B = arms._dbg.bones, kind = charmOf() ?? 'moon', Y = BODY[kind], on = k >= 0 && Y.ready() && B && arms.shown; if (k >= 0 && !Y.ready() && hasDom) Y.load(); if (lotus && lotus !== charms[kind]) lotus.root.visible = false; if (on) lotus = charms[kind] ??= Y.charm(envTex(), { few: few() });
     if (on) { if (!lotus.root.parent) scene.add(lotus.root); B.R_point1.getWorldPosition(lA); B.R_point2.getWorldPosition(lB); B.R_wrist.getWorldPosition(lC); B.R_pink1.getWorldPosition(lE); lD.subVectors(lB, lA).normalize(); lU.subVectors(lE, lC).cross(lD).normalize(); lU.addScaledVector(lD, -lU.dot(lD)).normalize(); if (cur?.fly) lA.lerp(lB, 0.52).addScaledVector(lU, 0.0185); else { camera.getWorldPosition(lE).sub(lA).normalize(); lU.multiplyScalar(0.35).addScaledVector(lD, -0.25).addScaledVector(lE, 0.35); lU.y += 0.9; lU.normalize(); lA.addScaledVector(lU, 0.052); } /* over a gun it stands higher: the steel must not hide it */ lotus.update(st.t, dt, { at: lA, up: lU, along: lD, k }); }
@@ -287,7 +295,7 @@ export function makeViewmodelLayer() {
   const souls = {};
   function soulOf(id, s) { const few = GFX.particles != null && GFX.particles < 0.6, k = `${s.id}${few ? '-' : ''}`; if (souls[k]) return souls[k]; const o = s.creature ? makeCreature(s.creature, envTex(), { few }) : makeFamiliar(id, envTex(), { few }); o.kind ??= 'fam'; return (souls[k] = o); }
   /** Builds what lives in these weapons before it is needed: at the start of a run, not in the middle of a fight. */
-  function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; const B = BODY[s?.body]; if (B) { B.load().then((K) => { if (!K) return; const o = moons[s.body] ??= B.make(envTex(), { few: few() }), c = charms[s.body] ??= B.charm(envTex(), { few: few() }); renderer?.compile?.(o.root, camera, scene); renderer?.compile?.(o.loose, camera, scene); renderer?.compile?.(c.root, camera, scene); }); return; } if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
+  function foresee(ids, renderer) { if (hasDom) ids.forEach((id, i) => { const s = SKINS[skinOf(id)]; const B = BODY[s?.body]; if (B) { B.load().then((K) => { if (!K) return; const o = moons[s.body] ??= B.make(envTex(), { few: few() }), c = charms[s.body] ??= B.charm(envTex(), { few: few() }); renderer?.compile?.(o.root, camera, scene); renderer?.compile?.(o.loose, camera, scene); renderer?.compile?.(c.root, camera, scene); }); return; } if (SHELL[s?.shell]) { SHELL[s.shell].load(); return; } if (s?.r === 'condemned') setTimeout(() => loadGrowthKit().then(() => { if (!ready() || !s.creature && !hasFamiliar(id)) return; const o = soulOf(id, s); renderer?.compile?.(o.root, camera, scene); }), 200 + 250 * i); }); }
   function ensoul(s) {
     const c = cur; if (c.soul) { root.remove(c.soul.root); for (const f of c.soul.faces ?? []) f.removeFromParent(); c.soul = null; } const fam = s?.r === 'condemned' && !s.creature && hasFamiliar(curId); if (!fam && (!s?.creature || !c.glb) || !hasDom) return;
     if (!ready()) { loadGrowthKit().then(() => { if (cur === c && c.skin === s.id && !c.soul) ensoul(s); }); return; }
@@ -633,7 +641,7 @@ export function makeViewmodelLayer() {
       tickBlood(dt); tickSkins(dt);
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
-      if (cur.soul) tickSoul(dt);
+      if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;
