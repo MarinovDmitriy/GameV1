@@ -1,0 +1,9 @@
+// VICTORIA's Cursed Eye at given rows, in the real game: S=<dir> node tools/session/eye-stages.mjs <''|x|y> 20,40,60 (no more than three a run)
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/usr/lib/')(process.env.NODE_PATH+'/playwright'); const X=process.env.S, sk=process.argv[2]||'', ST=process.argv[3].split(',').map(Number); const DOC = new URL('../../docs/index.html', import.meta.url).href;
+const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--allow-file-access-from-files'] });
+const p = await b.newPage({ viewport: { width: 800, height: 450 } }); p.on('pageerror', e => console.log('ERR', String(e.stack).slice(0,500))); p.on('console', m => /THREE.*(rror|hader)/.test(m.text()) && console.log(m.text().slice(0,400)));
+await p.goto(''+DOC+''); await p.waitForFunction(() => window.__SAYO?.loop.fps > 0, null, { timeout: 60000 }); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+await p.evaluate((sk) => { const G = window.__SAYO; if (sk) { G.wallet.skins.push('victoria.'+sk); G.wallet.wear.victoria='victoria.'+sk; } G.startRun(); G.director.credits=-1e12; G.director.hordeT=1e9; G.omens.next=1e9; G.run.loadout[1]='victoria'; G.run.slot=1; G.vm.redress(); }, sk); await p.waitForTimeout(3000);
+await p.evaluate(()=>{const G=window.__SAYO,q=G.player,y=q.yaw=0;for(let i=0;i<4;i++){const m=G.mobs.spawn('ghoul',q.x+(i-1)*1.4,q.z-9-i*.8,G.run,G.rng);m.maxHp=m.hp=1e8;m.speed=0;} window.N=0;window.T=0;setInterval(()=>{q.yaw=y;q.pitch=-0.06;G.run.streak=window.N;G.run.eyeQuiet=0;G.run.eyeT=window.T;G.run.hp=70;},4)});
+for(const n of ST){await p.evaluate(n=>{window.N=n;window.T=n===100?3.9:n===80?5:0;if(n>=80)window.__SAYO.vm.violence();},n); await p.waitForTimeout(1500); await p.screenshot({path:`${X}/ey${sk}_${n}.png`});}
+await b.close();
