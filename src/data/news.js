@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.57.0', name: 'It Is Writing to You', lines: [
+    '**They Are Closer writes now.** Every cut leaves a brush stroke hanging in the air, and the stroke is a hole with a dying sky in it.',
+    '**The third hit closes the sign.** The strokes pull together, open at once, and one enormous face looks at you through all of them.',
+    '**The world gives way.** Around a cut the walls gather in folds, like cloth that somebody is pulling from the other side.',
+    '**Six new faces.** Look at them closely. Or rather do not.',
+    '**The iron box** no longer hangs when it gives a weapon of the fifth tier.',
+  ], ru: { name: 'Оно тебе пишет', lines: [
+    '**They Are Closer теперь пишет.** Каждый удар оставляет в воздухе мазок кисти, и этот мазок: дыра, а в ней умирающее небо.',
+    '**Третий удар дописывает знак.** Мазки стягиваются, раскрываются разом, и сквозь все сразу смотрит одно огромное лицо.',
+    '**Мир поддаётся.** Вокруг разреза стены идут складками, как ткань, которую тянут с той стороны.',
+    '**Шесть новых лиц.** Присмотрись к ним. Хотя лучше не надо.',
+    '**Железный ящик** больше не зависает, когда выдаёт оружие 5 тира.',
+  ] } },
   { v: '0.56.0', name: 'See You in Hell', lines: [
     '**SAYONARA says goodbye differently. No more head shots.** A round only scratches, but plants a petal in whoever it hits, up to 15.',
     '**Reloading tears every petal out of everyone at once:** up to ×18. Press reload again on the beat for 25% more. Do not overfeed one body: the flower sheds.',
