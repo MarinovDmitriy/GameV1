@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.64.0', name: 'A Heart in the Hand', lines: [
+    '**She Never Looks Away:** you tear the heart out of the eye and keep it in your fist. New draw, reload and inspect, and it fights you in all of them.',
+    '**VICTORIA, the heart revolts.** From 20 kills on it tears at your hand. Press RELOAD in time and the next round is a VERDICT. Too late, and it bites.',
+    '**The row has no end** and stays on the screen. From 60 on, eyes open round you: when the twelfth one opens, you are eaten.',
+    '**You may swap weapons on a row.** The hunger then waits 35 seconds, not 15, but the eyes multiply.',
+    'Less damage from the row, half of it on bosses, more harm to you.',
+    'Code **HEARTINHAND**: 25,000 souls and 260 boss coins, once.',
+  ], ru: { name: 'Сердце в руке', lines: [
+    '**She Never Looks Away:** ты вырываешь у глаза сердце и держишь в кулаке. Новые доставание, перезарядка и осмотр, и везде он сопротивляется.',
+    '**VICTORIA, бунт сердца.** С 20 убийств глаз рвётся из руки. Нажми перезарядку вовремя, и следующий патрон станет VERDICT. Не успел: укусит.',
+    '**У серии нет потолка**, и счётчик не пропадает. С 60 вокруг открываются глаза: откроется двенадцатый, и тебя съедят.',
+    '**На серии можно менять оружие.** Голод тогда ждёт 35 секунд вместо 15, но глаз становится больше.',
+    'Урона от серии меньше, на боссах вдвое меньше, по тебе бьют больнее.',
+    'Код **HEARTINHAND**: 25 000 душ и 260 монет, один раз.',
+  ] } },
   { v: '0.63.1', name: 'They Beat', lines: [
     '**She Never Looks Away:** its own hitmarker, six wings and an eye. In the Cursed Flight the wings beat for real and tire at the end. The dead leave rose feathers.',
   ], ru: { name: 'Они машут', lines: [

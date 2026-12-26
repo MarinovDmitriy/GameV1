@@ -114,6 +114,7 @@ import { aimAssist } from './combat/aimAssist.js';
 import { seeker, shove } from './combat/combat.js';
 import { letGo } from './combat/ascent.js';
 import { makeFlightVeil } from './combat/flightVeil.js';
+import { makeEyeNoise } from './combat/eyeNoise.js';
 import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
 import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt, rayBlocked, resolve } from './world/collision.js';
@@ -136,7 +137,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.63.1 — six wings beat';
+const VERSION = '0.64.0 — a heart in the hand';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -214,7 +215,7 @@ let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
 const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(split.fx), eyeAllies = makeEyeAllies(split.fx), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(split.fx), vm = makeViewmodelLayer();
-const veil = makeFlightVeil(vm.scene);
+const veil = makeFlightVeil(vm.scene), eyeNoise = makeEyeNoise(vm.scene, (w, own) => hud.whisper(w, own));
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
@@ -324,7 +325,7 @@ function refreshProfile() {
     { label: 'Redeem Promo Code', action: () => {
       const code = prompt('Enter your update promo code', ''); if (code === null) return;
       const reward = redeemUpdatePromo(localStorage, wallet, code);
-      if (reward.status === 'ok') { walletDirty = false; refreshTitle(); profileMsg(`COMPENSATION RECEIVED · +${reward.coins} BOSS COINS`); }
+      if (reward.status === 'ok') { walletDirty = false; refreshTitle(); profileMsg(`COMPENSATION RECEIVED · +${reward.coins} BOSS COINS${reward.souls ? ` · +${reward.souls} SOULS` : ''}`); }
       else profileMsg(reward.status === 'used' ? 'CODE ALREADY REDEEMED' : reward.status === 'save-failed' ? 'COULD NOT SAVE · TRY AGAIN' : 'INVALID PROMO CODE');
     } },
     { label: 'Run History', action: () => showHistory(true) },
@@ -474,7 +475,7 @@ menus.define('settings', {
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Jump Scares', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
-    { label: 'Flight Distortion', values: [true, false], get: () => settings.flightFx !== false, set: (v) => { settings.flightFx = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Eye Distortion', values: [true, false], get: () => settings.flightFx !== false, set: (v) => { settings.flightFx = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Aim Assist (gamepad, touch)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
@@ -838,7 +839,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
   mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); nooses.reset(); blocks.reset(); hangman.reset(); if (doomed()) { blocks.build(); hangman.build(); } swings.reset(); swarm.reset(); ink.reset(); acts.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
-  skills = makeSkills(); player.air = null; veil.reset(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
+  skills = makeSkills(); player.air = null; veil.reset(); eyeNoise.reset(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; safeT = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false; myCorpse = null; raiseT = 0;
@@ -956,6 +957,8 @@ const combatFx = {
   /** VICTORIA's eye wakes to stage k. */ awake(k) {
     if (k === 4) { acts.violence(); vm.violence(); } if (run.t - (run.eyeSaid?.[k] ?? -99) < 25) return; (run.eyeSaid ??= {})[k] = run.t; const T = EYE_SAYS[k]; hud.banner(T[0], T[1], 2.6); player.fovKick = Math.max(player.fovKick, k * 1.5);
   },
+  /** The struggle for its heart (judge.js): 'pull' it tears at the hand, 'bow' it was squeezed in time, 'bite' it was not. */ heart(what) {
+    if (what === 'pull') { player.fovKick = Math.max(player.fovKick, 3); return; } if (what === 'bow') { rig.shake = Math.max(rig.shake, 0.10); return; } hud.banner('', 'IT BITES THE HAND THAT HOLDS IT', 1.2); player.fovKick = Math.max(player.fovKick, 9); rig.shake = Math.max(rig.shake, 0.5); hud.hurt(maxHp(run) * 0.2, maxHp(run)); },
   crumb() { hud.banner('', 'IT SWALLOWS. YOU MAY LIVE.', 1.0); player.fovKick = Math.max(player.fovKick, 6); },
   starved() { hud.banner('IT ATE YOU INSTEAD', '', 2.4); },
   boltMuzzle(dir, len, col) { camera.updateMatrixWorld(); vm.muzzleWorld(camera, tmpV); const e = rig.eye ?? camera.position; combatFx.bolt(tmpV.x, tmpV.y, tmpV.z, e.x + dir[0] * len, e.y + dir[1] * len, e.z + dir[2] * len, col); },
@@ -1175,11 +1178,11 @@ function ghostCrown(at, skin) { const P = at(), H = hunterOf({ mobs, world: aren
 const artCtx = {
   get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get eye() { return eyePos; }, yaw: () => player.yaw, mobs, get world() { return arena.world; }, later: (t, fn) => { const r = run; later.push({ t, fn: () => { if (run === r) fn(); } }); }, damageMob: (m, dmg, opts) => { damageMob(combatCtx, m, dmg, opts); hud.hitmarker(false); },
 };
-const EYE_SAYS = { 1: ['THE EYE OPENS', 'IT HAS SEEN YOU'], 2: ['THE EYE DRINKS', 'YOU WILL NOT NEED YOUR HANDS EXPLAINED TO YOU'], 3: ['IT FEEDS', 'EVERY DEATH IS SHARED WITH YOU'], 4: ['IT DOES NOT LET GO', 'KILL, OR IT WILL EAT YOU'], 5: ['GLUTTONY', 'MORE. FASTER.'] };
+const EYE_SAYS = { 1: ['THE EYE OPENS', 'IT HAS SEEN YOU'], 2: ['THE EYE DRINKS', 'YOU WILL NOT NEED YOUR HANDS EXPLAINED TO YOU'], 3: ['IT IS HUNGRY', 'KILL, OR IT WILL EAT YOU'], 4: ['IT IS AWAKE', 'YOU ARE BLEEDING INTO IT'], 5: ['GLUTTONY', 'THERE IS NO END TO THIS NUMBER'] };
 /** auto: called by a pact, not by the hunter: it does not take the gun out of the hand. */
 function callArt(auto) {
   const A = weaponArt(run); if (!A) return false;
-  if (!auto && run.slot !== A.slot && !run.stats.cursed_duel && !run.wager && !bound(run)) { run.slot = A.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
+  if (!auto && run.slot !== A.slot && !run.stats.cursed_duel && !run.wager) { run.slot = A.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
   if (WEAPONS[run.loadout[run.slot]] === A.w) { combat.cool = Math.max(combat.cool, 0.8); if (combat.sent) combat.sent.length = 0; artCall = true; }
   skillFx.arts++; player.dash.iframes = Math.max(player.dash.iframes, 0.6); player.fovKick = Math.max(player.fovKick, 6);
   const { x, y, z } = player; fx.im.crack(x, y, z, 3.2, 0x5a0610, 3, 1); fx.im.wall(x, y, z, 0.6, 4.2, 1.5, 0x2a0a10, 0.6, 0.9); return callProcession({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, show: artShow(() => player, echoLook(coatOf('unburied'))) });
@@ -1188,7 +1191,7 @@ function callArt(auto) {
 function callSerpent(H, auto) {
   if (run.huntCd > 0) { if (!auto) hud.banner('', `${H.name.toUpperCase()} · ${Math.ceil(run.huntCd)} S`, 0.8); return; }
   if (!aimAt({ mobs, world: arena.world, eye: eyePos, yaw: player.yaw, pitch: player.pitch }, H.range)) { if (!auto) hud.banner('', 'NOBODY IN SIGHT', 0.8); return; }
-  if (run.slot !== H.slot && (run.stats.cursed_duel || run.wager)) return; if (run.slot !== H.slot && bound(run)) { if (!auto) hud.banner('', 'THE EYE HOLDS YOUR HAND', 0.8); return; }
+  if (run.slot !== H.slot && (run.stats.cursed_duel || run.wager)) return;
   if (run.slot !== H.slot) { run.slot = H.slot; run.swapT = run.t + 3; stopReload(combat, combatFx); combat.railT = 0; combat.swap = 0; }
   if (vm.current !== run.loadout[run.slot]) vm.equip(run.loadout[run.slot], true);
   const go = callHunt({ ...artCtx, run, rng, player, eye: eyePos, world: arena.world, pitch: () => player.pitch, send: (goals, style) => vm.melee?.strike({ mode: 'hunt', goals, style, weapon: H.w }),
@@ -1240,7 +1243,7 @@ const held = (slot) => bound(run) && run.loadout[slot] === 'victoria';
 function equipWeapon(slot, id) {
   if (held(slot) && id !== 'victoria') { hud.banner('', 'THE EYE HOLDS YOUR HAND', 1.2); return; }
   run.loadout[slot] = id; combat.railT = 0;
-  if (!run.stats.cursed_duel && !run.wager && !bound(run)) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
+  if (!run.stats.cursed_duel && !run.wager) run.slot = slot;   // Duellist's Oath: the inventory does not break it either
   vm.equip(run.loadout[run.slot]);
   const art = slot === 2 && weaponArt(run); if (art) hud.banner(art.name.toUpperCase(), `${keyName('L1 + R1', 'Q', 'TAP ITS SEAL')} · ${art.brief.toUpperCase()}`, 4);
 }
@@ -1268,7 +1271,7 @@ function doSpin(boss, done) {
   if (fresh) run.owned[w.slot].push(r.weapon);   // nothing is ever lost: lower tiers wait in the inventory
   if (r.equip && held(w.slot)) { r.equip = result.equip = false; r.consolation ??= 'purple'; }   // it waits in the bag, a card comes with it
   if (r.equip) {
-    run.loadout[w.slot] = r.weapon; if (!bound(run)) run.slot = w.slot; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
+    run.loadout[w.slot] = r.weapon; run.slot = w.slot; vm.warmUp(r.weapon, renderer); vm.foresee([r.weapon], renderer);
   } else {
     const c = rollCard(rng, r.consolation, run.stats, run.stacks, new Set(), allowedCards());
     takeCard(c);
@@ -1828,7 +1831,7 @@ function simulate(dt, wdt, inp) {
   combatCtx.yaw = player.yaw; combatCtx.pitch = player.pitch;
   const prevId = run.loadout[run.slot];
   if (inp.mode !== 'kbm' && inp.interact && !promptText) inp.reload = true;   // the pad's □ loads the gun whenever there is nothing to touch
-  combatCtx.eyeRest = safe || !fsm.simulating; combatCtx.eyeBoss = !!bell.boss || bell.phase === 'tolling';
+  combatCtx.eyeRest = safe || !fsm.simulating; combatCtx.eyeBoss = !!bell.boss || bell.phase === 'tolling'; combatCtx.eyeToll = bell.phase === 'tolling' && !bell.boss;
   if (!dead) tickCombat(combat, dt, inp, combatCtx);
   if (fsm.state !== S.SPIN && (run.loadout[run.slot] !== prevId || vm.current !== run.loadout[run.slot])) vm.equip(run.loadout[run.slot], artCall);
   if (artCall) { artCall = false; if (WEAPONS[run.loadout[run.slot]]?.feud) vm.melee?.strike({ mode: 'art' }); }
@@ -2099,7 +2102,7 @@ function draw(dt) {
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {
-      run, player, eye: streakOf(run) ? stageOf(run) : 0, hunger: judged.hunger, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: Math.floor(streakOf(run)), k: judgeMul(run) / JUDGE.base, sign: '◉ ', hi: 40, lo: 20 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
+      run, player, eye: streakOf(run) ? stageOf(run) : 0, row: streakOf(run) >= 1 || WEAPONS[run.loadout[run.slot]]?.judge ? judged : null, rowK: judgeMul(run) / JUDGE.base, rowOwn: coatOf('victoria') === 'victoria.x', rowKey: keyName('□', 'R', 'RELOAD'), hunger: judged.hunger, aim: WEAPONS[run.loadout[run.slot]]?.judge ? null : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
         wave: { art: waveArt(run), cd: skills.fly || skills.drop ? 0 : skills.waveCd, k: skills.fly || skills.drop ? 0 : skills.waveCd / waveCooldown(run), live: !!skills.fly },
@@ -2124,7 +2127,7 @@ function draw(dt) {
     if (live && !arrival.on && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
       if (vmEdit) vmWalk += dt * 10;   // the sway slider walks on the spot
       vm.update(dt, vmEdit && vmMenu.items[vmMenu.sel]?.label === 'Walk Sway' ? { onGround: true, speedNow: 7.5, bobT: vmWalk, landKick: 0 } : player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
-      renderer.clearDepth(); veil.update(Math.min(dt, 0.05), run?.aloft ?? 0, coatOf('victoria') === 'victoria.x', settings.flightFx === false, innerWidth / innerHeight); renderer.render(vm.scene, vm.camera);
+      renderer.clearDepth(); veil.update(Math.min(dt, 0.05), run?.aloft ?? 0, coatOf('victoria') === 'victoria.x', settings.flightFx === false, innerWidth / innerHeight); eyeNoise.update(live0 ? Math.min(dt, 0.05) : 0, run && streakOf(run) >= 1 ? judged : null, coatOf('victoria') === 'victoria.x', settings.flightFx === false, innerWidth / innerHeight); renderer.render(vm.scene, vm.camera);
     }
 }
 loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
@@ -2133,6 +2136,6 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { GFX, split,  swarm, acts, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
-window.__SAYO.blocks = blocks; window.__SAYO.hangman = hangman; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx; window.__SAYO.veil = veil;
+window.__SAYO.blocks = blocks; window.__SAYO.hangman = hangman; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx; window.__SAYO.veil = veil; window.__SAYO.eyeNoise = eyeNoise; window.__SAYO.judged = judged;
 Object.assign(window.__SAYO, { THREE, BOSSES, inscription, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;

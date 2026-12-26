@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetBuffer } from '../core/assets.js';
 import { gltfLoader } from '../core/gltf.js';
+import { loadHeart } from './vmHeart.js';
 import { grungeTexture } from './vmNoir.js';
 import { NOISE, BUMP } from './vmMoon.js';
 import { SKIN } from './vmTime.js';
@@ -15,7 +16,7 @@ import seraphGlb from '../assets/skins/seraph.glb';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), KIND = { metal: 0, horn: 1, name: 2, glass: 3 }, TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 let KIT = null, wait = null;
-export function loadSeraph() { return (wait ??= typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(seraphGlb).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))).then((r) => { const K = {}; r.scene.updateMatrixWorld(true); r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = tag(o); }); return (KIT = { body: mergeGeometries(['frame', 'grip', 'barrel'].map((n) => K[n])), mag: K.mag, trigger: K.trigger, glass: K.glass, magglass: K.magglass, eye: ball(), lids: lids(), bare: lids(false), wings: feathers(SMALL) }); }).catch((e) => { console.warn('seraph glb', e); wait = null; return null; })); }
+export function loadSeraph() { return (wait ??= loadHeart().then(() => typeof document === 'undefined' ? Promise.resolve(null) : assetBuffer(seraphGlb).then((b) => new Promise((ok, no) => gltfLoader().parse(b, '', ok, no))).then((r) => { const K = {}; r.scene.updateMatrixWorld(true); r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = tag(o); }); return (KIT = { body: mergeGeometries(['frame', 'grip', 'barrel'].map((n) => K[n])), mag: K.mag, trigger: K.trigger, glass: K.glass, magglass: K.magglass, eye: ball(), lids: lids(), bare: lids(false), wings: feathers(SMALL) }); }).catch((e) => { console.warn('seraph glb', e); wait = null; return null; }))); }
 export const seraphReady = () => !!KIT;
 function tag(o) {
   const g = o.geometry.clone(), k = KIND[o.material.name] ?? 0, n = g.attributes.position.count, c = g.attributes.color, C = new Float32Array(n * 3); g.applyMatrix4(o.matrixWorld); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color', ...(k === 3 ? ['uv'] : [])].includes(a)) g.deleteAttribute(a);
@@ -129,7 +130,7 @@ function makeRig() {
   }
   /** Nobody drives it (the hall, the hand of another player): it lives by the common clock. */
   function idle(show) { const t = SKIN.time.value, dt = Math.min(0.05, t - S.idle); if (!(dt > 0)) return; S.idle = t; if (t - S.driven < 0.3 && S.by === 'hand') return; S.by = 'air'; const T = t % 13; drive(dt, { n: show ? 15 - 15 * Math.cos(t * 0.48) : 10, look: show && T > 4 && T < 10 ? (T - 4) / 6 : -1, petals: show ? (t * 1.4) % 9 | 0 : 0 }); S.rounds = 1; }
-  return { U, S, idle, seat, own: 'called', draw: { T: 1.35, beats: [], f() {} }, /** at you or ahead (tests and pictures) */ stare(on) { S.you = on; S.gzT = 9; }, drive(dt, o) { S.by = 'hand'; drive(dt, o); } };
+  return { U, S, idle, seat, own: 'called', draw: { T: 2.3, beats: [], f() {} }, /** at you or ahead (tests and pictures) */ stare(on) { S.you = on; S.gzT = 9; }, drive(dt, o) { S.by = 'hand'; drive(dt, o); } };
 }
 
 // ---- what it is made of -----------------------------------------------------------------------------------------------------------------

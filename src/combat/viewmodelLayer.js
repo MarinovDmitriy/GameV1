@@ -315,7 +315,7 @@ export function makeViewmodelLayer() {
     if (c.soul.fly && st.insT > -1) c.soul.fly();
   }
   const presence = makePresence(scene, camera, arms, { env: () => (hasDom ? envTex() : null), few: () => GFX.particles != null && GFX.particles < 0.6, prep: (o) => { const v = o.visible; o.visible = true; compiler?.compile?.(o, camera, scene); o.visible = v; } }), BY = { calm: true, looked: false }, eyeDir = new THREE.Vector3(); let compiler = null, kept = () => null, mainEye = null;
-  const stage = makeStage(root, arms), ON = { look: -1, load: -1, T: 1, shot: 9, rage: 0, fx: null };
+  const DRAWN = 2.3, stage = makeStage(root, arms), ON = { look: -1, load: -1, T: 1, shot: 9, rage: 0, fx: null }; stage.S.env = () => (hasDom ? envTex() : null);
   const CARRY = { p: new THREE.Vector3(), k: 0 }, RIG = {};
   const pairM = [new THREE.Matrix4(), new THREE.Matrix4()], gunM = new THREE.Matrix4(), rootI = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), tieA = new THREE.Vector3(), tieB = new THREE.Vector3(), HOVER = { p: new THREE.Vector3(), s: 1.15 };
   function tickSoul(dt) {
@@ -450,7 +450,7 @@ export function makeViewmodelLayer() {
     invitation() { if (curId === 'sayonara' && cur?.hands && pendingId == null && !rel.on && st.t - (st.inviteAt ?? -9) >= 0.7) { st.inviteAt = st.t; if (st.insT > -1) st.insSkip = true; } },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && (judged.stage >= 4 || judged.aloft > 0) ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
+      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && (judged.stage >= 5 || judged.aloft > 0) ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
       if (weapon?.judge && st.gem === weapon.verdict.every) st.verdictT = st.t;
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (cur.flies && cur.tie.fly.flying) cur.tie.fly.rest(ctxOf(cur));      // it is fired from the hand: whoever hung in the air is in the palm in this very frame, the recoil covers it
@@ -672,7 +672,7 @@ export function makeViewmodelLayer() {
           u.k += ((all ? 6 : on ? 2.2 : 0.18) - u.k) * Math.min(1, dt * (all || on ? 30 : 5)); u.mat.emissiveIntensity = u.k;
         }
         if (st.gem >= (cur.gems?.length || 99) && st.t - st.lastShot > 0.1) { st.gem = 0; st.verdictT = st.lastShot; }
-        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.5 + 0.5 * judged.n / JUDGE.full, curse: st.living ? judged.stage : 0, hunger: judged.hunger, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
+        if (cur.eyes) { cur.group.updateMatrixWorld(); cur.eyes.update(st.t, dt, { look: camera.getWorldPosition(eyeLook), shot: st.t - (st.lastShot ?? -9), acc: 0.5 + 0.5 * Math.min(1, judged.n / JUDGE.full), curse: st.living ? judged.stage : 0, hunger: judged.hunger, rubies: st.gem ?? 0, verdict: st.t - (st.verdictT ?? -99) }); }
         // pilot light: constant flicker, brighter and longer while the stream runs
         if (cur.pilot) {
           const fl = 0.78 + 0.14 * Math.sin(st.t * 31) + 0.1 * Math.sin(st.t * 57 + 1.3) + Math.random() * 0.12, on = st.firing > 0 ? 1 : 0;
@@ -686,9 +686,9 @@ export function makeViewmodelLayer() {
       { const d = st.t - (st.vioT ?? -9); if (d < 0.7 && !stage.flying) { const k = Math.exp(-7 * d) * Math.sin(17 * d); g.position.y -= 0.030 * k; g.position.z += 0.022 * k; g.rotation.x += 0.10 * k; g.rotation.z -= 0.13 * Math.exp(-6 * d) * Math.sin(23 * d); } }   // the jerk: down and back, a wrench to the side, gone within half a second
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
-      ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); ON.wake = st.wake > 0 && pendingId == null ? st.wake0 - st.wake : -1; if (ON.wake >= 0) ON.wake = Math.min(1, ON.wake); ON.drawT = 1.35; ON.low = swapY; ON.curse = judged.stage; ON.hunger = judged.hunger; ON.aloft = judged.aloft; if (ON.aloft > 0 && st.insT > -1) st.insSkip = true; ON.piece = rel.piece; stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
+      ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); ON.wake = st.wake > 0 && pendingId == null ? st.wake0 - st.wake : -1; if (ON.wake >= 0) ON.wake = Math.min(1, ON.wake); ON.drawT = DRAWN; ON.judged = judged; ON.verdict = st.t - (st.verdictT ?? -99); ON.low = swapY; ON.curse = judged.stage; ON.hunger = judged.hunger; ON.aloft = judged.aloft; if (ON.aloft > 0 && st.insT > -1) st.insSkip = true; ON.piece = rel.piece; stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
-      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY) ?? stage.carry(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = Math.min(1, judged.n / JUDGE.full) * 30; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY) ?? stage.carry(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.blooms && !cur.skin) {
         const t = st.t, age = t - (st.inviteAt ?? -9), cast = age >= 0 && age < .8 ? Math.sin(Math.PI * age / .8) : 0;
         const look = posed && !st.insSkip && !rel.on ? smooth(clamp01((showT-.6)/.5))*(1-smooth(clamp01((showT-3.75)/.7))) : 0;
@@ -709,7 +709,7 @@ export function makeViewmodelLayer() {
         const pull = smooth(clamp01(st.firing / 0.12)), left = cur.hands && st.hand !== (cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1);
         arms.squeeze.R = left ? 0 : pull; arms.squeeze.L = left ? pull : 0;
       } else arms.squeeze.R = arms.squeeze.L = 0;
-      arms.update(dt); stage.after(cur); tickMoon(dt); tickGuest(dt); BY.calm = st.t - (st.lastShot ?? -9) > 1.4 && !rel.on && !mel.busy && pendingId == null; BY.looked = st.insT >= 0 || !!mainEye && mainEye.getWorldDirection(eyeDir).y < -0.52; presence.update(dt, kept(), BY);
+      arms.update(dt); stage.after(cur, dt); tickMoon(dt); tickGuest(dt); BY.calm = st.t - (st.lastShot ?? -9) > 1.4 && !rel.on && !mel.busy && pendingId == null; BY.looked = st.insT >= 0 || !!mainEye && mainEye.getWorldDirection(eyeDir).y < -0.52; presence.update(dt, kept(), BY);
       updateCases(dt);
       // smoke wisps after a burst (or a few heavy shots): emit for a while from the muzzle(s), drift up and curl
       if (st.burst >= 3 && st.t - st.lastShot > 0.14 && feel.flash) { st.wispT = 1.3; st.burst = 0; }

@@ -62,14 +62,14 @@ export function buyGun(w, have, id) { const p = gunPrice(id); if (!WEAPONS[id] |
 // One explicitly published code per major update, not per hotfix, rebuild or launch.
 // Keep old IDs in this table and in the wallet so players can skip releases without losing compensation.
 export const UPDATE_COMPENSATION = 260;
-export const UPDATE_PROMOS = Object.freeze({ 'INVITATION260': UPDATE_COMPENSATION, 'AFTERYOU600': 600 });      // the second one: for those who paid the old prices of the hall
+export const UPDATE_PROMOS = Object.freeze({ 'INVITATION260': UPDATE_COMPENSATION, 'AFTERYOU600': 600, 'HEARTINHAND': { souls: 25000, coins: 260 } });      // the second one: for those who paid the old prices of the hall
 export function redeemUpdatePromo(storage, wallet, raw) {
   const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
   if (!Object.hasOwn(UPDATE_PROMOS, code)) return { status: 'invalid' };
   const claimed = cleanPromos(wallet.redeemedPromos), disk = loadWallet(storage).redeemedPromos;
   if (claimed.includes(code) || disk.includes(code)) return { status: 'used' };
-  const coins = UPDATE_PROMOS[code], next = { ...wallet, coins: int(wallet.coins) + coins, redeemedPromos: [...new Set([...claimed, ...disk]), code] };
+  const gift = UPDATE_PROMOS[code], coins = gift.coins ?? gift, souls = gift.souls ?? 0, next = { ...wallet, coins: int(wallet.coins) + coins, souls: (Number.isFinite(wallet.souls) ? wallet.souls : 0) + souls, redeemedPromos: [...new Set([...claimed, ...disk]), code] };
   // Persist currency and claim in a single storage record. Never award if saving fails.
   if (!saveWallet(storage, next)) return { status: 'save-failed' };
-  Object.assign(wallet, next); return { status: 'ok', coins };
+  Object.assign(wallet, next); return { status: 'ok', coins, ...(souls && { souls }) };
 }

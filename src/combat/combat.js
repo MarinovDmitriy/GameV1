@@ -3,7 +3,7 @@
 import { roundsOf, setRounds, addShare, tickReload, sheathLoad, stopReload, spend, veinOpen } from './reload.js';
 import { FLY, aimAt, chainFrom, goalOf } from './hunt.js';
 import { feudMul, feudKill, feudReach, tickFeud } from './feud.js';
-import { judge, judgeMul, tickJudge, curseOf, bound, JUDGE, verdictEvery, HER, DUEL, BYE_COLOR, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
+import { judged, judge, judgeMul, tickJudge, curseOf, feedEye, tickHeart, JUDGE, verdictEvery, HER, DUEL, BYE_COLOR, farewellMul, makeMarks, plant, tickMarks } from './judge.js';
 import { makeWaves, throwWave, tickWaves } from './waveShots.js';
 import { addBurst } from '../progression/history.js';
 import { MELEE } from '../data/weapons.js';
@@ -51,7 +51,7 @@ export function tickCombat(cb, dt, input, ctx) {
   const { run } = ctx;
   cb.cool = Math.max(cb.cool - dt, -dt);   // no debt: a silent gun used to pay back every round it had not fired in one tick
   cb.swap -= dt; cb.sinceShot += dt; tickFeud(run, dt);
-  if ((input.cycle || (input.slot && input.slot !== run.slot)) && !run.stats.cursed_duel && !run.wager && !bound(run)) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
+  if ((input.cycle || (input.slot && input.slot !== run.slot)) && !run.stats.cursed_duel && !run.wager) {   // Duellist's Oath seals the holster, and so does the Grinning Mask
     for (let k = 1; k <= 2; k++) { const s = ((run.slot - 1 + k) % 2) + 1; if (run.loadout[s]) { if (s !== run.slot) { run.slot = s; cb.swap = 0.22; stopReload(cb, ctx.fx); cb.railT = 0; run.swapT = run.t + 3; ctx.fx?.swap?.(s); } break; } }
   }
   if (cb.sent?.length) for (let i = 0; i < cb.sent.length; i++) { const s = cb.sent[i]; s.t -= dt; if (s.t > 0) continue; cb.sent.splice(i--, 1); if (run.hp > 0) meleeStrike(cb, s.w, ctx, s.mode, s.at); }
@@ -60,12 +60,16 @@ export function tickCombat(cb, dt, input, ctx) {
   }, (v) => ctx.fx?.waveEnd?.(v));
   if (cb.marks.map.size || run.petals) run.petals = tickMarks(cb.marks, dt, !!cb.reload, ctx.mobs.list);   // SAYONARA's flowers
   if (run.streak || run.rage) {   // VICTORIA's eye
-    run.maxHpNow = maxHp(run); if (tickJudge(run, dt, { rest: !!ctx.eyeRest, boss: !!ctx.eyeBoss, prey: ctx.mobs.list.some((m) => m.active && m.state !== 'dead' && !m.hidden) }) === 'starved') { run.hp = 0; run.lastHitBy = 'the hunger of the Cursed Eye'; ctx.fx?.starved?.(); return; }
-    if (bound(run)) for (const k in run.loadout) if (run.loadout[k] === 'victoria' && run.slot !== +k) { run.slot = +k; stopReload(cb, ctx.fx); cb.swap = 0.22; }   // whoever took it out of your hand, the eye puts it back
+    run.maxHpNow = maxHp(run); if (tickJudge(run, dt, { rest: !!ctx.eyeRest, boss: !!ctx.eyeBoss, prey: !ctx.eyeToll && ctx.mobs.list.some((m) => m.active && m.state !== 'dead' && !m.hidden) }) === 'starved') { run.hp = 0; run.lastHitBy = 'the hunger of the Cursed Eye'; ctx.fx?.starved?.(); return; }
   }
   const w = weaponOf(run); if (!w) return;
   if (cb.openId !== w.id || (run.dashT ?? -9) > (cb.openDash ?? -9)) { cb.open = w.opening?.n ?? 0; cb.openId = w.id; cb.openDash = run.dashT ?? -9; }   // Black Sunday: a swap or a dash opens it again
-  const held = tickReload(cb, dt, input, ctx, w);   // empty or in the middle of a reload
+  let mute = false;
+  if (w.judge) {      // the struggle for her heart: while it lasts the reload key belongs to it, and an empty magazine waits
+    const was = run.heart?.on > 0, said = tickHeart(run, dt, { fired: cb.reload ? 9 : cb.sinceShot, squeeze: !!input.reload, rest: !!ctx.eyeRest }); if (said === 'bow') cb.shotCount = Math.ceil(cb.shotCount / verdictEvery(run, w)) * verdictEvery(run, w);
+    if (said) ctx.fx?.heart?.(said); if (was || said) { input = { ...input, reload: false }; } mute = run.heart?.mute > 0;
+  } else if (run.heart?.on) { run.heart.on = 0; run.heart.t = 0; judged.pull = 0; }
+  const held = w.judge && run.heart?.on > 0 && roundsOf(run, w) < 1 ? true : tickReload(cb, dt, input, ctx, w) || mute;   // empty or in the middle of a reload
   if (cb.bye) { const k = cb.bye; cb.bye = 0; goodbye(cb, ctx, w, k); }
   if (cb.burst) { const e = ctx.eye; splash(ctx, e.x, e.y - 0.6, e.z, 6, w.dmg * (w.pellets ?? 1) * w.rate * 0.5 * playerDmgMul(run.level) * cb.burst, null, 0xb01018); ctx.fx?.reloadBlast?.(6); cb.burst = 0; }
   // spin-up weapons (Requiem): the rotor winds up while the trigger is held, winds down otherwise
@@ -571,6 +575,7 @@ function arcFx(ctx, a, b, color, rng) {
 
 // Central damage entry point (weapon hits, procs, DoTs). opts: {crit, proc, weapon, dot, x,y,z}
 export function damageMob(ctx, m, dmg, opts = {}) {
+  if (m.boss && ctx.run?.eyeT > 0 && dmg > 0) feedEye(ctx.run, JUDGE.blow * (opts.proc ?? 1));   // before a boss the eye lives on every blow
   if (m.linkTo) m = m.linkTo;   // boss part (Choir head, Wyrm segment) → shared HP pool
   if (!m.active || m.state === 'dead' || dmg <= 0 || m.invuln) return;
   const { run, rng } = ctx;
@@ -629,7 +634,7 @@ export function killProcs(ctx, m, opts = {}) {
   const kw = opts.weapon ?? weaponOf(run), wd = kw?.dmg ?? 20;
   if (kw) {   // what the weapon itself gets out of a kill
     if (kw.feud) feudKill(run, kw);
-    if (kw.judge) fed(ctx);
+    if (kw.judge) fed(ctx); else feedEye(run);
     if (kw.dashCdr) ctx.dashRefund?.(kw.dashCdr);
     if (kw.skillCdr) shaveRelic(run, kw.skillCdr);
     if (kw.wallKill) plate(run, kw.wallKill);

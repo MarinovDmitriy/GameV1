@@ -34,3 +34,6 @@ test('the second code pays 600, once, and does not touch the first', () => {
   const st = store(), w = loadWallet(st); assert.deepEqual(redeemUpdatePromo(st, w, 'afteryou600'), { status: 'ok', coins: 600 }); assert.equal(redeemUpdatePromo(st, w, 'AFTERYOU600').status, 'used');
   assert.equal(redeemUpdatePromo(st, w, 'INVITATION260').status, 'ok'); assert.equal(loadWallet(st).coins, 860);
 });
+test('the third code pays souls and coins, once', () => {
+  const st = store(), w = loadWallet(st), had = w.souls; assert.deepEqual(redeemUpdatePromo(st, w, 'heartinhand'), { status: 'ok', coins: 260, souls: 25000 }); assert.equal(redeemUpdatePromo(st, w, 'HEARTINHAND').status, 'used'); const l = loadWallet(st); assert.equal(l.souls, had + 25000); assert.equal(l.coins, 260);
+});

@@ -28,6 +28,15 @@ const CSS = `
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
 /* near death: only the four corners bleed, in time with the heart */
+#hud .whisper{position:absolute;opacity:0;color:#8f7ab4;font-family:${SERIF};font-size:clamp(17px,2.3vw,34px);letter-spacing:.16em;white-space:nowrap;text-shadow:0 0 3px #000,0 0 14px #000}#hud .whisper.own{color:#b9476a}#hud .whisper.on{animation:rwSay 1.5s linear both}@keyframes rwSay{0%{opacity:0;transform:rotate(var(--r)) scale(.96)}8%{opacity:.85}14%{opacity:.25;transform:rotate(var(--r)) translate(3px,-2px)}20%{opacity:.9;transform:rotate(var(--r)) translate(-2px,1px)}70%{opacity:.7}100%{opacity:0;transform:rotate(var(--r)) scale(1.10)}}
+/* the row of the Cursed Eye: it stays when it has eaten everything else. The number is its pupil; the line round it is the time it will still wait; the lashes are the way to the next stage (past the hundred: tens) */
+#hud .row13{position:absolute;left:50%;top:calc(50% + 40px);width:150px;height:74px;margin-left:-75px;display:none;color:#a58ad0;text-align:center;font-family:${SERIF};text-shadow:0 0 5px #000,0 1px 2px #000}#hud .row13.own{color:#d0587e}#hud .row13.on{display:block}
+#hud .row13 svg{position:absolute;left:0;top:0;width:150px;height:60px;overflow:visible}#hud .row13 .rim{stroke:#0b0508;stroke-width:4.5;fill:rgba(8,3,6,.42)}#hud .row13 .run{stroke:currentColor;stroke-width:2.2;fill:none}#hud .row13 .la{stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.2}#hud .row13 .la.l{opacity:1}
+#hud .row13 b{position:absolute;left:0;right:0;top:17px;font-size:23px;line-height:26px;font-weight:600;color:#f0dbe1}#hud .row13 i{position:absolute;left:0;right:0;top:59px;font-style:normal;font-size:15px;letter-spacing:.08em;color:#cdb4bd}
+#hud .row13.up b{animation:rwUp .22s cubic-bezier(.2,1.6,.4,1)}#hud .row13.s5 b{font-size:27px}#hud .row13.s4 svg,#hud .row13.s5 svg{animation:rwSh .5s steps(5) infinite}
+#hud .row13.waits .run{stroke-dasharray:2 3!important;opacity:.55}#hud .row13.late{color:#e0384e}#hud .row13.late i{font-size:26px;line-height:24px;color:#f04a58;animation:rwBeat .5s ease-in infinite}#hud .row13.late svg{animation:rwBeat .5s ease-in infinite}
+#hud .row13.pull i{left:-120px;right:-120px;font-size:15px;color:#fff0f3;letter-spacing:.14em;white-space:nowrap}#hud .row13.pull svg{animation:rwPull .09s linear infinite}#hud .row13 u{position:absolute;left:25px;top:82px;width:100px;height:4px;background:#0b0508;display:none;text-decoration:none}#hud .row13 u:after{content:'';position:absolute;inset:0;background:#e6a2b6;transform-origin:0 50%;transform:scaleX(var(--p,1))}#hud .row13.pull u{display:block}
+@keyframes rwUp{0%{transform:scale(1.45)}100%{transform:none}}@keyframes rwSh{0%{transform:none}30%{transform:translate(.8px,-.6px)}60%{transform:translate(-.9px,.5px)}100%{transform:none}}@keyframes rwBeat{0%,100%{transform:scale(1)}18%{transform:scale(1.13)}}@keyframes rwPull{0%,100%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}}
 #hud .hunger{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse 62vw 60vh at 50% 50%,transparent 34%,rgba(10,2,8,.72) 66%,#050104 100%)}
 #hud .dock,#hud .vit,#hud .kills,#hud .diff,#hud .boss,#hud .bell,#hud .resist{transition:opacity .5s}
 #hud.eye2 .dock,#hud.eye3 :is(.vit,.kills,.diff,.boss,.resist,.bell,.toll,.elite,.aim,.sande,.rl),#hud.eye3 :is(#trkL,#trkR){opacity:0!important}
@@ -226,7 +235,7 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="hunger"></div><div class="vig"></div><div class="ecl"></div><div class="invitation-veil"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="hunger"></div><div class="vig"></div><div class="ecl"></div><div class="invitation-veil"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="whisper"></div><div class="row13"><svg viewBox="0 0 150 60" fill="none"><path class="rim" d="M22 30Q75-8 128 30Q75 68 22 30z"/><path class="run" pathLength="100" stroke-dasharray="100" d="M75 11Q103 12 128 30Q75 68 22 30Q47 12 75 11"/>${Array.from({ length: 10 }, (_, i) => { const t = 0.08 + i * 0.0933, x = 22 + 106 * t, y = 30 - 76 * t * (1 - t), k = (t - 0.5) * 1.5; return `<path class="la" d="M${x.toFixed(1)} ${(y - 5).toFixed(1)}l${(k * 9).toFixed(1)} ${(-10 + Math.abs(k) * 3).toFixed(1)}"/>`; }).join('')}</svg><b></b><i></i><u></u></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -270,6 +279,15 @@ export function makeHud(root) {
   // damage numbers: pooled divs, one per enemy burst
   const DN = 32, dns = Array.from({ length: DN }, () => { const d = document.createElement('div'); d.className = 'dn'; el.appendChild(d); return { el: d, m: null, sum: 0, t: 0, x: 0, y: 0, z: 0, crit: false, txt: '' }; });
   const byMob = new Map();
+  const rowEl = $('.row13'), rowB = $('.row13 b'), rowI = $('.row13 i'), rowU = $('.row13 u'), rowRun = $('.row13 .run'), lashes = [...el.querySelectorAll('.row13 .la')], RW = { on: null, n: -1, cls: '', i: '', d: -1, l: -1, p: -1, up: 0 }, NEXT = [0, 20, 40, 60, 80, 100];
+  /** The row of the Cursed Eye. g.row: judged (judge.js). Touches the page only when something of it has changed. */
+  function rowOf(g) {
+    const J = g.row, on = !!J && !g.modal; if (on !== RW.on) { RW.on = on; rowEl.classList.toggle('on', on); } if (!on) return; const n = Math.floor(J.n), late = J.left > 0 && J.left < 6 && !J.waits, pull = J.pull > 0;
+    const c = `row13 on s${J.stage}${g.rowOwn ? ' own' : ''}${late ? ' late' : ''}${pull ? ' pull' : ''}${J.waits && J.left ? ' waits' : ''}`; if (n !== RW.n) { if (n > RW.n) RW.up = 3; RW.n = n; rowB.textContent = n; const a = J.stage, l = n >= 100 ? Math.floor(n % 100 / 10) : Math.floor((n - NEXT[a]) / 2); if (l !== RW.l) { RW.l = l; lashes.forEach((x, i) => x.classList.toggle('l', i < l)); } }
+    if (RW.up) RW.up--; const cc = RW.up === 2 ? c : RW.up || RW.cls.endsWith(' up') && c + ' up' === RW.cls ? c + ' up' : c; if (cc !== RW.cls) { RW.cls = cc; rowEl.className = cc; }
+    const i = pull ? `${g.rowKey} · SQUEEZE THE HEART` : late ? String(Math.ceil(J.left)) : J.left > 0 && !J.waits ? `${Math.ceil(J.left)} S · ×${g.rowK.toFixed(2)}` : `×${g.rowK.toFixed(2)}`; if (i !== RW.i) rowI.textContent = RW.i = i;
+    const d = J.left > 0 ? Math.round((1 - J.hunger) * 200) / 2 : 100; if (d !== RW.d) { RW.d = d; rowRun.style.strokeDasharray = `${d} 100`; } if (pull) { const p = Math.round((1 - J.pull) * 50) / 50; if (p !== RW.p) { RW.p = p; rowU.style.setProperty('--p', p); } }
+  }
   const hungerEl = $('.hunger'), aimEl = $('.aim'); let lastAim = '', lastPips = '', lastSlots = '', hmT = 0, hurtT = 0, lastLabel = -1;
   return {
     wear,
@@ -288,6 +306,8 @@ export function makeHud(root) {
     eclipse(sec, deep = 0.8) { $('.ecl').animate?.([{ opacity: 0 }, { opacity: deep * 0.55, offset: 0.22 }, { opacity: deep, offset: 0.72 }, { opacity: deep, offset: 0.82 }, { opacity: 0 }], { duration: sec * 1000, easing: 'ease-in-out' }); },
     hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.classList.toggle('blades', k === 'blades'); hm.classList.toggle('moon', k === 'moon'); hm.classList.toggle('rift', k === 'rift'); hm.classList.toggle('block', k === 'block'); hm.classList.toggle('seraph', k === 'verdict'); hm.innerHTML = HITMARKS[k] ?? ''; },
     hitmarker(kill) { hmT = kill ? (hmK === 'block' || hmK === 'verdict' ? 0.40 : 0.22) : hmK === 'verdict' ? 0.17 : 0.12; hm.classList.toggle('kill', kill); if (hmK) { hm.classList.remove('go'); hmGo = 2; } },   /* a mark of its own plays from the start on every hit: off for one frame, then on */
+    /** A word of the Cursed Eye somewhere at the edge (eyeNoise.js). */
+    whisper(text, own) { const w = $('.whisper'), side = Math.random() < 0.5 ? 6 : 68; w.textContent = text; w.style.left = `${side + Math.random() * 20}%`; w.style.top = `${18 + Math.random() * 50}%`; w.style.setProperty('--r', `${(Math.random() - 0.5) * 14}deg`); w.className = `whisper on${own ? ' own' : ''}`; w.getAnimations?.().forEach((a) => { a.cancel(); a.play(); }); },
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */
     struck(angle = 0) {
@@ -310,6 +330,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
+      rowOf(g);
       cls(el, 'eye2', g.eye >= 2); cls(el, 'eye3', g.eye >= 3); { const h = g.hunger > 0.15 ? Math.round(Math.min(1, (g.hunger - 0.15) / 0.8) ** 1.4 * 0.6 * 40) / 40 : 0; sty(hungerEl, 'opacity', h); sty(hungerEl, 'visibility', h ? 'visible' : 'hidden'); }   // VICTORIA's eye: what it hides, and how long it will still wait
       { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.state ?? (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : '')); } }   // Victoria: rounds landed in a row
       // dash
