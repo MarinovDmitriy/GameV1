@@ -118,7 +118,7 @@ export function makeReload(scene, env) {
   function stop() { if (!S.on) return; rest(S.cur); S.on = false; S.cur = null; }
   const pass = (at) => S.was < at && S.k >= at;
   const place = (o, L, p) => { if (o.parent !== L.root) L.root.add(o); o.visible = true; o.position.copy(p); };
-  const move = (L, o, r, vis = true) => { const n = L.node; n.visible = vis; if (!vis) return; if (L.piece) { n.position.copy(L.p0).add(o); n.quaternion.setFromEuler(r); } else { v.copy(o); if (n.parent !== L.root) { M.copy(n.parent.matrixWorld).invert().multiply(L.root.matrixWorld); w3.set(0, 0, 0).applyMatrix4(M); v.applyMatrix4(M).sub(w3); } n.position.copy(L.p0).add(v); n.quaternion.copy(L.q0); if (S.own === 'winged' || S.own === 'prompted') n.quaternion.multiply(rq.setFromEuler(r)); } };
+  const move = (L, o, r, vis = true) => { const n = L.node; n.visible = vis; if (!vis) return; if (L.piece) { n.position.copy(L.p0).add(o); n.quaternion.setFromEuler(r); } else { v.copy(o); if (n.parent !== L.root) { M.copy(n.parent.matrixWorld).invert().multiply(L.root.matrixWorld); w3.set(0, 0, 0).applyMatrix4(M); v.applyMatrix4(M).sub(w3); } n.position.copy(L.p0).add(v); n.quaternion.copy(L.q0); if (S.own === 'winged' || S.own === 'called' || S.own === 'prompted') n.quaternion.multiply(rq.setFromEuler(r)); } };
 
   // ---- the ways of loading: k = 0..1 up to the moment the rounds count, a = how much of the pose is on
   const HOLD = new V();
@@ -127,7 +127,8 @@ export function makeReload(scene, env) {
   }
   function mag(cur, L, g, k, dt, t, fx) {
     if (S.own === 'ashes') { ashes(g, k, fx); return; }
-    const R = L.R, own = S.own, out = R.out, handless = own === 'ash' || own === 'bite' || own === 'handed' || own === 'winged' || own === 'prompted';
+    const R = L.R, own = S.own, out = R.out, handless = own === 'ash' || own === 'bite' || own === 'handed' || own === 'winged' || own === 'prompted' || own === 'called';
+    if (own === 'called') { if (cur.bolts) fx.rack(seg(k, 0.88, 0.94) * (1 - seg(k, 0.955, 0.985))); return; }   // the hand calls and she turns, spits and snaps (vmStage.js, seraphLoad)
     const pull = seg(k, 0.2, 0.4), back = seg(k, 0.44, 0.76), seat = seg(k, 0.77, 0.83), fresh = k >= 0.43;
     off.set(0, 0, 0); rot.set(0, 0, 0); let vis = true;
     if (R.gone && !fresh) vis = false;   // the bolt is long gone: only a new one comes
@@ -225,6 +226,7 @@ export function makeReload(scene, env) {
       stop(); if (!cur || cur.kind === 'melee' || !RELOADS[id] || !cur.rl && !cur.hands) return; S.on = true; S.cur = cur; S.id = id; S.k = S.was = 0; S.T = Math.max(0.15, T); S.tail = 0; S.gone = 0; S.jam = 0; S.w = 0; S.m = 0; S.f = 0; S.spin = 0; S.own = living ? (rigOf(cur) ? rigOf(cur).own ?? 'winged' : OWN[id] ?? null) : null;
       S.n = RELOADS[id].s === 'shells' ? RELOADS[id].one ? 1 : Math.max(1, Math.min(M0 - from, w?.mag ?? 8)) : 1; S.d = [0, 0]; S.q = [0, 0];
     },
+    /** The magazine, moved by somebody else: off and r in the space of the gun model. */ piece(o, r, vis) { if (S.on && S.cur?.rl?.node) move(S.cur.rl, o, r, vis); }, get fresh() { return S.k >= 0.55; },
     done() { if (S.on) { S.k = Math.max(S.k, 0.999); S.tail ||= 0.001; } },
     stop, jam(t) { if (S.on) { S.jam = t; S.jamT = t; } },
     /** After every other part of the gun has moved, before the arms are solved. fx: { pulse, kick, jolt, casing, rack } */
@@ -236,7 +238,7 @@ export function makeReload(scene, env) {
       if (S.tail) { S.k = 1; S.tail = Math.min(1, S.tail + dt / 0.3); }
       const R = RELOADS[S.id], L = cur.rl ?? { R, root: g }, k = S.k, into = Math.min(1, seg(k * S.T, 0, Math.min(0.32, S.T * 0.18))), a = into * (1 - sm(S.tail)); S.gone = sm(c01(S.tail * 1.15));
       if (R.s !== 'pair') {   // the flank and the belly come round to the eye, the gun is drawn in; a jam rattles it
-        const q = (R.tilt ?? 0.55) * a, sd = R.side ?? 1, hv = R.heavy ? 1 : 0, own = S.own === 'ash' || S.own === 'bite' || S.own === 'handed' || S.own === 'winged' || S.own === 'gulp' || S.own === 'stoke' || S.own === 'ashes'; P.fill(0);
+        const q = (R.tilt ?? 0.55) * a, sd = R.side ?? 1, hv = R.heavy ? 1 : 0, own = S.own === 'ash' || S.own === 'bite' || S.own === 'handed' || S.own === 'winged' || S.own === 'called' || S.own === 'gulp' || S.own === 'stoke' || S.own === 'ashes'; P.fill(0);
         if (R.s === 'mag' || R.s === 'shells') { P[0] = -0.075 * q; P[1] = 0.125 * q; P[2] = -0.02 * q; P[3] = (hv ? 0.12 : 0.2) * q; P[4] = 0.34 * q; P[5] = 0.42 * q * sd; } else { P[0] = -0.05 * a; P[1] = 0.035 * a; P[4] = 0.22 * a; P[5] = 0.12 * a; }
         if (S.own === 'stoke') { const o = seg(k, 0.04, 0.2) * (1 - seg(k, 0.80, 0.97)) * a; P[0] = -0.075 * o; P[1] = 0.050 * o; P[2] = -0.02 * (q + o); P[3] = 0.10 * o; P[4] = -0.10 * o; P[5] = 0.06 * o; P[1] -= 0.012 * hump(k, 0.83, 0.03) * a; P[3] += 0.05 * hump(k, 0.83, 0.03) * a; }   // the door to the eye; it shuts with a blow
         if (S.own === 'ashes') { const e = seg(k, 0.02, 0.16) * (1 - seg(k, 0.84, 0.99)) * a, dn = hump(k, 0.32, 0.12) * a, up = hump(k, 0.64, 0.11) * a; P[0] = -0.095 * e; P[1] = 0.060 * e - 0.012 * dn + 0.016 * up; P[2] = 0.110 * e; P[3] = 0.06 * e - 0.09 * dn + 0.09 * up; P[4] = 0.46 * e; P[5] = 0.12 * e + 0.08 * dn; }   // turned so that you see his hands; tipped to pour, lifted by his breath

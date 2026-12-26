@@ -2,6 +2,7 @@
 // camera-direction dash with charges, i-frames and substepped collision. No Three.js here (testable).
 import { PLAYER } from '../data/balance.js';
 import { groundAt, resolve } from '../world/collision.js';
+import { FLIGHT } from '../combat/ascent.js';
 
 export function makePlayer(spawn) {
   return {
@@ -42,7 +43,16 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
   const [mx, my] = input.move, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   const wx = (mx * c - my * s) * speed, wz = (-mx * s - my * c) * speed;
 
-  if (d.t > 0) {
+  const air = p.air;   // VICTORIA's flight (ascent.js): steered by the look; then straight down
+  if (air) { air.t += dt; p.onGround = false; p.jumpBuf = 0; }
+  if (air && (air.mode === 'drop' || d.t <= 0)) {
+    if (air.mode === 'drop') { d.t = 0; const k = Math.exp(-4 * dt); p.vx *= k; p.vz *= k; p.vy = -FLIGHT.drop * Math.min(1, 0.25 + air.t * 5); }
+    else {
+      const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch), V = FLIGHT.speed * (1 + 0.5 * (stats.movePct ?? 0)), g = groundAt(world, p.x, p.z, PLAYER.radius, p.y), k = 1 - Math.exp(-5.5 * dt), room = Math.min(1, Math.max(0, (g + FLIGHT.top - p.y) / 1.5));
+      let ty = my * sp * V + (input.jumpHeld ? 5 : 0) + Math.sin(air.t * 2.6) * 0.35; if (air.t < FLIGHT.rise) ty = Math.max(ty, FLIGHT.lift); if (ty > 0) ty *= room;
+      p.vx += ((mx * c - my * s * cp) * V - p.vx) * k; p.vz += ((-mx * s - my * c * cp) * V - p.vz) * k; p.vy += (ty - p.vy) * (1 - Math.exp(-(air.t < FLIGHT.rise ? 14 : 5.5) * dt)); if (p.y < g + 0.6 && p.vy < 0) p.vy = Math.max(p.vy, (g + 0.6 - p.y) * 4);
+    }
+  } else if (d.t > 0) {
     const v = PLAYER.dash.dist / PLAYER.dash.time;
     p.vx = d.dx * v; p.vz = d.dz * v; p.vy = d.dy * v; d.t -= dt;
     if (d.t <= 0) { p.breathT = 0.5; p.vx = d.dx * speed * 1.25; p.vz = d.dz * speed * 1.25; p.vy = d.dy > 0 ? d.dy * PLAYER.jumpVel * 0.9 : 0; }   // carry momentum out
@@ -54,15 +64,16 @@ export function updatePlayer(p, input, world, dt, stats = {}, cdMul = 1) {
 
   // --- jump (buffer + coyote + extra air jumps)
   p.jumpBuf = input.jump ? 0.12 : Math.max(0, p.jumpBuf - dt);
+  if (air) p.jumpBuf = 0;
   p.coyote = p.onGround ? 0.1 : Math.max(0, p.coyote - dt);
   if (p.jumpBuf > 0) {
     if (p.coyote > 0) { p.vy = PLAYER.jumpVel; p.coyote = 0; p.jumpBuf = 0; p.onGround = false; }
     else if (p.airJumps < (stats.extraJumps ?? 0)) { p.vy = PLAYER.jumpVel * 0.9; p.airJumps++; p.jumpBuf = 0; }
   }
-  if (d.t <= 0) p.vy -= PLAYER.gravity * dt * (p.vy < 0 ? 1.25 : (input.jumpHeld ? 1 : 1.6)); // short hop on release
+  if (d.t <= 0 && !air) p.vy -= PLAYER.gravity * dt * (p.vy < 0 ? 1.25 : (input.jumpHeld ? 1 : 1.6)); // short hop on release
 
   // --- integrate with substeps (dash is fast)
-  const steps = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vz) * dt / 0.3));
+  const steps = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vz, air ? p.vy : 0) * dt / 0.3));
   const h = dt / steps, wasGround = p.onGround, fallV = p.vy;
   for (let i = 0; i < steps; i++) {
     p.x += p.vx * h; p.z += p.vz * h; p.y += p.vy * h;

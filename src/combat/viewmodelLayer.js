@@ -333,7 +333,7 @@ export function makeViewmodelLayer() {
     if (k0 <= 0 && D.soul != null && cur.soul) { cur.soul.fly(D.T / (1 - D.soul)); cur.soul.S.flight = D.soul; cur.soul.S.slam = 2; }
     OFF.p.set(0, 0, 0); OFF.r.set(0, 0, 0); D.f(k, OFF, st.t); g.position.addScaledVector(OFF.p, w); g.rotation.x += OFF.r.x * w; g.rotation.y += OFF.r.y * w; g.rotation.z += OFF.r.z * w; if (D.hold && w >= 1) jolt(D.hold(k)); for (const [b, j, f] of D.beats) if (k0 < b && k >= b) { jolt(j); feedSkin(f); }
   }
-  function startInspect(id, show = false) {   // show: looked at on purpose, one of the two signature guns (vmShow.js)
+  function startInspect(id, show = false) { if (cur?.skin === 'victoria.x' && !show) return;      /* the way she is called is a flourish already */   // show: looked at on purpose, one of the two signature guns (vmShow.js)
     if (cur.fly) { cur.fly.inspect(); return; }
     inspected.add(id);
     st.lilyScare = id === "sayonara" && canLilyScare({enabled:scaresOn(),manual:show,base:!cur.skin,ready:!!cur.blooms,now:st.t,last:lastScare,random:Math.random()}); st.lilySting = -9;
@@ -437,7 +437,7 @@ export function makeViewmodelLayer() {
     hands(id) { arms.hands(id); },   // which hands he wears: a row of handFx.js, null his own
     /** The hand turns it over to look: key V. */
     get looking() { return st.insT > -1 && !st.insSkip; },
-    inspect() { if (!cur || pendingId != null || st.insT > -1) return null; const show = !!(cur.glb && SHOW[curId] && !rel.on && st.firing <= 0); startInspect(curId, show); return show ? st.show : null; },   // → the gun whose name is to be written over the view (ui/inscription.js)
+    inspect() { if (!cur || pendingId != null || st.insT > -1) return null; const show = !!(cur.glb && SHOW[curId] && !rel.on && st.firing <= 0); startInspect(curId, show); return show && cur.skin !== 'victoria.x' ? st.show : null; },      /* she needs no name written over her */   // → the gun whose name is to be written over the view (ui/inscription.js)
     /** New run: the first draw of each Blender weapon plays its inspect flourish again. */
     newRun() {
       stage.stop(); presence.hide();
@@ -450,7 +450,7 @@ export function makeViewmodelLayer() {
     invitation() { if (curId === 'sayonara' && cur?.hands && pendingId == null && !rel.on && st.t - (st.inviteAt ?? -9) >= 0.7) { st.inviteAt = st.t; if (st.insT > -1) st.insSkip = true; } },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
-      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.stage >= 4 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
+      if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && (judged.stage >= 4 || judged.aloft > 0) ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
       if (weapon?.judge && st.gem === weapon.verdict.every) st.verdictT = st.t;
       cur.soul?.land?.(); if (st.insT > -1) st.insSkip = true;     // firing skips the inspect flourish
       if (cur.flies && cur.tie.fly.flying) cur.tie.fly.rest(ctxOf(cur));      // it is fired from the hand: whoever hung in the air is in the palm in this very frame, the recoil covers it
@@ -686,9 +686,9 @@ export function makeViewmodelLayer() {
       { const d = st.t - (st.vioT ?? -9); if (d < 0.7 && !stage.flying) { const k = Math.exp(-7 * d) * Math.sin(17 * d); g.position.y -= 0.030 * k; g.position.z += 0.022 * k; g.rotation.x += 0.10 * k; g.rotation.z -= 0.13 * Math.exp(-6 * d) * Math.sin(23 * d); } }   // the jerk: down and back, a wrench to the side, gone within half a second
       ars.update(cur, g, dt, st, applyRecoilPulse);
       rel.update(cur, g, dt, st.t, RFX);
-      ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
+      ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); ON.wake = st.wake > 0 && pendingId == null ? st.wake0 - st.wake : -1; if (ON.wake >= 0) ON.wake = Math.min(1, ON.wake); ON.drawT = 1.35; ON.low = swapY; ON.curse = judged.stage; ON.hunger = judged.hunger; ON.aloft = judged.aloft > 0; if (ON.aloft && st.insT > -1) st.insSkip = true; ON.piece = rel.piece; stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
-      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY) ?? stage.carry(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
       if (cur.blooms && !cur.skin) {
         const t = st.t, age = t - (st.inviteAt ?? -9), cast = age >= 0 && age < .8 ? Math.sin(Math.PI * age / .8) : 0;
         const look = posed && !st.insSkip && !rel.on ? smooth(clamp01((showT-.6)/.5))*(1-smooth(clamp01((showT-3.75)/.7))) : 0;

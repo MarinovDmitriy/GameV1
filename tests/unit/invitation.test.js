@@ -5,6 +5,7 @@ import { makeSkills, tickSkills, waveArt, waveCooldown } from '../../src/combat/
 import { weaponArt } from '../../src/combat/swordArt.js';
 import { weaponHunt } from '../../src/combat/hunt.js';
 import { makeMarks, plant, DUEL } from '../../src/combat/judge.js';
+import { FLIGHT } from '../../src/combat/ascent.js';
 import { INVITATION } from '../../src/combat/invitation.js';
 import { drawInvitation } from '../../src/combat/invitationFx.js';
 
@@ -18,7 +19,7 @@ function rig(gun = 'sayonara', blade = 'unburied', bodies = []) {
 
 test('SAYONARA owns only wave; The Unburied retains both skills with either weapon held', () => {
   const f = rig(); for (const slot of [1,2]) {f.run.slot=slot; assert.equal(waveArt(f.run), INVITATION); assert.equal(weaponArt(f.run).slot, 2); assert.equal(weaponHunt(f.run).slot, 2);}
-  f.run.loadout[1]='victoria'; assert.equal(waveArt(f.run),null); assert.equal(weaponArt(f.run).slot,2);
+  f.run.loadout[1]='victoria'; assert.equal(waveArt(f.run),FLIGHT); f.run.loadout[1]='sayo'; assert.equal(waveArt(f.run),null); assert.equal(weaponArt(f.run).slot,2);
 });
 
 test('invitation keeps wave healing, damage and cooldown; only existing eligible petals grow', () => {
@@ -37,8 +38,8 @@ test('bounded eight targets, linked part cannot amplify twice', () => {
   const bodies=Array.from({length:12},(_,i)=>body(i,i+1)), part=body(100,1,{linkTo:bodies[0]}); const f=rig('sayonara','unburied',[part,...bodies]); for(const m of bodies)plant(f.marks,m,1); f.cast(); assert.equal(f.marks.map.get(bodies[0]).n,3); assert.equal(bodies.filter(m=>f.marks.map.get(m).n>1).length,8);
 });
 
-test('default wave remains available, including with Victoria', () => {
-  const a=body(1,2), f=rig('victoria','unburied',[a]); plant(f.marks,a,3); f.cast(); assert.deepEqual(f.visual,['wave']); assert.equal(f.marks.map.get(a).n,3);
+test('default wave remains available, for the other guns', () => {
+  const a=body(1,2), f=rig('sayo','unburied',[a]); plant(f.marks,a,3); f.cast(); assert.deepEqual(f.visual,['wave']); assert.equal(f.marks.map.get(a).n,3);
 });
 
 test('invitation visual has bounded particles and lines', () => {

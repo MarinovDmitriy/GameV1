@@ -309,7 +309,7 @@ export function makeHud(root) {
     reset() { for (const d of dns) { d.m = null; d.t = 9; sty(d.el, 'display', 'none'); } byMob.clear(); blood.reset(); for (const c of smears) { c.t = 0; c.el.style.opacity = 0; } banT = 0; banEl.style.opacity = 0; storyT = 0; storyEl.classList.remove('on'); el.classList.remove('titled'); cineT = 0; el.classList.remove('cine'); },
     update(dt, g) {   // g = { run, player, combat, weapons, maxHp, xpNeed, label, labelIdx, project(x,y,z)->{x,y,vis}, debugText }
       const { run, player } = g;
-      cls(el, 'eye2', g.eye >= 2); cls(el, 'eye3', g.eye >= 3); { const h = g.hunger > 0.15 ? Math.round(Math.min(1, (g.hunger - 0.15) / 0.8) ** 1.4 * 40) / 40 : 0; sty(hungerEl, 'opacity', h); sty(hungerEl, 'visibility', h ? 'visible' : 'hidden'); }   // VICTORIA's eye: what it hides, and how long it will still wait
+      cls(el, 'eye2', g.eye >= 2); cls(el, 'eye3', g.eye >= 3); { const h = g.hunger > 0.15 ? Math.round(Math.min(1, (g.hunger - 0.15) / 0.8) ** 1.4 * 0.6 * 40) / 40 : 0; sty(hungerEl, 'opacity', h); sty(hungerEl, 'visibility', h ? 'visible' : 'hidden'); }   // VICTORIA's eye: what it hides, and how long it will still wait
       { const a = g.aim ? `${g.aim.sign ?? ''}${g.aim.n} <i>×${g.aim.k.toFixed(2)}</i>` : ''; if (a !== lastAim) { lastAim = a; aimEl.style.display = a ? 'block' : 'none'; aimEl.innerHTML = a; aimEl.className = 'aim' + (g.aim?.state ?? (g.aim?.n < g.aim?.lo ? ' lo' : g.aim?.n >= g.aim?.hi ? ' hi' : '')); } }   // Victoria: rounds landed in a row
       // dash
       const d = player.dash, key = `${d.charges}/${d.max}`;

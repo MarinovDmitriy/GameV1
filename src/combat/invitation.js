@@ -1,9 +1,10 @@
 // The Last Invitation belongs to slot I only. It replaces R1/E, NOT the dash, relic or sword art.
 // Tuning: no extra wave damage or healing, only +2 petals on at most 8 already marked living bodies.
 import { DUEL, plant } from './judge.js';
+import { FLIGHT } from './ascent.js';
 
 export const INVITATION = Object.freeze({ id: 'invitation', name: 'The Last Invitation', icon: '❀', petals: 2, maxTargets: 8, minBonusInterval: 0.65 });
-export const waveArt = (run) => run?.loadout?.[1] === 'sayonara' ? INVITATION : null;
+export const waveArt = (run) => ({ sayonara: INVITATION, victoria: FLIGHT })[run?.loadout?.[1]] ?? null;   // what stands in the place of the wave
 
 /** Work on the actual marked root body, not its linked boss parts; pooled generations must match. */
 export function inviteMarked(marks, struck, player) {

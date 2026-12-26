@@ -46,8 +46,8 @@ export function makeWorldActs(scene, h) {
     update(dt) {
       if (W.m) {
         W.t += dt; const t = W.t; if (t > ACT.wings) { W.m = null; W.t = -1; wings.root.visible = false; } else {
-          const m = W.m; if (m.active && m.state !== 'dead') { W.x = m.x; W.y = m.y; W.z = m.z; } const A = wingsAt(t), s = W.s, g = wings.root, back = W.r + 0.35 + 0.030 * s; g.visible = t >= 0; g.position.set(W.x + W.ax * back, W.y + W.up + 0.068 * s - 0.052 * s * A.shut + 0.05 * sin(t * 2.6), W.z + W.az * back); wings.gone.value = 1 - A.here; g.scale.setScalar(s * (0.62 + 0.38 * A.open)); g.rotation.x = 0.10 * A.open + 0.34 * A.shut;
-          stage.up = 0.04 + 1.0 * A.open + 0.05 * sin(t * 6); stage.lo = 0.04 + 0.95 * A.open - 0.05 * sin(t * 6); stage.shut = A.shut; stage.lid = 0.15 + 0.95 * ease((t - 0.22) / 0.16) - 1.0 * ease((t - 1.16) / 0.12); stage.pupil = 0.75 - 0.62 * ease((t - 0.50) / 0.20); wings.rig.S.blT = 9; wings.rig.drive(dt, D); wings.rig.U.uAim.value.set(0, 0.084 - (W.up * 0.5 + 0.05 * s) / s, 0.104 + back / s, 0.62 * A.down); wings.rig.U.uStreak.value = A.open;
+          const m = W.m; if (m.active && m.state !== 'dead') { W.x = m.x; W.y = m.y; W.z = m.z; } const A = wingsAt(t), s = W.s, g = wings.root, back = W.r + 0.35 + 0.030 * s; g.visible = t >= 0; g.position.set(W.x + W.ax * back, W.y + W.up + 0.092 * s - 0.052 * s * A.shut + 0.05 * sin(t * 2.6), W.z + W.az * back); wings.gone.value = 1 - A.here; g.scale.setScalar(s * (0.62 + 0.38 * A.open)); g.rotation.x = 0.10 * A.open + 0.34 * A.shut;
+          stage.up = 0.04 + 1.0 * A.open + 0.05 * sin(t * 6); stage.lo = 0.04 + 0.95 * A.open - 0.05 * sin(t * 6); stage.shut = A.shut; stage.lid = 0.15 + 0.95 * ease((t - 0.22) / 0.16) - 1.0 * ease((t - 1.16) / 0.12); stage.pupil = 0.75 - 0.62 * ease((t - 0.50) / 0.20); wings.rig.S.blT = 9; wings.rig.drive(dt, D); wings.rig.U.uAim.value.set(0, -(W.up * 0.5 + 0.05 * s) / s, back / s, 0.62 * A.down); wings.rig.U.uStreak.value = A.open;
           if (!W.fall && t > 1.36) { W.fall = true; wings.feathers.burst(W.x, W.y + W.up + 0.3, W.z, 0.8 + 0.02 * s, 0.022 * s); }
         }
       }

@@ -97,6 +97,7 @@ export function hurt(run, raw, rng, invulnerable = false) {
   return d;
 }
 export function heal(run, amount, direct = false) {
+  if (run.aloft > 0) return;   // the flight of VICTORIA (ascent.js): nothing gives blood back up there
   if (amount <= 0 || (run.stats.cursed_shroud && !direct)) return;   // Penitent's Shroud: no healing at all
   if (!direct) amount *= (1 + (run.stats.healMul ?? 0)) * (run.blightT > 0 ? 0.5 : 1) * omenK(run, 'heal') * (run.wager ? 0.35 : 1);
   if (run.stats.cursed_rot && !direct) { run.rotPool += amount * 2; return; }   // Rotting Chalice: x2, but over time
@@ -109,7 +110,7 @@ export function heal(run, amount, direct = false) {
 export function passives(run, dt, standingStill) {
   const s = run.stats;
   run.slowT = Math.max(0, run.slowT - dt); run.blightT = Math.max(0, run.blightT - dt); run.noCdT = Math.max(0, run.noCdT - dt);
-  if (run.rotPool > 0) { const a = Math.min(run.rotPool, maxHp(run) * 0.1 * dt); run.rotPool -= a; heal(run, a, true); }
+  if (run.rotPool > 0 && !(run.aloft > 0)) { const a = Math.min(run.rotPool, maxHp(run) * 0.1 * dt); run.rotPool -= a; heal(run, a, true); }
   if (s.cursed_shroud && run.t - run.lastHurt > 2) heal(run, maxHp(run) * 0.15 * dt, true);   // shield-like fast regen
   { const drain = omenSum(run, 'drain'); if (drain) run.hp = Math.max(1, run.hp - maxHp(run) * drain * dt); }   // The Long Thirst never kills by itself
   if (s.regen) heal(run, s.regen * dt);

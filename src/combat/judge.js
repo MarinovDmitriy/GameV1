@@ -17,7 +17,7 @@ export const CURSE = [
 /** base: her damage while the eye sleeps. last, crumb: a kill in the last moment of the hunger heals this share. hold, fade, more: how the row melts. awake: judged.rage while it does not let go (the gun flies). */
 export const JUDGE = { base: 1, full: 100, last: 1.5, crumb: 0.1, hold: 6, fade: 0.5, more: 0.01, rage: 5, awake: 9, land: 0.42 };
 /** What the viewmodel reads: the row 0..100, the stage, whether it holds you (rage), how hungry it is 0..1. */
-export const judged = { n: 0, rage: 0, petals: 0, load: 1, stage: 0, hunger: 0 };   // load: how full the magazine in the hand is, 0..1
+export const judged = { n: 0, rage: 0, petals: 0, load: 1, stage: 0, hunger: 0, aloft: 0 };   // load: how full the magazine in the hand is, 0..1; aloft: seconds of the flight that are left
 
 export const streakOf = (run) => run.streak ?? 0;
 export function stageOf(run) { const n = streakOf(run) + 1e-6; let k = 0; while (k < 5 && n >= EYE_AT[k]) k++; return run.eyeBoss ? Math.min(4, k) : k; }
@@ -26,7 +26,7 @@ export const curseOf = (run) => CURSE[stageOf(run)];
 export const bound = (run) => stageOf(run) >= 4;
 export const judgeMul = (run) => JUDGE.base * (1 + curseOf(run).dmg);
 /** Every how many rounds a VERDICT falls. */
-export const verdictEvery = (run, w) => w.judge && bound(run) ? Math.ceil(w.verdict.every / 2) : w.verdict.every;
+export const verdictEvery = (run, w) => w.judge && (bound(run) || run.aloft > 0) ? Math.ceil(w.verdict.every / 2) : w.verdict.every;
 /** Seconds left before the hunger kills; Infinity: it is not hungry. */
 export const hungerLeft = (run) => { const h = curseOf(run).hunger; return h && !run.eyeBoss ? Math.max(0, h - (run.eyeT ?? 0)) : Infinity; };
 const show = (run) => { const h = curseOf(run).hunger; judged.n = streakOf(run); judged.rage = run.rage ?? 0; judged.stage = stageOf(run); judged.hunger = h && !run.eyeBoss ? Math.min(1, (run.eyeT ?? 0) / h) : 0; };

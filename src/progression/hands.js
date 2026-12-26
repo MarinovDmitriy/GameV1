@@ -11,7 +11,7 @@ export const HANDS = Object.fromEntries([
   h('climb', 'condemned', 'A Finger an Hour', 'He felt it as far as the wrist. After that he only watched.', 0x4a6a86, { of: 'nocturne.x', glow: 0x4a88c4 }),
   h('kick', 'condemned', 'It Kicks', 'They were poured in one piece. Somebody should have looked in the mould first.', 0x7a5228, { of: 'doomsday.x', glow: 0xa03c08, metal: 1 }),
   h('sing', 'condemned', 'Read From Left to Right', 'Every nail is a note. The knuckles know the words.', 0x8a7258, { of: 'organ.x', glow: 0x701008 }),
-  h('plume', 'condemned', 'Nothing Flew Away', 'They grew back wherever she was plucked. She is still looking for the one who did it.', 0x4a3070, { of: 'victoria.x', glow: 0x7a3cc0 }),
+  h('plume', 'condemned', 'Nothing Flew Away', 'They grew back wherever she was plucked. She is still looking for the one who did it.', 0x7a2840, { of: 'victoria.x', glow: 0xb03a62 }),
   h('ovation', 'condemned', 'Encore, Encore', 'The gloves were white when they began to clap. They were not allowed to stop.', 0xb8a88c, { of: 'victoria.y', glow: 0x6a0408 }),
   h('higan', 'condemned', 'What Came Up in Autumn', 'It flowers after the leaves are gone. It does not need the rest of you either.', 0x8c7e72, { of: 'sayonara.x', glow: 0xa80c14 }),
   h('held', 'condemned', 'Still Holding On', 'Whoever went first never let go. Look whose fingers those are.', 0x74908e, { of: 'sayonara.y', glow: 0x0a2226 }),

@@ -125,7 +125,7 @@ export const TRAIT = {
   reaper: 'Harvest: whatever drops below 18% HP dies on the blade and gives you back 1.2% HP. Bosses are not wheat.',
   rail: 'Hold to charge, release to loose: up to ×3.2, through every body and every wall.',
   beam: 'The longer the beam stays on one body, the hotter it burns: ×0.6 to ×1.6.',
-  victoria: 'THE CURSED EYE. Kills in a row wake it; a miss, a reload or a swap never breaks the row. 20: +20% damage, +30% harm to you. 40: +60%, +50% harm, every hit heals, no lower interface. 60: +100% harm, no interface at all, +55% magazine, faster reload, kills heal. 80: +120%, no other weapon, you bleed, 15 s without a kill is death. 100: +220%, +130% harm. Before a boss its hunger sleeps. VERDICT: every 8th round, ×3 through the whole line.',
+  victoria: 'THE CURSED EYE. Kills in a row wake it; a miss, a reload or a swap never breaks the row. 20: +20% damage, +30% harm to you. 40: +60%, +50% harm, every hit heals, no lower interface. 60: +100% harm, no interface at all, +55% magazine, faster reload, kills heal. 80: +120%, no other weapon, you bleed, 15 s without a kill is death. 100: +220%, +130% harm. Before a boss its hunger sleeps. VERDICT: every 8th round, ×3 through the whole line. E: Cursed Flight, 4 s in the air for a quarter of your health or more, and a landing that breaks the ground.',
   midwife: 'What it bites takes 6% more damage from you. Every 20 kills with it hatch a blood-eye.',
   sunday: 'Opening: the first 14 rounds after a weapon swap or a dash hit for ×1.8.',
   widow: 'Every 4th round is a sure crit.',

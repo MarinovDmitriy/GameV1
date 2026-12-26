@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { basis, fingerQuats, FINGERS } from './vmArms.js';
 import { CUT, FLY, flight } from './actTimes.js';
+import { makeAirLid } from './vmAirLid.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, { sin, cos, min, max, exp, PI, floor, abs } = Math, TAU = PI * 2;
 const cl = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), ez = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, seg = (t, a, b) => ez((t - a) / (b - a)), hump = (t, c, w) => exp(-(((t - c) / w) ** 2)), arc = (t, a, b) => sin(PI * cl((t - a) / (b - a)));
@@ -20,6 +21,7 @@ export function track(K, t, out) {
 const HOLD = { // what the fingers do when they hold nothing. [base pose, curls]
   wait: ['open', { thumb: [0.05, 0.10, 0.05], point: [0.10, 0.20, 0.12], middle: [0.17, 0.27, 0.15], ring: [0.25, 0.33, 0.18], pink: [0.30, 0.38, 0.20] }],
   lead: ['open', { thumb: [0.05, 0.06, 0], point: [-0.06, 0.04, 0.03], middle: [0.02, 0.09, 0.05], ring: [0.10, 0.16, 0.08], pink: [0.08, 0.14, 0.08] }],
+  sign: ['seal', { thumb: [0, 0, 0], point: [-0.03, 0.04, 0.03], middle: [0.05, 0.10, 0.06], ring: [0.2, 0.3, 0.1], pink: [0.08, 0.16, 0.06] }],      // two fingers out, the rest shut
   keys: ['open', { thumb: [0.10, 0.16, 0.05], point: [0.05, 0.40, 0.24], middle: [0.05, 0.42, 0.26], ring: [0.05, 0.40, 0.24], pink: [0.05, 0.34, 0.20] }],
   rap: ['fist', { thumb: [0, 0, 0], point: [0.02, 0.05, 0], middle: [0.02, 0.05, 0], ring: [0.05, 0.08, 0], pink: [0.05, 0.08, 0] }],
 };
@@ -28,6 +30,7 @@ const NOTE = [0, 1, 2, 3, 4], KEY0 = -0.1405, STEP = 0.00755;
 const TUNE = [[1.62, 4, 0.8], [1.74, 3, 0.7], [1.86, 2, 0.8], [1.98, 1, 0.9], [2.10, 3, 0.7], [2.19, 1, 0.8], [2.28, 4, 0.7], [2.37, 2, 0.9]], LAST = 2.64;
 
 export function makeStage(root, arms) {
+  const rift = makeAirLid(root);
   const hand = () => ({ w: 0, p: new V3(), q: new Q4(), fq: fingerQuats('open', {}, 'R'), f: 1, lies: false, gx: 0, gy: 0, gz: 0, gf: new V3(), gb: new V3() }), H = { R: hand(), L: hand() }, F = { gp: new V3(), gq: new Q4(), R: { p: new V3(), q: new Q4(), fq: fingerQuats('open', {}, 'R') }, L: { p: new V3(), q: new Q4(), fq: fingerQuats('open', {}, 'L') } }, S0 = { gp: new V3(), gq: new Q4(), R: { p: new V3(), q: new Q4(), fq: fingerQuats('open', {}, 'R') }, L: { p: new V3(), q: new Q4(), fq: fingerQuats('open', {}, 'L') } };
   const G = { k: 0, tilt: 0, c: new V3(), r: new THREE.Euler(0, 0, 0, 'ZYX'), at: new V3() }, B = { p: new V3(), q: new Q4(), at: new V3() };      // where the gun is wanted: k how much, c the place of its middle, r how it is turned; B: where the hands would have it
   const S = { cur: null, name: null, t: 0, cut: 9, live: false, come: 9, tug: false, fly: { on: false, t: 0, back: -1 }, note: 0, press: new Float32Array(10), lastShot: -9, kick: 0, fnd: 0, hit: 0 };
@@ -48,31 +51,67 @@ export function makeStage(root, arms) {
   const dip = (d, k = 1) => (d < 0 ? 0 : k * exp(-d * 6.5) * sin(d * 13));      // what a falling weight does to two arms
 
   // ---- "She Never Looks Away" ----------------------------------------------------------------------------------------------------------
-  const TOSS = [[0.40, 0, 0.030, 0, 0, 0.10, 0], [0.58, -0.09, 0.150, -0.14, 1.7, 1.05, 0], [0.80, -0.19, 0.195, -0.20, 5.3, 1.38, 0], [1.02, -0.22, 0.095, -0.18, TAU + 0.14, 1.30, 0], [1.26, -0.22, 0.125, -0.17, TAU - 0.05, 1.18, 0], [1.75, -0.22, 0.110, -0.10, TAU + 0.10, 0.80, 0.04], [2.20, -0.22, 0.105, 0.02, TAU - 0.17, 0.14, -0.03], [2.62, -0.22, 0.110, 0.13, TAU + 0.19, 0.02, -0.02], [2.90, -0.22, 0.100, 0.20, TAU + 0.04, 0, 0], [3.70, -0.22, 0.108, 0.17, TAU - 0.07, -0.02, 0], [4.15, -0.17, 0.130, 0.06, TAU, 0.05, 0], [4.42, -0.06, 0.150, 0.01, TAU, 0.04, 0.03], [4.52, -0.02, 0.125, 0, TAU, 0.02, 0.02], [4.68, 0, 0, 0, TAU, 0, 0]];
+  /** She is never held. Where she hangs: right of the hand that calls her, late behind it, with a weight of her own. e: how stirred she is (0 resting, 1 VIOLENCE). */
+  const AIR = { x: new V3(), v: new V3(), at: new V3(), on: false };
+  function hang(dt, e, dx = 0, dy = 0, dz = 0, rz = 0, ry = 0, rx = 0) {
+    const t = S.air = (S.air ?? 0) + dt, n = max(1, Math.ceil(dt / 0.012)), h = dt / n; u.set(B.at.x + 0.010, B.at.y + 0.030 + 0.004 * sin(t * 1.45), B.at.z + 0.045); if (!AIR.on || AIR.at.distanceTo(u) > 0.5) { AIR.on = true; AIR.x.copy(u); AIR.v.set(0, 0, 0); } AIR.at.copy(u);
+    for (let i = 0; i < n; i++) { AIR.v.addScaledVector(w3.copy(u).sub(AIR.x), 130 * h).multiplyScalar(exp(-13 * h)); AIR.x.addScaledVector(AIR.v, h); } w3.copy(AIR.x).sub(u); if (w3.length() > 0.06) AIR.x.copy(u).add(w3.setLength(0.06));
+    const k = S.kick; G.k = 1; pose(AIR.x.x + dx + 0.002 * sin(t * 0.9), AIR.x.y + dy + e * 0.006 * sin(t * 8.2), AIR.x.z + dz, -0.05 + rz + 0.025 * sin(t * 0.8) - 1.6 * AIR.v.x * 0.12, 0.05 + ry + 0.02 * sin(t * 0.63 + 1), rx + 0.020 * sin(t * 1.45 + 0.8) + 0.10 * AIR.v.y); return t;
+  }
+  /** The hand that calls: two fingers out. It does not move when she fires. The other one hangs. */
+  function sign(dt, t, x = 0, y = 0, z = 0, fx = 0, fy = 0, fz = 0) { const L = H.L, R = H.R; L.w = L.f = R.w = R.f = 1; put(L, -0.088 + x + 0.0015 * sin(t * 1.1), -0.205 + y + 0.0025 * sin(t * 1.45 + 0.5), -0.430 + z, 0.42 + fx, 0.62 + fy, -0.66 + fz, -0.62, 0.62, 0.48); put(R, 0.30, -0.52, -0.30, 0.0, -0.2, -0.98, 0.6, 0.75, -0.2); shape(L, 'L', 'sign', 0, dt); shape(R, 'R', 'wait', 0.25, dt); }
+  function seraphHold(dt, up) { const e = S.up = (S.up ?? 0) + ((up ? 1 : 0) - (S.up ?? 0)) * (1 - exp(-7 * dt)), t = hang(dt, 0.8 * e), bob = sin(t * 7.4) * e; sign(dt, t, 0, 0.012 * e - S.low, 0); X.on = e > 0.02; if (X.on) { X.up = 0.26 + 0.70 * e + 0.17 * bob; X.lo = 0.14 + 0.78 * e - 0.15 * bob; X.lid = 0.85 + 0.2 * e; X.pupil = -1; } }      // up: she carries you (ascent.js)
+  /** In VIOLENCE she only spreads and trembles. */
+  function seraphFly(t, back, dt) { const e = seg(t, 0.04, 0.34) * (1 - (back < 0 ? 0 : seg(back, 0.05, 0.40))), T = hang(dt, e, 0.012 * e, 0.012 * e, -0.030 * e), bob = sin(T * 8.2) * e; sign(dt, T, 0, 0.010 * e, -0.015 * e); X.on = true; X.up = 0.12 + 0.42 * e + 0.13 * bob; X.lo = 0.12 + 0.70 * e - 0.15 * bob; X.lid = 1; X.pupil = 0.16; X.flap = bob; }
+  /** Two fingers draw a line through the air, the line is an eyelid, and she crawls out of it. t: 0..1. */
+  function seraphDraw(k, T, dt, cur, fx) {
+    const t = k * T, sw = seg(k, 0.10, 0.40), out = seg(k, 0.40, 0.76), home = seg(k, 0.60, 0.94), bx = B.at.x + 0.010, by = B.at.y + 0.030 + S.low, bz = B.at.z + 0.045, crawl = out + 0.035 * sin(k * 58) * out * (1 - out) * 2;
+    rift.set(k < 0.10 || k > 0.92 ? -1 : -1.05 + 2.5 * seg(k, 0.11, 0.42), seg(k, 0.26, 0.50) * (1 - seg(k, 0.72, 0.90)), dt); S.size = max(0.02, 0.26 * seg(k, 0.36, 0.44) + 0.74 * seg(k, 0.46, 0.80));
+    G.k = 1; pose(0.085 + (bx - 0.085) * home, (k < 0.37 ? -3 : 0) - 0.050 + (by + 0.050) * home + 0.018 * arc(k, 0.62, 0.96), -0.80 + (bz + 0.80) * crawl, -0.05 + 0.55 * (1 - home) * sin(k * 21) * out, 0.05 + 0.22 * (1 - home), 0.30 * (1 - home) - 0.20 * hump(k, 0.70, 0.07)); AIR.on = false; S.air ??= 0;
+    X.on = true; X.lid = k < 0.50 ? 0.04 : 1.12 - 0.2 * home; X.pupil = 0.95 - 0.6 * seg(k, 0.60, 0.85); X.up = 0.05 + 0.95 * seg(k, 0.66, 0.80) * (1 - seg(k, 0.84, 1)) ; X.lo = 0.04 + 0.90 * seg(k, 0.68, 0.82) * (1 - seg(k, 0.84, 1)); X.you = true;
+    const b = seg(k, 0.50, 0.86), tr = 0.0025 * sin(t * 60) * hump(k, 0.52, 0.09); sign(dt, t); put(H.L, mix(-0.420 + 0.055 * seg(k, 0, 0.1) + 0.335 * sw, -0.088, b) + tr, mix(-0.105 + 0.022 * sin(PI * sw), -0.205, b) - 0.05 * (1 - seg(k, 0, 0.10)), mix(-0.440, -0.430, b), mix(0.86, 0.42, b), mix(0.22, 0.62, b), mix(-0.46, -0.66, b), mix(-0.26, -0.62, b), mix(0.92, 0.62, b), mix(0.10, 0.48, b)); if (k < 0.02) shape(H.L, 'L', 'sign');
+    if (S.was < 0.52 && k >= 0.52) fx.jolt(0.8); if (S.was < 0.72 && k >= 0.72) fx.jolt(1.4); S.was = k;
+  }
+  const mix = (a, b, k) => a + (b - a) * k;
+  /** Round you, a long look into the face, and the beak at your temple, until two fingers move it away. t: seconds. */
+  const ROUND = [[0.30, 0, 0, 0, 0, 0, 0], [0.62, 0.20, 0.06, 0.02, -0.35, -1.0, 0.05], [0.92, 0.36, 0.04, 0.26, -0.30, -2.6, 0], [1.22, 0.05, 0.02, 0.86, 0, -4.4, 0], [1.52, -0.62, 0.04, 0.34, 0.25, -5.9, 0], [1.86, -0.36, 0.055, -0.10, 0.45, -5.75, 0.25], [2.20, -0.150, 0.030, 0.015, 0.654, -5.478, 0.471], [2.75, -0.140, 0.036, 0.055, 0.70, -5.46, 0.48], [3.15, -0.150, 0.028, 0.050, 0.50, -5.46, 0.45], [3.50, -0.34, 0.06, -0.06, 0.20, -4.3, 0.12], [3.85, -0.430, 0.075, 0.060, 0.02, -2.72, 0.02], [4.12, -0.418, 0.070, 0.085, 0.00, -2.66, 0.02], [4.42, -0.412, 0.070, 0.092, 0.02, -2.65, 0.03], [4.66, -0.44, 0.075, 0.03, 0.10, -3.6, 0.05], [4.95, -0.26, 0.07, -0.12, 0.22, -5.2, 0.05], [5.45, 0, 0, 0, 0, -TAU, 0]];
   function seraphLook(t, dt, cur, fx) {
-    const g0 = -0.042 * hump(t, 0.24, 0.10) + 0.030 * seg(t, 0.30, 0.41) * (1 - seg(t, 0.41, 0.42)); track(TOSS, t, row); const wing = seg(t, 0.78, 0.92) * (1 - seg(t, 4.16, 4.34)), bob = sin((t - 0.86) * 7.4) * wing;
-    const drop = dip(t - 4.67, 0.070), sh = seg(t, 2.70, 2.74) * exp(-max(0, t - 2.74) * 2.2); G.k = t < 5.45 ? 1 : 0; pose(B.at.x + (t < 0.40 ? 0 : row[0]) + 0.004 * sh * sin(t * 71), B.at.y + (t < 0.40 ? g0 : row[1]) + 0.010 * bob - drop + 0.004 * sh * sin(t * 83), B.at.z + (t < 0.40 ? 0 : row[2]) + 0.30 * drop, t < 0.40 ? -0.05 * hump(t, 0.24, 0.10) : row[3] - 0.10 * drop, t < 0.40 ? 0.12 * seg(t, 0.28, 0.40) : row[4], t < 0.40 ? 0.12 * hump(t, 0.24, 0.10) : row[5] - 1.1 * drop);
-    X.on = true; X.up = max(0.10, 1.02 * wing) + 0.17 * bob; X.lo = max(0.08, 0.98 * wing) - 0.14 * bob; X.flap = bob; X.lid = t < 0.78 ? 0.25 : 0.80 + 0.45 * hump(t, 2.95, 0.35) + 0.15 * seg(t, 1.9, 2.4) - 0.45 * hump(t, 2.25, 0.16) - 0.8 * hump(t, 3.95, 0.09); X.pupil = t < 1.2 ? 0.85 : 0.85 - 0.70 * seg(t, 1.9, 2.55) - 0.12 * seg(t, 2.8, 2.9) + 0.5 * seg(t, 4.0, 4.4);
-    // the hands: they have thrown her, they stay open, they flinch, they come up to take her
-    const up = seg(t, 4.22, 4.58), fl = hump(t, 2.86, 0.16), i = sin(t * 1.9) * 0.004, L = H.L, R = H.R; R.w = seg(t, 0.40, 0.54) * (1 - seg(t, 4.60, 4.70)); L.w = seg(t, 0.385, 0.64) * (1 - seg(t, 4.58, 4.70)); put(R, 0.215 - 0.01 * up, -0.245 + 0.045 * up - 0.030 * fl + i, -0.455 + 0.05 * fl, -0.34, 0.30 - 0.2 * up, -0.92, 0.30, -0.90, -0.35); put(L, -0.125 + 0.105 * up, -0.262 + 0.055 * up - 0.034 * fl - i, -0.50 - 0.08 * up + 0.05 * fl, 0.42, 0.34 - 0.2 * up, -0.84, -0.28, -0.90, -0.33);
-    shape(R, 'R', 'wait', 0.10 * sin(t * 1.3) * 0.4 - 0.22 * fl - 0.12 * up, dt); shape(L, 'L', 'wait', 0.10 * sin(t * 1.3 + 1) * 0.4 - 0.22 * fl - 0.12 * up, dt); R.f = L.f = seg(t, 0.36, 0.46) * (1 - seg(t, 4.58, 4.72));
-    if (S.was < 0.41 && t >= 0.41) fx.jolt(0.6); if (S.was < 0.86 && t >= 0.86) fx.jolt(1.0); if (S.was < 2.72 && t >= 2.72) fx.jolt(1.6); if (S.was < 4.67 && t >= 4.67) fx.jolt(1.3);
+    track(ROUND, t, row); const face_ = seg(t, 1.95, 2.25) * (1 - seg(t, 3.15, 3.45)), gun = seg(t, 3.55, 3.95) * (1 - seg(t, 4.50, 4.66)), sway = sin(t * 1.45) * 0.004, go = seg(t, 0.28, 0.40) * (1 - seg(t, 1.60, 2.0)) + seg(t, 4.52, 4.70) * (1 - seg(t, 5.0, 5.4)), bob = sin(t * 8.6) * go;
+    G.k = 1; AIR.on = false; pose(B.at.x + 0.010 + row[0] + 0.0012 * gun * sin(t * 33), B.at.y + 0.030 + row[1] + sway + 0.008 * bob, B.at.z + 0.045 + row[2], -0.05 * (1 - face_) + row[3] + 0.09 * face_ * sin((t - 2.2) * 2.4), 0.05 + row[4], row[5]);
+    X.on = true; X.you = true; X.up = 0.10 + 0.75 * go + 0.22 * face_ + 0.16 * bob; X.lo = 0.10 + 0.55 * go + 0.55 * face_ - 0.14 * bob; X.lid = 0.85 + 0.30 * face_ - 0.95 * hump(t, 2.86, 0.075) - 0.35 * gun + 0.3 * hump(t, 4.58, 0.08); X.pupil = 0.75 - 0.62 * seg(t, 2.25, 2.80) + 0.35 * hump(t, 2.95, 0.10) + 0.4 * seg(t, 4.5, 4.7);
+    // the hand sinks when she comes near, then comes up from below and moves the beak away, without haste
+    const low = seg(t, 1.7, 2.1) * (1 - seg(t, 3.95, 4.32)), at = seg(t, 3.98, 4.36) * (1 - seg(t, 4.74, 5.25)), push = seg(t, 4.44, 4.68); sign(dt, t); put(H.L, mix(-0.088 - 0.02 * low, -0.205 - 0.095 * push, at), mix(-0.205 - 0.110 * low, -0.165 + 0.012 * push, at) + 0.0025 * sin(t * 1.45 + 0.5), mix(-0.430, -0.330 - 0.030 * push, at), mix(0.42, 0.10 - 0.50 * push, at), mix(0.62, 0.86, at), mix(-0.66, -0.42, at), mix(-0.62, -0.62, at), mix(0.62, 0.22, at), mix(0.48, 0.72, at));
+    if (S.was < 0.34 && t >= 0.34) fx.jolt(0.9); if (S.was < 4.48 && t >= 4.48) fx.jolt(0.9);
   }
-  /** In VIOLENCE. t: seconds since she began to pull, back: since she was called home (-1: not yet). */
-  function seraphFly(t, back, dt, cur, fx) {
-    const T = FLY.home, out = seg(t, 0.10, 0.42), over = hump(t, 0.34, 0.10), b = back < 0 ? 0 : seg(back, 0.10, 0.40), k = out * (1 - b), hop = back < 0 ? 0 : hump(back, 0.12, 0.09), drop = back < 0 ? 0 : dip(back - 0.38, 0.055), bob = sin(t * 8.2) * k, tug = hump(t, 0.07, 0.05) * (1 - out);
-    G.k = 1; pose(B.at.x + 0.070 * k + 0.020 * over + 0.003 * sin(t * 2.3) * k, B.at.y + 0.012 * k + 0.030 * over + 0.045 * hop + 0.007 * bob - drop + 0.012 * tug, B.at.z - 0.27 * k + 0.014 * tug + S.kick * 0.045 * k + 0.25 * drop, -0.10 * k + 0.05 * sin(t * 1.9) * k + 0.18 * over, 0.10 * k, (0.05 + 0.05 * S.kick) * k - 0.9 * drop + 0.05 * tug);
-    X.on = true; X.up = 0.12 + 0.42 * k + 0.13 * bob + 0.25 * over; X.lo = 0.12 + 0.78 * k - 0.15 * bob; X.lid = 1; X.pupil = 0.16; X.flap = bob;
-    const w = seg(t, 0.12, 0.28) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.41))), R = H.R, L = H.L, sw = sin(t * 1.4) * 0.006, call = back < 0 ? 0 : seg(back, 0.02, 0.26), p = S.kick; R.w = w; L.w = seg(t, 0.10, 0.38) * (1 - (back < 0 ? 0 : seg(back, 0.26, 0.42))); R.f = seg(t, 0.10, 0.22) * (1 - (back < 0 ? 0 : seg(back, 0.32, 0.46))); L.f = R.f;
-    put(R, 0.120 + sw + 0.085 * call, -0.262 + 0.4 * sw + 0.02 * call, -0.455 - 0.012 * p - 0.025 * call, -0.12, 0.60 - 0.45 * call, -0.78, 0.05 + 0.2 * call, 0.62 - 1.45 * call, 0.62 - 0.9 * call); put(L, -0.12 + 0.10 * call, -0.385 + 0.155 * call, -0.44 - 0.10 * call, 0.42, 0.30, -0.86, -0.28, -0.90, -0.33);
-    shape(R, 'R', call > 0.5 ? 'wait' : 'lead', call > 0.5 ? 0 : 0.16 * p, dt, 22); shape(L, 'L', 'wait', 0, dt);
-  }
-  /** She loads herself; the hands wait under her. k: 0..1 of the reload. */
+  /** She is told to, and how gladly she does it depends on how awake the eye is. k: 0..1 of the reload.
+   *  The hand draws a circle, clockwise, and she has to turn after it: the empty one is thrown out at you. Two fingers up, a full one flies, and she snaps it out of the air right over them.
+   *  Asleep she is lazy and late; the more she sees the harder she pulls the other way; near the end of her hunger she dives for the food. */
+  const MG = { a: new V3(), b: new V3(), r: new THREE.Euler(), p: new V3(), c: new V3(), out: 0, hold: 0, wrap: 0, on: false, fresh: false };
   function seraphLoad(k, T, dt, cur, fx) {
-    const t = k * T, a = min(0.14, 0.24 / T), o = seg(k, 0.02, 0.02 + a), b = seg(k, 0.86, 0.95), up = o * (1 - b), d = (k - 0.945) * T, drop = d > 0 ? dip(d, 0.045) : 0, bob = sin(t * 7.6) * up;
-    G.k = 1; pose(B.at.x - 0.015 * up, B.at.y + 0.066 * up + 0.006 * bob + 0.03 * hump(k, 0.84, 0.03) - drop, B.at.z - 0.05 * up + 0.2 * drop, 0.05 * sin(t * 2.1) * up, 0.05 * up, 0.03 * up - 0.8 * drop); X.on = true; X.up = 0.10 + 0.72 * up + 0.15 * bob; X.lo = -1; X.lid = 0.9; X.pupil = -1; X.flap = bob;
-    const w = seg(k, 0.03, 0.03 + a * 0.6) * (1 - seg(k, 0.885, 0.945)), rise = seg(k, 0.74, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(k, 0.02, 0.10) * (1 - seg(k, 0.90, 0.98)); put(R, 0.262 - 0.054 * rise, -0.310 + 0.092 * rise + 0.004 * sin(t * 2), -0.455, -0.34, 0.26, -0.92, 0.30, -0.90, -0.35); put(L, -0.118 + 0.128 * rise, -0.325 + 0.095 * rise + 0.004 * sin(t * 2 + 1), -0.48 - 0.08 * rise, 0.42, 0.30, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.10 * rise, dt); shape(L, 'L', 'wait', -0.10 * rise, dt);
+    const t = k * T, st = min(1, (S.curse ?? 0) / 4), hungry = seg(S.hunger ?? 0, 0.55, 0.85), res = st * (1 - 0.8 * hungry), lazy = 1 - min(1, st * 4), bx = B.at.x + 0.010, by = B.at.y + 0.030, bz = B.at.z + 0.045;
+    const c = seg(k, 0.05, 0.31), late = 0.035 + 0.045 * lazy + 0.02 * res, turn0 = seg(k, 0.05 + late, 0.33 + 0.4 * late), stick = res * 0.20 * hump(k, 0.17, 0.05), turn = cl(turn0 - stick, 0, 1), fight = res * seg(k, 0.06, 0.13) * (1 - seg(k, 0.30, 0.40)), pull = fight + 0.75 * res * hump(k, 0.56, 0.06), sh = pull * (sin(t * 71) + 0.6 * sin(t * 113 + 1)) * 0.0045;
+    // the circle: from the sign, over the right, down, and up again on the left
+    const a = TAU * c, rr = 0.072, wait = seg(k, 0.33, 0.44) * (1 - seg(k, 0.50, 0.62)), flick = seg(k, 0.50, 0.625) * (1 - seg(k, 0.84, 0.98)), bite = hump(k, 0.755, 0.022); sign(dt, t);
+    put(H.L, -0.088 + rr * sin(a) + 0.018 * flick + 0.030 * pull + sh, -0.205 - rr * (1 - cos(a)) - 0.120 * wait + 0.050 * flick - 0.022 * bite + 0.6 * sh, -0.430 + 0.02 * wait, 0.42 + 0.34 * sin(a) + 0.10 * pull, 0.62 - 0.55 * (1 - cos(a)) * 0.5 - 0.45 * wait + 0.22 * flick, -0.66, -0.62 + 0.3 * sin(a), 0.62, 0.48);
+    // where the full one waits for her: over the two fingers. The well of the gun has to come there.
+    const at = seg(k, 0.60 - 0.20 * hungry, 0.735) * (1 - seg(k, 0.80, 0.97)), lunge = at * (1 + 0.10 * bite), tip = MG.b.set(-0.030, -0.045 - 0.055 * hungry, -0.500), L = cur.rl;
+    const wx = tip.x + 0.028, wy = tip.y + 0.150, wz = tip.z + 0.120, gap = 0.055 * (1 - seg(k, 0.715, 0.755)); G.k = 1; AIR.on = false; const spin = -TAU * turn, back = 0.050 * hump(k, 0.375, 0.035);
+    pose(mix(bx + 0.085 * pull + sh * 1.6, wx, lunge), mix(by + 0.045 * turn0 * (1 - turn0) * 4 + 0.035 * pull + 0.012 * lazy * sin(t * 3) + sh, wy + gap - 0.018 * bite, lunge) , mix(bz - 0.055 * sin(PI * turn) - back, wz, lunge), -0.05 + spin + 0.25 * pull + 0.10 * lunge, 0.05 - 0.30 * pull + 0.22 * lunge, -0.34 * hump(k, 0.345, 0.05) - 0.16 * lunge + 0.22 * hump(k, 0.70, 0.03) - 0.24 * bite);
+    X.on = true; X.lid = mix(0.88 - 0.50 * lazy * (1 - seg(k, 0.62, 0.72)), 1.12, max(hungry, pull)) - 0.55 * bite; X.pupil = mix(0.55, 0.12, max(st, 0)) + 0.5 * hungry * (1 - bite); const bob = sin(t * (8 + 9 * pull)); X.up = 0.12 + 0.80 * pull + 0.30 * at + 0.35 * hungry * at + 0.14 * bob * (pull + 0.4 * at); X.lo = 0.10 + 0.62 * pull + 0.34 * at - 0.12 * bob * (pull + 0.4 * at); X.you = pull > 0.35;
+    // the empty one is hers. The lower pair of wings shuts over it and drags it back each time it has come out a little; at last it is torn away
+    const drag = seg(k, 0.10, 0.325), tug = res * (0.30 + 0.55 * abs(sin(t * 13)) ** 0.6) * (1 - seg(k, 0.27, 0.33)); MG.out = k < 0.45 ? 0.058 * drag * (1 - tug) + 0.4 * sh : 0; MG.hold = k < 0.5 ? seg(k, 0.02, 0.10) * (1 - seg(k, 0.345, 0.40)) : seg(k, 0.655, 0.735) * (1 - seg(k, 0.84, 0.94)); MG.wrap = k < 0.5 ? 0.35 + 0.65 * res : 1; MG.on = k < 0.42 || k > 0.55 && k < 0.95; MG.fresh = k >= 0.55;
+    // the magazines. In the air they belong to the view, in the well to the gun.
+    S.mag = null; if (!L?.node) return; const K0 = 0.335, f = cl((k - K0) * T / min(0.44, 0.17 * T)), n = cl((k - 0.55) / 0.175);
+    if (k >= K0 && k < 0.55) { S.mag = 'old'; MG.k = f; } else if (k >= 0.55 && k < 0.755) { S.mag = 'new'; const e = 1 - (1 - n) ** 2.2; MG.p.set(tip.x - 0.015 * (1 - n), mix(-0.46, tip.y + 0.012 * sin(PI * n), e), tip.z + 0.05 * (1 - e)); MG.r.set(0.9 * (1 - e) - 0.16 * at, 5.2 * (1 - e) + 0.22 * at, -0.5 * (1 - e)); MG.w = seg(k, 0.715, 0.755); }
+    if (S.kwas < K0 && k >= K0) { fx.jolt(1.2); fx.pulse(0.006, 0.03, 0.02); } if (S.kwas < 0.75 && k >= 0.75) { fx.jolt(1.8); } S.kwas = k;
   }
+  /** Moves the magazine, now that the gun stands where it should. */
+  function magazine(cur, piece) {
+    const L = cur.rl; if (!L?.node || !piece) return; if (!S.mag) { piece(MG.c.set(0, -0.981 * MG.out, -0.196 * MG.out), MG.r.set(0.5 * MG.out * sin(S.t * 40), 0, 0), true); MG.c.add(L.c); S.out = false; return; } const r = L.root, inv = q.copy(r.getWorldQuaternion(q)).invert();
+    if (S.mag === 'old') { r.localToWorld(u.copy(MG.c)); if (!S.out) { S.out = true; MG.a.copy(u); } const f = MG.k; w3.set(mix(MG.a.x, -0.015, f), mix(MG.a.y, -0.215, f) + 0.10 * sin(PI * min(1, f * 1.15)) * (1 - 0.5 * f), mix(MG.a.z, 0.02, f ** 1.5)); r.worldToLocal(w3).sub(L.c); piece(w3, MG.r.set(7.5 * f, 0.6 * f, 2.2 * f), f < 0.93); if (f < 0.4) MG.c.copy(w3).add(L.c); return; }
+    S.out = false; r.worldToLocal(w3.copy(MG.p)).sub(L.c).multiplyScalar(1 - MG.w); q2.setFromEuler(MG.r).premultiply(inv).slerp(QI, MG.w); MG.c.copy(w3).add(L.c); piece(w3, MG.r.setFromQuaternion(q2), true);
+  }
+  const QI = new Q4();
 
   // ---- "A Standing Ovation" --------------------------------------------------------------------------------------------------------------
   /** A hand over the keys of its flank: z the key under its middle finger, lift how high. The finger tips are looked up where they really are (tips), and the keys go down under them. */
@@ -119,24 +158,26 @@ export function makeStage(root, arms) {
     const up = seg(t, 0.62, 0.88), R = H.R, L = H.L; R.w = L.w = w; R.f = L.f = seg(t, 0.27, 0.36) * (1 - seg(t, 0.85, 0.97)); put(R, 0.225 - 0.02 * up, -0.292 + 0.087 * up, -0.455, -0.30, 0.25, -0.92, 0.45, -0.85, -0.3); put(L, -0.075 + 0.075 * up, -0.318 + 0.103 * up, -0.56, 0.42, 0.25, -0.86, -0.28, -0.90, -0.33); shape(R, 'R', 'wait', -0.1 * up, dt, 24); shape(L, 'L', 'wait', -0.1 * up, dt, 24); if (S.was < 0.92 && t >= 0.92) fx.jolt(0.8);
   }
 
-  const SCORES = { 'victoria.x': { look: seraphLook, fly: seraphFly, load: seraphLoad, c: [0, 0.070, 0] }, 'victoria.y': { look: ovationLook, fly: ovationFly, load: ovationLoad, c: [0, 0.050, -0.040] }, victoria: { look: plainLook, c: [0, 0.040, -0.120] } };
-  function settle(cur) { for (const s of ['R', 'L']) { const o = cur?.armSockets?.[s], h = o?.userData.home; H[s].w = H[s].f = 0; if (h) { o.position.copy(h.p); o.quaternion.copy(h.q); o.userData.fq = h.fq; } } S.live = false; X.on = false; X.hang = X.late = X.play = 0; }
+  const SCORES = { 'victoria.x': { look: seraphLook, fly: seraphFly, load: seraphLoad, hold: seraphHold, draw: seraphDraw, c: [0, 0.070, 0] }, 'victoria.y': { look: ovationLook, fly: ovationFly, load: ovationLoad, c: [0, 0.050, -0.040] }, victoria: { look: plainLook, c: [0, 0.040, -0.120] } };
+  function settle(cur) { for (const s of ['R', 'L']) { const o = cur?.armSockets?.[s], h = o?.userData.home; H[s].w = H[s].f = 0; if (h) { o.position.copy(h.p); o.quaternion.copy(h.q); o.userData.fq = h.fq; } } S.live = false; S.size = 1; rift.off(); AIR.on = false; X.on = false; X.hang = X.late = X.play = 0; }
   const copyF = (a, b) => { for (const f of FINGERS) for (let j = 0; j < 3; j++) a[f][j].copy(b[f][j]); };
   return {
     X, S, H, SCORES, has: (id, what) => !!SCORES[id]?.[what], get flying() { return S.fly.on; }, get live() { return S.live; },
+    /** The magazine that is being fought over: what the wings of the gun itself reach for (drive() of vmSeraph.js). */ carry(o) { if (!S.live || S.name !== 'load' || !S.cur?.rl?.node || !MG.on) return null; o.p.copy(MG.c); o.k = MG.hold; o.wrap = MG.wrap; o.fresh = MG.fresh; return o; },
     /** VIOLENCE has begun: the next flight starts with the tug. */ loose() { S.tug = true; },
     land() { const f = S.fly; f.on = false; f.back = -1; },
     /** key: the score, o: { look: second of the look or -1, load: 0..1 or -1, T: seconds the reload takes, shot: seconds since the last one, w: how much of the look is left (it is being cut), fx } */
     update(cur, g, dt, key, o) {
-      if (cur !== S.cur) { if (S.cur) settle(S.cur); S.cur = cur; S.name = null; this.land(); S.cut = 9; S.come = 0; } S.come += dt; const P = SCORES[key]; if (!P || !cur.armSockets) { if (S.live) settle(cur); S.name = null; return; }
+      if (cur !== S.cur) { if (S.cur) settle(S.cur); S.cur = cur; S.name = null; this.land(); S.cut = 9; S.come = 0; } S.come += dt; const P = SCORES[key]; if (!P || !cur.armSockets || !cur.pivot?.children[0]) { if (S.live) settle(cur); S.name = null; return; }
       const f = S.fly; if (o.look >= 0 || o.load >= 0 && P.load || !(o.rage > 0) && f.back < 0) this.land();
       else if (P.fly) { const c = flight(o.rage, f.on, f.back); if (c === 'out') { f.on = true; f.back = -1; f.t = S.come < 0.5 ? 1 : S.tug ? 0 : 0.06; S.tug = false; } else if (c === 'home') f.back = 0; else if (c === 'turn') { f.back = -1; f.t = max(f.t, 0.42); S.cut = 0; snap(); } }   // drawn while VIOLENCE goes on she is loose already
       S.shotNow = o.shot < S.lastShot; S.lastShot = o.shot; if (S.shotNow) S.kick = 1; S.kick *= exp(-14 * dt);
-      const name = o.load >= 0 && P.load ? 'load' : o.look >= 0 && P.look ? 'look' : f.on ? 'fly' : null; if (name !== S.name) { if (S.live) { S.cut = 0; snap(); } S.was = -1; S.kwas = -1; S.name = name; if (name !== 'look') S.t = 0; PV.fill(0); }
+      S.low = o.low ?? 0; S.curse = o.curse; S.hunger = o.hunger; if (!(o.wake >= 0)) S.woke = false; else if (S.shotNow || o.load >= 0) S.woke = true;
+      const name = o.wake >= 0 && P.draw && !S.woke ? 'draw' : o.load >= 0 && P.load ? 'load' : o.look >= 0 && P.look ? 'look' : f.on ? 'fly' : P.hold ? 'hold' : null; if (name !== S.name) { if (S.live) { S.cut = 0; snap(); } S.was = -1; S.kwas = -1; S.name = name; if (name !== 'look') S.t = 0; PV.fill(0); }
       if (!name && S.cut > CUT) { if (S.live) settle(cur); return; } if (!S.live) for (const s of ['R', 'L']) { const u2 = cur.armSockets[s]; if (u2) copyF(H[s].fq, home(u2).fq); }
-      S.live = true; g.updateWorldMatrix(true, true); const r = cur.pivot.children[0]; B.p.copy(g.position); B.q.copy(g.quaternion); B.at.copy(r.localToWorld(v.fromArray(P.c))); G.at.copy(B.at).sub(B.p).applyQuaternion(q.copy(B.q).invert()); G.k = 0; G.tilt = 0; X.on = false; X.lift = 0; H.R.w = H.L.w = 0; H.R.f = H.L.f = 0;
-      const aim = () => { if (!G.k) return; g.quaternion.setFromEuler(G.r).multiply(B.q); if (G.tilt) g.quaternion.premultiply(q.setFromAxisAngle(XX, G.tilt)); g.position.copy(G.c).sub(u.copy(G.at).applyQuaternion(g.quaternion)); g.updateWorldMatrix(true, true); };
-      const run = () => { if (name === 'look') P.look(o.look, dt, cur, o.fx); else if (name === 'load') P.load(o.load, o.T, dt, cur, o.fx); else if (name === 'fly') { P.fly(f.t, f.back, dt, cur, o.fx); const c = 0.30 * (1 - ez(min(1, S.come / 0.32))); if (c > 0) for (const s of ['R', 'L']) if (!H[s].lies) H[s].p.y -= c; } }; fingersDown(dt); run(); aim(); relay(cur);
+      S.live = true; g.updateWorldMatrix(true, true); const r = cur.pivot.children[0]; B.p.copy(g.position); B.q.copy(g.quaternion); B.at.copy(r.localToWorld(v.fromArray(P.c))); G.at.copy(B.at).sub(B.p).applyQuaternion(q.copy(B.q).invert()); G.k = 0; G.tilt = 0; X.on = false; X.you = false; X.lift = 0; S.size = 1; S.mag = null; if (name !== 'draw') rift.off(); H.R.w = H.L.w = 0; H.R.f = H.L.f = 0;
+      const aim = () => { if (!G.k) return; g.quaternion.setFromEuler(G.r).multiply(B.q); if (G.tilt) g.quaternion.premultiply(q.setFromAxisAngle(XX, G.tilt)); g.position.copy(G.c).sub(u.copy(G.at).multiplyScalar(S.size).applyQuaternion(g.quaternion)); g.updateWorldMatrix(true, true); };
+      const run = () => { if (name === 'draw') P.draw(o.wake, o.drawT, dt, cur, o.fx); else if (name === 'look') P.look(o.look, dt, cur, o.fx); else if (name === 'hold') P.hold(dt, o.aloft); else if (name === 'load') P.load(o.load, o.T, dt, cur, o.fx); else if (name === 'fly') { P.fly(f.t, f.back, dt, cur, o.fx); const c = 0.30 * (1 - ez(min(1, S.come / 0.32))); if (c > 0) for (const s of ['R', 'L']) if (!H[s].lies) H[s].p.y -= c; } }; fingersDown(dt); run(); if (P.draw && g.scale.x !== S.size) g.scale.setScalar(S.size); aim(); relay(cur); if (P.draw && name === 'load') magazine(cur, o.piece);
       if (name === 'look') S.was = o.look; if (name === 'fly') { f.t += dt; if (f.back >= 0) { f.back += dt; if (f.back > FLY.home + 0.25) this.land(); } }
       const e = S.cut < CUT ? ez((S.cut += dt) / CUT) : 1; if (e < 1) { g.position.lerpVectors(S0.gp, g.position, e); g.quaternion.slerpQuaternions(S0.gq, q.copy(g.quaternion), e); g.updateWorldMatrix(true, true); } F.gp.copy(g.position); F.gq.copy(g.quaternion);
       for (const s of ['R', 'L']) {

@@ -2,6 +2,13 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.63.0', name: 'Six Wings', lines: [
+    '**VICTORIA, new E: Cursed Flight.** For 25-45% of your health the eye carries you 4 seconds. Shoot all you like, nothing heals. Then it drops you, hard.',
+    '**She Never Looks Away, remade.** A mad eye with six wings hangs inside the gun and carries it. New draw, reload and inspect.',
+  ], ru: { name: 'Шесть крыльев', lines: [
+    '**VICTORIA, новая E: проклятый полёт.** За 25-45% здоровья глаз несёт тебя 4 секунды. Стрелять можно, лечения нет. Потом роняет, и больно всем внизу.',
+    '**She Never Looks Away переделан.** Безумный глаз с шестью крыльями висит внутри пушки и несёт её. Новые доставание, перезарядка и осмотр.',
+  ] } },
   { v: '0.62.0', name: 'The Night in Hand', lines: [
     '**Hands of the Unburied, remade.** One pair is a night sky with a moon in it, the other is a broken window, and something looks out.',
     '**VICTORIA:** the hunger of the Cursed Eye now waits 15 seconds, at 80 and at 100 (it was 10 and 5).',

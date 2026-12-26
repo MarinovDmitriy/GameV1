@@ -112,6 +112,8 @@ import { makeSkills, tickSkills, waveCooldown, sandeCooldown, waveArt } from './
 import { drawInvitation } from './combat/invitationFx.js';
 import { aimAssist } from './combat/aimAssist.js';
 import { seeker, shove } from './combat/combat.js';
+import { letGo } from './combat/ascent.js';
+import { makeFlightVeil } from './combat/flightVeil.js';
 import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
 import { AFFIXES, MOBS } from './data/enemies.js';
 import { groundAt, rayBlocked, resolve } from './world/collision.js';
@@ -134,7 +136,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.62.0 — the night in hand';
+const VERSION = '0.63.0 — six wings';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -212,6 +214,7 @@ let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
 const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(split.fx), eyeAllies = makeEyeAllies(split.fx), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(split.fx), vm = makeViewmodelLayer();
+const veil = makeFlightVeil(vm.scene);
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
@@ -471,6 +474,7 @@ menus.define('settings', {
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Jump Scares', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Flight Distortion', values: [true, false], get: () => settings.flightFx !== false, set: (v) => { settings.flightFx = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Aim Assist (gamepad, touch)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
@@ -834,7 +838,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
   mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); nooses.reset(); blocks.reset(); hangman.reset(); if (doomed()) { blocks.build(); hangman.build(); } swings.reset(); swarm.reset(); ink.reset(); acts.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
-  skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
+  skills = makeSkills(); player.air = null; veil.reset(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
   resetHazards(hazards); bell = makeBell(); rewards = []; bossRender.reset(); lighting.setDark(0);
   simTime = 0; safeT = 0; comboN = 0; comboT = 0; comboTier = 0; comboEl.style.opacity = '0'; loop.worldScale = 1; localScale = 1; darkNow = 0; chestClaimT = 0; coop.localDead = false; myCorpse = null; raiseT = 0;
@@ -971,6 +975,11 @@ const skillFx = {
     fx.ring(x, y + 0.15, z, 1.2, power < 1 ? 0x8a1028 : 0xff2a48, 0.5, R / 1.2 - 1);
     for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; fx.emit(x, y + 0.6, z, Math.cos(a) * R * 2, 0.5, Math.sin(a) * R * 2, 0.3, 0xff3050, 0.45, { drag: 1.5, a: 0.8 }); }
   },
+  /** VICTORIA takes blood and lifts you. */
+  ascend(cost) { this.casts++; hud.hurt(cost, maxHp(run)); fx.puff(player.x, player.y, player.z, 1.4, 0x3a1420); fx.im.crack(player.x, player.y, player.z, 2.4, 0x5a1a30, 1.6, 1); player.fovKick = Math.max(player.fovKick, 5); },
+  descend() {}, refused() { hud.banner('', 'NOT ENOUGH BLOOD', 0.9); },
+  /** She has let go: stone breaks, and what stood near flies from it. */
+  slam(x, y, z, near, far, k) { groundSlam(x, y, z, near * (0.6 + 0.4 * k)); fx.im.crack(x, y, z, near * 1.3, 0x5a1a30, 2.2, 1); fx.im.wall(x, y - 0.1, z, 0.8, far, 1.5 * k + 0.5, 0x6a2a40, 0.55, 0.45); rig.shake = Math.max(rig.shake, 0.25 + 0.3 * k); player.landKick = Math.max(player.landKick, 0.16); },
   invitation(x, y, z, R, power, invited, struck) {
     this.casts++;
     // A Frenzy + automatic skills may cast every sim tick. Keep this new VFX/network event bounded.
@@ -1166,7 +1175,7 @@ function ghostCrown(at, skin) { const P = at(), H = hunterOf({ mobs, world: aren
 const artCtx = {
   get run() { return run; }, get rng() { return rng; }, get player() { return player; }, get eye() { return eyePos; }, yaw: () => player.yaw, mobs, get world() { return arena.world; }, later: (t, fn) => { const r = run; later.push({ t, fn: () => { if (run === r) fn(); } }); }, damageMob: (m, dmg, opts) => { damageMob(combatCtx, m, dmg, opts); hud.hitmarker(false); },
 };
-const EYE_SAYS = { 1: ['THE EYE OPENS', 'IT HAS SEEN YOU'], 2: ['THE EYE DRINKS', 'YOU WILL NOT NEED YOUR HANDS EXPLAINED TO YOU'], 3: ['BLIND', 'IT SEES FOR BOTH OF YOU NOW'], 4: ['IT DOES NOT LET GO', 'KILL, OR IT WILL EAT YOU'], 5: ['GLUTTONY', 'MORE. FASTER.'] };
+const EYE_SAYS = { 1: ['THE EYE OPENS', 'IT HAS SEEN YOU'], 2: ['THE EYE DRINKS', 'YOU WILL NOT NEED YOUR HANDS EXPLAINED TO YOU'], 3: ['IT FEEDS', 'EVERY DEATH IS SHARED WITH YOU'], 4: ['IT DOES NOT LET GO', 'KILL, OR IT WILL EAT YOU'], 5: ['GLUTTONY', 'MORE. FASTER.'] };
 /** auto: called by a pact, not by the hunter: it does not take the gun out of the hand. */
 function callArt(auto) {
   const A = weaponArt(run); if (!A) return false;
@@ -1193,6 +1202,7 @@ const skillCtx = {
   get marks() { return combat.marks; },
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
+  shove: (m, dx, dz, stun) => shove(combatCtx, m, dx, dz, stun),
   setWorldScale: (k) => { localScale = k; applyScale(); if (coop.active) coop.setScale(k); },
 };
 
@@ -1676,6 +1686,7 @@ function switchLocation(i, seed) {
   setOmen(run, null); omens.marks = []; omens.next = Math.max(omens.next, 45); combatFx.weaponFxReset(); newVow(run, rng);
   relicSt.zones.length = 0; relicSt.stars.length = 0; bossRender.reset(); lighting.setDark(0); darkNow = 0;
   const bi = bell.bossIndex; bell = makeBell(); bell.bossIndex = bi;
+  if (skills.fly || skills.drop) { letGo(skills, skillCtx, true); skills.drop = null; player.air = null; }
   const sp = arena.spawnPoint; player.x = sp.x + (coop.isClient ? 2.5 : 0); player.z = sp.z; player.y = sp.y ?? 0; player.vy = 0; player.dash.iframes = 2;
   if (coop.isHost) coop.sendBell();
   if (arrive(i)) return;
@@ -1799,6 +1810,7 @@ function simulate(dt, wdt, inp) {
     if (d < R) { const k = d > 1e-3 ? (R - d) / d : 0; player.x += d > 1e-3 ? dx * k : R; player.z += dz * k; }
   }
   movementProcs();
+  if (coop.localDead && skills.fly) letGo(skills, skillCtx, true);
   const dead = coop.localDead;   // co-op: a fallen hunter drifts as a spectator until the boss falls
   if (!dead) passives(run, dt, standing);
   eyePos.x = player.x; eyePos.y = player.y + PLAYER.eyeHeight; eyePos.z = player.z;
@@ -2061,7 +2073,7 @@ function draw(dt) {
     { const m = input.state.mode === 'touch'; touch.show(m, m && fsm.simulating && !invUi.open && !holding); if (m) touch.offer(!!promptText); }
     if (table.open || hall.open) { showcase.update(Math.min(dt, 0.05), innerWidth / innerHeight); renderer.info.reset(); renderer.clear(); renderer.render(showcase.scene, showcase.camera); return; }
     const live0 = fsm.state !== S.TITLE; if (!live0 && (arrival.on || bossFace.on)) { arrival.stop(); bossFace.hide(); }
-    if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } if (live0) arrival.apply(camera); }
+    if (fsm.state !== S.TITLE || titleReady) { rig.update(player, dt); const punch = vm.melee.applyCamera(camera); if (punch > 0.05) { camera.fov -= punch; camera.updateProjectionMatrix(); } if (live0) { veil.sway(camera, settings.flightFx === false); arrival.apply(camera); } }
     else { const a = performance.now() / 9000; camera.position.set(Math.sin(a) * 30, 9, Math.cos(a) * 30); camera.lookAt(0, 6, 0); }
     lighting.update(dt, camera.position.x, camera.position.z); farCull(camera.position.x, camera.position.z);
     if (fsm.simulating) tickDynRes(dt, loop.fps);
@@ -2090,7 +2102,7 @@ function draw(dt) {
       run, player, eye: streakOf(run) ? stageOf(run) : 0, hunger: judged.hunger, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: Math.floor(streakOf(run)), k: judgeMul(run) / JUDGE.base, sign: '◉ ', hi: 40, lo: 20 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
-        wave: { art: waveArt(run), cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
+        wave: { art: waveArt(run), cd: skills.fly || skills.drop ? 0 : skills.waveCd, k: skills.fly || skills.drop ? 0 : skills.waveCd / waveCooldown(run), live: !!skills.fly },
         relic: hunt ? { name: hunt.name, icon: hunt.icon, cd: run.huntCd, k: Math.min(1, run.huntCd / huntCooldown(run, hunt)) } : ((id) => id ? { name: RELICS[id].name, icon: RELICS[id].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(run.relic),
         sande: { art: weaponArt(run), cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },
@@ -2112,7 +2124,7 @@ function draw(dt) {
     if (live && !arrival.on && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
       if (vmEdit) vmWalk += dt * 10;   // the sway slider walks on the spot
       vm.update(dt, vmEdit && vmMenu.items[vmMenu.sel]?.label === 'Walk Sway' ? { onGround: true, speedNow: 7.5, bobT: vmWalk, landKick: 0 } : player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
-      renderer.clearDepth(); renderer.render(vm.scene, vm.camera);
+      renderer.clearDepth(); veil.update(Math.min(dt, 0.05), run?.aloft ?? 0, coatOf('victoria') === 'victoria.x', settings.flightFx === false, innerWidth / innerHeight); renderer.render(vm.scene, vm.camera);
     }
 }
 loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
@@ -2121,6 +2133,6 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { GFX, split,  swarm, acts, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
-window.__SAYO.blocks = blocks; window.__SAYO.hangman = hangman; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
+window.__SAYO.blocks = blocks; window.__SAYO.hangman = hangman; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx; window.__SAYO.veil = veil;
 Object.assign(window.__SAYO, { THREE, BOSSES, inscription, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;
