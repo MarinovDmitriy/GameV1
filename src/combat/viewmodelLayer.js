@@ -251,6 +251,7 @@ export function makeViewmodelLayer() {
       if (cur.glb) prepare(cur, id);
       cur.basePos = cur.group.position.clone(); cur.baseRot = cur.group.rotation.clone();
       if (cur.hands) { cur.handPos = cur.hands.map((h) => h.position.clone()); cur.handRot = cur.hands.map((h) => h.rotation.clone()); }
+      if (cur.slide) cur.slide0 = { o: cur.slide, p0: cur.slide.position.clone(), q0: cur.slide.quaternion.clone() };   // at rest: the hand on it is measured there (pairGrip.js seatGrip)
       if (cur.hands && cur.glb) cur.whirl = cur.hands.map((h, i) => {      // the finger in the guard: the axis of the gunslinger's whirl
         const o = h.children[0], t = cur.glb.triggers[i]; if (!t) return null;
         h.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(t).getCenter(new THREE.Vector3()); return { o, p0: o.position.clone(), c: h.worldToLocal(c), out: Math.sign(h.position.x) || 1 };
