@@ -7,6 +7,8 @@ import { playerDmgMul } from '../progression/xp.js';
 import { omenK } from '../progression/omens.js';
 
 import { weaponArt } from './swordArt.js';
+import { waveArt, inviteMarked, INVITATION } from './invitation.js';
+export { waveArt } from './invitation.js';
 
 export const WAVE_BASE_DMG = 120;   // ×player level scaling ×Sin
 
@@ -28,11 +30,11 @@ export function tickSkills(sk, dt, input, ctx) {
   if (sk.sandeT <= 0) sk.sandeCd = free ? 0 : Math.max(0, sk.sandeCd - cdt);
 
   if ((input.wave || auto) && sk.waveCd <= 0) {
-    castWave(ctx, 1);
+    const art = waveArt(run); castWave(ctx, 1, art, true);
     sk.waveCd = waveCooldown(run);
-    for (let i = 1; i <= (run.stats.waveEcho ?? 0); i++) sk.echoes.push({ t: 0.5 * i, power: 0.5 });
+    for (let i = 1; i <= (run.stats.waveEcho ?? 0); i++) sk.echoes.push({ t: 0.5 * i, power: 0.5, art: art?.id ?? null });
   }
-  for (let i = sk.echoes.length - 1; i >= 0; i--) if ((sk.echoes[i].t -= dt) <= 0) { castWave(ctx, sk.echoes[i].power); sk.echoes.splice(i, 1); }
+  for (let i = sk.echoes.length - 1; i >= 0; i--) if ((sk.echoes[i].t -= dt) <= 0) { castWave(ctx, sk.echoes[i].power, sk.echoes[i].art === INVITATION.id ? INVITATION : null, false); sk.echoes.splice(i, 1); }
 
   sk.artT = Math.max(0, sk.artT - dt);
   if (weaponArt(run) && sk.sandeT <= 0) { if ((input.sande || (auto && ctx.mobs.near(ctx.player.x, ctx.player.z, 14).some?.((m) => m.active && m.state !== 'dead'))) && sk.sandeCd <= 0 && sk.artT <= 0 && ctx.art?.(!input.sande)) { sk.artT = 2.4; sk.sandeCd = sandeCooldown(run); } }
@@ -47,19 +49,23 @@ export function tickSkills(sk, dt, input, ctx) {
 }
 
 // Vampiric Wave: damages everything in radius and heals 1.2% max HP per enemy hit.
-export function castWave(ctx, power) {
+export function castWave(ctx, power, art = waveArt(ctx.run), primary = power === 1) {
   const { run, player, mobs } = ctx;
   const R = waveRadius(run), dmg = WAVE_BASE_DMG * playerDmgMul(run.level) * (1 + (run.stats.dmgPct ?? 0)) * power;
-  let hits = 0;
+  let hits = 0; const struck = art ? [] : null;
   for (const m of mobs.near(player.x, player.z, R + 2)) {
     if (m.state === 'dead' || m.state === 'spawn') continue;
     if (Math.hypot(m.x - player.x, m.z - player.z) > R + m.radius || Math.abs(m.y - player.y) > 6) continue;
     ctx.damageMob(m, dmg, { proc: 0.5, x: m.x, y: m.y + m.height * 0.6, z: m.z, wave: true });
     hits++;
+    if (struck) struck.push(m);
   }
+  // One bonus per real press/cast, never per Cathedral Echo; the base wave stays intact.
+  const invited = art && primary && waveArt(run) ? inviteMarked(ctx.marks, struck, player) : [];
   if (hits) heal(run, maxHp(run) * PLAYER.wave.healPerHitPct * hits * power);
   if (hits && run.stats.waveBarrier) run.barrier = Math.min(maxHp(run), run.barrier + run.stats.waveBarrier * hits * power);   // Crimson Tithe
   if (hits) ctx.onWave?.(hits);
-  ctx.fx?.wave?.(player.x, player.y, player.z, R, power);
+  if (art && ctx.fx?.invitation) ctx.fx.invitation(player.x, player.y, player.z, R, power, invited, struck);
+  else ctx.fx?.wave?.(player.x, player.y, player.z, R, power);
   return hits;
 }

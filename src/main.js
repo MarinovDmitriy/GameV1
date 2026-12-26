@@ -108,7 +108,8 @@ import { rollRarity } from './progression/cards.js';
 import { makeReliquaries } from './world/reliquary3d.js';
 import { chestChance, spin, reel, spinTable, TIER_CARD } from './progression/reliquary.js';
 import { rollCard } from './progression/cards.js';
-import { makeSkills, tickSkills, waveCooldown, sandeCooldown } from './combat/skills.js';
+import { makeSkills, tickSkills, waveCooldown, sandeCooldown, waveArt } from './combat/skills.js';
+import { drawInvitation } from './combat/invitationFx.js';
 import { aimAssist } from './combat/aimAssist.js';
 import { seeker, shove } from './combat/combat.js';
 import { makeAffixes, assignAffix, tickAffixes, onElitHitPlayer, onEliteDeath, resetAffixes } from './enemies/affixes.js';
@@ -952,6 +953,16 @@ const skillFx = {
     fx.ring(x, y + 0.15, z, 1.2, power < 1 ? 0x8a1028 : 0xff2a48, 0.5, R / 1.2 - 1);
     for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; fx.emit(x, y + 0.6, z, Math.cos(a) * R * 2, 0.5, Math.sin(a) * R * 2, 0.3, 0xff3050, 0.45, { drag: 1.5, a: 0.8 }); }
   },
+  invitation(x, y, z, R, power, invited, struck) {
+    this.casts++;
+    // A Frenzy + automatic skills may cast every sim tick. Keep this new VFX/network event bounded.
+    if (this.inviteRun === run && run.t - this.inviteAt < 0.12) return; this.inviteRun = run; this.inviteAt = run.t;
+    const selected = new Set(invited), seen = new Set(), points = [];
+    for (const m of [...invited, ...struck]) { const body = m.linkTo ?? m; if (seen.has(body) || points.length >= 8) continue; seen.add(body); points.push({ x: body.x, y: body.y + (body.height ?? 1.8) * 0.55, z: body.z, mark: selected.has(body) }); }
+    drawInvitation(fx, x, y, z, R, power, points);
+    if (invited.length) hud.banner('', 'THE LAST INVITATION', 0.8);
+    if (coop.active) coop.send('fx', ['invitation', x, y, z, R, power, points]);
+  },
   // Sandevistan: time cracks open around you, and closes with a clap
   sandeOn() { player.fovKick = 10; const { x, y, z } = player; fx.im.ball(x, y + 1.2, z, 0.6, 16, 0x4ad8ff, 0.7, 0, 1); fx.im.ball(x, y + 1.2, z, 0.4, 11, 0xff2a48, 0.9, 0, 1); fx.im.wall(x, y - 0.1, z, 0.6, 13, 0.8, 0x4ad8ff, 0.6, 0.05); },
   sandeOff() { const { x, y, z } = player; fx.im.ball(x, y + 1.2, z, 13, 0.8, 0xffc070, 0.4, 0, 1); },
@@ -1155,6 +1166,7 @@ function callSerpent(H, auto) {
 const skillCtx = {
   art: callArt,
   onWave: (n) => vow('wave', { n }),
+  get marks() { return combat.marks; },
   get run() { return run; }, get player() { return player; }, mobs, fx: skillFx,
   damageMob: (m, dmg, opts) => damageMob(combatCtx, m, dmg, opts),
   setWorldScale: (k) => { localScale = k; applyScale(); if (coop.active) coop.setScale(k); },
@@ -1868,7 +1880,7 @@ const coop = makeCoop({
   netOmen: (id, t) => { setOmen(run, OMENS[id] ? id : null, t); if (run.omen) announceOmen(id); },
   hurtLocal: (dmg, by) => { if (player.dash.iframes <= 0 && frozeAt < 0 && simTime >= safeT && !openLive()) hurtPlayer(dmg, by); },   // a blow already on its way when the world stopped lands on nobody
   setDark: (k) => { const v = k > 0.5 ? 1 : 0; if (v !== darkNow) { darkNow = v; lighting.setDark(v); } },
-  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') mageBeam(...a); else if (k === 'bonk') fx.bonk(...a); else if (k === 'slam') groundSlam(...a); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); },
+  netFx: ([k, ...a]) => { if (k === 'banner') hud.banner(a[0], a[1], 3); else if (k === 'beam') mageBeam(...a); else if (k === 'bonk') fx.bonk(...a); else if (k === 'slam') groundSlam(...a); else if (k === 'boom') fx.explode(a[0], a[1] + 1, a[2], a[3]); else if (k === 'invitation') { const [x, y, z, r, power, points] = a; if ([x,y,z,r,power].every(Number.isFinite) && r > 0 && r <= 150 && power > 0 && power <= 1 && Array.isArray(points)) drawInvitation(fx, x, y, z, r, power, points.slice(0, 8).filter(p => p && [p.x,p.y,p.z].every(Number.isFinite))); } },
   gameOver: () => { if (fsm.state !== S.GAMEOVER) { run.hp = 0; menus.close(); cards.hide(); spinUi.hide(); fsm.go(S.GAMEOVER); } },
   clientClear: () => { const b = bell.boss; bell.boss = null; bell.pack = []; bell.phase = 'idle'; bell.t = 0; bell.holdT = 0; if (b) bossFallen(b); else if (coop.localDead) revive(); },
   claimChest: (id) => { const c = reliq.list.find((o) => o.netId === id && o.state === 'idle'); if (c) { reliq.open(c); coop.send('c-', { id, by: 'c' }); run.chests++; rewards.push(() => doSpin(false, nextReward)); rewardAt = Math.min(rewardAt, simTime); } },
@@ -2053,7 +2065,7 @@ function draw(dt) {
       run, player, eye: streakOf(run) ? stageOf(run) : 0, hunger: judged.hunger, aim: WEAPONS[run.loadout[run.slot]]?.judge ? { n: Math.floor(streakOf(run)), k: judgeMul(run) / JUDGE.base, sign: '◉ ', hi: 40, lo: 20 } : WEAPONS[run.loadout[run.slot]]?.duel ? { n: judged.petals = petalsOf(run), k: farewellMul(petalsOf(run)), hi: 11, lo: 2, sign: '❀ ' } : WEAPONS[run.loadout[run.slot]]?.feud ? { n: Math.floor(feudOf(run)), k: feudMul(run, weaponOf(run), !!run.oath), hi: 20, lo: 8, sign: run.oath ? '✠ ' : '† ' } : null, maxHp: maxHp(run), xpNeed: xpToNext(run.level), dashCd: PLAYER.dash.cd * dashCooldownMul(run),
       label: label(run.C), labelIdx: noteThreat(labelIndex(run.C)), pad: input.state.mode === 'gamepad', prompt: fsm.simulating ? promptText : '', modal: !fsm.simulating,
       skills: {
-        wave: { cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
+        wave: { art: waveArt(run), cd: skills.waveCd, k: skills.waveCd / waveCooldown(run) },
         relic: hunt ? { name: hunt.name, icon: hunt.icon, cd: run.huntCd, k: Math.min(1, run.huntCd / huntCooldown(run, hunt)) } : ((id) => id ? { name: RELICS[id].name, icon: RELICS[id].icon, cd: run.relicCd, k: Math.min(1, run.relicCd / relicCooldown(run, id)) } : null)(run.relic),
         sande: { art: weaponArt(run), cd: skills.sandeT > 0 ? 0 : skills.sandeCd, k: skills.sandeT > 0 ? 0 : skills.sandeCd / sandeCooldown(run), live: skills.sandeT > 0, left: skills.sandeMax ? skills.sandeT / skills.sandeMax : 0 },
       },

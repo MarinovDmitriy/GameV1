@@ -254,7 +254,7 @@ export function makeHud(root) {
   let banT = 0, lastBoss = '', cineT = 0, storyT = 0, storyAge = 0, lastModal = false;
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
-  let lastPrompt = '', lastKeys = '', lastArt = '', lastRelic = '';
+  let lastPrompt = '', lastKeys = '', lastArt = '', lastRelic = '', lastWave = '';
   let hmK = null; const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
   // being struck: u runs along the edge, v (0..100) goes inwards; the smear is torn anew every time
   const smears = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'smear'; el.prepend(e); return { el: e, t: 0 }; });
@@ -317,6 +317,7 @@ export function makeHud(root) {
       if (g.skills) {
         const rl = g.skills.relic; sty(skEl.relic, 'display', rl ? '' : 'none');
         if (rl && rl.name !== lastRelic) { skEl.relic.querySelector('.lbl').innerHTML = rl.icon; skEl.relic.title = rl.name; lastRelic = rl.name; }
+        const wave = g.skills.wave.art; if ((wave?.name ?? '') !== lastWave) { lastWave = wave?.name ?? ''; skEl.wave.querySelector('.lbl').innerHTML = wave?.icon ?? SKILL.wave; skEl.wave.title = lastWave || 'Vampiric Wave'; }
         const art = g.skills.sande.art; if ((art?.name ?? '') !== lastArt) { lastArt = art?.name ?? ''; skEl.sande.querySelector('.lbl').innerHTML = art?.icon ?? SKILL.sande; skEl.sande.title = lastArt; }
         for (const k of ['wave', 'sande', 'relic']) {
           const sk = g.skills[k], e = skEl[k]; if (!sk) continue;
