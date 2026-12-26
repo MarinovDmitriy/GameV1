@@ -180,3 +180,4 @@ UE/Manny, Mixamo/HumanIK, Biped, Bento; держит 30 fps), `clip-stats.py` (�
 | MonsterUproject / Monster_Demo | 🗑 | UE pak/uasset — не вытащить. |
 | Sword / axe | 👁 | Пропсы — кандидаты в клинки/декор. |
 | Infinite, 3D Head Scan (Lee Perry-Smith, www.triplegangers.com) | ✅ | CC BY 3.0, из репозитория three.js (examples/models/gltf/LeePerrySmith). Кожа и рельеф лиц «They Are Closer»: `tools/skins/rift_scan.py` → `rift_faces.py`.  Голова приговорённого («After You»): `tools/skins/condemned.py` → `condemned.glb`, `condemned.webp`, `condemned_n.webp`. Указан в титрах. |
+| MakeHuman base mesh (руки охотника, `assets/weapons/arms.glb`) | ✅ | CC0. Из них же, перелепленные и перекрашенные, руки приговорённого в колодках («After You»): `tools/skins/condemned.py hand` → `condemned.glb`, `condemned_hand.webp`, `condemned_hand_n.webp`. |

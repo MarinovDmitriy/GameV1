@@ -65,50 +65,10 @@ def drum(p):   # hangs on the node `cylinder`: six chambers, fluted
 part('drum', drum, (-0.0255, -0.0255, -0.0390), (0.0255, 0.0255, 0.0390), 0.00072, 1400, 'iron')
 part('trigger', lambda p: chain(p, [(0, 0.004, 0.003), (0, -0.006, 0.000), (0, -0.014, -0.0035), (0, -0.021, -0.0085)], [0.0026, 0.0024, 0.0020, 0.0010], 0.002), (-0.008, -0.026, -0.014), (0.008, 0.010, 0.010), 0.0006, 260, 'iron')
 
-# ---- his head. x right, y toward the hunter, z up; HS is its height; the joint is the middle, between the ears
+# ---- his head is a scan (condemned.py); here only its measure. x right, y toward the hunter, z up; HS is its height; the joint is the middle, between the ears
 HS = 0.0520
 def hq(p): p = p / HS; return np.stack([p[..., 0], p[..., 2], p[..., 1]], -1)
 def gunof(a): a = np.array(a, float); return np.stack([a[..., 0], a[..., 2], a[..., 1]], -1) * HS
-EYE = (0.140, 0.262, 0.012); ER = 0.066; MOUTH = -0.300
-def head(p):
-    q = hq(p); s = sym(q); x, y, z = s[..., 0], q[..., 1], q[..., 2]
-    d = ell(q, (0, -0.07, 0.130), (0.315, 0.390, 0.335)); d = smin(d, ell(q, (0, 0.105, -0.180), (0.245, 0.235, 0.330)), 0.11); d = smin(d, ell(q, (0, 0.215, -0.440), (0.110, 0.088, 0.075)), 0.07)      # the head, the jaw, the chin
-    d = smin(d, chain(s, [(0.255, 0.02, -0.16), (0.215, 0.10, -0.350), (0.10, 0.21, -0.440)], [0.040, 0.034, 0.045], 0.03), 0.06)      # the edge of the jaw
-    d = smin(d, chain(s, [(0.245, 0.11, -0.070), (0.190, 0.215, -0.110), (0.130, 0.268, -0.130)], [0.026, 0.026, 0.014], 0.03), 0.075)      # cheekbone
-    d = smin(d, ell(s, (0.165, 0.140, -0.235), (0.110, 0.135, 0.150)), 0.05); d = smax(d, -ell(s, (0.262, 0.262, -0.215), (0.050, 0.060, 0.085)), 0.060)      # cheeks that were round last week
-    d = smin(d, chain(s, [(0.030, 0.306, 0.136), (0.120, 0.306, 0.100), (0.225, 0.225, 0.052)], [0.028, 0.034, 0.022], 0.03), 0.040)      # the brow: up in the middle, down at the ends. That is what fear is
-    d = smax(d, -ell(s, (0.140, 0.360, 0.018), (0.098, 0.105, 0.078)), 0.030); d = smax(d, -ell(s, (0.060, 0.330, 0.020), (0.030, 0.055, 0.060)), 0.03)
-    ball = np.linalg.norm(s - f32(EYE), axis=-1); lid = ball - ER - 0.0135; op = np.maximum(np.abs(z - EYE[2] - 0.004 - 0.10 * (x - 0.14)) - 0.0365 * np.sqrt(np.clip(1 - ((x - 0.140) / 0.090) ** 2, 0, 1)), 0.20 - y); d = smin(d, lid, 0.010); d = smax(d, -np.maximum(op, lid - 0.03), 0.006); d = smax(d, -(ball - ER - 0.003), 0.002)      # lids, torn wide open
-    d = smin(d, chain(s, [(0.070, 0.300, -0.050), (0.120, 0.312, -0.078), (0.190, 0.285, -0.062)], [0.007, 0.012, 0.006], 0.008), 0.020)      # bags
-    N = [(0, 0.325, 0.085), (0.006, 0.372, 0.010), (0.004, 0.432, -0.095), (0, 0.440, -0.135)]; d = smin(d, chain(q, N, [0.026, 0.026, 0.032, 0.034], 0.02), 0.030); d = smin(d, ell(s, (0.046, 0.385, -0.150), (0.030, 0.042, 0.027)), 0.016); d = smax(d, -ell(s, (0.024, 0.405, -0.172), (0.014, 0.026, 0.012)), 0.005)      # a nose that was broken once
-    d = smin(d, chain(s, [(0.075, 0.350, -0.150), (0.125, 0.305, -0.225), (0.150, 0.248, -0.310), (0.135, 0.225, -0.385)], [0.005, 0.012, 0.014, 0.006], 0.01), 0.045)      # the folds beside the mouth, dragged back
-    m = np.maximum(np.abs(z - MOUTH) - 0.050 * np.sqrt(np.clip(1 - (x / 0.165) ** 2, 0, 1)), 0.10 - y); d = smin(d, np.maximum(np.hypot(np.abs(np.abs(z - MOUTH) - 0.058 * np.sqrt(np.clip(1 - (x / 0.172) ** 2, 0, 1))), y - 0.300 + 1.25 * x * x) - 0.020, x - 0.170), 0.020); d = smax(d, -m, 0.010)      # lips drawn round what is between them
-    e = tilt(s, (0.335, -0.075, -0.020), 0.15); d = smin(d, ell(e, (0.012, 0, 0), (0.024, 0.060, 0.095)), 0.018); d = smax(d, -ell(e, (0.030, 0.018, 0.010), (0.018, 0.034, 0.056)), 0.012)
-    d = smin(d, chain(q, [(0, -0.10, -0.300), (0, -0.20, -0.520), (0, -0.42, -0.640)], [0.185, 0.180, 0.190], 0.03), 0.055); d = smin(d, chain(s, [(0.200, -0.09, -0.250), (0.125, -0.050, -0.480), (0.060, -0.09, -0.68)], [0.016, 0.022, 0.018], 0.02), 0.050)      # the neck: two cords standing out of it
-    for z0, a in ((0.225, 0.020), (0.268, 0.026), (0.312, 0.020)): d = d + 0.0075 * np.exp(-((z - z0 - a * np.cos(x * 13)) / 0.0085) ** 2) * (y > 0.12) * np.clip((0.24 - x) / 0.08, 0, 1)      # furrows
-    for a in (0.150, 0.200): d = d + 0.004 * np.exp(-((z + 0.045 - (x - a) * 0.8) / 0.006) ** 2) * np.exp(-((x - 0.255) / 0.03) ** 2) * (y > 0)
-    return (d + 0.0016 * noise(q, 46) + 0.0010 * noise(q, 110, 2)) * HS
-part('head', head, gunof((-0.39, -0.50, -0.70)), gunof((0.39, 0.50, 0.52)), 0.00050, 5000, 'skin')
-def gagline():   # round the head at the height of the mouth, tied at the back; it lies between the teeth
-    P = [(0, 0.292, -0.302), (0.085, 0.282, -0.300), (0.165, 0.238, -0.292), (0.235, 0.140, -0.262), (0.262, 0.00, -0.225), (0.262, -0.14, -0.190), (0.20, -0.32, -0.165), (0.0, -0.420, -0.155)]; R = curve(P, 6); return np.vstack([R[::-1] * np.array((-1, 1, 1.0)), R[1:]])
-def gag(p):   # a strip of his own shirt, twisted
-    q = hq(p); C = gagline(); d = np.full(p.shape[:-1], 9.0, np.float32); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; U = np.array((0, 0, 1.0)); O = np.cross(T, U); O /= np.linalg.norm(O, axis=1)[:, None]; w = np.interp(np.abs(L - L[-1] / 2), [0, 0.18, 0.4, 2], [0.040, 0.044, 0.036, 0.030])
-    for k in range(3): a = L * 13 + k * 2.094; D = C + U * (np.sin(a) * w)[:, None] + O * (np.cos(a) * w * 0.62)[:, None]; d = smin(d, line(q, D, np.full(len(D), 0.0285) + 0.004 * np.sin(L * 40 + k), 0.006), 0.010)
-    return (d + 0.003 * noise(q, 60)) * HS
-part('gag', gag, gunof((-0.33, -0.50, -0.38)), gunof((0.33, 0.37, -0.08)), 0.00046, 1500, 'cloth')
-def stitch(p):   # through one lip, over the gag, through the other
-    q = hq(p); d = np.full(p.shape[:-1], 9.0, np.float32); g = np.random.default_rng(8)
-    for x in (-0.150, -0.105, 0.010, 0.112, 0.155):
-        y0 = 0.318 - 1.25 * x * x; h = 0.092 * np.sqrt(max(0, 1 - (x / 0.24) ** 2)); s = g.uniform(0.012, 0.030) * (1 if g.uniform() < 0.5 else -1); C = curve([(x + s, y0 - 0.020, MOUTH + h + 0.012), (x + s, y0 + 0.012, MOUTH + h), (x, y0 + 0.030, MOUTH + 0.005), (x - s, y0 + 0.012, MOUTH - h), (x - s, y0 - 0.020, MOUTH - h - 0.012)], 6); d = np.minimum(d, line(q, C, 0.0056, 0.002)); d = np.minimum(d, np.linalg.norm(q - f32((x + s, y0 + 0.006, MOUTH + h + 0.004)), axis=-1) - 0.0110)
-    return d * HS
-HAIRL = lambda a: 0.330 - 0.050 * np.cos(a * 2) - 0.19 * np.clip(np.abs(a) - 0.75, 0, 1.2) - 0.30 * np.clip(np.abs(a) - 1.5, 0, 1.2)
-def hair(p):   # cropped with a knife that morning, and wet
-    q = hq(p); x, y, z = q[..., 0], q[..., 1], q[..., 2]; a = np.arctan2(x, y + 0.07); g = np.random.default_rng(5); d = np.full(p.shape[:-1], 9.0, np.float32); base = ell(q, (0, -0.075, 0.130), (0.326, 0.402, 0.345)); lk = np.sin(a * 23 + 4 * np.sin(z * 9 + a)) * np.sin(z * 17 + 3 * a + y * 9); d = smax(base - 0.012 - 0.011 * lk, HAIRL(a) + 0.022 * np.sin(a * 31) - z, 0.012)
-    for i in range(34):      # locks: forward and down over the brow, behind the ears, into the neck
-        b = g.uniform(-2.9, 2.9) if i > 13 else g.uniform(-0.75, 0.75); h0 = g.uniform(0.30, 0.44); n = np.array((np.sin(b), np.cos(b), 0)); top = np.array((0.27 * np.sin(b) * 0.8, 0.33 * np.cos(b) * 0.8 - 0.07, h0)); e = HAIRL(b) - g.uniform(0.02, 0.09); w = g.uniform(-0.05, 0.05); P = [top, np.array((0.325 * np.sin(b + w), 0.400 * np.cos(b + w) - 0.07, (h0 + e) * 0.5 + 0.05)), np.array((0.330 * np.sin(b + 2 * w), 0.405 * np.cos(b + 2 * w) - 0.065, e))]; C = curve(P, 6); d = smin(d, line(q, C, np.interp(np.linspace(0, 1, len(C)), [0, 0.5, 1], [0.016, 0.017, 0.003]), 0.004) , 0.007)
-    return d * HS
-part('hair', hair, gunof((-0.37, -0.53, -0.32)), gunof((0.37, 0.40, 0.53)), 0.00050, 1900, 'hair')
-part('stitch', stitch, gunof((-0.22, 0.24, -0.43)), gunof((0.22, 0.38, -0.17)), 0.00030, 420, 'thread')
 
 # ---- the hood: one hide, sewn down the middle, bound at the neck, the point pulled back out of the light
 PEAK = [(0.0, -0.10, 0.300), (0.005, -0.42, 0.440), (-0.030, -0.86, 0.430), (-0.100, -1.22, 0.250), (-0.150, -1.42, 0.050)]
@@ -147,15 +107,6 @@ def irons(p):   # straps, their nails, the hinge, a hasp
         for xc in (0.0075, 0.0165, 0.0350): d = smin(d, np.sqrt((x - xc) ** 2 + (y - yc) ** 2 + (np.abs(z) - 0.0038) ** 2) - 0.0014, 0.0003)
     d = np.minimum(d, np.maximum(np.hypot(x, z) - 0.0030, np.abs(np.abs(y - 0.0015) - 0.0180) - 0.0056)); d = smin(d, box(p, (0.0410, 0.0010, 0.0035), (0.0040, 0.0075, 0.0014), 0.0006), 0.0004); return smin(d, box(p, (0.0415, -0.0050, 0.0062), (0.0032, 0.0036, 0.0020), 0.0009), 0.0004) + 0.0002 * hammered(p, 330, 2)
 part('irons', irons, (-0.004, -0.025, -0.007), (0.047, 0.029, 0.010), 0.00046, 750, 'iron')
-def paw(p):   # a hand hung through the hole: the wrist, the back of it, fingers that have nothing to hold
-    q = p - f32((HOLE[0], HOLE[1], 0)); d = chain(q, [(-0.010, 0.001, -0.026), (-0.004, 0.001, -0.012), (0, 0.0004, 0.000), (0, 0.0008, 0.0065)], [0.0062, 0.0062, 0.0056, 0.0054], 0.003); d = smin(d, ell(rot(q, (0, 0.0002, 0.0120), 0, 0.30), (0, 0, 0), (0.0072, 0.0036, 0.0080)), 0.004)
-    for i in range(4):
-        x0 = -0.0054 + 0.0036 * i; l = (0.92, 1.05, 1.0, 0.80)[i]; c = (0.10, -0.08, 0.02, 0.22)[i]; K = [(x0, -0.0005, 0.0178), (x0 * 1.12, 0.0008 - 0.002 * c, 0.0178 + 0.0062 * l), (x0 * 1.18, -0.0046 * l, 0.0178 + (0.0098 + 0.010 * c) * l), (x0 * 1.12, -0.0092 * l, 0.0178 + (0.0082 + 0.018 * c) * l)]; f = chain(q, K, [0.0018, 0.0017, 0.0014, 0.0011], 0.0007)
-        for j in (0, 1, 2): f = smin(f, np.linalg.norm(q - f32(K[j]), axis=-1) - (0.00215, 0.00190, 0.00158)[j], 0.0007)
-        d = smin(d, f, 0.0011); d = smin(d, chain(q, [(x0 * 0.6, 0.0022, 0.0075), (x0, 0.0014, 0.0165)], [0.0003, 0.0008], 0.001), 0.0014)      # sinews
-    d = smin(d, chain(q, [(-0.0052, -0.0010, 0.0080), (-0.0088, -0.0032, 0.0130), (-0.0084, -0.0064, 0.0185), (-0.0066, -0.0088, 0.0215)], [0.0027, 0.0021, 0.0018, 0.0012], 0.001), 0.002)
-    return d + 0.00010 * noise(p, 600)
-part('paw', paw, (HOLE[0] - 0.020, -0.017, -0.034), (HOLE[0] + 0.011, 0.012, 0.036), 0.00044, 1000, 'skin')
 
 # ---- the machine: it hangs on an axle under the muzzle, y down from it; folded back it lies under the sill
 FL = 0.1350; IX = 0.0232
@@ -175,9 +126,9 @@ def blade(p):   # y = 0 is the lowest point of the edge
 part('blade', blade, (-0.0260, -0.002, -0.0075), (0.0260, 0.048, 0.0075), 0.00048, 900, 'steel')
 
 _T = _S[_c:].replace('higan.glb', 'headsman.glb'); _L = _T[_T.index("('cord', (0.03"):_T.index("):\n        M = bpy")]
-_T = _T.replace(_L, "('iron', (0.06, 0.058, 0.06), 0.7, 0.42), ('wood', (0.20, 0.145, 0.095), 0, 0.7), ('rope', (0.30, 0.23, 0.14), 0, 0.8), ('leather', (0.028, 0.021, 0.018), 0, 0.38), ('skin', (0.50, 0.42, 0.36), 0, 0.42), ('cloth', (0.45, 0.40, 0.33), 0, 0.8), ('thread', (0.02, 0.015, 0.015), 0, 0.5), ('hair', (0.03, 0.02, 0.016), 0, 0.4), ('steel', (0.30, 0.31, 0.33), 1, 0.28)")
-_o = _T.index("        if o.name in ('bulb', 'husk')"); _e = _T.index("    sc.render.engine"); PLACE = {'drum': (0, 0.051, -0.0635), 'trigger': (0, 0.010, 0.003), 'rails': (0, 0.0150, -0.302), 'blade': (0, -0.050, -0.302), 'leaf': (0.0185, 0.060, 0.006), 'irons': (0.0185, 0.060, 0.006), 'paw': (0.0185, 0.060, 0.006)}
-_T = _T[:_o] + "        o.location = PLACE.get(o.name, (0, 0, 0)); o.hide_render = o.name in hide\n        if o.name in ('head', 'gag', 'stitch', 'hair', 'hood', 'cord'): o.location = (0, 0.080, 0.036); o.rotation_euler = (-0.30, 0, 0)\n" + _T[_e:]; _T = _T.replace("    o.data.materials.append(", "    if kind in ('iron', 'wood', 'steel'): o.data.set_sharp_from_angle(angle=0.62)\n    o.data.materials.append("); hide = next((a[5:].split(',') for a in args if a.startswith('hide=')), ['hood', 'cord'])
+_T = _T.replace(_L, "('iron', (0.06, 0.058, 0.06), 0.7, 0.42), ('wood', (0.20, 0.145, 0.095), 0, 0.7), ('rope', (0.30, 0.23, 0.14), 0, 0.8), ('leather', (0.028, 0.021, 0.018), 0, 0.38), ('steel', (0.30, 0.31, 0.33), 1, 0.28)")
+_o = _T.index("        if o.name in ('bulb', 'husk')"); _e = _T.index("    sc.render.engine"); PLACE = {'drum': (0, 0.051, -0.0635), 'trigger': (0, 0.010, 0.003), 'rails': (0, 0.0150, -0.302), 'blade': (0, -0.050, -0.302), 'leaf': (0.0185, 0.060, 0.006), 'irons': (0.0185, 0.060, 0.006)}
+_T = _T[:_o] + "        o.location = PLACE.get(o.name, (0, 0, 0)); o.hide_render = o.name in hide\n        if o.name in ('hood', 'cord'): o.location = (0, 0.080, 0.036); o.rotation_euler = (-0.30, 0, 0)\n" + _T[_e:]; _T = _T.replace("    o.data.materials.append(", "    if kind in ('iron', 'wood', 'steel'): o.data.set_sharp_from_angle(angle=0.62)\n    o.data.materials.append("); hide = next((a[5:].split(',') for a in args if a.startswith('hide=')), ['hood', 'cord'])
 # fields in parallel; `fresh=a,b` counts only those again and takes the others from outdir/cache
 fresh = next((a[6:].split(',') for a in args if a.startswith('fresh=')), None); os.makedirs(out + '/cache', exist_ok=True)
 def field(name):
