@@ -4,13 +4,13 @@ export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
   { v: '0.59.0', name: 'The Last Invitation', lines: [
     '**SAYONARA lives.** The lilies breathe, open with the petals and hide something inside. Look closely, if you dare.',
-    '**The Last Invitation (R1/E).** With SAYONARA drawn, the wave adds two petals to up to eight already marked foes. Its damage, healing and cards remain.',
+    '**The Last Invitation (R1/E).** While you carry SAYONARA, even with the blade in hand, the wave adds two petals to up to eight already marked foes. Its damage, healing and cards remain.',
     '**The drums remember.** Fifteen petals per foe, independent of magazine capacity. New reload motion and restored grips when interrupted.',
     '**The sword keeps its arts.** The dash stays untouched. Jump Scares can be turned off in Settings.',
     '**Update compensation:** redeem INVITATION260 in Profile for 260 boss coins, once per profile.',
   ], ru: { name: 'Последнее приглашение', lines: [
     '**SAYONARA ожила.** Лилии дышат, раскрываются от лепестков и прячут что-то внутри. Присмотрись, если осмелишься.',
-    '**Последнее приглашение (R1/E).** С SAYONARA волна добавляет по два лепестка до восьми уже помеченных врагов. Урон, лечение и карты сохранены.',
+    '**Последнее приглашение (R1/E).** Пока SAYONARA с собой, даже с мечом в руках, волна добавляет по два лепестка до восьми уже помеченных врагов. Урон, лечение и карты сохранены.',
     '**Барабаны помнят.** До 15 лепестков на цель независимо от магазина. Новая перезарядка и восстановление хвата при отмене.',
     '**Меч сохраняет свои навыки.** Дэш не изменён. Скримеры отключаются в Settings.',
     '**Компенсация:** введи INVITATION260 в Profile и получи 260 монет босса один раз.',

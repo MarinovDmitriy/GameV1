@@ -974,7 +974,7 @@ const skillFx = {
     for (const m of [...invited, ...struck]) { const body = m.linkTo ?? m; if (seen.has(body) || points.length >= 8) continue; seen.add(body); points.push({ x: body.x, y: body.y + (body.height ?? 1.8) * 0.55, z: body.z, mark: selected.has(body) }); }
     drawInvitation(fx, x, y, z, R, power, points);
     if (power === 1) { vm.invitation(); if (this.veilRun !== run || run.t - this.veilAt >= 1.4) { this.veilRun = run; this.veilAt = run.t; hud.invitationVeil(); } }
-    if (invited.length) hud.banner('', 'THE LAST INVITATION', 0.8);
+    if (invited.length && this.namedRun !== run) { this.namedRun = run; hud.banner('', 'THE LAST INVITATION', 0.8); }   /* its name once a run, not on every wave */
     if (coop.active) coop.send('fx', ['invitation', x, y, z, R, power, points]);
   },
   // Sandevistan: time cracks open around you, and closes with a clap

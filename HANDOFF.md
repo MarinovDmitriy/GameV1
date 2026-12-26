@@ -2,7 +2,7 @@
 
 ## 0.59.0 — The Last Invitation (2026-12-26)
 - SAYONARA: `src/combat/sayonaraBloom.js` (morph meshes, only base), `sayonaraSeal.js`, `invitation.js`, `invitationFx.js`, `skills.js`, `viewmodelLayer.js`, `pairGrip.js`/ `vmReload.js`; showcase uses the same model details. Existing remote representation unchanged; new FX sent through existing event without changing SNAP.
-- R1/E owns invitation only when SAYONARA is held; sword arts, dash, cards and echo remain. Per-target 15 petals independent of magazine; bonus marks limited to 8 and 0.65s.
+- R1/E owns invitation while SAYONARA is carried in slot 1, whatever is in the hand; sword arts, dash, cards and echo remain. Per-target 15 petals independent of magazine; bonus marks limited to 8 and 0.65s.
 - Major-update promos in `src/progression/wallet.js`; unique code per major version, preserve redeemed IDs. 0.59.0: INVITATION260, 260 boss coins.
 - SaYo explicitly requested immediate release despite prior browser-suite readiness timeouts. The build and 360 unit tests passed before version metadata changes; 24 sampled first-person frames checked, not physical-device FPS. Network, showcase/skins and real fight QA still pending; see NARA_NOTES.md. Do not claim five green suites.
 
