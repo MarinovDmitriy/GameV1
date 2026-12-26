@@ -3,7 +3,7 @@ import { HANG, hangmanAt, hangmanFor } from '../../src/combat/actTimes.js';
 const body = (x, z, o = {}) => ({ active: true, state: 'move', x, z, ...o });
 test('the headsman comes for the one in sight who carries most, and not for a small goodbye', () => {
   const a = body(0, -8), b = body(3, -9), behind = body(0, 9), near = body(0, -1);
-  assert.equal(hangmanFor(new Map([[a, { n: 5 }], [b, { n: 6 }]]), 0, 0, 0, -1), null);
+  assert.equal(hangmanFor(new Map([[a, { n: 3 }], [b, { n: 4 }]]), 0, 0, 0, -1), null);
   assert.equal(hangmanFor(new Map([[a, { n: 9 }], [b, { n: 14 }]]), 0, 0, 0, -1), b);
   assert.equal(hangmanFor(new Map([[behind, { n: 15 }], [a, { n: 6 }]]), 0, 0, 0, -1), a);
   assert.equal(hangmanFor(new Map([[behind, { n: 15 }], [near, { n: 15 }]]), 0, 0, 0, -1), null);

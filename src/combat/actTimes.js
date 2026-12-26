@@ -18,6 +18,6 @@ export function hangmanAt(t, c, gone) {
   return { here: ease(t / 0.34) * (1 - out), rise: ease(t / 0.55) * (1 - 0.35 * out), lift: ease((t - 0.10) / 0.40), drop: c > 0 ? 1 : 0, fall: f <= 0 ? 0 : f < 1 ? f ** 1.9 : 1 + 0.075 * Math.exp(-s * 5.5) * Math.sin(s * 13), offer: ease((t - 0.22) / 0.36) * (1 - ease((c - 0.72) / 0.55)), blow: c < 0 ? 0 : thud(c - 0.05, 0.13, 6), nod: c < 0 ? 0 : thud(c - 0.10, 0.16, 7), sinks: c < 0 ? 0 : 0.35 * thud(c - 0.08, 0.14, 7), look: ease((c - 0.42) / 0.42), bow: ease((c - 0.92) / 0.68) };
 }
 /** Whom he comes for: the one who carries most and stands in sight. marks: body → { n }. Null when the goodbye is too small for him. fx, fz: where one looks. */
-export function hangmanFor(marks, x, z, fx, fz) {
-  let sum = 0, best = null, w = -1e9; for (const [m, k] of marks) { if (!m.active || m.state === 'dead') continue; sum += k.n * (m.boss || m.elite ? 2 : 1); const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 || d > 34 || (dx * fx + dz * fz) / d < 0.62) continue; const v = k.n + (m.boss ? 20 : m.elite ? 6 : 0) - d * 0.25; if (v > w) { w = v; best = m; } } return sum >= 18 ? best : null;
+export function hangmanFor(marks, x, z, fx, fz, least = 8) {
+  let sum = 0, best = null, w = -1e9; for (const [m, k] of marks) { if (!m.active || m.state === 'dead') continue; sum += k.n * (m.boss || m.elite ? 2 : 1); const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 || d > 34 || (dx * fx + dz * fz) / d < 0.62) continue; const v = k.n + (m.boss ? 20 : m.elite ? 6 : 0) - d * 0.25; if (v > w) { w = v; best = m; } } return sum >= least ? best : null;
 }

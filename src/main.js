@@ -134,7 +134,7 @@ import { XH_STYLES, XH_NAMES, XH_COLORS, XH_COLOR_NAMES, crosshairSvg } from './
 import { GFX, initGfx, wantsAA, setPreset, setGfx, PRESET_IDS, PRESET_NAMES, ADVANCED } from './core/gfx.js';
 import { CREDITS_HTML } from './ui/credits.js';
 
-const VERSION = '0.60.0 — after you';
+const VERSION = '0.60.2 — after you';
 const PAD_BLOCKED = 'GAMEPAD BLOCKED BY THIS VIEWER — DOWNLOAD THE FILE AND OPEN IT IN CHROME / EDGE';
 
 // ---------- settings (persisted)
@@ -905,7 +905,7 @@ const combatFx = {
     if (cloud && !cut) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
   },
   swap() { vm.swap(); },
-  reload(w, T, from, M) { vm.reload(w, T, from, M); if (w.duel && doomed() && (GFX.particles ?? 1) >= 0.6) { const e = rig.eye ?? camera.position; hangman.rise(hangmanFor(combat.marks.map, e.x, e.z, -Math.sin(player.yaw), -Math.cos(player.yaw)), e); } },
+  reload(w, T, from, M) { vm.reload(w, T, from, M); if (w.duel && doomed()) { const e = rig.eye ?? camera.position; hangman.rise(hangmanFor(combat.marks.map, e.x, e.z, -Math.sin(player.yaw), -Math.cos(player.yaw)), e); } },
   reloadStop() { vm.reloadStop(); hangman.leave(); },
   reloadDone(w, hot) { vm.reloadDone(); if (hot) hud.banner('', 'ON THE MARK', 0.7); },
   reloadJam(t) { vm.reloadJam(t); hud.banner('', 'JAMMED', 0.6); rig.shake = Math.max(rig.shake, 0.12); },
@@ -979,6 +979,11 @@ const skillFx = {
     for (const m of [...invited, ...struck]) { const body = m.linkTo ?? m; if (seen.has(body) || points.length >= 8) continue; seen.add(body); points.push({ x: body.x, y: body.y + (body.height ?? 1.8) * 0.55, z: body.z, mark: selected.has(body) }); }
     drawInvitation(fx, x, y, z, R, power, points);
     if (power === 1) { vm.invitation(); if (this.veilRun !== run || run.t - this.veilAt >= 1.4) { this.veilRun = run; this.veilAt = run.t; hud.invitationVeil(); } }
+    if (power === 1 && doomed()) {      /* "After You": the wave calls him too, for whoever it reached. For the eye alone: it wounds nobody */
+      const M = new Map(); for (const m of [...struck, ...invited]) { const b = m.linkTo ?? m; M.set(b, { n: combat.marks.map.get(b)?.n ?? 1 }); }
+      const e = rig.eye ?? camera.position, who = hangmanFor(M, e.x, e.z, -Math.sin(player.yaw), -Math.cos(player.yaw), 1), gen = who?.gen;
+      if (who && hangman.rise(who, e)) later.push({ t: 0.6, fn: () => { hangman.fall(); if (who.active && who.gen === gen) blocks.drop(who, 12, false, camera.position); } });
+    }
     if (invited.length && this.namedRun !== run) { this.namedRun = run; hud.banner('', 'THE LAST INVITATION', 0.8); }   /* its name once a run, not on every wave */
     if (coop.active) coop.send('fx', ['invitation', x, y, z, R, power, points]);
   },
