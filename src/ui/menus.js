@@ -52,6 +52,7 @@ const CSS = `
   background:linear-gradient(100deg,transparent 30%,rgba(255,220,170,.1) 50%,transparent 70%) no-repeat,linear-gradient(90deg,rgba(150,8,20,.85),rgba(110,4,14,.5) 45%,transparent 92%);background-size:50% 100%,100% 100%;animation:mnSweep 2.8s ease-in-out infinite;
 }
 #ui .menu .item.dis{opacity:.3}
+#ui .menu .grp{flex:none;margin:clamp(8px,2vh,16px) 0 2px;padding:0 26px 4px;font:600 clamp(11px,1.9vh,14px)/1 ${BOOK};letter-spacing:.22em;text-transform:uppercase;color:#a8895c;border-bottom:1px solid rgba(168,137,92,.28)}
 #ui .menu .item small{font:italic 500 clamp(11px,2vh,14px)/1 ${BOOK};letter-spacing:.06em;text-transform:none;color:#9b8a72}
 #ui .menu .val{color:#e8b75a;font-family:${SERIF}}
 #ui .menu .arr{display:inline-block;padding:0 10px;font-weight:400;cursor:pointer;color:#8e6a32}
@@ -99,7 +100,7 @@ export function makeMenus(root) {
   function render(id) {
     const m = menus[id], keep = m.el.querySelector('.list')?.scrollTop ?? 0;
     m.el.innerHTML = `${m.title.startsWith('<') ? m.title : `<h2>${m.title}</h2>`}${m.sub ? `<div class="sub">${m.sub}</div>` : ''}<div class="duo"><div class="frame"><i></i><i></i><i></i><i></i><div class="list">` +
-      m.items.map((it, i) => `<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : it.slider ? `<span class="val"><span class="sl"><u></u><s></s></span><b></b></span>` : ''}</div>`).join('') +
+      m.items.map((it, i) => `${it.head ? `<div class="grp">${it.head}</div>` : ''}<div class="item ${i === m.sel ? 'sel' : ''} ${it.disabled ? 'dis' : ''}" data-i="${i}"><span>${it.label}</span>${it.values ? `<span class="val"><b class="arr" data-dir="-1">◂</b> ${fmt(it)} <b class="arr" data-dir="1">▸</b></span>` : it.slider ? `<span class="val"><span class="sl"><u></u><s></s></span><b></b></span>` : ''}</div>`).join('') +
       `</div></div>${sideHtml(m)}</div><div class="hint">${m.hint}</div>${m.ver ? `<div class="ver">${m.ver}</div>` : ''}`;
     // Hover only toggles classes: re-rendering here would replace the element between mousedown and mouseup and eat the click.
     const nodes = m.el.querySelectorAll('.item'), list = m.el.querySelector('.list');

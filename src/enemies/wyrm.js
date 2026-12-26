@@ -83,7 +83,7 @@ export function makeWyrm(scene, { ground = () => 0, fx = null, prey = null } = {
   mg.setAttribute('position', new THREE.BufferAttribute(mp, 3).setUsage(THREE.DynamicDrawUsage)); mg.setAttribute('normal', new THREE.BufferAttribute(mn, 3)); mg.setIndex(mi);
   const ridge = new THREE.Mesh(mg, stone); ridge.frustumCulled = false; ridge.visible = false; ridge.receiveShadow = true; root.add(ridge);
 
-  assetBuffer(wyrmGlb).then((buf) => gltfLoader().parse(buf, '', (gltf) => {
+  assetBuffer(wyrmGlb).then((buf) => gltfLoader(GFX.mobTex).parse(buf, '', (gltf) => {
     const G = {}; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((o) => { if (o.isMesh) for (const k of ['head', 'jaw', 'vert', 'rib']) if (o.name.startsWith(k)) G[k] = o.geometry; });
     const mesh = (g) => { const m = new THREE.Mesh(g, bone); m.castShadow = true; return m; }, inst = (g) => { const m = new THREE.InstancedMesh(g, bone, COUNT); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; m.count = 0; root.add(m); return m; };
     parts.head = mesh(G.head); parts.jaw = mesh(G.jaw); parts.jaw.position.set(...HINGE); parts.head.add(parts.jaw); parts.head.rotation.order = 'YXZ'; root.add(parts.head);

@@ -8,6 +8,7 @@ import { glowTex } from './loc/art.js';
 
 import { GFX } from '../core/gfx.js';
 import { paintTorches, setTorchGlow } from './lean.js';
+export const POINT_PX = { value: 1 };   // how small the world is drawn against the screen (core/split.js): motes are sized in pixels
 const LIGHTS_DEFAULT = 4;   // real count comes from GFX.lights (Settings → Graphics) at build time
 export const DEFAULT_PALETTE = {
   background: 0x0d0b12, fog: { color: 0x15111c, density: 0.011 },
@@ -62,16 +63,16 @@ export function buildLighting(scene, torchSpots, candleSpots = [], palette = {})
     const vel = { embers: [0.4, 1.6, 0.2], snow: [0.5, -1.4, 0.25], dust: [0.1, 0.05, 0.08], wisps: [0.15, 0.35, 0.1] }[kind] ?? [0, 0, 0];
     const pm = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: kind === 'snow' ? THREE.NormalBlending : THREE.AdditiveBlending,
-      uniforms: { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color(color) }, uSize: { value: size * 300 }, uVel: { value: new THREE.Vector3(...vel) }, uA: { value: 1 } },
+      uniforms: { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color(color) }, uSize: { value: size * 300 }, uVel: { value: new THREE.Vector3(...vel) }, uA: { value: 1 }, uPx: POINT_PX },
       vertexShader: /* glsl */`
-        attribute float seed; uniform float uT, uSize; uniform vec3 uCam, uVel; varying float vA, vS;
+        attribute float seed; uniform float uT, uSize, uPx; uniform vec3 uCam, uVel; varying float vA, vS;
         void main() {
           vec3 p = position + uVel * uT * ( 0.6 + seed * 0.8 );
           p.x += sin( uT * ( 0.7 + seed ) + seed * 40.0 ) * 0.8; p.z += cos( uT * ( 0.5 + seed ) + seed * 23.0 ) * 0.8;
           p.xz = mod( p.xz - uCam.xz + 30.0, 60.0 ) - 30.0 + uCam.xz; p.y = mod( p.y, 30.0 );
           vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * mv;
           vS = seed; vA = smoothstep( 30.0, 0.0, length( p.xz - uCam.xz ) ) * smoothstep( 30.0, 22.0, p.y ) * smoothstep( 0.0, 1.0, p.y );
-          gl_PointSize = uSize * ( 0.5 + seed ) / max( 1.0, -mv.z );
+          gl_PointSize = uSize * uPx * ( 0.5 + seed ) / max( 1.0, -mv.z );
         }`,
       fragmentShader: /* glsl */`
         uniform vec3 uCol; uniform float uT, uA; varying float vA, vS;

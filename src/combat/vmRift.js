@@ -35,7 +35,7 @@ export function loadRift() {
     const K = {}; r.scene.traverse((o) => { if (o.isMesh) K[o.name.replace(/_\d+$/, '')] = { g: o.geometry, p: o.position.clone() }; });
     const c = document.createElement('canvas'), w = c.width = im.width, h = c.height = im.height, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, w, h).data, a = new Uint16Array(w * h * 4), H = THREE.DataUtils.toHalfFloat; for (let i = 0; i < w * h; i++) { const lo = d[i * 4 + 1]; a[i * 4] = H((d[i * 4] * 256 + (lo & 240)) / 65520 * 0.5); a[i * 4 + 1] = H(d[i * 4 + 2] / 252); a[i * 4 + 2] = H((lo & 15) / 15); a[i * 4 + 3] = H(1); }
     const t = K.map = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-    const few = (GFX.texMax ?? 2048) < 1024; if (few) { c.width = hi.width >> 1; c.height = hi.height >> 1; x.drawImage(hi, 0, 0, c.width, c.height); } const s = K.hide = new THREE.Texture(few ? c : hi); s.colorSpace = THREE.SRGBColorSpace; s.flipY = false; s.premultiplyAlpha = false; s.wrapS = s.wrapT = THREE.ClampToEdgeWrapping; s.anisotropy = 2; s.needsUpdate = true; return (KIT = K);
+    const few = (GFX.gunTex ?? 2048) < 1024; if (few) { c.width = hi.width >> 1; c.height = hi.height >> 1; x.drawImage(hi, 0, 0, c.width, c.height); } const s = K.hide = new THREE.Texture(few ? c : hi); s.colorSpace = THREE.SRGBColorSpace; s.flipY = false; s.premultiplyAlpha = false; s.wrapS = s.wrapT = THREE.ClampToEdgeWrapping; s.anisotropy = 2; s.needsUpdate = true; return (KIT = K);
   }).catch((e) => { console.warn('rift', e); wait = null; return null; }));
 }
 export const riftReady = () => !!KIT;

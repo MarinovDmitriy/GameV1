@@ -75,7 +75,7 @@ const PRESS = `varying vec2 vP; ${BEND} ${FACES} uniform float uK, uWho, uSt;
     vec3 c = worldAt(-N.xy * 0.045 * uK - (q - 0.5) * vec2(1.0, -1.0) * 0.05 * uK) ; sh *= (1.0 - 0.88 * h.g) * (1.0 - 0.35 * h.b); a = smoothstep(0.0, 0.6, a); sh = mix(1.0, sh, a); c *= sh * 0.45 * a; c += a * 0.06 * pow(max(0.0, dot(N, vec3(-0.36, 0.42, 0.83))), 18.0); gl_FragColor = vec4(c, min(1.0, sh * (1.0 - 0.45 * a))); }`;
 
 export function makeInk(scene, { prep = null, room = null, floor = null, rnd = Math.random } = {}) {
-  const few = (GFX.texMax ?? 4096) < 1024, POOL = few ? 3 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null, press = null, pt = 9, ground = 0, seen = -1;
+  const few = (GFX.gunTex ?? 4096) < 1024, POOL = few ? 3 : 7, clock = { value: 0 }, pool = []; let ready = false, onSign = null, press = null, pt = 9, ground = 0, seen = -1;
   const X = new THREE.Matrix4(), T = V(), P = V(), D = V(), A = V(), B = V();
   function build() {
     if (ready || !riftReady() || typeof document === 'undefined') return ready; ready = true; const F = faceUniforms(), idx = [];

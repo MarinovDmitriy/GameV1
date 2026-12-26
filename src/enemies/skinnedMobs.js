@@ -12,6 +12,7 @@ import { bossPose } from './bossPose.js';
 import { FORGE, forger } from './forge.js';
 import { CH, IN, MANNER, DEFAULT, POSE_W, RT, bodyMatrices, drive, heave, diveEta, newBody, resetBody, windUp } from './bodyLanguage.js';
 import { gltfLoader } from '../core/gltf.js';
+import { capTexture } from '../core/texcap.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetBuffer, assetUrl } from '../core/assets.js';
 import { GFX } from '../core/gfx.js';
@@ -656,14 +657,14 @@ const TEX = new Map();
 function loadTex(u, srgb) {
   if (TEX.has(u)) return TEX.get(u);
   const t = new THREE.TextureLoader().load(assetUrl(u)); t.flipY = false; t.anisotropy = Math.min(4, GFX.aniso ?? 4);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace; TEX.set(u, t); return t;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; TEX.set(u, t); return capTexture(t, GFX.mobTex);
 }
 
 export function makeSkinnedMobs(scene, fx = null) {
   const types = {};            // type → { cfg, baked, sets: [{ im, at, n }] (per skin) }
   const uNow = { value: 0 };
   const CAP = MAX_MOBS + 160;
-  const loader = gltfLoader();
+  const loader = gltfLoader(GFX.mobTex);
   const st = new Array(MAX_MOBS).fill(null).map(() => ({ clip: '', t: 0, loop: true, pclip: '', pt: 0, ploop: true, pr: 1, fade: 0, ft: 0.16, atk: 0, dead: false, last: '', tail: 0, px: null, pz: null, vx: 0, vz: 0, spd: 0, back: false, warp: 1, btail: 0, going: 0, lw: 0, lk: 1, ph: 0, sw: 0, legs: 0, at: 0, due: 0, same: false, rate: 1, dbg: null, em: null, bmove: null, bmt: 0, bk: 0, sprint: false, body: newBody() }));
   // body language: a row of five matrices per creature near the camera, bosses always
   const ROWS = [24, 64, 160][Math.min(2, GFX.mobDetail ?? 1)] + 40, poseA = new Float32Array(ROWS * POSE_W * 4), poseTex = new THREE.DataTexture(poseA, POSE_W, ROWS, THREE.RGBAFormat, THREE.FloatType);
@@ -766,7 +767,7 @@ export function makeSkinnedMobs(scene, fx = null) {
   }
 
   // Phones cannot hold every boss at once: there only the ones the Bell is about to call are loaded, and let go when they are dead (want()).
-  const lazy = (GFX.texMax ?? 4096) < 2048, asked = new Map();
+  const lazy = (GFX.mobTex ?? 4096) < 2048, asked = new Map();
   // one parse + bake per shared rig. On a phone the horde's rigs carry only the clips of the horde, and a boss on the same rig brings its own along when it is called
   const BAKES = new Map(), keyOf = (cfg) => (lazy && cfg.boss ? cfg : cfg.glb);
   const bakeOf = (cfg) => {

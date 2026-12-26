@@ -3,6 +3,7 @@
 // Geometry and materials are cloned per build (the location's dispose() frees its own copies); textures are shared.
 import * as THREE from 'three';
 import { gltfLoader } from '../core/gltf.js';
+import { GFX } from '../core/gfx.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetBuffer } from '../core/assets.js';
 import oakBare from '../assets/env/oak_bare.glb';
@@ -45,7 +46,7 @@ let started = false;
 export function loadGlbProps() {
   if (started) return; started = true;
   for (const [k, url] of Object.entries(SRC)) {
-    assetBuffer(url).then((buf) => gltfLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', (gltf) => {
+    assetBuffer(url).then((buf) => gltfLoader(GFX.texMax).setMeshoptDecoder(MeshoptDecoder).parse(buf, '', (gltf) => {
       const parts = [];
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {

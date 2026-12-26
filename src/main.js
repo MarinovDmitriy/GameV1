@@ -26,7 +26,7 @@ import { DEFS as HUD_DEFS } from './ui/hudArt.js';
 import { buildArena } from './world/arena.js';
 import { LOCATIONS, buildLocation } from './world/locations.js';
 import { loadGlbProps, glbAllReady } from './world/glbProps.js';
-import { buildLighting } from './world/lighting.js';
+import { buildLighting, POINT_PX } from './world/lighting.js'; import { makeSplit } from './core/split.js'; import { capTextures } from './core/texcap.js';
 import { paint, makeFarCull } from './world/lean.js';
 import { makePlayer, updatePlayer } from './player/controller.js';
 import { makeCameraRig } from './player/camera.js';
@@ -166,11 +166,11 @@ const GPU = (() => { try { const gl = renderer.getContext(), ext = gl.getExtensi
 const gpuName = (s) => (/ANGLE \([^,]+, ([^,(]+)/.exec(s)?.[1] ?? s).replace(/[<>]/g, '').replace(/ Direct3D.*/, '').trim().slice(0, 60).toUpperCase();
 const SOFTWARE_GPU = /swiftshader|llvmpipe|software|basic render|softpipe/i.test(GPU);
 initGfx(settings, GPU); saveSettings();
-renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, GFX.texMax);   // three.js shrinks anything larger while uploading
+renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, GFX.gunTex);   // three.js shrinks anything larger while uploading; the place and the creatures have limits of their own (core/texcap.js)
 const SOFT_MSG = 'NO GPU: YOUR BROWSER RENDERS ON THE CPU — ENABLE HARDWARE ACCELERATION IN BROWSER SETTINGS AND RESTART IT';
 // Dynamic resolution (phones): drops render scale in 10% steps while FPS < 40, recovers when it is comfortably above 57.
 let dynK = 1, dynLow = 0, dynHigh = 0, dynWait = 6, dynUp = 0;   // dynWait doubles every time a step back up did not hold: each change of size is a hitch of its own
-const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.pixelCap) * GFX.renderScale * dynK);
+const applyRenderScale = () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.pixelCap) * GFX.renderScale * (GFX.worldRes < 1 ? 1 : dynK));   // with a world of its own size it is the world that gives way, and the guns stay sharp
 function tickDynRes(dt, fps) {
   if (settings.dynRes === false || navigator.webdriver) { if (dynK !== 1) { dynK = 1; applyRenderScale(); renderer.setSize(innerWidth, innerHeight); } return; }
   const top = Math.min(60, GFX.fpsCap || 60); dynUp += dt;
@@ -178,7 +178,7 @@ function tickDynRes(dt, fps) {
   const k0 = dynK;
   if (dynLow > 1.5) { if (dynUp < 12) dynWait = Math.min(120, dynWait * 2); dynK = Math.max(settings.dynFloor ?? 0.7, +(dynK - 0.1).toFixed(2)); dynLow = 0; }
   else if (dynHigh > dynWait && dynK < 1) { dynK = Math.min(1, +(dynK + 0.1).toFixed(2)); dynHigh = dynUp = 0; }
-  if (dynK !== k0) { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); }
+  if (dynK !== k0 && GFX.worldRes >= 1) { applyRenderScale(); renderer.setSize(innerWidth, innerHeight); }
 }
 renderer.debug.checkShaderErrors = !!navigator.webdriver;   // asking for the log makes the driver finish every shader on the spot
 const perf = makePerf(renderer.getContext());
@@ -199,9 +199,10 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const events = makeEvents();
 const fsm = makeFsm(events);
 const input = makeInput(renderer.domElement);
-let arena = buildArena(scene); if (!GFX.surface) plainSurfaces(arena.group);
+let arena = buildArena(scene); if (!GFX.surface) plainSurfaces(arena.group); capTextures(arena.group, GFX.texMax);
+const split = makeSplit(renderer, scene, camera);   // the world small, the rest sharp
 let farCull = makeFarCull(arena.group); const repaint = () => { if (GFX.shade === 0) paint(scene); };
-if (GFX.shade === 0) { let n = -1; setInterval(() => { if (scene.children.length + arena.group.children.length !== n) { n = scene.children.length + arena.group.children.length; repaint(); } }, 700); }   // models that arrive late
+if (GFX.shade === 0) { let n = -1; setInterval(() => { const now = scene.children.length + split.fx.children.length + arena.group.children.length; if (now !== n) { n = now; repaint(); } }, 700); }   // models that arrive late
 loadGlbProps();   // oaks / angel for the outdoor locations (ready long before the first portal)
 let lighting = buildLighting(scene, arena.torchSpots, arena.candleSpots, arena.lightingPalette);
 locExposure = arena.lightingPalette?.exposure ?? 1; applyBrightness();
@@ -210,13 +211,13 @@ const rig = makeCameraRig(camera); rig.baseFov = settings.fov;
 let player = makePlayer(arena.spawnPoint);
 const stats = {};
 // ---------- stage 2 systems
-const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(scene), eyeAllies = makeEyeAllies(scene), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(scene), vm = makeViewmodelLayer();
+const mobs = makeMobs(), mobRender = makeMobRender(scene), fx = makeFx(split.fx), eyeAllies = makeEyeAllies(split.fx), skinned = makeSkinnedMobs(scene, fx), orbs = makeOrbs(split.fx), vm = makeViewmodelLayer();
 let run = makeRun(), rng = makeRng(run.seed), director = makeDirector(), combat = makeCombat();
 let later = [];   // [{t, fn}] world-time scheduler for delayed procs
 let skills = makeSkills(), ghosts = [], eyeIn = 1, aimTarget = null;
 const dummy = makeDummy(scene, mobs);
 const affixes = makeAffixes(), reliq = makeReliquaries(scene);
-const hazards = makeHazards(), bossRender = makeBossRender(scene, { fx, prey: camera.position, ground: (x, z, y) => groundAt(arena.world, x, z, 0.6, y) }), attacks = makeAttackRender(scene), bossAura = makeBossAura(scene, fx, { ground: (x, z, y) => groundAt(arena.world, x, z, 1, y + 1), turned: (b) => bossTurns(b), scale: () => Math.min(1, GFX.particles) }), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
+const hazards = makeHazards(), bossRender = makeBossRender(scene, { fx, prey: camera.position, ground: (x, z, y) => groundAt(arena.world, x, z, 0.6, y) }), attacks = makeAttackRender(split.fx), bossAura = makeBossAura(split.fx, fx, { ground: (x, z, y) => groundAt(arena.world, x, z, 1, y + 1), turned: (b) => bossTurns(b), scale: () => Math.min(1, GFX.particles) }), swings = makeMobSwings(fx.im, fx), eyeMobs = makeEyeMobs(scene, fx);
 let bell = makeBell(), rewards = [], rewardAt = 0, godMode = false;   // rewards: queued UI steps (boss spin, boss card) — run after level-ups
 // The driver took the GPU away (phones do it when memory runs out): the vigil is saved, a reload brings it back
 renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -224,19 +225,19 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0406;color:#e8b75a;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px/1.8 Georgia,serif;letter-spacing:.12em;padding:8vw';
   d.innerHTML = 'THE DEVICE RAN OUT OF GRAPHICS MEMORY<br>TAP TO RELOAD, THEN CHOOSE CONTINUE'; d.onclick = () => location.reload(); document.body.appendChild(d);
 });
-const swarm = makeSwarm(scene, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(scene, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin), (eye, yaw, pitch, n, reach) => { const c = { mobs, world: arena.world, eye, yaw, pitch }, m = aimAt(c, reach); return m ? chainFrom(c, m, n, reach).map(goalOf) : []; }), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
-const ink = vm.melee.ink = makeInk(scene, { prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; }, room: (p, dx, dz, max) => rayBlocked(arena.world, p.x, p.y, p.z, dx, 0, dz, max), floor: () => groundAt(arena.world, player.x, player.z, 0.3, player.y) });   // what "They Are Closer" writes in the air
-const acts = makeWorldActs(scene, { env: () => vm.env, prep: (o) => { const v = o.visible; o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = v; }, ground: (x, z, y) => groundAt(arena.world, x, z, 0.5, y + 0.6) });   // what VICTORIA's Condemned do at a VERDICT
-const hangman = makeHangman(scene, { prep: (o) => { const v = o.visible; o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = v; }, ground: (x, z, y) => groundAt(arena.world, x, z, 0.5, y + 0.6) });   // who comes for them when SAYONARA "After You" says goodbye
+const swarm = makeSwarm(split.fx, { camera, prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; } }), riteProps = makeRiteProps(scene), avatar = makeAvatar(split.fx, false, (o) => renderer.compileAsync?.(o, camera, scene), (at, skin) => ghostCrown(at, skin), (eye, yaw, pitch, n, reach) => { const c = { mobs, world: arena.world, eye, yaw, pitch }, m = aimAt(c, reach); return m ? chainFrom(c, m, n, reach).map(goalOf) : []; }), shrineRender = makeShrineRender(scene), portalRender = makePortalRender(scene);
+const ink = vm.melee.ink = makeInk(split.fx, { prep: (o) => { o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = false; }, room: (p, dx, dz, max) => rayBlocked(arena.world, p.x, p.y, p.z, dx, 0, dz, max), floor: () => groundAt(arena.world, player.x, player.z, 0.3, player.y) });   // what "They Are Closer" writes in the air
+const acts = makeWorldActs(split.fx, { env: () => vm.env, prep: (o) => { const v = o.visible; o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = v; }, ground: (x, z, y) => groundAt(arena.world, x, z, 0.5, y + 0.6) });   // what VICTORIA's Condemned do at a VERDICT
+const hangman = makeHangman(split.fx, { prep: (o) => { const v = o.visible; o.visible = true; renderer.compileAsync?.(o, camera, scene)?.catch?.(() => {}); o.visible = v; }, ground: (x, z, y) => groundAt(arena.world, x, z, 0.5, y + 0.6) });   // who comes for them when SAYONARA "After You" says goodbye
 ink.onSign(() => { rig.shake = Math.max(rig.shake, 0.14); });
 let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
 let hud = null;
-const lilies = makeLilyMarks(scene), nooses = makeNooseMarks(scene), blocks = makeBlocks(scene, () => GFX.particles != null && GFX.particles < 0.6), doomed = () => SKINS[coatOf('sayonara')]?.shell === 'headsman';      // on whom the farewell comes down as a blade
+const lilies = makeLilyMarks(split.fx), nooses = makeNooseMarks(split.fx), blocks = makeBlocks(split.fx, () => GFX.particles != null && GFX.particles < 0.6), doomed = () => SKINS[coatOf('sayonara')]?.shell === 'headsman';      // on whom the farewell comes down as a blade
 const blockHit = (s) => { rig.shake = Math.max(rig.shake, 0.05 + 0.07 * s.k); fx.sparks(s.x, s.y, s.z, 0x5a5148, 5, 2); };
 let byeAt = 0, byeN = 0;
-const deathMarks = makeDeathMarks(scene, fx, () => GFX.particles ?? 1);
+const deathMarks = makeDeathMarks(split.fx, fx, () => GFX.particles ?? 1);
 const applySettings = () => {
   hud?.setCrosshair(settings.xhStyle, settings.xhColor, settings.xhSize);
   if (hud) hud.showDamage = settings.damageNumbers;
@@ -257,7 +258,7 @@ hud = makeHud(ui); applySettings();
 const touch = makeTouch(ui, touchArt(), HUD_DEFS, () => settings.touch, (l) => { settings.touch = l; saveSettings(); }); input.setScreen(touch);
 const keyName = (pad, key, seal) => ({ gamepad: pad, touch: seal })[input.state.mode] ?? key;
 const menus = makeMenus(ui);
-const waveRender = makeWaveRender(scene), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), inscription = makeInscription(ui), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
+const waveRender = makeWaveRender(split.fx), bossFace = makeBossFace(document.body), arrival = makeArrival(document.body), inscription = makeInscription(ui), deathMaw = makeDeathMaw(ui), menuFace = makeMenuFace(ui);
 // Cutscenes stop the world when you play alone; with a partner they run over it. Automated runs skip them unless they ask.
 const scenesOn = () => settings.scenes !== false && (!navigator.webdriver || window.__scenes);
 const skipHint = () => (input.state.mode === 'gamepad' ? 'CROSS · SKIP' : input.state.mode === 'touch' ? '' : 'SPACE · SKIP');
@@ -513,17 +514,17 @@ function openVmMenu() { vmEdit = run.loadout[run.slot] ?? 'sayo'; vm.equip(vmEdi
 function closeVmMenu() { vmEdit = null; vm.equip(run.loadout[run.slot]); vmCross.style.display = 'none'; menus.open('settings'); }
 
 const gfxApply = () => { putOn(); loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); applyRenderScale(); renderer.setSize(innerWidth, innerHeight); fpsEl.style.display = GFX.fpsCounter ? 'block' : 'none'; saveSettings(); };
-const BOOT_GFX = { ...GFX }, NEEDS_RELOAD = ['antialias', 'texMax', 'texQ', 'surface', 'shade', 'models'];   // these are baked into the page: context, uploaded textures, materials
+const BOOT_GFX = { ...GFX }, NEEDS_RELOAD = ['antialias', 'texMax', 'mobTex', 'gunTex', 'texQ', 'surface', 'shade', 'models'];   // these are baked into the page: context, uploaded textures, materials
 const gfxPending = () => NEEDS_RELOAD.some((k) => GFX[k] !== BOOT_GFX[k]);
 const PRESET_TEXT = {
-  bare: 'EVERYTHING THAT CAN GO IS GONE, EXCEPT SMOOTH EDGES',  phone: 'FOR PHONES: SHARP EDGES, LIGHT TEXTURES, 60 FPS', sharp: 'NATIVE SHARPNESS AND SMOOTH EDGES, PLAIN TEXTURES: FRAMES FIRST',
+  bare: 'EVERYTHING THAT CAN GO IS GONE, EXCEPT SMOOTH EDGES',  phone: 'FOR PHONES: SHARP EDGES, LIGHT TEXTURES, 60 FPS', potato: 'THE PLACE AND THE CREATURES AT HALF SIZE, GUNS, HANDS AND EFFECTS UNTOUCHED', sharp: 'NATIVE SHARPNESS AND SMOOTH EDGES, PLAIN TEXTURES: FRAMES FIRST',
   low: 'OLD MACHINES: SOFTER PICTURE', medium: 'LAPTOPS', high: 'AS INTENDED', ultra: 'EVERYTHING, AT EVERY PIXEL', custom: 'YOUR OWN MIX',
 };
-const gfxRow = ([key, label, values, fmt]) => ({ label, values, get: () => GFX[key], set: (v) => { setGfx(settings, key, v); gfxApply(); gfxMenuSync(); }, format: fmt });
+const gfxRow = ([key, label, values, fmt, head]) => ({ label, head, values, get: () => GFX[key], set: (v) => { setGfx(settings, key, v); gfxApply(); gfxMenuSync(); }, format: fmt });
 const gfxMenu = menus.define('graphics', { title: 'GRAPHICS', sub: '', onBack: () => menus.open('settings'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
 function gfxMenuSync() {
   const w = Math.round(innerWidth * renderer.getPixelRatio()), h = Math.round(innerHeight * renderer.getPixelRatio());
-  gfxMenu.sub = `${PRESET_TEXT[GFX.preset] ?? ''}<br>${gpuName(GPU)} · DRAWS ${w} × ${h}`;
+  gfxMenu.sub = `${PRESET_TEXT[GFX.preset] ?? ''}<br>${gpuName(GPU)} · DRAWS ${w} × ${h}${GFX.worldRes < 1 ? ` · THE WORLD ${Math.round(w * GFX.worldRes)} × ${Math.round(h * GFX.worldRes)}` : ''}`;
   gfxMenu.items = [
     { label: 'Quality Preset', values: [...PRESET_IDS, 'custom'], get: () => GFX.preset, set: (v) => { if (v !== 'custom') setPreset(settings, v); else { GFX.preset = 'custom'; settings.gfx = { ...GFX }; } gfxApply(); gfxMenuSync(); }, format: (v) => PRESET_NAMES[v] },
     ...(gfxPending() ? [{ label: '<span style="color:#ff6a5a">» Apply Now  <small>reloads the page · your vigil is kept</small></span>', action: () => { try { saveRun(); } catch { /* nothing to save */ } location.reload(); } }] : []),
@@ -1648,10 +1649,11 @@ function loadLocation(i, seed) {
   arena.dispose?.(); lighting.dispose?.();
   const L = buildLocation(scene, i, seed);
   const world = arena.world; Object.assign(world, L.world); L.world = world;   // keep the shared object every ctx holds
-  if (!GFX.surface) plainSurfaces(L.group);
+  if (!GFX.surface) plainSurfaces(L.group); capTextures(L.group, GFX.texMax);
   farCull = makeFarCull(L.group);
   arena = L; locIndex = i; locSeed = seed; bossRender.setPlace(LOCATIONS[i].id);
   lighting = buildLighting(scene, L.torchSpots, L.candleSpots, L.lightingPalette);
+  split.lamps();
   locExposure = L.lightingPalette?.exposure ?? 1; applyBrightness(); riteProps.warm(LOCATIONS[i].id);
 }
 // The world waits behind a black screen until the new place is on the GPU
@@ -1659,7 +1661,7 @@ let holding = 0;
 async function holdWorld() {
   const fade = document.createElement('div'); holding++;
   fade.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;pointer-events:none;opacity:1;transition:opacity 1.2s ease'; document.body.appendChild(fade); repaint();
-  try { await Promise.race([warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.texMax < 2048, limit: 5000 }), new Promise((res) => { setTimeout(res, 9000); })]); } catch (e) { console.warn('warm-up', e); }   // whatever the driver does, the dark lifts
+  try { await Promise.race([warm(renderer, [[scene, camera], [vm.scene, vm.camera]], { visibleOnly: GFX.gunTex < 2048, limit: 5000 }), new Promise((res) => { setTimeout(res, 9000); })]); } catch (e) { console.warn('warm-up', e); }   // whatever the driver does, the dark lifts
   holding--; fade.style.opacity = '0'; setTimeout(() => fade.remove(), 1300);
 }
 function switchLocation(i, seed) {
@@ -2101,8 +2103,7 @@ function draw(dt) {
       perf.on = true;
       return `FPS ${loop.fps.toFixed(0)}  js ${perf.cpu.toFixed(1)} ms  gpu ${perf.gpu === null ? '?' : perf.gpu.toFixed(1) + ' ms'}  worst frame ${perf.worst.toFixed(0)} ms\ncalls ${i.calls}  tris ${(i.triangles / 1000).toFixed(1)}k  mobs ${mobs.alive}  credits ${director.credits.toFixed(0)}\npos ${player.x.toFixed(1)} ${player.y.toFixed(2)} ${player.z.toFixed(1)}  ground ${player.onGround}\nspeed ${player.speedNow.toFixed(1)}  mode ${input.state.mode}  pad ${input.state.padConnected ? 'yes' : 'no'}\nGPU ${GPU}${SOFTWARE_GPU ? '  <<< SOFTWARE RENDERING' : ''}\nscale ${(renderer.getPixelRatio()).toFixed(2)} (dyn ${dynK.toFixed(1)})  ${renderer.domElement.width}x${renderer.domElement.height}`;
     } });
-    renderer.info.reset(); renderer.clear();
-    renderer.render(scene, camera);
+    renderer.info.reset(); split.render(POINT_PX.value = GFX.worldRes < 1 ? GFX.worldRes * dynK : 1);
     if (live && !arrival.on && (fsm.simulating || fsm.state === S.LEVELUP || fsm.state === S.PAUSE || fsm.state === S.SPIN || vmEdit)) {
       if (vmEdit) vmWalk += dt * 10;   // the sway slider walks on the spot
       vm.update(dt, vmEdit && vmMenu.items[vmMenu.sel]?.label === 'Walk Sway' ? { onGround: true, speedNow: 7.5, bobT: vmWalk, landKick: 0 } : player, fsm.simulating ? input.state.look[0] : 0, fsm.simulating ? input.state.look[1] : 0, camera.aspect);
@@ -2111,10 +2112,10 @@ function draw(dt) {
 }
 loop.cap = GFX.fpsCap; hud.setFx(GFX.hudFx !== 0); loop.start();
 // on the title: get everything loaded so far onto the GPU a little at a time, then once more when the last models are in
-if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.texMax < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
+if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene, camera], [vm.scene, vm.camera]], { gentle: true, limit: 30000, visibleOnly: GFX.gunTex < 2048 }).catch(() => {}); setTimeout(go, 1500); const poll = () => (glbAllReady() ? setTimeout(go, 1500) : setTimeout(poll, 500)); poll(); }
 
 // Debug/test hook (tests/smoke.mjs)
-window.__SAYO = { swarm, acts, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
+window.__SAYO = { GFX, split,  swarm, acts, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
 window.__SAYO.blocks = blocks; window.__SAYO.hangman = hangman; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, inscription, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;

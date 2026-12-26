@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { GFX } from '../core/gfx.js';
 /** Uniforms, shared by every material that bends the world: uWarp 0 = there is no copy, draw without it. */
 export const WORLD = { uWorld: { value: null }, uWarp: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } };
-export const mayWarp = () => (GFX.texMax ?? 512) > 128;   // everywhere but on 'bare', where everything that can be given up is
+export const mayWarp = () => (GFX.gunTex ?? 512) > 128;   // everywhere but on 'bare', where everything that can be given up is
 const size = new THREE.Vector2(); let last = -1;
 export function grabWorld(renderer) {
   if (!mayWarp() || renderer.getRenderTarget()) { WORLD.uWarp.value = 0; return false; }
