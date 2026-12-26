@@ -10,12 +10,14 @@ test('every gun belongs to one place, wears two plain coats and a carving, and n
 });
 test('a coffin: the odds on its side are the real ones and add up to a hundred', () => {
   for (const place in PLACES) { const o = skinOdds(place); assert.ok(Math.abs(Object.values(o).reduce((a, b) => a + b, 0) - 100) < 1e-9); }
-  const r = makeRng(3), N = {}, n = 30000; for (let i = 0; i < n; i++) { const w = { ...loadWallet(store()), coins: 15 }; const g = openCoffin(w, 'throne', () => r.next()); assert.equal(w.coins, 0); assert.ok(SKINS[g.id].place === 'throne' || SKINS[g.id].roams); N[g.r] = (N[g.r] ?? 0) + 1; }
+  const r = makeRng(3), N = {}, n = 30000; for (let i = 0; i < n; i++) { const w = { ...loadWallet(store()), coins: COFFIN.cost }; const g = openCoffin(w, 'throne', () => r.next()); assert.equal(w.coins, 0); assert.ok(SKINS[g.id].place === 'throne' || SKINS[g.id].roams); N[g.r] = (N[g.r] ?? 0) + 1; }
   for (const [t, p] of Object.entries(skinOdds('throne'))) assert.ok(Math.abs(N[t] / n * 100 - p) < 0.9, `${t} ${N[t] / n * 100} ${p}`);
 });
 test('luck may stay away only so long; doubles pay back; ten cost less than ten; an empty purse opens nothing', () => {
   for (const place in PLACES) { const w = loadWallet(store()); w.coins = 1e6; let g = 0, c = 0; const has = (t) => skinsIn(place).some((s) => s.r === t); for (let i = 0; i < 400; i++) { const q = openCoffin(w, place, () => 0.001 * (i % 7)); g++; c++; if (TIERS.indexOf(q.r) >= 2) g = 0; if (q.r === 'condemned') c = 0; if (has('gilded')) assert.ok(g < COFFIN.pity.gilded); if (has('condemned')) assert.ok(c < COFFIN.pity.condemned); assert.equal(q.refund, q.fresh ? 0 : RARITY[q.r].refund); } assert.ok(w.log.length <= 40); }
-  const w = loadWallet(store()); w.coins = 14; assert.equal(openCoffin(w, 'coven'), null); assert.equal(w.coins, 14); w.coins = 140; assert.equal(openTen(w, 'coven').length, 10); assert.ok(COFFIN.ten < 10 * COFFIN.cost); assert.equal(openTen(w, 'coven'), null); assert.equal(openCoffin({ ...w, coins: 99 }, 'nowhere'), null);
+  assert.ok(Object.values(PLACES).length && Object.keys(PLACES).every((p) => skinOdds(p).condemned >= 5 - 1e-9), 'a Condemned: five in a hundred'); assert.equal(COFFIN.pity.condemned, 70);
+  for (const place in PLACES) { const O = skinOdds(place); assert.ok(Object.entries(O).reduce((n, [t, p]) => n + p / 100 * RARITY[t].refund, 0) < 0.9 * COFFIN.ten / 10, `doubles must not pay for the next one: ${place}`); }
+  const w = loadWallet(store()); w.coins = COFFIN.cost - 1; assert.equal(openCoffin(w, 'coven'), null); assert.equal(w.coins, COFFIN.cost - 1); w.coins = COFFIN.ten; assert.equal(openTen(w, 'coven').length, 10); assert.ok(COFFIN.ten < 10 * COFFIN.cost); assert.equal(openTen(w, 'coven'), null); assert.equal(openCoffin({ ...w, coins: 99 }, 'nowhere'), null);
 });
 test('skins survive the disk, garbage does not', () => {
   const st = store(), w = loadWallet(st); w.coins = 15; const g = openCoffin(w, 'monastery', () => 0.2); w.wear[SKINS[g.id].gun] = g.id; saveWallet(st, w); assert.deepEqual(loadWallet(st), w); assert.equal(wornOn(w, SKINS[g.id].gun), g.id);

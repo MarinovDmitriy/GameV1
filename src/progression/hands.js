@@ -2,8 +2,8 @@
 // and a few plain ones, so that not every pull is the prize. Pure data and dice, like wardrobe.js. Nothing here changes a number of the fight.
 import { WEAPONS } from '../data/weapons.js';
 import { SKINS, RARITY } from './skins.js';
-export const TABLE = { cost: 200, pity: 40, refund: { cold: 80, condemned: 160 }, share: { 4: 75, 5: 25 } };   // share: which tier a Condemned pair comes from, %
-export const CUT = { cold: { n: 'Cold Cuts', c: '#a89c86', w: 98 }, condemned: { n: RARITY.condemned.n, c: RARITY.condemned.c, w: 2 } };
+export const TABLE = { cost: 80, pity: 40, refund: { cold: 25, condemned: 60 }, share: { 4: 75, 5: 25 } };   // share: which tier a Condemned pair comes from, %
+export const CUT = { cold: { n: 'Cold Cuts', c: '#a89c86', w: 95 }, condemned: { n: RARITY.condemned.n, c: RARITY.condemned.c, w: 5 } };
 export const CUTS = ['cold', 'condemned'];
 // look = a row of combat/handFx.js; of = the coat it was made for; tint, glow = what of it is seen on the partner
 const h = (look, r, name, text, tint, o = {}) => ({ id: `h.${look}`, kind: 'hands', r, look, name, text, tint, glow: 0, ...o });

@@ -9,9 +9,9 @@ test('every Condemned coat of tier IV and V has its own hands, and every pair is
   assert.equal(new Set(doom.map((s) => LOOK[s.look].fx)).size, doom.length); assert.equal(new Set(L.map((s) => s.name)).size, L.length);
 });
 test('the table pays by the odds it shows, tier IV before tier V', () => {
-  const O = handOdds(); assert.ok(Math.abs(O.reduce((n, o) => n + o.w, 0) - 100) < 1e-9); assert.equal(O.find((o) => o.tier === 4).w, 1.5); assert.equal(O.find((o) => o.tier === 5).w, 0.5);
+  const O = handOdds(); assert.ok(Math.abs(O.reduce((n, o) => n + o.w, 0) - 100) < 1e-9); assert.equal(O.find((o) => o.tier === 4).w, 3.75); assert.equal(O.find((o) => o.tier === 5).w, 1.25);
   const r = makeRng(9), N = { 0: 0, 4: 0, 5: 0 }, n = 120000; for (let i = 0; i < n; i++) { const w = { coins: TABLE.cost, hands: [], handsN: 0 }, g = openTable(w, () => r.next()); assert.equal(w.coins, 0); assert.equal(HANDS[g.id].tier, g.tier); assert.equal(HANDS[g.id].r, g.r); N[g.tier]++; }
-  for (const o of O) assert.ok(Math.abs(N[o.tier] / n * 100 - o.w) < 0.15, `${o.tier} ${N[o.tier] / n * 100}`);
+  for (const o of O) assert.ok(Math.abs(N[o.tier] / n * 100 - o.w) < 0.25, `${o.tier} ${N[o.tier] / n * 100}`);
   const w = { hands: doom.filter((s) => s.tier === 4).map((s) => s.id) }; assert.equal(handOdds(w).find((o) => o.tier === 5).w, CUT.condemned.w); assert.equal(handOdds(w).find((o) => o.tier === 4).w, 0);
 });
 test('forty pulls at most, nothing repeats while something new is left, a double pays part of it back', () => {

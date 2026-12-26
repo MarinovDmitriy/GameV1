@@ -268,7 +268,7 @@ function arrive(i) {
 const cards = makeCardsUi(ui), omenUi = makeOmenUi(document.getElementById('hud')), wagerUi = makeWagerUi(document.getElementById('hud')), markers = makeMarkers(document.getElementById('hud'));
 const spinUi = makeSpinUi(ui);
 const invUi = makeInventoryUi(ui);
-const trialsUi = makeTrialsUi(ui, { run: () => run, weapon: trialWeapon, card: takeCard, clear: clearCards, full: (c) => isFull(c, run.stats, run.stacks), coat: (gun) => coatOf(gun), wear: (gun, id) => { trySkin[gun] = id; vm.redress(); } });
+const trialsUi = makeTrialsUi(ui, { run: () => run, weapon: trialWeapon, card: takeCard, clear: clearCards, full: (c) => isFull(c, run.stats, run.stacks), coat: (gun) => coatOf(gun), wear: (gun, id) => { trySkin[gun] = id; vm.redress(); }, hand: () => handsOn(), wearHand: (id) => { tryHands = id; putOn(); } });
 let settingsReturn = S.TITLE, titleReady = false;
 const lockPointer = () => { if (input.state.mode === 'kbm' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
@@ -346,11 +346,12 @@ function flushWallet() { if (!walletDirty) return; walletDirty = false; saveWall
 const showcase = makeShowcase();
 const table = makeTableUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, pick: handOf, save: () => { walletDirty = true; flushWallet(); },
   choose: (slot, id) => { meta.pick[slot === 1 ? 'gun' : 'blade'] = id; saveMeta(localStorage, meta); },
-  worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); } });
+  worn: (gun) => wornOn(wallet, gun), wear: (gun, id) => { if (id) wallet.wear[gun] = id; else delete wallet.wear[gun]; walletDirty = true; flushWallet(); vm.redress(); },
+  hand: () => wornHands(wallet), wearHand: (id) => { if (id) wallet.dress.hands = id; else delete wallet.dress.hands; walletDirty = true; flushWallet(); putOn(); } });
 const hall = makeHallUi(ui, { scene: showcase, wallet: () => wallet, guns: myGuns, save: () => { walletDirty = true; flushWallet(); }, fast: () => !!settings.fastReel, scares: () => settings.scares !== false, setFast: (v) => { settings.fastReel = v; saveSettings(); },
   pick: (gun) => { meta.pick[WEAPONS[gun].slot === 1 ? 'gun' : 'blade'] = gun; saveMeta(localStorage, meta); }, redress: () => { vm.redress(); putOn(); } });
 /** What the hunter wears out of the vestry and off the butcher's table: the interface, the sleeves, the hands (the partner gets coat and hands with every pose). */
-function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); vm.hands(HANDS[wornHands(wallet)]?.look ?? null); }
+function putOn() { hud.wear(WARDROBE[wornFace(wallet)] ?? null); vm.wear(WARDROBE[wornCoat(wallet)] ?? null); vm.hands(HANDS[handsOn()]?.look ?? null); }
 function openHall() { meta = loadMeta(localStorage); menus.close(); hall.show(); }
 function closeHall() { hall.hide(); refreshTitle(); menus.open('title'); }
 let tableBack = 'title';
@@ -358,6 +359,7 @@ function openTable(back = 'title') { meta = loadMeta(localStorage); tableBack = 
 function closeTable() { table.hide(); refreshTitle(); if (tableBack === 'difficulty') refreshDiff(); if (tableBack === 'lobby') { if (!coop.net) { openCoop(); return; } else refreshLobby(); } menus.open(tableBack); }
 // Armoury: what you walk in with. Deeds (lifetime achievements) unlock the options; none of them is stronger than a normal start, only different.
 let meta = loadMeta(localStorage), wallet = loadWallet(localStorage, meta), walletDirty = false;
+let tryHands; const handsOn = () => (run?.tested && tryHands !== undefined ? tryHands : wornHands(wallet));   // the same for hands (undefined: his own choice)
 let burstKind = null; const trySkin = {};   // Trials: any coat in the hands, owned or not. Only while the vigil does not count; the wallet never hears of it
 const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun] : wornOn(wallet, gun));
 /** Whoever carries that sword is never alone: in the hand, in flight, and with the other weapon out. */
@@ -444,6 +446,7 @@ menus.define('trials', {
   items: [
     { label: 'Weapons', action: () => markTested(() => { menus.close(); trialsUi.show(1); }) },
     { label: 'Skins', action: () => markTested(() => { menus.close(); trialsUi.show(3); }) },
+    { label: 'Hands', action: () => markTested(() => { menus.close(); trialsUi.show(5); }) },
     { label: 'Cards', action: () => markTested(() => { menus.close(); trialsUi.show(4); }) },
     { label: 'Hang the Penitent  <small>shows your damage per second</small>', action: trial(() => placeDummy(), true) },
     { label: 'Its Hide', values: HIDES, get: () => trialHide, set: (v) => { trialHide = v; if (dummy.on) placeDummy(); }, format: (v) => HIDE_NAME[v] },
@@ -820,7 +823,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 /** `save`: a loaded vigil (loadSave) to pick up instead of a fresh run. */
 function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = null, pacts = startPacts()) {
   if (!save && !coop.active) { const old = solo(); if (old) buryRun(old.run); }
-  for (const k in trySkin) delete trySkin[k];
+  for (const k in trySkin) delete trySkin[k]; if (tryHands !== undefined) { tryHands = undefined; putOn(); }
   { const l = save?.loc ?? 0, ls = save?.locSeed ?? 1337; if (locIndex !== l || locSeed !== ls) { loadLocation(l, ls); holdWorld(); } }
   player = makePlayer(arena.spawnPoint); if (coop.isClient) player.x += 2.5; rig.reset(); runSaved = false;
   if (historyOpen) { historyOpen = false; histEl.classList.remove('on'); }
@@ -1888,7 +1891,7 @@ ui.appendChild(partnerTag);
 const partnerFill = partnerEl.querySelector('.pf'), partnerLbl = partnerEl.querySelector('.pl');
 const coop = makeCoop({
   get run() { return run; }, get player() { return player; }, get bell() { return bell; }, mobs, hazards,
-  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), hands: wornHands(wallet), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), hunt: !!(skillFx.hunts & 1), sande: skills.sandeT > 0, look: vm.looking }),
+  maxHp: () => maxHp(run), get firing() { return !!input.state.fire && fsm.simulating; }, get dark() { return darkNow; }, poseExtra: () => ({ weapon: run.loadout[run.slot], skin: coatOf(run.loadout[run.slot]), coat: wornCoat(wallet), hands: handsOn(), act: combat.shotCount + (combat.swingN ?? 0), cast: skillFx.casts, art: !!(skillFx.arts & 1), hunt: !!(skillFx.hunts & 1), sande: skills.sandeT > 0, look: vm.looking }),
   startRun: (d, seed) => { menus.close(); startRun(d, seed); },
   applyScale, sharedKill, clientKill, checkWipe,
   shove: (m, dx, dz, root) => shove(combatCtx, m, dx, dz, root),
