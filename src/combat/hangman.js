@@ -40,9 +40,9 @@ function makeRig(X) {
     } };
 }
 const CUT = 0.42;
-function makeMaterial(env, U) {
-  const load = new THREE.TextureLoader(), tex = (u, srgb) => { const t = load.load(assetUrl(u)); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const m = new THREE.MeshStandardMaterial({ name: 'hangman', color: new THREE.Color(0.66, 0.66, 0.66), map: tex(paint, true), normalMap: tex(relief), roughness: 1, metalness: 0, envMap: env, envMapIntensity: 1.0, side: THREE.DoubleSide });
+function makeMaterial(env, U, ready) {
+  const load = new THREE.TextureLoader(), tex = (u, srgb) => { const t = load.load(assetUrl(u), ready); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const m = new THREE.MeshStandardMaterial({ name: 'hangman', color: new THREE.Color(0.82, 0.82, 0.82), map: tex(paint, true), normalMap: tex(relief), roughness: 1, metalness: 0, envMap: env, envMapIntensity: 1.0, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -60,21 +60,21 @@ function makeMaterial(env, U) {
       float roughnessFactor = is(4.0) ? 0.16 : is(1.0) ? 0.66 : is(3.0) ? 0.50 : is(5.0) ? 0.62 : 0.93; roughnessFactor = mix(roughnessFactor, 0.40, wet * 0.75);`).replace('#include <normal_fragment_maps>', `
       float fold = 1.0; if (!is(4.0)) { vec3 q = texture2D(normalMap, vNormalMapUv).xyz; fold = q.z; q.xy = q.xy * 2.0 - 1.0; q.z = sqrt(clamp(1.0 - dot(q.xy, q.xy), 0.02, 1.0)); normal = normalize(tbn * q); }`).replace('#include <opaque_fragment>', `
       float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), k = mix(0.30, 1.0, fold); if (!gl_FrontFacing) k *= 0.16; /* the inside of a sleeve, of the cowl */ if (is(3.0)) k *= 0.16;
-      outgoingLight = totalDiffuse * k * mix(0.45, 1.0, fold) + totalSpecular * k * fold; if (gl_FrontFacing && vK.x < 2.5) outgoingLight += irradiance * diffuseColor.rgb * pow(1.0 - nv, 3.0) * 0.35 * fold; /* what stands off the wool takes the light from behind */
-      if (is(4.0)) { vec2 e = vMapUv; float r = length(e), lid = smoothstep(0.55, 0.25, e.y) * smoothstep(-0.95, -0.65, e.y); /* no more of them than is wet: a rim of white under the lid, and one light in each */ outgoingLight = vec3(0.085, 0.070, 0.060) * smoothstep(1.5, 0.9, r) * smoothstep(0.42, 0.60, r) * lid + vec3(0.42, 0.38, 0.33) * pow(clamp(dot(reflect(-normalize(vViewPosition), normal), normalize(vec3(-0.35, 0.45, 0.8))), 0.0, 1.0), 26.0) * lid; }
+      outgoingLight = totalDiffuse * k * mix(0.45, 1.0, fold) + totalSpecular * k * fold; if (gl_FrontFacing && vK.x < 2.5) outgoingLight += irradiance * diffuseColor.rgb * pow(1.0 - nv, 2.5) * 0.60 * fold; /* what stands off the wool takes the light from behind */
+      if (is(4.0)) { vec2 e = vMapUv; float r = length(e), lid = smoothstep(0.55, 0.25, e.y) * smoothstep(-0.95, -0.65, e.y); /* no more of them than is wet: a rim of white under the lid, and one light in each */ outgoingLight = vec3(0.022, 0.017, 0.014) * smoothstep(1.5, 0.9, r) * smoothstep(0.42, 0.60, r) * lid + vec3(0.50, 0.44, 0.38) * pow(clamp(dot(reflect(-normalize(vViewPosition), normal), normalize(vec3(-0.35, 0.45, 0.8))), 0.0, 1.0), 26.0) * lid; }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'hangman6'; return m;
+  m.customProgramCacheKey = () => 'hangman8'; return m;
 }
 const spring = (s, v, a, w, z, dt) => { for (let k = 0; k < 3; k++) { v[k] += (-w * w * s[k] - 2 * z * w * v[k] - a[k]) * dt; s[k] = clamp(s[k] + v[k] * dt, -0.42, 0.42); } };
 
-/** h: { env() → the light the weapons are seen in, prep(object): compile it ahead, ground(x, z, y) → the floor } */
+/** h: { env() → the light the weapons are seen in, prep(object): compile it ahead, upload(texture): to the card before it is seen, ground(x, z, y) → the floor } */
 export function makeHangman(scene, h) {
   let him = null, U = null, rig = null, asked = false; const S = { t: -1, c: -1, gone: -1, m: null, gen: 0, x: 0, y: 0, z: 0, ax: 0, az: 1, s: 1, r: 0.5, free: -99, clock: 0, fresh: true }, E = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), g = new THREE.Vector3(), wl = new THREE.Vector3(), MA = new THREE.Matrix4(), three = () => [0, 0, 0], F = { b: three(), bv: three(), r: three(), rv: three(), l: three(), lv: three(), a: three(), pr: three(), pl: three(), pb: three(), vr: three(), vl: three(), vb: three() };
   function build() {
     if (him) return true; if (typeof document === 'undefined') return false; if (!BODY) { if (!asked) { asked = true; loadHangman().then((k) => { asked = false; if (k) build(); }); } return false; } const env = h.env?.(); if (!env) return false; rig = BODY.rig;
     U = { uT: SKIN.time, uHere: { value: 0 }, uTop: { value: 3.3 }, uB: { value: rig.B }, uK: { value: new THREE.Vector3() }, uTR: { value: new THREE.Matrix3() }, uTL: { value: new THREE.Matrix3() }, uTB: { value: new THREE.Matrix3() }, uLag: { value: new THREE.Vector3() }, uLagR: { value: new THREE.Vector3() }, uLagL: { value: new THREE.Vector3() } };
-    him = new THREE.Mesh(BODY.geometry, makeMaterial(env, U)); him.frustumCulled = false; him.visible = false; him.name = 'hangman'; scene.add(him); h.prep?.(him); return true;
+    him = new THREE.Mesh(BODY.geometry, makeMaterial(env, U, h.upload)); him.frustumCulled = false; him.visible = false; him.name = 'hangman'; scene.add(him); h.prep?.(him); return true;
   }
   const over = () => { S.t = S.c = S.gone = -1; S.m = null; if (him) him.visible = false; };
   /** What hangs on a thing that moves: it stays behind, comes after, and goes a little too far. */
