@@ -2,6 +2,19 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.59.0', name: 'The Last Invitation', lines: [
+    '**SAYONARA lives.** The lilies breathe, open with the petals and hide something inside. Look closely, if you dare.',
+    '**The Last Invitation (R1/E).** With SAYONARA drawn, the wave adds two petals to up to eight already marked foes. Its damage, healing and cards remain.',
+    '**The drums remember.** Fifteen petals per foe, independent of magazine capacity. New reload motion and restored grips when interrupted.',
+    '**The sword keeps its arts.** The dash stays untouched. Jump Scares can be turned off in Settings.',
+    '**Update compensation:** redeem INVITATION260 in Profile for 260 boss coins, once per profile.',
+  ], ru: { name: 'Последнее приглашение', lines: [
+    '**SAYONARA ожила.** Лилии дышат, раскрываются от лепестков и прячут что-то внутри. Присмотрись, если осмелишься.',
+    '**Последнее приглашение (R1/E).** С SAYONARA волна добавляет по два лепестка до восьми уже помеченных врагов. Урон, лечение и карты сохранены.',
+    '**Барабаны помнят.** До 15 лепестков на цель независимо от магазина. Новая перезарядка и восстановление хвата при отмене.',
+    '**Меч сохраняет свои навыки.** Дэш не изменён. Скримеры отключаются в Settings.',
+    '**Компенсация:** введи INVITATION260 в Profile и получи 260 монет босса один раз.',
+  ] } },
   { v: '0.58.0', name: 'A Standing Ovation', lines: [
     '**A new box: the Butcher\'s Table.** 15 pairs of hands, 200 coins a pull, a Condemned pair within 40. They stay on with any weapon.',
     '**VICTORIA is cursed.** Kills in a row wake her eye: up to +220% damage, but it takes your interface, your blood, and at 80 your choice. A reload never breaks the row.',

@@ -1,5 +1,11 @@
 # LAST BELL — HANDOFF (v0.29.4 «flayed», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
 
+## 0.59.0 — The Last Invitation (2026-12-26)
+- SAYONARA: `src/combat/sayonaraBloom.js` (morph meshes, only base), `sayonaraSeal.js`, `invitation.js`, `invitationFx.js`, `skills.js`, `viewmodelLayer.js`, `pairGrip.js`/ `vmReload.js`; showcase uses the same model details. Existing remote representation unchanged; new FX sent through existing event without changing SNAP.
+- R1/E owns invitation only when SAYONARA is held; sword arts, dash, cards and echo remain. Per-target 15 petals independent of magazine; bonus marks limited to 8 and 0.65s.
+- Major-update promos in `src/progression/wallet.js`; unique code per major version, preserve redeemed IDs. 0.59.0: INVITATION260, 260 boss coins.
+- SaYo explicitly requested immediate release despite prior browser-suite readiness timeouts. The build and 360 unit tests passed before version metadata changes; 24 sampled first-person frames checked, not physical-device FPS. Network, showcase/skins and real fight QA still pending; see NARA_NOTES.md. Do not claim five green suites.
+
 > **Новый чат: сначала читать `NEXT.md`** — там последний статус, требования и порядок работ.
 
 > **Новый чат: читай этот файл первым и целиком.** Дальше по надобности: `ASSETS.md` (что из ассетов куда), DESIGN.md (старый дизайн-док), `src/data/*.js` — источник правды для чисел.
