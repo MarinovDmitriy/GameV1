@@ -22,8 +22,13 @@ export function poseOne(id, t, g, w) {
   g.position.x += -0.125 * k + 0.010 * f[0] * w; g.position.y += (0.066 + 0.004 * sin(t * 1.7)) * k + 0.010 * f[1] * w; g.position.z += 0.085 * k + 0.014 * Math.max(0, -f[1]) * w;
 }
 /** A pair: both are brought together and rolled so that the inner flanks can be read. sd: the side of this hand, -1 or 1. */
+/** The turns round the trigger finger on the way into the show and out of it, one hand after the other. out: { a: angle, open: the fist } */
+export function spinPair(id, t, sd, out) {
+  const S = SHOW[id], d = sd > 0 ? 0 : 0.10, p = Math.min(1, Math.max(0, (t - 0.02 - d) / 0.40)), q = Math.min(1, Math.max(0, (t - S.soak[0] - 0.02 - d) / 0.50)), turn = (x) => 1 - (1 - x) ** 2.2, fist = (x, n) => ez(x / 0.14) * (1 - ez((x - n) / (1 - n)));
+  out.a = -Math.PI * 2 * (turn(p) + 2 * turn(q)); out.open = Math.max(fist(p, 0.72), fist(q, 0.80)); out.lift = Math.sin(Math.PI * p) + Math.sin(Math.PI * q); return out;
+}
 export function posePair(id, t, h, sd, w) {
-  const S = SHOW[id], k = ez((t - (sd > 0 ? 0 : 0.10)) / 0.42) * (1 - ez((t - S.soak[0] - 0.05) / 0.5)) * w, f = fit(id, t + sd * 0.013), br = sin(t * 2.2 + sd) * 0.012;
+  const S = SHOW[id], k = ez((t - (sd > 0 ? 0.14 : 0.24)) / 0.42) * (1 - ez((t - S.soak[0] - 0.05) / 0.4)) * w, f = fit(id, t + sd * 0.013), br = sin(t * 2.2 + sd) * 0.012;
   h.position.x += (0.040 * k + 0.007 * f[0] * w) * sd; h.position.y += (0.062 + br * 0.4) * k + 0.009 * f[1] * w; h.position.z += 0.012 * k + 0.012 * Math.max(0, -f[1]) * w;
   h.rotation.y += sd * (0.46 * k) + 0.05 * f[0] * w; h.rotation.x += (0.10 + br) * k + 0.05 * f[1] * w; h.rotation.z += -sd * 0.10 * k + 0.09 * f[2] * w * sd;
 }

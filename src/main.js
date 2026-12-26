@@ -11,7 +11,7 @@ import { HANDS, wornHands } from './progression/hands.js';
 import { makeShowcase } from './ui/showcase.js';
 import { loadWallet, saveWallet, earnSouls, earnCoins, redeemUpdatePromo } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
-import { makeLilyMarks } from './combat/lilyMarks.js';
+import { makeLilyMarks } from './combat/lilyMarks.js'; import { makeNooseMarks, makeBlocks } from './combat/blockMarks.js';
 import { judged, judgeMul, streakOf, stageOf, bound, calm, JUDGE, HER, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
 import { makeEvents } from './core/events.js';
 import { makeFsm, S } from './core/fsm.js';
@@ -232,7 +232,9 @@ let relicSt = makeRelicState(), shrines = makeShrines();
 let localScale = 1, darkNow = 0, chestClaimT = 0, omens = makeOmens();
 const tmpV = new THREE.Vector3();
 let hud = null;
-const lilies = makeLilyMarks(scene); let byeAt = 0, byeN = 0;
+const lilies = makeLilyMarks(scene), nooses = makeNooseMarks(scene), blocks = makeBlocks(scene, () => GFX.particles != null && GFX.particles < 0.6), doomed = () => SKINS[coatOf('sayonara')]?.shell === 'headsman';      // on whom the farewell comes down as a blade
+const blockHit = (s) => { rig.shake = Math.max(rig.shake, 0.05 + 0.07 * s.k); fx.sparks(s.x, s.y, s.z, 0x5a5148, 5, 2); };
+let byeAt = 0, byeN = 0;
 const deathMarks = makeDeathMarks(scene, fx, () => GFX.particles ?? 1);
 const applySettings = () => {
   hud?.setCrosshair(settings.xhStyle, settings.xhColor, settings.xhSize);
@@ -361,7 +363,7 @@ const coatOf = (gun) => (run?.tested && trySkin[gun] !== undefined ? trySkin[gun
 function haunted() { let g = null; if (run) for (const k in run.loadout) if (WEAPONS[run.loadout[k]]?.feud && SKINS[coatOf(run.loadout[k])]?.body === 'rift') { g = k; break; } swarm.haunt(g === null ? 0 : Math.min(1, 0.35 + 0.65 * Math.max(feudOf(run), oathOf(run)) / 100), g !== null && String(run.slot) === String(g) && vm.flying); }
 swarm.onSlam((k, at) => { if (at?.() !== player) return; rig.shake = Math.max(rig.shake, 0.42 * k); if (k >= 1) player.fovKick = Math.max(player.fovKick, 3); });   // the sky has only just been got shut
 vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); if (s?.body === 'rift') ink.wake(); acts.wake(s?.id); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
-vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
+vm.guest(() => !!run && fsm.simulating && doomed() && Object.values(run.loadout).includes('sayonara') && run.loadout[run.slot] !== 'sayonara'); vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
 const coatKept = () => { if (!run) return null; for (const k in run.loadout) if (run.loadout[k] === 'victoria' && String(k) !== String(run.slot)) return coatOf('victoria'); return null; }; vm.kept(coatKept); vm.scares(() => settings.scares !== false, () => hud.invitationVeil(true));   // she is carried, another weapon is held
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
@@ -825,7 +827,7 @@ function startRun(difficulty = settings.difficulty ?? 'requiem', seed, save = nu
   for (const k in stats) delete stats[k];
   run = makeRun(difficulty, seed ?? (Date.now() >>> 0)); run.coop = coop.active; run.mobHpK = coop.active ? COOP_MOB_HP : 1; rng = makeRng(run.seed ^ (coop.isClient ? 0x9e3779b9 : 0)); director = makeDirector(); combat = makeCombat(); later = []; omens = makeOmens(); combatFx.weaponFxReset();
   if (!save) { applyArmoury(run, loadMeta(localStorage), wallet.guns); newVow(run, rng); for (const id of pacts) strikePact(run, id); run.hp = maxHp(run); }
-  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); swings.reset(); swarm.reset(); ink.reset(); acts.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
+  mobs.reset(); orbs.reset(); fx.reset(); deathMarks.reset(); lilies.reset(); nooses.reset(); blocks.reset(); if (doomed()) blocks.build(); swings.reset(); swarm.reset(); ink.reset(); acts.reset(); threads.length = 0; hud.reset(); wagerUi.reset(); arrival.stop(); bossFace.hide(); spinUi.preload(); deathMaw.preload(); wagerUi.preload(); cards.hide(); invUi.hide(); trialsUi.hide(); table.hide(); dummy.remove(); godMode = false; vm.newRun(); vm.foresee(Object.values(run.loadout), renderer);
   relicSt = makeRelicState(); shrines = makeShrines(); shrineRender.reset();
   skills = makeSkills(); ghosts = []; eyeIn = 1; eyeAllies.reset(); aimTarget = null; resetAffixes(affixes); reliq.reset(); spinUi.hide();
   portal = null; run.loc = 0;
@@ -890,11 +892,12 @@ const combatFx = {
   },
   shot(w, n) { vm.shot(w, n); },
   farewell(m, n, beat) {   // SAYONARA: every petal leaves the body with what it had drunk
+    const cut = doomed(); if (cut) { blocks.drop(m, n, beat, camera.position); nooses.pull(m, n); }
     const y = m.y + m.height * 0.62, k = n / 15; hud.hitmarker(true);
     if (this.byeRun !== run || run.t - this.byeAt >= .25) { this.byeRun=run; this.byeAt=run.t; this.byeClouds=0; }
     const cloud = this.byeClouds < 2 && n >= 5; if (cloud) this.byeClouds++;
     fx.blood(m.x, y, m.z, cloud ? 6 + n * 2 : 4, 0, 0.8, 0, 3 + 4 * k, m.y); rig.shake = Math.max(rig.shake, 0.06 + 0.2 * k);
-    if (cloud) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
+    if (cloud && !cut) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
   },
   swap() { vm.swap(); },
   reload(w, T, from, M) { vm.reload(w, T, from, M); },
@@ -927,7 +930,8 @@ const combatFx = {
     const n = Math.min(14, 3 + Math.round((dmg / Math.max(1, m.maxHp ?? 100)) * 30) + (crit ? 4 : 0));
     fx.blood(m.x - dx / L * (m.radius ?? 0.5) * 0.6, (m.y ?? 0) + h * (0.45 + Math.random() * 0.25), m.z - dz / L * (m.radius ?? 0.5) * 0.6, n, dx / L * 0.6, 0.25, dz / L * 0.6, 3.2, m.y ?? 0);
   },
-  blast(x, y, z, r, c) { if (c === HER.hit || c === HER.verdict) { const big = c === HER.verdict, n = big ? 12 : 4; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = r * (1.2 + Math.random() * 1.6); fx.emit(x, y, z, Math.cos(a) * v, (Math.random() - 0.2) * r, Math.sin(a) * v, 0.28, i & 1 ? 0x160c22 : c, big ? 0.15 : 0.10, { drag: 4, g: -5, a: 0.8 }); } return; } if (c === BYE_COLOR) { const t = performance.now(); if (t - byeAt > 250) { byeAt = t; byeN = 0; } if (++byeN > 2) return; r *= 0.55; } fx.blast(x, y, z, r, c); },   // the goodbye bursts on many at once: two clouds at most, small, or nobody sees the crowd
+  blast(x, y, z, r, c) { if (c === HER.hit || c === HER.verdict) { const big = c === HER.verdict, n = big ? 12 : 4; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = r * (1.2 + Math.random() * 1.6); fx.emit(x, y, z, Math.cos(a) * v, (Math.random() - 0.2) * r, Math.sin(a) * v, 0.28, i & 1 ? 0x160c22 : c, big ? 0.15 : 0.10, { drag: 4, g: -5, a: 0.8 }); } return; } if (c === BYE_COLOR && doomed()) { for (let i = 0; i < 7; i++) { const a = i * 0.898 + x, v = r * 1.5; fx.emit(x + Math.cos(a) * 0.4, y - 0.75, z + Math.sin(a) * 0.4, Math.cos(a) * v, 0.25, Math.sin(a) * v, 0.5, 0x120e0b, 0.34, { a: 0.4 }); } return; }   /* the goodbye of the headsman: what falls is the blade, and the dust runs from it */
+    if (c === BYE_COLOR) { const t = performance.now(); if (t - byeAt > 250) { byeAt = t; byeN = 0; } if (++byeN > 2) return; r *= 0.55; } fx.blast(x, y, z, r, c); },   // the goodbye bursts on many at once: two clouds at most, small, or nobody sees the crowd
   bolt(ax, ay, az, bx, by, bz, col = 0x9fe0ff) {   // Censer Arc: thick jagged lightning (lines doubled + glow beads)
     const n = Math.max(3, Math.min(9, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 1.4))), J = 0.45;
     let px = ax, py = ay, pz = az;
@@ -2068,7 +2072,7 @@ function draw(dt) {
     partnerTag.style.display = showTag ? 'block' : 'none';
     if (coop.active) { const r = coop.remote; partnerFill.style.width = `${Math.round((r.alive ? r.hpK : 0) * 100)}%`; partnerLbl.textContent = !r.present ? 'PARTNER · LOST' : !r.alive ? 'PARTNER · FALLEN' : r.picking ? 'PARTNER · CHOOSING' : r.away ? 'PARTNER · AWAY' : 'PARTNER'; }
     { const v = fsm.simulating ? 'visible' : 'hidden'; if (comboEl._v !== v) comboEl.style.visibility = comboEl._v = v; }   // never over menus / the death screen
-    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); haunted(), swarm.update(dt * loop.worldScale), ink.update(dt * loop.worldScale), acts.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); lilies.update(run.t, combat.marks, camera.position); riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
+    if (fsm.simulating || openLive() || fsm.state === S.LEVELUP || fsm.state === S.SPIN) { shrineRender.update(dt, shrines, player); portalRender.update(dt, portal, camera.position.x, camera.position.z); mobRender.update(dt * loop.worldScale, mobs, skinned.has); (skinned.bosses = bossesOf(bell), skinned.update(dt * loop.worldScale, mobs, arena.world, camera.position)); haunted(), swarm.update(dt * loop.worldScale), ink.update(dt * loop.worldScale), acts.update(dt * loop.worldScale), swings.update(dt * loop.worldScale, mobs, player); deathMarks.update(dt * loop.worldScale); { const D = doomed(), [on, off] = D ? [nooses, lilies] : [lilies, nooses]; off.reset(); on.update(run.t, combat.marks, camera.position); blocks.update(dt * loop.worldScale, blockHit); } riteProps.update(dt, run.rite); eyeMobs.update(dt * loop.worldScale, mobs, player, hazards); tickThreads(dt); attacks.update(dt * loop.worldScale, hazards, { circles: fx.telegraphs, mobs, zones: placeZones() }); bossRender.update(dt * loop.worldScale, bossesOf(bell).find((b) => !skinned.hasBoss(b.def.id)) ?? bell.boss, hazards, bell, skinned.hasBoss); bossAura.update(dt * loop.worldScale, bossesOf(bell)); combatFx.weaponFxUpdate(dt * loop.worldScale, mobs); fx.update(dt * loop.worldScale); orbs.render?.(dt); }
     const w = weaponOf(run);
     omenUi.update(run, coop.active, !!bell.boss); wagerUi.update(run.wager, run.wager ? WEAPONS[run.wager.id].name : ''); markers.update(fsm.simulating ? placeSigns() : [], projectHud, player);
     const hunt = weaponHunt(run); hud.update(dt, {
@@ -2107,6 +2111,6 @@ if (!navigator.webdriver) { const go = () => (repaint(), warm)(renderer, [[scene
 
 // Debug/test hook (tests/smoke.mjs)
 window.__SAYO = { swarm, acts, deathMarks, table, hall, openHall, showcase, get wallet() { return wallet; }, openTable, hud, LOCATIONS, WEAPONS, saveRun, continueRun, saveAndQuit, vm, get holding() { return holding > 0; }, get locSeed() { return locSeed; }, get rng() { return rng; }, get omens() { return omens; }, combatFx, startOmen: (id) => { omens.next = 1e9; setOmen(run, id); omens.marks = omenCtx.start(id); }, takeCard, equipWeapon, gotoLoc: (i, seed = 7) => switchLocation(i, seed), openInventory: () => invUi.show(run, WEAPONS, equipWeapon), closeInventory: () => invUi.hide(), spinUi, skinned, fx, get ghosts() { return ghosts; }, get shrines() { return shrines; }, spawnShrine: (type, x, z) => spawnShrine(shrines, type, shrineCtx, { x, z }), useShrine: (s) => useShrine(s), giveRelic, useRelic: () => useRelic(relicSt, relicCtx), get relicSt() { return relicSt; }, coop, damage: (i, d) => damageMob(combatCtx, mobs.list[i], d, {}), VERSION, fsm, input, loop, scene, camera, renderer, get arena() { return arena; }, stats, menus, cards, mobs, orbs, get director() { return director; }, get run() { return run; }, get combat() { return combat; }, get player() { return player; }, get t() { return simTime; }, startRun, spawnChest: (x, z) => spawnChest(x, z), get bell() { return bell; }, get portal() { return portal; }, enterPortal, hazards, summonBoss, setGod: (v) => { godMode = v; }, trialsUi, dummy, trialDummy: (d) => placeDummy(d), get rewards() { return rewards; }, lighting, get skills() { return skills; }, reliq, grantXp: (n) => addXp(run, n), spawnMob: (type, x, z, opts) => mobs.spawn(type, x, z, run, rng, opts) };
-window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
+window.__SAYO.blocks = blocks; window.__SAYO.im = fx.im; window.__SAYO.skillFx = skillFx;
 Object.assign(window.__SAYO, { THREE, BOSSES, inscription, arrival, bossFace, deathMaw, startWager: (id) => beginWager(id), bossMoves: (b) => BOSS_CFG[b.def.id].moves, maxHp: () => maxHp(run), QUESTS, questKill: () => questKill(run), CARDS, OMENS, spawnShrine: (type) => spawnShrine(shrines, type, shrineCtx), takeCard, sharedKill, assignAffix });
 window.__SAYO.friends = friends; window.__SAYO.menus = menus; window.__SAYO.avatar = avatar; window.__SAYO.putOn = putOn;

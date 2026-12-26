@@ -243,7 +243,8 @@ export function makeArms(scene, env) {
     setWorldQ(C, _q.copy(qW));
     // fingers
     const fq = sock.userData.fq, sq = squeeze[s], say = sock.userData.sign;
-    if (say && SIGNS[say]) { const to = signOf(say, s), fv = sock.userData.fv ??= FINGERS.map(() => [0, 1, 2].map(() => new THREE.Vector3())); FINGERS.forEach((fn, i) => { for (let j = 0; j < 3; j++) if (fresh) fq[fn][j].copy(to[fn][j]); else turn(fq[fn][j], to[fn][j], fv[i][j], 20 - 2.3 * i - 2.0 * j, dt); }); }   // a wave from the forefinger to the little one and from the knuckle to the claw   // the little finger is always the last to arrive
+    if (sock.userData.regrip) { sock.userData.regrip = false; fingerQuats(sock.userData.c, sock.userData.k, s, fq); if (sock.userData.fv) for (const f of sock.userData.fv) for (const v of f) v.set(0, 0, 0); }
+    if (say && (SIGNS[say] || say === 'grip')) { const to = say === 'grip' ? sock.userData.hold ??= fingerQuats(sock.userData.c, sock.userData.k, s) : signOf(say, s), qk = sock.userData.rate ?? 1, fv = sock.userData.fv ??= FINGERS.map(() => [0, 1, 2].map(() => new THREE.Vector3())); FINGERS.forEach((fn, i) => { for (let j = 0; j < 3; j++) if (fresh) fq[fn][j].copy(to[fn][j]); else turn(fq[fn][j], to[fn][j], fv[i][j], (20 - 2.3 * i - 2.0 * j) * qk, dt); }); }   // a wave from the forefinger to the little one and from the knuckle to the claw   // the little finger is always the last to arrive
     const soft = sock.userData.soft ??= {}; if (say) for (const fn of FINGERS) { const to = SIGNS[say]?.[fn][0] !== 'open' ? 0.35 : 1; soft[fn] = soft[fn] === undefined || fresh ? to : soft[fn] + (to - soft[fn]) * (1 - Math.exp(-dt * 7)); }   // a folded finger ripples less
     for (const fn of FINGERS) for (let j = 0; j < 3; j++) {
       const b = bones[`${s}_${fn}${j + 1}`]; b.quaternion.copy(fq[fn][j]);
@@ -287,6 +288,7 @@ export function makeArms(scene, env) {
           else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L', true), cur.armSockets.L.userData.off = true;
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
+          if (cur.whirl) for (const w of cur.whirl) if (w) { w.o.position.copy(w.p0); w.o.quaternion.identity(); }      // the arms may arrive while the pair is in the air: a grip is measured in the palm
           const roots = cur.hands.map((h) => h.children[0]);
           const right = cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1;
           cur.armSockets.R = makeSocket(roots[right], G.R, 'R');

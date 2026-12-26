@@ -7,6 +7,7 @@ import { gltfLoader } from '../core/gltf.js';
 import { grungeTexture } from './vmNoir.js';
 import { NOISE } from './vmMoon.js'; import { strand } from './vmSignature.js';
 import { SKIN } from './vmTime.js'; import { carve, PLACES } from './vmEngrave.js';
+import { makeFlight, hang, seg, lin, bump } from './vmFlight.js'; import { SHOW, fit } from './vmShow.js';
 import higanGlb from '../assets/skins/higan.glb';
 
 /** Relief out of mBump: never steep, and gone where a pixel is wider than the grain, so nothing sparkles. */
@@ -140,17 +141,37 @@ export function growHigan(gun, side, env) {
 }
 
 /** What is between the two: the thread they drink from each other by, and what falls off the flower when it has said its goodbye. */
+const MUZ = V(0, 0.0690, -0.358), hP = V(0, 0, 0), hQ = new THREE.Quaternion();
+/** They bloom at different times and never see each other. In the air: whenever one of them turns round, the other has already looked away; only the farewell brings them mouth to mouth. */
+const SCORE = {
+  bye(h, sd, k, o) {
+    const leaf = h === 0, S = Math.sin; o.w = seg(k, 0.045, 0.225) * (1 - lin(k, 0.755, 0.925) ** 2.1); o.arc = k < 0.5 ? 0.05 : 0.03; const kiss = seg(k, 0.24, 0.45), apart = seg(k, 0.55, 0.78), shy = 0.030 * bump(k, 0.40, 0.05), recoil = 0.045 * seg(k, 0.495, 0.53) * (1 - seg(k, 0.53, 0.72));
+    hang(o.p, o.q, MUZ, sd * (0.150 - 0.128 * kiss + shy + recoil + 0.10 * apart), -0.150 - 0.010 * kiss - 0.05 * apart + 0.006 * S(k * 14 + h * 2), -1.14, sd * (1.26 - 0.10 * kiss - 0.55 * apart), 0.12 + 0.08 * kiss - 0.08 * apart, sd * (0.10 - 0.16 * kiss));
+    const e = seg(k, 0.05, 0.18) * (1 - seg(k, 0.76, 0.88)), cup = seg(k, 0.28, 0.46) * (1 - seg(k, 0.72, 0.84)); o.hp.set(sd * (0.050 * e - 0.045 * cup), -0.115 * e - 0.020 * cup - 0.012 * bump(k, 0.56, 0.03), 0.02 * e - 0.05 * cup); o.hr.set(0.22 * cup, 0, -sd * 0.95 * cup); o.sign = k < 0.055 || k > 0.905 ? 'grip' : k > 0.74 ? 'palm' : leaf || k < 0.24 ? 'loose' : 'bloom'; if (k > 0.52 && k < 0.74) o.sign = 'bloom';      // the palms are held out under them, and what falls falls there
+  },
+  look(h, sd, t, o) {
+    const d = h ? 0.10 : 0, u = lin(t - d, 0.10, 0.86), e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u), S = SHOW.sayonara, hit = S.big[0] + 0.05, back = lin(t, 3.78, 4.20), f = fit('sayonara', t + h * 0.02), on = t > S.strike[0] ? 1 : 0; o.whirl = 4 * Math.PI * e * (h ? -1 : 1); if (Math.abs(o.whirl) > 12.56) o.whirl = 0; o.out = seg(u, 0.02, 0.16) * (1 - seg(t, 1.0, 1.2)); o.w = seg(t - d, 0.80, 1.22) * (1 - back ** 2.1); o.arc = 0.04;
+    // she turns to him and he looks away; he turns to her and she has gone round already; then both at once
+    const a = seg(t, 1.20, 1.55) * (1 - seg(t, 1.66, 1.98)), b = seg(t, 1.66, 1.98) * (1 - seg(t, 2.12, 2.44)), mine = h ? a : b, other = h ? b : a, meet = seg(t, 2.16, 2.62), kiss = seg(t, 2.60, hit), open = seg(t, 3.45, 3.95), ro = 0.05 * seg(t, hit, hit + 0.07) * (1 - seg(t, hit + 0.07, 3.6));
+    hang(o.p, o.q, V0, sd * (0.185 + 0.035 * other - 0.010 * mine), -0.215 + 0.012 * Math.sin(t * 2.2 + h * 2) - 0.02 * other, -0.88, sd * (0.30 + 0.75 * other - 0.95 * mine), 0.16, sd * (0.10 * other - 0.06 * mine));
+    hang(hP, hQ, MUZ, sd * (0.115 - 0.092 * kiss + ro + 0.06 * open) + 0.006 * f[0] * on, -0.150 - 0.010 * kiss + 0.006 * f[1] * on + 0.004 * Math.sin(t * 1.9 + h), -1.14, sd * (1.22 - 0.06 * kiss - 0.3 * open), 0.12 + 0.08 * kiss - 0.06 * open, sd * (0.10 - 0.16 * kiss) + 0.04 * f[2] * on); o.p.lerp(hP, meet); o.q.slerp(hQ, meet);
+    const away = seg(t, 0.92, 1.25) * (1 - seg(t, 3.72, 4.0)), up = Math.sin(Math.PI * lin(t, 0, 0.95)), cup = seg(t, 2.30, 2.75) * (1 - seg(t, 3.70, 3.98)), say = mine * (1 - meet); o.hp.set(sd * (0.055 * away - 0.045 * cup), 0.05 * up - 0.105 * away - 0.030 * cup + 0.03 * say - 0.012 * bump(t, hit + 0.12, 0.08), 0.02 * away - 0.05 * cup); o.hr.set(0.16 * up + 0.22 * cup + 0.15 * say, 0, sd * (0.10 * up - 0.95 * cup - 0.35 * say));
+    o.sign = t > 0.86 + d && t < 4.13 ? (t > 3.75 ? 'palm' : cup > 0.3 ? 'bloom' : say > 0.3 ? 'orchid' : 'loose') : t >= 4.13 || o.out < 0.05 ? 'grip' : null;
+  },
+};
+const V0 = V(0, 0.050, -0.04);
 export function makeHiganPair(env) {
   const root = new THREE.Group(), wet = new THREE.MeshPhysicalMaterial({ color: 0x3a0206, roughness: 0.16, metalness: 0, envMap: env, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.06 }), tie = strand(wet, 0.10, 1.3), kiss = strand(wet, 0.02, 4.1), N = 16;
   const pg = new THREE.PlaneGeometry(0.0085, 0.034, 1, 5), pp = pg.attributes.position; for (let i = 0; i < pp.count; i++) { const k = pp.getY(i) / 0.034 + 0.5; pp.setX(i, pp.getX(i) * Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.86))); pp.setZ(i, 0.016 * k * k); } pg.computeVertexNormals();
   const fall = new THREE.InstancedMesh(pg, new THREE.MeshPhysicalMaterial({ color: 0x7a0410, roughness: 0.4, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.9 }), N); fall.frustumCulled = false; fall.userData.noSkin = true; const F = Array.from({ length: N }, () => ({ t: 9, p: V(0, 0, 0), v: V(0, 0, 0), r: Math.random() * 6 })), O = new THREE.Object3D(), A = V(0, 0, 0), B = V(0, 0, 0);
-  root.add(tie.mesh, kiss.mesh, fall); let was = 0, fill = 1; const seg = (k, a, b) => { k = Math.min(1, Math.max(0, (k - a) / (b - a))); return k * k * (3 - 2 * k); };
-  return { root, /** guns: matrices of the leaf and the flower; rl: reload 0..1 or -1; load: rounds left 0..1; petals 0..15 */
-    update(t, dt, { guns, rl, load, petals }) {
+  root.add(tie.mesh, kiss.mesh, fall); let was = 0, fill = 1;
+  let gone = false; const fly = makeFlight();
+  return { root, fly, /** it opens for the one who is looking, and has been wasted when he is done */ ripe: (t) => seg(t, 1.0, 2.5) * (t < SHOW.sayonara.big[0] + 0.05 ? 1 : 0), score: (h, sd, k, o, name) => SCORE[name]?.(h, sd, k, o), /** guns: matrices of the leaf and the flower; rl: reload 0..1 or -1; load: rounds left 0..1; petals 0..15 */
+    update(t, dt, { guns, rl, load, petals, look, jolt }) {
       const want = rl < 0 ? load : load * (1 - seg(rl, 0.14, 0.32)) + seg(rl, 0.48, 0.86); fill += (want - fill) * (1 - Math.exp(-dt * (rl < 0 ? 9 : 16))); HIGAN.fill.value = fill;
-      const lost = was - petals; was = petals; HIGAN.part.value *= Math.exp(-dt * 0.75); if (lost >= 6) { HIGAN.part.value = 1; let n = Math.min(N, 4 + petals + lost); for (const f of F) if (n-- > 0) { f.t = -0.03 * n; f.p.set((Math.random() - 0.5) * 0.05, 0.069 + (Math.random() - 0.5) * 0.05, -0.36).applyMatrix4(guns[1]); f.v.set((Math.random() - 0.5) * 0.35, 0.10 + Math.random() * 0.25, -0.15 - Math.random() * 0.25); } }
+      const beat = rl >= 0.5 && rl < 0.9 || look >= SHOW.sayonara.big[0] + 0.05 && look < 3.6; let lost = 0; if (beat && !gone) { gone = true; lost = Math.max(petals, 12); jolt?.(1.4); } else if (!beat && gone && rl < 0.3 && look < 2) { gone = false; } HIGAN.part.value *= Math.exp(-dt * 0.75); if (lost >= 6) { HIGAN.part.value = 1; let n = Math.min(N, 4 + petals + lost); for (const f of F) if (n-- > 0) { f.t = -0.03 * n; f.p.set((Math.random() - 0.5) * 0.05, 0.069 + (Math.random() - 0.5) * 0.05, -0.36).applyMatrix4(guns[1]); f.v.set((Math.random() - 0.5) * 0.35, 0.10 + Math.random() * 0.25, -0.15 - Math.random() * 0.25); } }
       A.set(0, 0.012, -0.135).applyMatrix4(guns[0]); B.set(0, 0.012, -0.135).applyMatrix4(guns[1]); tie.set(A, B, 0.05 + 0.10 * A.distanceTo(B), 0.95, t, dt, false);
-      const drink = rl < 0 ? 0 : seg(rl, 0.44, 0.52) * (1 - seg(rl, 0.84, 0.90)); if (drink > 0.02) { A.set(0, 0.069, -0.352).applyMatrix4(guns[0]); B.set(0, 0.069, -0.352).applyMatrix4(guns[1]); } kiss.set(A, B, 0.012, drink * 1.7, t, dt, false);
+      const drink = look >= 0 ? seg(look, 2.45, 2.75) * (1 - seg(look, 3.40, 3.70)) : rl < 0 ? 0 : seg(rl, 0.26, 0.42) * (1 - seg(rl, 0.62, 0.74)); if (drink > 0.02) { A.set(0, 0.069, -0.352).applyMatrix4(guns[0]); B.set(0, 0.069, -0.352).applyMatrix4(guns[1]); } kiss.set(A, B, 0.012, drink * 1.7, t, dt, false);
       let on = false; F.forEach((f, i) => { f.t += dt; const k = f.t / 1.5; if (k < 1) { on = true; if (f.t > 0) { f.v.y -= 0.62 * dt; f.v.multiplyScalar(Math.exp(-dt * 1.5)); f.p.addScaledVector(f.v, dt); f.p.x += Math.sin(t * 5 + f.r) * 0.10 * dt; } O.position.copy(f.p); O.rotation.set(t * 2.1 + f.r, f.r * 3, t * 3.3 + f.r); O.scale.setScalar(f.t < 0 ? 0 : 1 - Math.max(0, (k - 0.75) * 4)); } else O.scale.setScalar(0); O.updateMatrix(); fall.setMatrixAt(i, O.matrix); }); fall.visible = on; if (on) fall.instanceMatrix.needsUpdate = true;
     } };
 }
