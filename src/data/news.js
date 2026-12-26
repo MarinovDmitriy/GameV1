@@ -2,6 +2,13 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.61.0', name: 'Potato, Fine Guns', lines: [
+    '**Settings → Graphics:** the map and the monsters now have a resolution of their own, from 25%. Guns, hands and effects stay sharp.',
+    'New preset **Potato, Fine Guns** for weak machines. Textures of the map, the monsters and the guns are set apart.',
+  ], ru: { name: 'Картошка с хорошими пушками', lines: [
+    '**Settings → Graphics:** у карты и монстров теперь своё разрешение, от 25%. Оружие, руки и эффекты остаются чёткими.',
+    'Новый пресет **Potato, Fine Guns** для слабых машин. Текстуры карты, монстров и оружия настраиваются отдельно.',
+  ] } },
   { v: '0.60.2', name: 'By the Neck', lines: [
     '**SAYONARA, After You:** at the farewell the blade now falls on the neck of the condemned, not on his barrel.',
     'A new inspect: nobody is executed. The headsman pulls him close by the rope and shows him to you. The writing is less than half the size and off the centre.',
