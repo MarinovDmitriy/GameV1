@@ -7,6 +7,7 @@
 // whose middle lies inside a polygon of the side view move to a mesh of their own over the same vertices (no copies, so skins and growths go on working).
 // Everything is in the space of the gun model: forward -Z, up +Y, the left flank (the one you see) -X. No allocation per frame.
 import * as THREE from 'three';
+import { resetPairReload } from './pairGrip.js';
 import { basis, fingerQuats, FINGERS } from './vmArms.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -113,7 +114,7 @@ export function makeReload(scene, env) {
     const e = u.ghost ? 1 : k; for (const f of FINGERS) for (let j = 0; j < 3; j++) u.home.own[f][j].slerpQuaternions(u.home.fq[f][j], fq[f][j], e); u.fq = u.home.own;
   }
   function release(cur) { const s = cur?.armSockets?.L, h = s?.userData.home; if (!s) return; s.userData.show = false; if (h) { s.position.copy(h.p); s.quaternion.copy(h.q); s.userData.fq = h.fq; } }
-  function rest(cur) { const L = cur?.rl; if (L?.node) { L.node.position.copy(L.p0); if (!cur.drums || L.R.s !== 'drum') L.node.quaternion.copy(L.q0); L.node.scale.setScalar(1); L.node.visible = true; } for (const k in props) props[k].visible = false; if (cur?.string) cur.string.scale.z = 1; release(cur); }
+  function rest(cur) { const L = cur?.rl; if (L?.node) { L.node.position.copy(L.p0); if (!cur.drums || L.R.s !== 'drum') L.node.quaternion.copy(L.q0); L.node.scale.setScalar(1); L.node.visible = true; } for (const k in props) props[k].visible = false; if (cur?.string) cur.string.scale.z = 1; if (cur?.hands) resetPairReload(cur); else release(cur); }
   function stop() { if (!S.on) return; rest(S.cur); S.on = false; S.cur = null; }
   const pass = (at) => S.was < at && S.k >= at;
   const place = (o, L, p) => { if (o.parent !== L.root) L.root.add(o); o.visible = true; o.position.copy(p); };
@@ -204,7 +205,11 @@ export function makeReload(scene, env) {
       D.position.set(P.x + sd * 0.036 * open * -1, P.y - 0.008 * open, P.z); S.d[h] += dt * (q > 0.5 && q < 0.93 ? 30 : 0); D.rotation.z += S.d[h];
       if (S.q[h] < 0.26 && q >= 0.26) { for (let i = 0; i < (cur.bleeds ? 14 : 6); i++) { D.getWorldPosition(v); v.x += (Math.random() - 0.5) * 0.03; v.z += 0.04; if (cur.dry) break; else if (cur.bleeds) spark(v, (Math.random() - 0.5) * 0.10, -0.10 - Math.random() * 0.22, 0.02, 0.6, 0.22); else fx.casing(v, 1.15); } fx.kick(h, 0.01, 0.03); }
       if (kiss) { const u = seg(q, 0.42, 0.6) * (1 - seg(q, 0.78, 0.9)); hd.position.x -= sd * (cur.bleeds ? 0.012 : 0.125) * u; hd.rotation.y += sd * (cur.bleeds ? 0.30 : 0.55) * u; hd.position.z -= 0.03 * u; hd.position.y += 0.03 * u + 0.004 * u * Math.sin(t * 40 + h); if (u > 0.5 && !cur.bleeds && Math.random() < dt * 40) { cur.muzzles[h].getWorldPosition(v); spark(v, (Math.random() - 0.5) * 0.12, -0.05 - Math.random() * 0.15, 0.03, 0.55, 0.55); } }
-      else { const u = c01((q - 0.5) / 0.34), wh = cur.whirl?.[h], sock = cur.armSockets?.[sd > 0 ? 'R' : 'L'], e = u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, op = seg(u, 0, 0.2) * (1 - seg(u, 0.8, 1)); if (wh) { const a = -Math.PI * 2 * e, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = u >= 1 ? 0 : a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); if (sock) { sock.userData.open = op; sock.userData.spin = true; } } }
+      else { // the sealed cylinders turn home in opposite arcs; the whole wrist carries the weapon.
+        const load=seg(q,0.42,0.58)*(1-seg(q,0.74,0.88)), close=hump(q,0.90,0.045);
+        hd.rotation.y += sd*0.24*load; hd.rotation.x -= 0.30*load; hd.position.z -= 0.025*load;
+        hd.position.y += 0.018*load - 0.010*close; hd.rotation.z += sd*0.12*close;
+      }
       if (S.q[h] < 0.92 && q >= 0.92) { fx.kick(h, 0.015, -0.04); fx.jolt(1.2); } S.q[h] = q;
     }
   }
@@ -245,7 +250,7 @@ export function makeReload(scene, env) {
       }
       g.updateWorldMatrix(true, true);
       if (R.s === 'mag') mag(cur, L, g, k, dt, t, fx); else if (R.s === 'shells') shells(cur, L, g, k, dt, t, fx); else if (R.s === 'drum') drum(cur, L, g, k, dt, t, fx); else if (R.s === 'shake') shake(cur, L, g, k, dt, t, fx); else pair(cur, g, k, dt, t, fx);
-      if (S.tail >= 1) { if (cur.hands) for (let h = 0; h < 2; h++) { cur.drums[h].position.copy(cur.drums[h].userData.rl0 ?? cur.drums[h].position); const sock = cur.armSockets?.[h ? 'L' : 'R']; if (sock) sock.userData.open = 0; } g.scale.setScalar(1); stop(); }
+      if (S.tail >= 1) { g.scale.setScalar(1); stop(); }
     },
   };
 }

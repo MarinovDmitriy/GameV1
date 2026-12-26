@@ -9,7 +9,7 @@ import { SKINS, echoLook, wornOn } from './progression/skins.js';
 import { wornCoat, wornFace, WARDROBE } from './progression/wardrobe.js';
 import { HANDS, wornHands } from './progression/hands.js';
 import { makeShowcase } from './ui/showcase.js';
-import { loadWallet, saveWallet, earnSouls, earnCoins } from './progression/wallet.js';
+import { loadWallet, saveWallet, earnSouls, earnCoins, redeemUpdatePromo } from './progression/wallet.js';
 import { feudOf, feudMul, oathOf, swearFeud, endOath } from './combat/feud.js';
 import { makeLilyMarks } from './combat/lilyMarks.js';
 import { judged, judgeMul, streakOf, stageOf, bound, calm, JUDGE, HER, BYE_COLOR, petalsOf, farewellMul } from './combat/judge.js';
@@ -314,6 +314,12 @@ function refreshProfile() {
   profMenu.hint = profMsg || '✕ / Enter — select · ○ / Esc — back';
   profMenu.items = [
     { label: 'Change Name', action: () => { if (rename()) profileMsg('NAME CHANGED'); } },
+    { label: 'Redeem Promo Code', action: () => {
+      const code = prompt('Enter your update promo code', ''); if (code === null) return;
+      const reward = redeemUpdatePromo(localStorage, wallet, code);
+      if (reward.status === 'ok') { walletDirty = false; refreshTitle(); profileMsg(`COMPENSATION RECEIVED · +${reward.coins} BOSS COINS`); }
+      else profileMsg(reward.status === 'used' ? 'CODE ALREADY REDEEMED' : reward.status === 'save-failed' ? 'COULD NOT SAVE · TRY AGAIN' : 'INVALID PROMO CODE');
+    } },
     { label: 'Run History', action: () => showHistory(true) },
     { label: 'Save Backup to File', action: () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll(localStorage)], { type: 'application/json' })); a.download = `last-bell-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -960,6 +966,7 @@ const skillFx = {
     const selected = new Set(invited), seen = new Set(), points = [];
     for (const m of [...invited, ...struck]) { const body = m.linkTo ?? m; if (seen.has(body) || points.length >= 8) continue; seen.add(body); points.push({ x: body.x, y: body.y + (body.height ?? 1.8) * 0.55, z: body.z, mark: selected.has(body) }); }
     drawInvitation(fx, x, y, z, R, power, points);
+    vm.invitation();
     if (invited.length) hud.banner('', 'THE LAST INVITATION', 0.8);
     if (coop.active) coop.send('fx', ['invitation', x, y, z, R, power, points]);
   },

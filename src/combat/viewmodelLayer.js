@@ -25,6 +25,7 @@ import { judged, JUDGE } from './judge.js';
 import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
+import { resetPairGrip } from './pairGrip.js';
 import { makeReload, prepare, rigOf } from './vmReload.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
@@ -235,12 +236,12 @@ export function makeViewmodelLayer() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
     st.heat = 0; st.firing = 0; st.flashF = 0; st.pump = -1; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
     st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
-    st.insT = -1; st.insW = 0; st.burst = 0; st.wispT = 0;
+    st.insT = -1; st.insW = 0; st.inviteAt = -9; st.burst = 0; st.wispT = 0;
     flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
     rel.stop(); stage.stop();
-    if (cur) { root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); if (cur.tie) root.remove(cur.tie.root); }
+    if (cur) { resetPairGrip(cur); root.remove(cur.group); if (cur.soul) root.remove(cur.soul.root); if (cur.tie) root.remove(cur.tie.root); }
     cur = cache[id];
     if (!cur) {
       const tpl = glbTemplate(id);
@@ -272,7 +273,7 @@ export function makeViewmodelLayer() {
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
   let skinOf = () => null, onSkin = null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); between(s); }
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); for (const seal of cur.seals ?? []) if (seal) seal.mesh.visible = !s; if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); between(s); }
   // The Condemned of the flying sword are not worn over it, they stand in its place (vmMoon.js). The lotus belongs to the hand and stays there whatever the hand holds
   const moons = {}, charms = {}; let moon = null, lotus = null, bloom = () => -1, charmOf = () => 'moon'; const few = () => GFX.particles != null && GFX.particles < 0.6;
   function embody(s) {
@@ -437,6 +438,7 @@ export function makeViewmodelLayer() {
     },
     /** VIOLENCE begins: her Condemned tear loose (vmStage.js), every other VICTORIA gives one heavy jerk in the hands that hold her. */
     violence() { if (!cur || pendingId != null) return; st.vioT = st.t; if (st.living && stage.has(cur.skin, 'fly')) stage.loose(); else applyRecoilPulse(0.075, -0.10, 0.16); jolt(1.6); },
+    invitation() { if (curId === 'sayonara' && cur?.hands && pendingId == null && !rel.on && st.t - (st.inviteAt ?? -9) >= 0.7) { st.inviteAt = st.t; if (st.insT > -1) st.insSkip = true; } },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
       if (weapon?.verdict) { const e = weapon.verdict.every, q = weapon.judge && judged.stage >= 4 ? Math.ceil(e / 2) : e; st.gem = Math.round((count % q || q) * e / q); }   // in VIOLENCE they fill twice as fast
@@ -556,21 +558,27 @@ export function makeViewmodelLayer() {
         } }
       else {
         if (cur.hands) {     // dual: each hand kicks on its own spring set
+          resetPairGrip(cur); // every animation starts at the calibrated grip, even after an interrupted spin
           for (let h = 0; h < cur.hands.length; h++) {
             const hd = cur.hands[h]; hd.position.copy(cur.handPos[h]); hd.position.x += Math.sign(cur.handPos[h].x) * spread; hd.rotation.copy(cur.handRot[h]);
             applyRecoil(hd, h);
+            const inviteAge = st.t - (st.inviteAt ?? -9);
+            if (curId === 'sayonara' && inviteAge >= 0 && inviteAge < 0.65 && !rel.on && st.firing <= 0 && pendingId == null && st.swap <= 0 && (insK < 0 || st.insSkip)) {
+              const k = Math.sin(Math.PI * inviteAge / 0.65) ** 2, side = Math.sign(cur.handPos[h].x);
+              hd.position.y += 0.018 * k; hd.position.x += side * 0.014 * k; hd.rotation.z += side * 0.16 * k; hd.rotation.x += 0.14 * k;
+            }
             hd.position.y += Math.sin(br + h * 1.9) * 0.002 * idle;   // hands breathe out of phase
             const wh = cur.whirl?.[h], sock = cur.armSockets?.[cur.handPos[h].x > 0 ? 'R' : 'L'];
-            if (cur.soul && insK >= 0) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
+            if (cur.soul && insK >= 0 && !rel.on && !st.insSkip) {   // the halves have torn loose: the pistols sag apart, strain on the threads, and kick when the heads come home
               const j = smooth(clamp01(insK / 0.12)) * (1 - smooth(clamp01((insK - 0.80) / 0.16))) * Math.min(1, insW), sd = Math.sign(cur.handPos[h].x), q = st.join ?? 0, home = Math.exp(-(((insK - 0.985) / 0.02) ** 2));
               hd.position.x += sd * j * (0.035 + 0.02 * q); hd.position.y -= j * (0.045 + 0.02 * q) - 0.012 * home; hd.position.z += 0.03 * j + 0.02 * home; hd.rotation.y -= sd * 0.22 * j; hd.rotation.x += 0.20 * j + 0.16 * home + 0.006 * q * Math.sin(st.t * 47 + h * 2); hd.rotation.z -= sd * 0.30 * j;
-            } else if (posed) posePair(curId, showT, hd, Math.sign(cur.handPos[h].x), insW);
-            else if (insK >= 0) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
+            } else if (posed && !rel.on && !st.insSkip) posePair(curId, showT, hd, Math.sign(cur.handPos[h].x), insW);
+            else if (insK >= 0 && !rel.on && !st.insSkip) {   // SAYONARA: gunslinger's whirl round the trigger finger, one hand after the other; the fist opens and catches
               const kk = clamp01((insK - h * 0.13) / 0.8), e = kk < 0.5 ? 4 * kk ** 3 : 1 - (-2 * kk + 2) ** 3 / 2, lift = Math.sin(Math.PI * kk) * insW, op = smooth(clamp01((kk - 0.1) / 0.14)) * (1 - smooth(clamp01((kk - 0.78) / 0.16))) * insW;
               hd.position.y += lift * 0.07; hd.position.z += lift * 0.02; hd.rotation.z += lift * 0.3 * (hd.position.x > 0 ? 1 : -1); hd.rotation.x += lift * 0.12;
               if (wh) { const a = -Math.PI * 2 * e * insW, c = Math.cos(a), s = Math.sin(a), y = wh.p0.y - wh.c.y, z = wh.p0.z - wh.c.z; wh.o.rotation.x = a; wh.o.position.set(wh.p0.x - wh.out * 0.045 * op, wh.c.y + y * c - z * s, wh.c.z + y * s + z * c); }
               if (sock) { sock.userData.open = op; sock.userData.spin = true; }
-            } else if (wh && wh.o.rotation.x) { wh.o.rotation.x = 0; wh.o.position.copy(wh.p0); if (sock) sock.userData.open = 0; }
+            }
           }
         } else {
           applyRecoil(g, 0);
@@ -667,6 +675,7 @@ export function makeViewmodelLayer() {
       ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
       { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      if (cur.seals && !cur.skin) for (const seal of cur.seals) seal?.update(judged.petals, dt);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);
         const tr = cur.glb.triggers;

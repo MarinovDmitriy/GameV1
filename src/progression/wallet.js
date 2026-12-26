@@ -15,7 +15,7 @@ export const GUN_CASE = { cost: 800, per: 60, odds: { 1: 61.5, 2: 28, 3: 8, 4: 1
 const WORTH = { crossbow: 0.8, shotgun: 0.82, midwife: 1.09, smg: 1.16, sunday: 1.16, maul: 1, daggers: 1, butcher: 0.8, censer: 0.82, cinder: 1.07, rifle: 1.08, harpoon: 1.09, locust: 1.09, widow: 1.18, twinkatana: 0.92, waveblade: 1.08,
   rail: 1, carillon: 0.81, runecannon: 0.87, stormcrow: 1.08, skullmg: 1.12, absolver: 1.15, beam: 1.19, autodafe: 1.2, reaper: 0.8, flail: 0.92, chakram: 1.2, sayonara: 1, victoria: 1, unburied: 1 };
 
-const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0, skins: [], wear: {}, luck: {}, log: [], ward: [], wardN: 0, hands: [], handsN: 0, dress: {} };
+const ZERO = { v: 1, souls: 0, coins: 0, guns: [], opened: 0, skins: [], wear: {}, luck: {}, log: [], ward: [], wardN: 0, hands: [], handsN: 0, dress: {}, redeemedPromos: [] };
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 function coats(w) {   // skins that still exist, worn ones that are owned, counters that are numbers
   const skins = [...new Set(Array.isArray(w.skins) ? w.skins : [])].filter((id) => SKINS[id]), luck = {}; for (const p in PLACES) { const q = obj(w.luck)[p]; if (q) luck[p] = { n: int(q.n), g: int(q.g), c: int(q.c) }; }
@@ -27,9 +27,10 @@ const int = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 /** meta (deeds.js): hunters from before there was a wallet are paid an old debt once, for what they have already killed. */
 export function loadWallet(storage, meta = null) {
   let w = null; try { w = JSON.parse(storage.getItem(WALLET_KEY) || 'null'); } catch { /* broken: start clean */ }
-  if (!w || typeof w !== 'object') return { ...ZERO, guns: [], skins: [], wear: {}, luck: {}, log: [], ward: [], hands: [], dress: {}, souls: meta ? Math.min(GUN_CASE.debtMax, Math.floor((meta.kills ?? 0) * GUN_CASE.debtPerKill)) : 0 };
-  return { ...ZERO, ...w, souls: Number.isFinite(w.souls) && w.souls > 0 ? w.souls : 0, coins: int(w.coins), opened: int(w.opened), guns: [...new Set(Array.isArray(w.guns) ? w.guns : [])].filter((id) => WEAPONS[id]), ...coats(w) };
+  if (!w || typeof w !== 'object') return { ...ZERO, guns: [], skins: [], wear: {}, luck: {}, log: [], ward: [], hands: [], dress: {}, redeemedPromos: [], souls: meta ? Math.min(GUN_CASE.debtMax, Math.floor((meta.kills ?? 0) * GUN_CASE.debtPerKill)) : 0 };
+  return { ...ZERO, ...w, souls: Number.isFinite(w.souls) && w.souls > 0 ? w.souls : 0, coins: int(w.coins), opened: int(w.opened), guns: [...new Set(Array.isArray(w.guns) ? w.guns : [])].filter((id) => WEAPONS[id]), ...coats(w), redeemedPromos: cleanPromos(w.redeemedPromos) };
 }
+const cleanPromos = (v) => [...new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[A-Z0-9-]{1,48}$/.test(x)) : [])];
 export function saveWallet(storage, w) { try { storage.setItem(WALLET_KEY, JSON.stringify(w)); return true; } catch { return false; } }
 
 /** Coins for a Bell: never less than one. */
@@ -57,3 +58,18 @@ export function openGunCase(w, have, rnd = Math.random) {
 /** A gun of your choice costs three times what it is worth on average in cases. */
 export const gunPrice = (id) => { const t = WEAPONS[id].tier; return t ? Math.round(GUN_CASE.buy * GUN_CASE.cost / (4 * GUN_CASE.odds[t] / 100) * (WORTH[id] ?? 1) / 10) * 10 : 0; };
 export function buyGun(w, have, id) { const p = gunPrice(id); if (!WEAPONS[id] || have.includes(id) || w.souls < p) return false; w.souls -= p; w.guns.push(id); return true; }
+
+// One explicitly published code per major update, not per hotfix, rebuild or launch.
+// Keep old IDs in this table and in the wallet so players can skip releases without losing compensation.
+export const UPDATE_COMPENSATION = 260;
+export const UPDATE_PROMOS = Object.freeze({ 'INVITATION260': UPDATE_COMPENSATION });
+export function redeemUpdatePromo(storage, wallet, raw) {
+  const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (!Object.hasOwn(UPDATE_PROMOS, code)) return { status: 'invalid' };
+  const claimed = cleanPromos(wallet.redeemedPromos), disk = loadWallet(storage).redeemedPromos;
+  if (claimed.includes(code) || disk.includes(code)) return { status: 'used' };
+  const coins = UPDATE_PROMOS[code], next = { ...wallet, coins: int(wallet.coins) + coins, redeemedPromos: [...new Set([...claimed, ...disk]), code] };
+  // Persist currency and claim in a single storage record. Never award if saving fails.
+  if (!saveWallet(storage, next)) return { status: 'save-failed' };
+  Object.assign(wallet, next); return { status: 'ok', coins };
+}

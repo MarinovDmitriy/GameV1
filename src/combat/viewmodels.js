@@ -9,6 +9,7 @@
 // Tier colour language: T0/T1 iron + bone + wood (ember/crimson), T2 blued steel + brass (pale ice),
 // T3 void-violet steel + bone (violet emissive), T4 black lacquer / silver + gold (crimson + gold).
 import * as THREE from 'three';
+import { makeSayonaraSeal } from './sayonaraSeal.js';
 
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -427,7 +428,7 @@ export function buildGlbViewmodel(id, tpl) {
       h.rotation.set(0.05, side * -0.2, side * 0.06);   // turned in: the lilies and the lettering face the player
       group.add(h); hands.push(h);
     }
-    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, swingers: swingers.filter(Boolean), glb: { set: tpl.set, triggers } };
+    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, seals: drums.map(makeSayonaraSeal), swingers: swingers.filter(Boolean), glb: { set: tpl.set, triggers } };
   }
   const root = tpl.scene.clone(true), pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);
