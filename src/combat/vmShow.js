@@ -4,6 +4,7 @@ export const SHOW = {
   'victoria.x': { T: 5.5, write: [1.30, 2.05], again: [2.10, 2.60], strike: [2.72, 3.10], big: [3.14, 3.62], soak: [4.15, 4.75] },
   'victoria.y': { T: 5.8, write: [1.00, 1.75], again: [1.80, 2.40], strike: [2.66, 3.12], big: [3.20, 3.75], soak: [4.40, 5.00] },
   sayonara: { T: 4.6, write: [0.30, 1.20], again: [1.30, 2.10], strike: [2.42, 2.80], big: [2.90, 3.44], soak: [3.95, 4.55] },
+  'sayonara.y': { T: 4.6, write: [0.30, 1.20], again: [1.30, 2.10], strike: [2.42, 2.80], big: [2.90, 3.44], soak: [3.95, 4.55] },   // the same clock, a third of the size (inscription.js: note)
 };
 /** Which show belongs to this gun in this skin. */
 export const showOf = (gun, skin) => (SHOW[skin] ? skin : gun);

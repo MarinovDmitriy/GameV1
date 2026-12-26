@@ -2,6 +2,13 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.60.2', name: 'By the Neck', lines: [
+    '**SAYONARA, After You:** at the farewell the blade now falls on the neck of the condemned, not on his barrel.',
+    'A new inspect: nobody is executed. The headsman pulls him close by the rope and shows him to you. The writing is less than half the size and off the centre.',
+  ], ru: { name: 'За шею', lines: [
+    '**SAYONARA, After You:** на прощании нож падает приговорённому на шею, а не на ствол.',
+    'Новый осмотр, уже без казни: палач подтягивает его за верёвку и показывает тебе. Надпись больше чем вдвое меньше и не в центре.',
+  ] } },
   { v: '0.60.1', name: 'He Comes When Called', lines: [
     '**SAYONARA, After You:** the headsman now comes at the wave (R1/E) too, and at a farewell of 8 petals instead of 18, on any graphics preset.',
   ], ru: { name: 'Он приходит на зов', lines: [

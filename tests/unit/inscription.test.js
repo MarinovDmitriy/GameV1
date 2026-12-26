@@ -21,7 +21,7 @@ test('the show goes in order and ends', () => {
 test('the letters fit the screen, wide or tall, and are never written twice alike', () => {
   for (const id in SHOW) for (const [W, H] of [[1280, 720], [844, 390], [390, 844]]) for (const seed of [1, 2, 3]) {
     const P = plan(id, W, H, 1, seed); for (const q of [...P.first, ...P.second]) for (const s of q) assert.ok(Number.isFinite(s.w) && s.x > 0 && s.x < W && s.y > 0 && s.y < H, `${id} ${W}x${H} ${s.x | 0},${s.y | 0}`);
-    const X = P.big.flatMap((q) => q.map((s) => s.x)); assert.ok(Math.min(...X) > -0.06 * W && Math.max(...X) < 1.06 * W); assert.ok(Math.max(...X) - Math.min(...X) > 0.6 * W, 'over the whole screen');
+    const X = P.big.flatMap((q) => q.map((s) => s.x)); assert.ok(Math.min(...X) > -0.06 * W && Math.max(...X) < 1.06 * W); if (id !== 'sayonara.y') assert.ok(Math.max(...X) - Math.min(...X) > 0.6 * W, 'over the whole screen');
   }
   const a = plan('victoria', 1280, 720, 1, 5).strikes[0][9], b = plan('victoria', 1280, 720, 1, 6).strikes[0][9]; assert.notEqual(a.y, b.y);
 });
@@ -30,4 +30,8 @@ test('the cut names: eight whole letters each, deep enough to read, apart from e
 });
 test('the blood climbs with the petals and drains at the farewell', () => {
   judged.petals = 15; for (let i = 0; i < 120; i++) tickEngrave(1 / 60); assert.ok(ENGRAVE.sayonara.value > 7.9); judged.petals = 0; for (let i = 0; i < 20; i++) tickEngrave(1 / 60); assert.ok(ENGRAVE.sayonara.value > 1, 'it runs out, it does not vanish'); for (let i = 0; i < 200; i++) tickEngrave(1 / 60); assert.ok(ENGRAVE.sayonara.value < 0.05); assert.ok(ENGRAVE.victoria.value < 0.01);
+});
+test('After You writes small and leaves the middle of the screen alone', () => {
+  for (const [W, H] of [[1280, 720], [390, 780]]) { const P = plan('sayonara.y', W, H, 1, 7), B = plan('sayonara', W, H, 1, 7), xs = (L) => L.flat().map((s) => s.x), ys = (L) => L.flat().map((s) => s.y), w = (L) => Math.max(...xs(L)) - Math.min(...xs(L));
+    assert.ok(w(P.big) < w(B.big) * 0.5); assert.ok(Math.min(...xs(P.big)) > 0 && Math.min(...ys(P.first)) > 0); assert.ok(Math.max(...ys(P.big)) < H * 0.5, 'above the middle'); }
 });

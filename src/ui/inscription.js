@@ -12,8 +12,14 @@ export function beats(id, t) { const S = SHOW[id], k = ([a, b]) => Math.max(0, M
 
 const gunOf = (show) => show.split('.')[0];   // 'victoria.x': the show of one skin
 const TEXT = { victoria: ['Victoria', 'Victory', 'VIOLENCE'], sayonara: ['Sayonara', 'See you soon', 'IN HELL'] };
+/** "After You" keeps its voice down: the same words, a third of the size, above the guns and clear of the middle. */
+function note(W, H, px, seed, few) {
+  const k = 0.42, P = plan('sayonara', W, H, px / k, seed, few), tall = H > W, dx = tall ? W * 0.5 * (1 - k) : W * 0.17, dy = H * (tall ? 0.16 : 0.10), q = (L) => { for (const l of L) for (const s of l) { s.x = s.x * k + dx; s.y = s.y * k + dy; if (s.w != null) s.w *= k; } };
+  q(P.first); q(P.second); q(P.big); P.torn = [P.torn[0] * k + dx, P.torn[1] * k + dy, P.torn[2] * k, P.torn[3] * k]; P.u1 *= k; P.bw *= k; return P;
+}
 /** Lays out the whole show for a screen of W×H px (canvas pixels; px = one CSS pixel). Pure: no canvas is touched. */
 export function plan(show, W, H, px, seed, few = false) {
+  if (show === 'sayonara.y') return note(W, H, px, seed, few);
   const id = gunOf(show);
   const rnd = mulberry(seed), [one, two, big] = TEXT[id], tall = H > W, cx = W / 2, step = few ? 2 : 1.4, u1 = Math.min(W * (tall ? 0.80 : 0.50) / (widthOf(one) + 0.9), H * 0.115), u2 = Math.min(u1 * (id === 'victoria' ? 0.92 : 0.66), W * 0.84 / (widthOf(two) + 0.9)), y1 = H * (tall ? 0.30 : 0.345), y2 = y1 + u1 * 1.15 + u2 * 2.25 + (id === 'sayonara' && !tall ? H * 0.055 : 0);   // under the names on the guns
   const x1 = cx - (widthOf(one) + 0.5) * u1 / 2 - u1 * 0.25, x2 = cx - (widthOf(two) + 0.5) * u2 / 2 + u1 * (id === 'victoria' ? 0.55 : 0.75);
