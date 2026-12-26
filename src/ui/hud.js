@@ -19,6 +19,8 @@ const CSS = `
 #hud .hm:before,#hud .hm:after{content:'';position:absolute;background:#f3e6d4;left:16px;width:2px;height:9px;top:0;box-shadow:0 25px 0 #f3e6d4}
 #hud .hm.own{transform:translate(-50%,-50%);color:#d8c8ae;filter:drop-shadow(0 0 1px #000)}#hud .hm.own.kill{color:#c01024}#hud .hm.blades svg g{transform-box:view-box}#hud .hm.blades.go svg{animation:hmStab .2s cubic-bezier(.2,1.5,.4,1)}#hud .hm.blades.kill.go svg{animation:hmTurn .3s cubic-bezier(.15,1.2,.3,1)}@keyframes hmStab{0%{transform:scale(1.9)}60%{transform:scale(.86)}100%{transform:none}}@keyframes hmTurn{0%{transform:scale(2.3) rotate(-90deg)}65%{transform:scale(.8) rotate(6deg)}100%{transform:none}}
 #hud .hm.rift{color:#9c8f8c}#hud .hm.rift.kill{color:#b5463c}#hud .hm.rift .p{transform-box:fill-box}#hud .hm.rift .eye{opacity:0}#hud .hm.rift.go .p{animation:hmCrack .26s cubic-bezier(.15,1.5,.4,1)}#hud .hm.rift.kill .eye{opacity:1}#hud .hm.rift.kill.go .p{animation:hmShut .5s steps(4,jump-start) forwards}#hud .hm.rift.kill.go .eye{animation:hmEye .5s linear}@keyframes hmCrack{from{transform:scale(.35)}to{transform:scale(1)}}@keyframes hmShut{0%{transform:scale(1.35)}100%{transform:scale(.9)}}@keyframes hmEye{0%{transform:scaleY(.1)}18%,78%{transform:scaleY(1)}100%{transform:scaleY(.05)}}#hud .hm.moon{color:#aab6cc}#hud .hm.moon.kill{color:#d3dcee}#hud .hm.moon .full{opacity:0}#hud .hm.moon.go svg{animation:hmWax .24s cubic-bezier(.2,1.2,.4,1)}#hud .hm.moon.kill .full{opacity:1}#hud .hm.moon.kill.go svg{animation:hmFull .34s cubic-bezier(.2,1,.3,1)}@keyframes hmWax{0%{transform:rotate(-120deg) scale(1.5)}100%{transform:none}}@keyframes hmFull{0%{transform:rotate(-300deg) scale(2.1)}70%{transform:rotate(8deg) scale(.9)}100%{transform:none}}
+#hud .invitation-veil{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse 55% 66% at 50% 49%,transparent 35%,rgba(16,2,5,.55) 73%,rgba(1,0,2,.95))}
+#hud.still .invitation-veil{display:none}
 #hud .ecl{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse 62vw 66vh at 50% 42%,rgba(2,4,10,.35),rgba(2,3,8,.82) 60%,rgba(1,2,5,.96))}
 #hud .hm.own:before,#hud .hm.own:after{display:none}
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
@@ -223,7 +225,7 @@ export function makeHud(root) {
   loadFonts();
   const s = document.createElement('style'); s.textContent = CSS + ORN_CSS; document.head.appendChild(s);
   const el = document.createElement('div'); el.id = 'hud';
-  el.innerHTML = `${DEFS}<div class="hunger"></div><div class="vig"></div><div class="ecl"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
+  el.innerHTML = `${DEFS}<div class="hunger"></div><div class="vig"></div><div class="ecl"></div><div class="invitation-veil"></div><div class="hurt"></div><div class="cold"></div><div class="orn"></div><div class="xh"></div><div class="rl"><u></u><b></b></div><div class="aim"></div><div class="hm"></div>
   <div class="kills">${FLOURISH.replace('class="fl"', 'class="fl fl0"')}<div class="kc">${SKULL}<span class="kn">0</span><span class="kl">SLAIN</span></div>${FLOURISH.replace('class="fl"', 'class="fl fr"')}</div>
   <div class="diff"><div class="time">00:00</div><div class="lab">Dusk</div><div class="cands"></div><div class="sub"></div></div>
   <div class="vit"><div class="sigw">${SIGIL}<div class="lv"><b>1</b><small>LEVEL</small></div></div>
@@ -281,6 +283,7 @@ export function makeHud(root) {
     banner(a, b = '', secs = 3) { if (a && storyT > 0 && storyAge > 0.5) storyT = 0.01; ban1.textContent = a; ban2.textContent = b; banEl.style.opacity = 1; banT = secs; banEl.classList.remove('go'); void banEl.offsetWidth; banEl.classList.add('go'); },
     /** Its own crosshair mark for a Condemned weapon; null brings the plain one back. */
     /** The sun goes out for sec seconds and comes back: only ever darker, never brighter. */
+    invitationVeil(sting = false) { const v = $('.invitation-veil'); if (!v || el.classList.contains('still')) return; for (const a of v.getAnimations?.() ?? []) a.cancel(); v.animate?.([{opacity:0},{opacity:sting ? .72 : .39,offset:sting ? .22 : .3},{opacity:sting ? .40 : .30,offset:.56},{opacity:0}],{duration:sting?650:1000,easing:'ease-in-out'}); },
     eclipse(sec, deep = 0.8) { $('.ecl').animate?.([{ opacity: 0 }, { opacity: deep * 0.55, offset: 0.22 }, { opacity: deep, offset: 0.72 }, { opacity: deep, offset: 0.82 }, { opacity: 0 }], { duration: sec * 1000, easing: 'ease-in-out' }); },
     hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.classList.toggle('blades', k === 'blades'); hm.classList.toggle('moon', k === 'moon'); hm.classList.toggle('rift', k === 'rift'); hm.innerHTML = HITMARKS[k] ?? ''; },
     hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); if (hmK === 'blades') { const a = hm.firstChild?.getAnimations?.()[0]; if (a && hm.classList.contains('go')) { a.currentTime = 0; a.play(); } else hm.classList.add('go'); } },

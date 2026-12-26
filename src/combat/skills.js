@@ -13,7 +13,7 @@ export { waveArt } from './invitation.js';
 export const WAVE_BASE_DMG = 120;   // ×player level scaling ×Sin
 
 export function makeSkills() {
-  return { waveCd: 0, sandeCd: 0, sandeT: 0, sandeMax: 0, artT: 0, echoes: [] };
+  return { waveCd: 0, sandeCd: 0, sandeT: 0, sandeMax: 0, artT: 0, inviteCd: 0, echoes: [] };
 }
 export const waveRadius = (run) => PLAYER.wave.radius * (1 + (run.stats.waveRadius ?? 0));
 export const waveCooldown = (run) => cooldown(PLAYER.wave.cd, run.stats);
@@ -26,11 +26,13 @@ export function tickSkills(sk, dt, input, ctx) {
   const free = (run.noCdT ?? 0) > 0;                         // Unholy Frenzy: elite kill → no cooldowns
   const auto = (run.stats.cursed_heresy ?? 0) > 0;           // Heretic's Pact: skills fire themselves
   const cdt = dt * omenK(run, 'cd');                         // The Witching Hour
+  sk.inviteCd = Math.max(0, (sk.inviteCd ?? 0) - dt);
   sk.waveCd = free ? 0 : Math.max(0, sk.waveCd - cdt);
   if (sk.sandeT <= 0) sk.sandeCd = free ? 0 : Math.max(0, sk.sandeCd - cdt);
 
   if ((input.wave || auto) && sk.waveCd <= 0) {
-    const art = waveArt(run); castWave(ctx, 1, art, true);
+    const art = waveArt(run), bonus = !art || sk.inviteCd <= 0; castWave(ctx, 1, art, bonus);
+    if (art && bonus) sk.inviteCd = INVITATION.minBonusInterval;
     sk.waveCd = waveCooldown(run);
     for (let i = 1; i <= (run.stats.waveEcho ?? 0); i++) sk.echoes.push({ t: 0.5 * i, power: 0.5, art: art?.id ?? null });
   }

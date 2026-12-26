@@ -3,6 +3,8 @@
 import { clone as withBones } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as THREE from 'three';
 import { glbTemplate } from '../combat/vmGlb.js';
+import { makeSayonaraBloom } from '../combat/sayonaraBloom.js';
+import { makeSayonaraSeal } from '../combat/sayonaraSeal.js';
 import { WEAPONS } from '../data/weapons.js';
 import { dress, tickSkins } from '../combat/vmSkin.js';
 import { loadGrowthKit } from '../combat/vmGrowth.js';
@@ -25,6 +27,7 @@ export function makeShowcase() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0b0c); scene.fog = new THREE.Fog(0x0b0b0c, 6, 13);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 40), rack = new THREE.Group(); scene.add(rack);
   let built = false, dust = null, halo = null, t = 0, wall = null, floor = null, key = null, shadeM = null, shadeG = null; const made = {}, boxes = {};
+  let sayoDisplay = null;
   let cur = null, curId = null, coat = null, showT = 0, spin = 0.5, spinV = 0, tilt = 0, tiltV = 0, want = null, rise = 0, side = 0, lift = 0, held = false, zoom = 1, zoomTo = 1, near = false;
   let row = false, at = 0, atTo = 0, openT = -1, openSpeed = 1, tense = 0, tenseTo = 0; const tone = new THREE.Color(0x8c867a), TX = {}, C1 = new THREE.Color();
   // wall and floor of two neighbouring rooms, one turning into the other as you walk (uM)
@@ -80,7 +83,7 @@ export function makeShowcase() {
     const w = new THREE.Group(); w.add(one); w.updateMatrixWorld(true); if (blade && !flies) { const z = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()); if (z.z > z.y * 1.05) { const q = new THREE.Group(); q.rotation.x = Math.PI / 2; q.add(one); w.add(q); w.updateMatrixWorld(true); } }   // flat side to the eye
     const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), k = Math.min(1.5 / Math.max(s.x, 0.01), 0.8 / Math.max(s.y, 0.01)), m = b.getCenter(new THREE.Vector3());
     for (const c of w.children) c.position.sub(m); w.scale.setScalar(k); o.add(w);
-    if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); }
+    if (WEAPONS[id].dual) { w.position.set(0, 0.13, 0.1); const q = w.clone(true); q.position.set(0, -0.13, -0.1); q.rotation.y = Math.PI; o.add(q); w.scale.multiplyScalar(0.86); q.scale.multiplyScalar(0.86); if (id === 'sayonara') { const pair = [one,q.children[0]]; sayoDisplay = pair.map((root,i)=>({bloom:makeSayonaraBloom(root,!!i),seal:makeSayonaraSeal(root.getObjectByName('cylinder'))})); } }
     if (flies) o.userData.one = one; return (made[id] = o);
   }
   // the creature of a signature skin: it takes off as soon as the weapon has risen, then again every now and then
@@ -100,7 +103,7 @@ export function makeShowcase() {
   }
   // a coat that is a sword of its own (vmMoon.js) hangs in the place of the bare one, with its flower beside it: grey, then awake, then grey again
   const moons = {}, charms = {}; let moon = null, lotus = null, inside = null; const HANG = stillFlyer(), mA = new THREE.Vector3(), mU = new THREE.Vector3(0, 1, 0), mD = new THREE.Vector3(0, 0, -1);
-  const clothe = (o, id) => dress(o, coat?.body ? null : coat, WEAPONS[id].slot === 2, id);
+  const clothe = (o, id) => { dress(o, coat?.body ? null : coat, WEAPONS[id].slot === 2, id); if (id === 'sayonara') for (const a of sayoDisplay ?? []) { a.bloom.setVisible(!coat); if(a.seal)a.seal.mesh.visible=!coat; } };
   function embody(dt) {
     const one = coat?.body && cur?.userData.one || null; if (inside && (inside !== one || moon.kind !== coat?.body)) { for (const c of inside.children) c.visible = true; moon.dispose(); lotus.root.removeFromParent(); inside = null; }
     if (!one) return; const B = BODY[coat.body]; if (!B.ready()) { B.load(); return; } const env = Object.values(glbTemplate(coat.gun)?.set.mats ?? {}).find((m) => m.envMap)?.envMap ?? scene.environment; moon = moons[coat.body] ??= B.make(env); lotus = charms[coat.body] ??= B.charm(env);
@@ -143,6 +146,7 @@ export function makeShowcase() {
       if (want && curId !== want) { const o = hang(want); if (o) { cur = o; curId = want; if (WEAPONS[want]) clothe(o, want); rack.add(o); showT = 0; } }
       rack.position.x = cx;
       if (cur) { if (!held) { spin += (0.28 * (rise && showT < 1.6 ? 0 : 1) + spinV) * dt; spinV *= Math.exp(-(rise ? 2.1 : 3) * dt); tilt *= Math.exp(-0.7 * dt); } const k = ease(showT / (rise ? 1.0 : 0.4)); cur.rotation.set(tilt, spin, 0.04 * Math.sin(t * 0.9)); cur.position.set(0, rise ? 0.35 + 0.72 * k : 1.0 + 0.02 * Math.sin(t * 1.1), rise ? 0.75 * k : 0.55); cur.scale.setScalar(0.35 + 0.65 * k); }
+      if (curId === 'sayonara' && !coat) for (const a of sayoDisplay ?? []) { const k=7.5*(1-Math.cos(t*.7)); a.bloom.update(dt,t,k,0,0,0,0); a.seal?.update(k,dt); }
       if (paw && cur === paw.o) tickPaw(dt);
       if (doll && cur === doll.o) { DP.n++; doll.a.update(dt, DP); }
       ensoul(); if (soul) tickSoul(dt); else if (coat?.shell) tickShell(); embody(dt);

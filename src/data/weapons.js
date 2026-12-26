@@ -100,7 +100,7 @@ export const MELEE = { comboWindow: 1.1, lungeReach: 4.5, guardT: 0.6, baseGuard
 // Player-facing one-liners (inventory, reel)
 export const TRAIT = {
   sayo: 'Death knell: the last round of every drum hits for ×3.',
-  sayonara: 'A round only scratches (×0.4), but plants a petal in everyone it goes through, up to 15. A miss costs nothing. Reloading tears them all out of everyone at once: up to ×22, and 80% of it bursts on those within 4 m. Press reload again on the beat: +25%. Farewell: +40% below 30% HP.',
+  sayonara: 'A round only scratches (×0.4), but plants a petal in everyone it goes through, up to 15. A miss costs nothing. Reloading tears them all out of everyone at once: up to ×22, and 80% of it bursts on those within 4 m. Press reload again on the beat: +25%. Farewell: +40% below 30% HP. The Last Invitation (R1/E): the healing wave adds 2 petals to up to 8 already marked enemies.',
   hexnail: 'Each hit drives a nail. The 5th on one body detonates the hex: 350% around it.',
   carillon: 'The bullet rings on to 3 more bodies within 11 m, +20% louder with every bounce.',
   katana: 'IAIDO: the third strike cuts a 9 m line.',

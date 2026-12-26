@@ -10,6 +10,7 @@
 // T3 void-violet steel + bone (violet emissive), T4 black lacquer / silver + gold (crimson + gold).
 import * as THREE from 'three';
 import { makeSayonaraSeal } from './sayonaraSeal.js';
+import { makeSayonaraBloom } from './sayonaraBloom.js';
 
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -418,9 +419,10 @@ export function buildGlbViewmodel(id, tpl) {
   group.name = `vm-${id}`;
   const node = (root, n) => root.getObjectByName(n);
   if (id === 'sayonara') {
-    const hands = [], muzzles = [], hammers = [], drums = [], triggers = [], swingers = [];
+    const hands = [], muzzles = [], hammers = [], drums = [], triggers = [], swingers = [], blooms = [];
     for (const side of [1, -1]) {   // same placement as the procedural pair (left gun shows its +X face)
       const root = tpl.scene.clone(true);
+      blooms.push(makeSayonaraBloom(root, side < 0));
       hammers.push(node(root, 'hammer')); drums.push(node(root, 'cylinder')); triggers.push(node(root, 'trigger')); muzzles.push(node(root, 'muzzle')); swingers.push(node(root, 'swing'));
       const h = new THREE.Group(); h.add(root);
       root.scale.setScalar(1.6 * HOLD.scaleK);
@@ -428,7 +430,7 @@ export function buildGlbViewmodel(id, tpl) {
       h.rotation.set(0.05, side * -0.2, side * 0.06);   // turned in: the lilies and the lettering face the player
       group.add(h); hands.push(h);
     }
-    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, seals: drums.map(makeSayonaraSeal), swingers: swingers.filter(Boolean), glb: { set: tpl.set, triggers } };
+    return { group, muzzles, kind: 'gun', pivot: group, hands, hammers, drums, seals: drums.map(makeSayonaraSeal), blooms, swingers: swingers.filter(Boolean), glb: { set: tpl.set, triggers } };
   }
   const root = tpl.scene.clone(true), pose = GUN_POSE[id];
   const pivot = new THREE.Group(); pivot.add(root);

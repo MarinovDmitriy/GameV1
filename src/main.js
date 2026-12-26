@@ -362,7 +362,7 @@ function haunted() { let g = null; if (run) for (const k in run.loadout) if (WEA
 swarm.onSlam((k, at) => { if (at?.() !== player) return; rig.shake = Math.max(rig.shake, 0.42 * k); if (k >= 1) player.fovKick = Math.max(player.fovKick, 3); });   // the sky has only just been got shut
 vm.eye = camera; vm.skins(coatOf, (s, gun) => { burstKind = s?.burst ?? null; if (s?.body) swarm.wake(s.body); if (s?.body === 'rift') ink.wake(); acts.wake(s?.id); hud?.hitStyle(burstKind ?? (WEAPONS[gun]?.feud ? 'blades' : null)); });
 vm.lotus(() => { if (!run) return -1; for (const s in run.loadout) { const g = run.loadout[s]; if (WEAPONS[g]?.feud && SKINS[coatOf(g)]?.body) return Math.min(1, Math.max(feudOf(run), oathOf(run)) / 100); } return -1; }, () => { for (const s in run?.loadout ?? {}) { const b = SKINS[coatOf(run.loadout[s])]?.body; if (b) return b; } });   // the flower over the forefinger lives on what the sword has killed
-const coatKept = () => { if (!run) return null; for (const k in run.loadout) if (run.loadout[k] === 'victoria' && String(k) !== String(run.slot)) return coatOf('victoria'); return null; }; vm.kept(coatKept);   // she is carried, another weapon is held
+const coatKept = () => { if (!run) return null; for (const k in run.loadout) if (run.loadout[k] === 'victoria' && String(k) !== String(run.slot)) return coatOf('victoria'); return null; }; vm.kept(coatKept); vm.scares(() => settings.scares !== false, () => hud.invitationVeil(true));   // she is carried, another weapon is held
 const keepName = (k) => (k === 'none' ? 'None' : k === 'rerolls' ? 'Two extra rerolls' : RELICS[k].name);
 const giveName = (d) => (d.give.keep ? keepName(d.give.keep) : WEAPONS[d.give.gun ?? d.give.blade].name);
 const armMenu = menus.define('armoury', { title: 'ARMOURY', sub: '', onBack: () => menus.open('title'), hint: '◂ ▸ — change · ○ / Esc — back', items: [] });
@@ -463,7 +463,7 @@ menus.define('settings', {
     { label: 'Brightness', values: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 2], get: () => settings.brightness ?? 1, set: (v) => { settings.brightness = v; applyBrightness(); saveSettings(); }, format: (v) => `${Math.round(v * 100)}%` },
     { label: 'Field of View', values: [70, 75, 80, 85, 90, 95, 100, 105, 110], get: () => settings.fov, set: (v) => { settings.fov = v; applySettings(); saveSettings(); } },
     { label: 'Cutscenes', values: [true, false], get: () => settings.scenes !== false, set: (v) => { settings.scenes = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
-    { label: 'Jump Scares (One More)', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
+    { label: 'Jump Scares', values: [true, false], get: () => settings.scares !== false, set: (v) => { settings.scares = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Invert Y', values: [false, true], get: () => settings.invertY, set: (v) => { settings.invertY = v; saveSettings(); }, format: (v) => (v ? 'On' : 'Off') },
     { label: 'Aim Assist (gamepad, touch)', values: [0, 0.5, 1, 1.5], get: () => settings.aimAssist ?? 1, set: (v) => { settings.aimAssist = v; saveSettings(); }, format: (v) => ({ 0: 'Off', 0.5: 'Low', 1: 'Normal', 1.5: 'High' })[v] },
     { label: 'Crosshair', values: Object.keys(XH_STYLES), get: () => settings.xhStyle, set: (v) => { settings.xhStyle = v; applySettings(); saveSettings(); }, format: (v) => `${XH_NAMES[v]} <span style="display:inline-block;vertical-align:middle;margin-left:8px">${crosshairSvg(v, settings.xhColor, 0.8)}</span>` },
@@ -890,8 +890,11 @@ const combatFx = {
   },
   shot(w, n) { vm.shot(w, n); },
   farewell(m, n, beat) {   // SAYONARA: every petal leaves the body with what it had drunk
-    const y = m.y + m.height * 0.62, k = n / 15; hud.hitmarker(true); fx.blood(m.x, y, m.z, 6 + n * 2, 0, 0.8, 0, 3 + 4 * k, m.y); rig.shake = Math.max(rig.shake, 0.06 + 0.2 * k);
-    if (n >= 5) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
+    const y = m.y + m.height * 0.62, k = n / 15; hud.hitmarker(true);
+    if (this.byeRun !== run || run.t - this.byeAt >= .25) { this.byeRun=run; this.byeAt=run.t; this.byeClouds=0; }
+    const cloud = this.byeClouds < 2 && n >= 5; if (cloud) this.byeClouds++;
+    fx.blood(m.x, y, m.z, cloud ? 6 + n * 2 : 4, 0, 0.8, 0, 3 + 4 * k, m.y); rig.shake = Math.max(rig.shake, 0.06 + 0.2 * k);
+    if (cloud) fx.im.splash(m.x, y, m.z, 0.7 + 1.2 * k, beat ? 0xb00c1c : 0x7a0610, 0.45);
   },
   swap() { vm.swap(); },
   reload(w, T, from, M) { vm.reload(w, T, from, M); },
@@ -966,7 +969,7 @@ const skillFx = {
     const selected = new Set(invited), seen = new Set(), points = [];
     for (const m of [...invited, ...struck]) { const body = m.linkTo ?? m; if (seen.has(body) || points.length >= 8) continue; seen.add(body); points.push({ x: body.x, y: body.y + (body.height ?? 1.8) * 0.55, z: body.z, mark: selected.has(body) }); }
     drawInvitation(fx, x, y, z, R, power, points);
-    vm.invitation();
+    if (power === 1) { vm.invitation(); if (this.veilRun !== run || run.t - this.veilAt >= 1.4) { this.veilRun = run; this.veilAt = run.t; hud.invitationVeil(); } }
     if (invited.length) hud.banner('', 'THE LAST INVITATION', 0.8);
     if (coop.active) coop.send('fx', ['invitation', x, y, z, R, power, points]);
   },

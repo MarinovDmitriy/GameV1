@@ -68,7 +68,7 @@ import flailNrm from '../assets/weapons/flail_nrm.webp';
 const SRC = {
   // v0.21: guns from the player's own collection, turned noir by tools/pipeline/py/noir_gun.py
   victoria: { glb: victoriaGlb, asset: true, cut: 'victoria', grade: { default: { cc: 0.12, ccr: 0.5, ei: 1.35, c: 1.0 } } },
-  sayonara: { glb: sayonaraGlb, asset: true, cut: 'sayonara', grade: { default: { cc: 0.5, ccr: 0.22, ei: 1.25, c: 0.6 } } },
+  sayonara: { glb: sayonaraGlb, asset: true, cut: 'sayonara', grade: { default: { cc: 0.34, ccr: 0.28, ei: 1.45, c: 0.77 } } },
   smg:      { glb: smgGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },
   vesper:   { glb: vesperGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 0.85 } } },
   absolver: { glb: absolverGlb, asset: true, grade: { default: { cc: 0.18, ccr: 0.4, ei: 2.3, c: 1.15 } } },

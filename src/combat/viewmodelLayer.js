@@ -26,6 +26,7 @@ import { DRAW, STIR } from './vmDraw.js';
 import { dusk } from './dusk.js';
 import { makeArms, loadArms } from './vmArms.js';
 import { resetPairGrip } from './pairGrip.js';
+import { canLilyScare } from './sayonaraBloom.js';
 import { makeReload, prepare, rigOf } from './vmReload.js';
 import { makeArsenalAnim } from './vmArsenal.js';   // moving parts of the v0.16 guns
 import { makeMeleeAnim, isMeleeId, buildMeleeViewmodel } from './melee/anim.js';   // Blade style II (own module)
@@ -236,7 +237,7 @@ export function makeViewmodelLayer() {
     for (let h = 0; h < 2; h++) { rp[h].fill(0); rv[h].fill(0); hammerT[h] = 0; }
     st.heat = 0; st.firing = 0; st.flashF = 0; st.pump = -1; st.hand = 0; st.bolt = 0; st.ejectDelay = -1;
     st.reload = 0; st.charge = 1; st.rotV = 0; st.pend[0] = st.pend[1] = st.pendV[0] = st.pendV[1] = 0;
-    st.insT = -1; st.insW = 0; st.inviteAt = -9; st.burst = 0; st.wispT = 0;
+    st.insT = -1; st.insW = 0; st.inviteAt = -9; st.lilyScare = false; st.lilySting = -9; st.burst = 0; st.wispT = 0;
     flash.visible = false; burst.visible = false; flashLight.intensity = 0;
   }
   function doEquip(id) {
@@ -272,8 +273,8 @@ export function makeViewmodelLayer() {
     curId = id; feel = FEEL[id] ?? FEEL.sayo; applyPlace(); root.add(cur.group); if (cur.soul) root.add(cur.soul.root); if (cur.tie) root.add(cur.tie.root); st.swap = 1; resetFx(); mel.equip(cur); arms.attach(cur, id); ars.equip(cur); dressUp(); awake(st.living);
     if (cur.glb && !inspected.has(id)) startInspect(id);
   }
-  let skinOf = () => null, onSkin = null;
-  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); for (const seal of cur.seals ?? []) if (seal) seal.mesh.visible = !s; if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); between(s); }
+  let skinOf = () => null, onSkin = null, scaresOn = () => true, onScare = () => {}, lastScare = -75;
+  function dressUp() { const s = SKINS[skinOf(curId)] ?? null; if (!cur) return; st.living = s?.r === 'condemned'; onSkin?.(s, curId); for (const seal of cur.seals ?? []) if (seal) seal.mesh.visible = !s; for (const bloom of cur.blooms ?? []) bloom.setVisible(!s); if (cur.skin === s?.id) return; cur.skin = s?.id; dress(cur.group, s?.body ? null : s, isMeleeId(curId), curId); ensoul(s); embody(s); between(s); }
   // The Condemned of the flying sword are not worn over it, they stand in its place (vmMoon.js). The lotus belongs to the hand and stays there whatever the hand holds
   const moons = {}, charms = {}; let moon = null, lotus = null, bloom = () => -1, charmOf = () => 'moon'; const few = () => GFX.particles != null && GFX.particles < 0.6;
   function embody(s) {
@@ -329,6 +330,7 @@ export function makeViewmodelLayer() {
   function startInspect(id, show = false) {   // show: looked at on purpose, one of the two signature guns (vmShow.js)
     if (cur.fly) { cur.fly.inspect(); return; }
     inspected.add(id);
+    st.lilyScare = id === "sayonara" && canLilyScare({enabled:scaresOn(),manual:show,base:!cur.skin,ready:!!cur.blooms,now:st.t,last:lastScare,random:Math.random()}); st.lilySting = -9;
     st.insT = show ? 0 : -0.12; st.insW = 1; st.insSkip = false; st.show = show ? showOf(id, cur.skin) : null;           // starts as the raise settles
     if (cur.soul?.fly) cur.soul.fly(show ? SHOW[st.show].T - 0.4 : undefined);
     if (id === 'sayonara' && !cur.soul && !show) for (let h = 0; h < 2; h++) drumTo[h] += Math.PI * 4;
@@ -438,6 +440,7 @@ export function makeViewmodelLayer() {
     },
     /** VIOLENCE begins: her Condemned tear loose (vmStage.js), every other VICTORIA gives one heavy jerk in the hands that hold her. */
     violence() { if (!cur || pendingId != null) return; st.vioT = st.t; if (st.living && stage.has(cur.skin, 'fly')) stage.loose(); else applyRecoilPulse(0.075, -0.10, 0.16); jolt(1.6); },
+    scares(enabled, fx) { scaresOn = enabled; onScare = fx; },
     invitation() { if (curId === 'sayonara' && cur?.hands && pendingId == null && !rel.on && st.t - (st.inviteAt ?? -9) >= 0.7) { st.inviteAt = st.t; if (st.insT > -1) st.insSkip = true; } },
     shot(weapon, count = 0) {
       if (!cur || pendingId != null) return;
@@ -675,6 +678,16 @@ export function makeViewmodelLayer() {
       ON.rage = st.living && pendingId == null ? judged.rage : 0; ON.look = showT >= 0 && !st.insSkip && pendingId == null ? showT : -1; ON.load = rel.on && st.living ? rel.at : -1; ON.T = rel.T; ON.shot = st.t - (st.lastShot ?? -9); stage.update(cur, g, dt, stage.has(cur.skin, 'look') ? cur.skin : curId, ON);
       if (cur.soul) tickSoul(dt); if (cur.tie) tickTie(dt);
       { const rig = st.living ? rigOf(cur) : null; if (rig) { RIG.n = judged.n * 30 / JUDGE.full; RIG.hunger = judged.hunger; RIG.curse = judged.stage; RIG.shot = st.t - (st.lastShot ?? -9); RIG.verdict = st.t - (st.verdictT ?? -99); RIG.petals = st.gem ?? 0; RIG.wake = st.wake > 0 ? st.wake0 - st.wake : -1; RIG.stage = stage.live ? stage.X : null; RIG.look = insK >= 0 && insW > 0.5 && !(posed && stage.has(cur.skin, 'look')) ? insK : -1; RIG.carry = rel.clasped(CARRY); RIG.load = judged.load; RIG.rl = rel.at; rig.drive(dt, RIG); } }   // a gun that is alive itself (vmSeraph.js)
+      if (cur.blooms && !cur.skin) {
+        const t = st.t, age = t - (st.inviteAt ?? -9), cast = age >= 0 && age < .8 ? Math.sin(Math.PI * age / .8) : 0;
+        const look = posed && !st.insSkip && !rel.on ? smooth(clamp01((showT-.6)/.5))*(1-smooth(clamp01((showT-3.75)/.7))) : 0;
+        if (st.lilyScare && !scaresOn()) st.lilyScare = false;
+        if (st.lilyScare && look > .1 && showT >= 2.48 && showT <= 2.76 && !st.insSkip && pendingId == null && st.firing <= 0) { st.lilyScare=false; lastScare=t; st.lilySting=t; onScare(); }
+        const stingAge=t-(st.lilySting??-9), sting=scaresOn() && !st.insSkip && !rel.on && stingAge>=0 && stingAge<.48 ? Math.sin(Math.PI*clamp01(stingAge/.48)) : 0;
+        const curl=st.lilyScare && !st.insSkip && !rel.on ? smooth(clamp01((showT-2.18)/.23)) : 0;
+        const load=rel.on ? Math.sin(Math.PI*clamp01(rel.at)) : curl;
+        for (const bloom of cur.blooms) bloom.update(dt,t,judged.petals,cast,load,look,sting);
+      }
       if (cur.seals && !cur.skin) for (const seal of cur.seals) seal?.update(judged.petals, dt);
       if (cur.glb) {
         cur.glb.set.update(st.t, st.heat);

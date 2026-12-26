@@ -8,6 +8,13 @@ export function drawInvitation(fx, x, y, z, R, power, points) {
     fx.line(x + Math.cos(a) * r, y + 0.09, z + Math.sin(a) * r, x + Math.cos(b) * r, y + 0.09, z + Math.sin(b) * r, i % 2 ? ash : red, 0.55 * power);
     fx.emit(x + Math.cos(a) * r * 0.6, y + 0.12, z + Math.sin(a) * r * 0.6, Math.cos(a) * 1.2, 0.4, Math.sin(a) * 1.2, 0.12, red, 0.5, { a: 0.45, drag: 2 });
   }
+  // Six inward-facing sepals make a broken funeral flower, leaving the centre and reticle clear.
+  for (let i=0;i<6;i++) {
+    const a=i*Math.PI/3, b=a+.18, c=a-.18, rr=r*.73;
+    const sx=x+Math.cos(a)*r*.44, sz=z+Math.sin(a)*r*.44;
+    fx.line(sx,y+.12,sz,x+Math.cos(b)*rr,y+.08,z+Math.sin(b)*rr,ash,.78*power);
+    fx.line(x+Math.cos(c)*rr,y+.08,z+Math.sin(c)*rr,sx,y+.12,sz,red,.78*power);
+  }
   for (let i = 0; i < Math.min(8, points.length); i++) {
     const p = points[i], ax = x + (p.x - x) * 0.14, az = z + (p.z - z) * 0.14;
     const mx = (ax + p.x) * 0.5, mz = (az + p.z) * 0.5, my = Math.min(y + 0.45, p.y);

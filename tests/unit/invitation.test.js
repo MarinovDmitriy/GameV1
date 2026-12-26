@@ -42,9 +42,11 @@ test('default wave remains available, including with Victoria', () => {
 });
 
 test('invitation visual has bounded particles and lines', () => {
- const counts={line:0,emit:0}, fx={line(){counts.line++},emit(){counts.emit++}}; drawInvitation(fx,0,0,0,15,1,Array.from({length:100},(_,i)=>({x:i,y:1,z:2,mark:true}))); assert.equal(counts.line,32); assert.equal(counts.emit,56);
+ const counts={line:0,emit:0}, fx={line(){counts.line++},emit(){counts.emit++}}; drawInvitation(fx,0,0,0,15,1,Array.from({length:100},(_,i)=>({x:i,y:1,z:2,mark:true}))); assert.equal(counts.line,44); assert.equal(counts.emit,56);
 });
 
 test('wave and sword art can both be used without writing into the other cooldown', () => {
  const a=body(1,2), f=rig('sayonara','unburied',[a]); plant(f.marks,a,2); let arts=0; f.ctx.art=()=>{arts++; return true;}; f.cast({wave:true,sande:true}); assert.equal(arts,1); assert.equal(f.marks.map.get(a).n,4); assert.ok(f.sk.sandeCd>0 && f.sk.waveCd>0); assert.equal(f.sk.artT,2.4);
 });
+
+ test('Frenzy and automatic casts cannot create marks every frame; base wave still fires',()=>{const a=body(1,2),f=rig('sayonara','unburied',[a]);plant(f.marks,a,1);f.run.noCdT=5;f.run.stats.cursed_heresy=1;for(let i=0;i<30;i++)f.cast({},1/60);assert.equal(f.marks.map.get(a).n,3);assert.equal(f.waveHits.length,30);for(let i=0;i<15;i++)f.cast({},1/60);assert.equal(f.marks.map.get(a).n,5);});
