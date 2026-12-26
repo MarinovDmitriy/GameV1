@@ -85,11 +85,11 @@ export function engraving(id) {
 
 // ---- the cut -----------------------------------------------------------------------------------
 /** Where the panel lies on a gun: z of its muzzle end, y of its foot, how far from the middle the flank must be (metres), scale. */
-export const PLACES = { sayonara: { z: -0.2560, y: 0.0275, x: 0.0165, k: 1 }, higan: { z: -0.2520, y: 0.0237, x: 0.0165, k: 0.985 }, headsman: { z: -0.2510, y: 0.0240, x: 0.0165, k: 0.97 }, victoria: { z: -0.1945, y: 0.0600, x: 0.0165, k: 1 } };
+export const PLACES = { sayonara: { z: -0.2560, y: 0.0275, x: 0.0165, k: 1 }, higan: { z: -0.2520, y: 0.0237, x: 0.0165, k: 0.985 }, headsman: { z: -0.2522, y: 0.0248, x: 0.0165, k: 0.88 }, victoria: { z: -0.1945, y: 0.0600, x: 0.0165, k: 1 } };
 const HEAD = `uniform sampler2D uCutT; uniform float uCutW, uCutTime, uCutB[8]; uniform vec4 uCutP; uniform vec2 uCutS;
   float cutH(vec2 q){ q = fract(q * vec2(0.1031, 0.1130)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x); }
   float cutN(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(cutH(i), cutH(i + vec2(1, 0)), f.x), mix(cutH(i + vec2(0, 1)), cutH(i + vec2(1, 1)), f.x), f.y); }`;
-const CUT = (id, P, where) => `
+const CUT = (id, P, where, old) => `
   float cutCoat = 1.0; vec3 cutGlow = vec3(0.0); float cutIn = 0.0, cutBare = 0.0;
   { vec3 cP = ${P}; float cS = cP.x < 0.0 ? 1.0 : -1.0; vec2 mm = vec2(cS > 0.0 ? cP.z - uCutP.x : uCutP.x + uCutS.x * uCutP.w * 0.001 - cP.z, cP.y - uCutP.y) * 1000.0 / uCutP.w, uv = mm / uCutS;
     vec3 pX = dFdx(-vViewPosition), pY = dFdy(-vViewPosition), oX = dFdx(cP), oY = dFdy(cP); vec2 mX = dFdx(mm), mY = dFdy(mm); vec3 oN = cross(oX, oY); float flat1 = abs(oN.x) / (length(oN) + 1e-12);
@@ -103,7 +103,12 @@ const CUT = (id, P, where) => `
       float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), pale = smoothstep(0.055, 0.15, lum);
       // what lies round the cut: a little dirt and shadow, and the lip, rubbed by years of thumbs
       float lipW = max(0.17, px * 0.9), off = (1.0 - T1.a) * 2.5, lip = (1.0 - cut) * (1.0 - smoothstep(0.0, lipW + 0.22 * gr, off)) * smoothstep(0.25, 0.6, gr * 0.6 + hand * 0.5), halo = (1.0 - cut) * T1.a * T1.a, calm = smoothstep(0.0, 0.55, T1.a) * (1.0 - cut); normal = normalize(mix(normal, N0, 0.85 * calm)); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.42), calm);   // the smith dressed the ground flat before he cut
-      ${id === 'sayonara' ? `
+      ${old ? `
+      // iron that was cut long ago and never cleaned: on black iron the walls are the raw steel under the soot, on whitewash they are the iron under the lime; what ran into the bottom has dried there. Nothing here gives light
+      vec3 steel = mix(vec3(0.195, 0.192, 0.195), vec3(0.050, 0.038, 0.032), pale) * (0.70 + 0.50 * gr); float stain = smoothstep(0.02, 0.10, T1.g) * (1.0 - cut) * (0.35 + 0.45 * hand); diffuseColor.rgb *= 1.0 - 0.55 * halo; diffuseColor.rgb = mix(diffuseColor.rgb, mix(steel, vec3(0.105, 0.062, 0.042), pale), (0.80 - 0.15 * pale) * lip); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.034, 0.0085, 0.0065), stain);
+      float lv = mix(0.52, 0.36, lit), pool = smoothstep(lv - 0.12, lv + 0.10, T.r + 0.16 * (gr - 0.5)) * cut; vec3 dried = mix(vec3(0.070, 0.0090, 0.0070), vec3(0.022, 0.0036, 0.0032), smoothstep(0.35, 0.70, gr)); vec3 c = mix(steel, dried, pool * (1.0 - 0.35 * far * (1.0 - pale)));
+      cutIn = max(cut, stain); diffuseColor.rgb = mix(diffuseColor.rgb, c, cut); metalnessFactor = mix(metalnessFactor * (1.0 - 0.7 * lip), 0.45 * (1.0 - pool) * (1.0 - pale), cutIn); roughnessFactor = mix(roughnessFactor, mix(0.50, mix(0.72, 0.34, lit), pool), cutIn); cutCoat = 1.0 - 0.95 * max(cut, calm);
+      normal = normalize(mix(normal, N0, cut) + (tU * sl.x + tV * sl.y) * 1.05 * cut * (1.0 - 0.7 * pool));` : id === 'sayonara' ? `
       diffuseColor.rgb *= 1.0 - 0.62 * halo; cutCoat = 1.0 - 0.6 * calm; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.20, 0.085, 0.05), vec3(0.085, 0.022, 0.014), pale), 0.85 * lip); roughnessFactor = mix(roughnessFactor, 0.42, lip); metalnessFactor *= 1.0 - 0.8 * lip;
       // black lacquer over red: the wall of the cut shows the layers
       float flake = smoothstep(0.55, 0.8, gr); vec3 wall = mix(vec3(0.115, 0.022, 0.015), vec3(0.030, 0.006, 0.005), smoothstep(0.10, 0.75, T.r)); wall = mix(wall, vec3(0.012, 0.004, 0.004), 0.7 * flake); wall *= mix(1.25, 0.4, pale);
@@ -128,16 +133,16 @@ const CUT = (id, P, where) => `
     } }`;
 /**
  * Cuts the name `id` into the material m (any Mesh*Material of three; its own look stays, the cut takes the colour under it into account).
- * place: PLACES or { z, y, x, k }; pos: the varying (vec3) that holds the place in weapon space; where: a further GLSL condition, `&& …`. Call after everything else that patches m.
+ * place: PLACES or { z, y, x, k }; pos: the varying (vec3) that holds the place in weapon space; where: a further GLSL condition, `&& …`; old: a cut with dried blood in it that never gives light. Call after everything else that patches m.
  */
-export function carve(m, id, { place = PLACES[id], pos = 'vNP', where = '' } = {}) {
+export function carve(m, id, { place = PLACES[id], pos = 'vNP', where = '', old = false } = {}) {
   const E = engraving(id), prev = m.onBeforeCompile, key = m.customProgramCacheKey, U = { uCutT: { value: E.t }, uCutW: ENGRAVE[id], uCutTime: SKIN.time, uCutB: { value: E.bounds }, uCutS: { value: new THREE.Vector2(...E.size) }, uCutP: { value: new THREE.Vector4(place.z, place.y, place.x, place.k ?? 1) } };
   m.onBeforeCompile = function (sh, r) {
     prev?.call(this, sh, r); Object.assign(sh.uniforms, U);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CUT(id, pos, where)}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CUT(id, pos, where, old)}`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\n clearcoatNormal = normalize(mix(clearcoatNormal, normal, cutIn));\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - max(cutIn, cutBare)) + cutGlow;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat *= cutCoat;\n#endif');
   };
-  m.customProgramCacheKey = function () { return `${key.call(this)}|cut-${id}-${pos}${where}`; }; return m;
+  m.customProgramCacheKey = function () { return `${key.call(this)}|cut-${id}-${pos}${where}${old ? '-old' : ''}`; }; return m;
 }
