@@ -1,9 +1,10 @@
-# The man of "After You" (src/combat/vmHeadsman.js): the head of the one whose turn it is, and of the one who is doing it.
-#   python -I condemned.py <LeePerrySmith.glb> <dir with Map-COL.jpg, Map-SPEC.jpg, Infinite-Level_02_Tangent_SmoothUV.jpg> <arms.glb> <out dir> [head] [paint] [pack]      pack: → src/assets/skins/condemned.glb, condemned.webp, condemned_n.webp
+# The man of "After You" (src/combat/vmHeadsman.js): the head and the hands of the one whose turn it is, and of the one who is doing it.
+#   python -I condemned.py <LeePerrySmith.glb> <dir with Map-COL.jpg, Map-SPEC.jpg, Infinite-Level_02_Tangent_SmoothUV.jpg> <arms.glb> <out dir> [head] [paint] [hand] [pack]      pack: → src/assets/skins/condemned.glb, condemned.webp, condemned_n.webp, condemned_hand.webp, condemned_hand_n.webp
 # Infinite, 3D Head Scan by Lee Perry-Smith (www.triplegangers.com), CC BY 3.0: three.js/examples/models/gltf/LeePerrySmith. Here: starved, sheared, his eyes torn open, his mouth sewn shut.
-# Head space: x right, y toward the hunter, z up; HS (headsman.py) metres to a unit, the joint between the ears. Out: head.npz, man.webp (colour), man_n.webp (R G the normal, across and up, beside that of the few triangles; B how wet).
+# Head space: x right, y toward the hunter, z up; HS (headsman.py) metres to a unit, the joint between the ears. Out: head.npz, man.webp (colour), man_n.webp (R G the normal, across and up, beside that of the few triangles; B how wet); hand.npz, hand.webp, hand_n.webp (the same, but R G along the sheet: one sheet for two hands that hang differently).
+# The hands are those of arms.glb without claws, gold and cracks: MakeHuman's (CC0), on the hunter's skeleton.
 import sys, os, json, shutil, struct, numpy as np; from PIL import Image; from scipy import ndimage as N; from scipy.spatial import cKDTree
-A_ = [a for a in sys.argv[1:] if a not in ('head', 'paint', 'pack')]; scan, tex, arms, out = A_[-4:]; os.makedirs(out, exist_ok=True); S = 1024; TOP = 1.0; HS = 0.052
+A_ = [a for a in sys.argv[1:] if a not in ('head', 'paint', 'hand', 'pack')]; scan, tex, arms, out = A_[-4:]; os.makedirs(out, exist_ok=True); S = 1024; TOP = 1.0; HS = 0.052
 import bpy, bmesh; from mathutils.bvhtree import BVHTree; from mathutils import Vector
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); G = lambda p, c, r, q=1.: np.exp(-((((p - np.array(c)) / np.array(r)) ** 2).sum(-1)) ** q)
 def _h(i): i = i.astype(np.int64); n = (i[..., 0] * 73856093 ^ i[..., 1] * 19349663 ^ i[..., 2] * 83492791) & 0x7fffffff; n = (n * 1103515245 + 12345) & 0x7fffffff; return ((n >> 7) % 65536) / 65535.
@@ -188,6 +189,7 @@ def paint():
     c = mix(c, np.stack([.165 + .05 * noise(P, 70), .040 + 0 * x, .032 + 0 * x], -1), .90 * crust); H += .0022 * pull + .0018 * crust * (1 + noise(P, 120)); wet = np.where(crust > .3, .30, wet) * (1 - .85 * front * np.exp(-(lz / .015) ** 2) * ss(.12, .10, ax))
     # rope burn, sweat, the shade of everything
     c = mix(c, (.40, .20, .17), .55 * np.exp(-((z + .505 + .03 * x) / .022) ** 2) * ss(-.2, .5, fbm(P, 24))); DS, IS = cells(P, 46, 9); sw = np.sqrt(np.clip(1 - (DS / (.10 + .30 * IS)) ** 2, 0, 1)) * (IS > .72) * front * ss(.02, .16, z) * (1 - grow); H += .0012 * sw; wet = np.maximum(wet, .85 * sw)
+    wet = wet * (1 - .85 * front * np.exp(-((lz + .004) / .013) ** 2) * ss(.125, .100, ax))      # where the lips meet they are dry, or the sky draws a line there
     nose = (ax < .080) * ss(-.175, -.165, z) * ss(-.07, -.08, z) * ss(.24, .26, y) * ss(.46, .22, ao); c = mix(c, (.045, .018, .016), .95 * nose); wet = wet * (1 - nose)
     c = np.clip(c, 0, 1) * (.34 + .66 * np.clip(ao * 1.10, 0, 1) ** .85)[..., None]; H = H + .0004 * noise(P, 150, 41) * (1 - lips)
     su, sv = slope(N.gaussian_filter(H, .6), P); su = np.clip(su, -1.6, 1.6) - 0.85 * nm[..., 0] / np.maximum(.35, nm[..., 2]); sv = np.clip(sv, -1.6, 1.6) + 0.85 * nm[..., 1] / np.maximum(.35, nm[..., 2])
@@ -195,7 +197,80 @@ def paint():
     return c, np.stack([.5 + .5 * (f * a).sum(-1), .5 + .5 * (f * b).sum(-1), wet], -1)
 def sheet(c, n):
     for v, f, q in ((c, 'man', 86), (n, 'man_n', 90)): Image.fromarray((np.clip(v, 0, 1) * 255).astype('uint8')).save(f'{out}/{f}.webp', quality=q, method=6); print(f, os.path.getsize(f'{out}/{f}.webp'))
-def pack():   # what the game takes: two meshes, already the size and the way round of the gun. Colour of the face: r what he bites with, g his lips; of the thread: 0 where it is only the dark behind them
+# ---- his hands. In the space of arms.glb (the left one: x along the arm, y the back of it, z the thumb) until `hang`; then as the hole in the board has it: z to the hunter, y up, built for the right of the gun
+HF = ['thumb', 'point', 'middle', 'ring', 'pink']; HZ = .195; HOLE = np.array((.0245, .0010, 0))
+# how much the wrist and every joint is bent, degrees: he has given up holding them; of the other two fingers are still pulling
+HANGS = [dict(wrist=(50, -4, 7), thumb=(8, 12, 16), point=(20, 30, 14), middle=(30, 38, 20), ring=(36, 42, 24), pink=(34, 38, 22), fan=(4, 1, -2, -6)), dict(wrist=(38, 7, -9), thumb=(18, 26, 30), point=(17, 27, 15), middle=(41, 52, 28), ring=(50, 58, 32), pink=(30, 34, 20), fan=(7, 0, -1, -8))]
+def hand():
+    b = open(arms, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; Q = json.loads(b[20:20 + n]); B = b[28 + n:]
+    def acc(i): a = Q['accessors'][i]; v = Q['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]; return np.frombuffer(B, {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']], a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(a['count'], c)
+    k = Q['skins'][0]; names = [Q['nodes'][j]['name'] for j in k['joints']]; bind = np.linalg.inv(acc(k['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)); J = {m[2:]: bind[i, :3, 3] for i, m in enumerate(names) if m[0] == 'L'}; q = next(q for m in Q['meshes'] for q in m['primitives'] if Q['materials'][q['material']]['name'] == 'bare'); at = q['attributes']
+    p, uv, w = acc(at['POSITION']).astype(float), acc(at['TEXCOORD_0']).astype(float), acc(at['WEIGHTS_0']).astype(float); jt = acc(at['JOINTS_0']); W = np.zeros((len(p), len(names))); np.add.at(W, (np.arange(len(p))[:, None], jt), w); W /= W.sum(1, keepdims=True); JN = list(J); W = W[:, [names.index('L_' + m) for m in JN]]
+    t = acc(q['indices']).reshape(-1, 3).astype(int); t = t[(p[t][:, :, 0] > .548).all(1)]; arm = (uv[t][:, :, 1].max(1) > .70); u = uv[t] / .70; u[arm] = (uv[t[arm]] - (.0, .72)) * (.80, .86) + (.508, .47); u[arm] /= .70      # the sheet: the hand as it was, the stump of the arm beside it
+    bpy.ops.wm.read_factory_settings(use_empty=True); m = bpy.data.meshes.new('h'); m.from_pydata(p.tolist(), [], t.tolist()); m.uv_layers.new(); m.uv_layers[0].data.foreach_set('uv', u.ravel()); o = bpy.data.objects.new('h', m); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
+    bm = bmesh.new(); bm.from_mesh(m); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); end = [e for e in bm.edges if e.is_boundary and max(v.co.x for v in e.verts) < .60]; cap = bmesh.ops.contextual_create(bm, geom=end)['faces']; cap = bmesh.ops.triangulate(bm, faces=cap)['faces']
+    for g in cap: [setattr(l[bm.loops.layers.uv[0]], 'uv', (.999, .999)) for l in g.loops]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(m); bm.free(); d = o.modifiers.new('s', 'SUBSURF'); d.levels = 1; d.uv_smooth = 'NONE'; bpy.ops.object.modifier_apply(modifier='s'); P, T, L, U = arr(m); K0 = cKDTree(p)
+    def weigh(x): e, i = K0.query(x, 4); e = 1 / (e + 1e-5); return (W[i] * (e / e.sum(1, keepdims=True))[..., None]).sum(1)
+    un = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12); bone = {}
+    for f in HF:
+        for k in (1, 2, 3): h, e = J[f'{f}{k}'], J[f'{f}{k + 1}']; d = un(e - h); up = np.array((-.498, .015, .845)) if f == 'thumb' else np.array((0, 1., 0)); up = un(up - d * (up @ d)); bone[f, k] = h, e, d, up
+    whose = lambda w, f: w[:, [i for i, m in enumerate(JN) if m.startswith(f)]].sum(1)
+    def gaunt(x, n, w):   # lean: cords from the wrist to every knuckle, hollows between them, fingers that are bone in the middle
+        back = np.clip(n[:, 1], 0, 1); a = np.zeros(len(x)); r = x.copy(); wr = J['wrist']
+        for i, f in enumerate(HF[1:]):
+            e = J[f + '1']; h = np.clip((x[:, 0] - wr[0]) / (e[0] - wr[0]), -.4, 1.1); z = wr[2] + (e[2] - wr[2]) * (.30 + .70 * h) + .0015 * np.sin(h * 7 + i); k = ss(-.35, .05, h) * ss(1.12, .9, h); a += back * k * (.0026 * np.exp(-((x[:, 2] - z) / .0036) ** 2) - .0012 * np.exp(-((x[:, 2] - z - .012) / .006) ** 2)); a += .0034 * back * np.exp(-(np.linalg.norm((x - e) * (1, .5, 1), axis=1) / .0095) ** 2)
+        for (f, k), (h, e, d, up) in bone.items(): q = x - h; l = np.linalg.norm(e - h); s = q @ d / l; g = whose(w, f) * (s > 0) * (s < 1) * np.sin(np.pi * np.clip(s, 0, 1)) ** 2 * (.09 if k < 3 else .04); r -= (q - (q @ d)[:, None] * d) * g[:, None]; a += (.0014 if k == 2 else .0008) * (k > 1) * whose(w, f) * np.clip(n @ up, 0, 1) * np.exp(-(s * l / .007) ** 2)
+        a += .0030 * np.exp(-(np.linalg.norm(x - wr - (-.012, .012, -.026), axis=1) / .010) ** 2); return r + n * a[:, None]      # and the end of the ulna
+    P0 = P; W1 = weigh(P); P = gaunt(P, vnorm(P, T), W1); n1 = vnorm(P, T)
+    def hang(x, w, A, more=0.):   # the bones turn, the skin follows; more: he pulls
+        G = {}; par = lambda j: 'wrist' if j.startswith('palm') or j == 'thumb1' else f'palm{HF.index(j[:-1])}' if j[-1] == '1' else j[:-1] + str(int(j[-1]) - 1)
+        def turn(at, ax, a): c, s = np.cos(np.radians(a)), np.sin(np.radians(a)); k = np.cross(np.eye(3), ax); R = c * np.eye(3) + s * k + (1 - c) * np.outer(ax, ax); M = np.eye(4); M[:3, :3] = R; M[:3, 3] = at - R @ at; return M
+        G['arm'] = G['elbow'] = np.eye(4); a = A['wrist']; w0 = J['wrist']; G['wrist'] = turn(w0, np.array((0, 0, -1.)), a[0] * (1 - .16 * more)) @ turn(w0, np.array((0, 1., 0)), a[1]) @ turn(w0, np.array((1., 0, 0)), a[2])
+        for i in range(1, 5): G[f'palm{i}'] = G['wrist'] @ turn(J[f'palm{i}'], np.array((0, 0, -1.)), (i - 1.5) * 2.2)
+        for f in HF:
+            for k in (1, 2, 3):
+                h, e, d, up = bone[f, k]; ax = np.cross(up, d); a = A[f][k - 1] + more * ((13, 15, 9), (26, 34, 18))[f != 'thumb'][k - 1]; F = turn(h, np.array((0, 1., 0)), A['fan'][HF.index(f) - 1] * (1 - .7 * more)) if k == 1 and f != 'thumb' else np.eye(4); q = G[par(f'{f}{k}')]; G[f'{f}{k}h'] = q @ F @ turn(h, ax, a / 2); G[f'{f}{k}'] = q @ F @ turn(h, ax, a)
+            G[f + '4'] = G[f + '3']
+        M = np.einsum('vj,jab->vab', w, np.array([G[m] for m in JN])); y = np.einsum('vab,vb->va', M[:, :3, :3], x) + M[:, :3, 3]; y = (y - w0) * HZ; y = np.stack([-y[:, 2], y[:, 1], y[:, 0]], 1); y[:, 0] += .42 * np.minimum(y[:, 2], 0); return y + HOLE + (0, .0022, .0080)      # behind the board the arm goes in, to him
+    # few triangles, both ways of hanging, and how far each point goes when he pulls
+    m.vertices.foreach_set('co', P.ravel()); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = 2150 / len(T); bpy.ops.object.modifier_apply(modifier='d'); lp, lt, ll, lu = arr(m); key = {}; V, I = [], []
+    for a, b in zip(lt.ravel(), ll.ravel()): k = (a, round(lu[b, 0], 4), round(lu[b, 1], 4)); I.append(key.setdefault(k, len(key))); V.append((a, *lu[b])) if key[k] == len(V) else None
+    V = np.array(V); vi = V[:, 0].astype(int); I = np.array(I).reshape(-1, 3); near = cKDTree(P).query(lp)[1]; lw = W1[near]; ln = un(.4 * vnorm(lp, lt) + .6 * n1[near]); out_ = {}
+    for i, A in enumerate(HANGS): a, c = hang(lp, lw, A), hang(lp, lw, A, 1.); N0 = hang(P, W1, A); N0 = un(.4 * vnorm(a, lt) + .6 * vnorm(N0, T)[near]); out_.update({f'p{i}': a[vi], f'n{i}': N0[vi], f'c{i}': (c - a)[vi]})
+    print('hand', len(I), 'triangles', out_['p0'].min(0), out_['p0'].max(0))
+    for k in (0, 1):
+        for c in (0, .85, 1): v = out_[f'p{k}'] + c * out_[f'c{k}']; h = np.hypot(v[:, 0] - HOLE[0], v[:, 1] - HOLE[1]); q = v[:, 2] > -.0060; print('  in the board he is', round(h[np.abs(v[:, 2]) < .0030].max(), 5), 'of .0092; over it by', round(v[q & (h > .0092) & (v[:, 1] > -.0225), 2].min() - .0022, 5), ', over the iron by', round(v[q & (v[:, 1] > -.0191) & (v[:, 1] < -.0139), 2].min() - .0044, 5))
+    # shade, with the hand as it hangs
+    y = hang(P, W1, HANGS[0]); yn = vnorm(y, T); bvh = BVHTree.FromPolygons([Vector(v) for v in y], T.tolist()); D = un(np.random.default_rng(3).normal(size=(40, 3))); ao = np.zeros(len(y))
+    for i in range(len(y)):
+        for d in D: d = d if d @ yn[i] > 0 else -d; h = bvh.ray_cast(Vector(y[i] + yn[i] * 2e-4), Vector(d), .016); ao[i] += (1 if h[0] is None else h[3] / .016) * (d @ yn[i])
+    ao = np.clip(ao / (40 * .5), 0, 1); Z = 512; A = raster(U[L], T, np.concatenate([P0[T], P[T], n1[T], ao[T][..., None]], -1), Z); Lo = raster(V[I][:, :, 1:], I, ln[vi][I], Z); full = lambda A: (lambda q: A[q[0], q[1]].astype(np.float64))(N.distance_transform_edt(np.isnan(A[..., 0]), return_distances=False, return_indices=True)); A, Lo = full(A), full(Lo)
+    x0, X, Nn, ao = A[..., :3], A[..., 3:6], un(A[..., 6:9]), A[..., 9]; sh = X.shape[:2]; wt = weigh(x0.reshape(-1, 3)); of = lambda f: whose(wt, f).reshape(sh); wr = J['wrist']; back = np.clip(Nn[..., 1], 0, 1); palm = np.clip(-Nn[..., 1], 0, 1); S3 = X * 4.4      # the noises were made for the head: as fine on him here
+    # the colour of the face, and what a day in the board has done
+    c = np.stack([.625 + .05 * noise(S3, 5), .600 + .05 * noise(S3, 5), .590 + .02 * noise(S3, 5, 1) + .03 * noise(S3, 5)], -1); c = mix(c, (.57, .575, .56), .5 * ss(0, .5, fbm(S3, 6))); c = mix(c, (.60, .47, .45), .42 * ss(.0, .6, fbm(S3, 10, 3)) + .25 * palm); H = np.zeros(sh); wet = .14 + .12 * ss(-.1, .5, fbm(S3, 11, 5))
+    vq = X[..., 2] * 78 + 1.3 * noise(X * (9, 9, 9), 3, 7) + .8 * noise(X, 60, 8); vn = np.exp(-(np.sin(vq) / .16) ** 2) * back * ss(-.2, .3, noise(X, 22, 9)) * ss(.835, .80, X[..., 0]) + .7 * np.exp(-(noise(X, 38, 12) / .07) ** 2) * back * ss(.84, .80, X[..., 0]); c = mix(c, (.39, .42, .47), .55 * np.clip(vn, 0, 1)); H += .0009 * np.clip(vn, 0, 1)
+    kn, cr, nail, edge, under, tip = (np.zeros(sh) for _ in range(6))
+    for f in HF:
+        g = ss(.45, .75, of(f))
+        for k in (1, 2, 3):
+            h, e, d, up = bone[f, k]; q = x0 - h; l = np.linalg.norm(e - h); s = q @ d; top = np.clip(Nn @ up, 0, 1); kn = np.maximum(kn, np.exp(-(np.linalg.norm(q - .008 * up, axis=-1) / (.012 if k == 1 else .009)) ** 2) * top * (1 if k > 1 or f != 'thumb' else 0))
+            if k > 1:
+                for o_, a in ((0, .8), (.0024, .6), (-.0027, .7), (.0055, .35), (-.0049, .4), (.0083, .2)): cr = np.maximum(cr, a * g * np.exp(-((s - o_ + .0016 * noise(X, 120, k + 40 * o_ * 1000) + .0016 * np.abs(q @ np.cross(d, up)) / .008) / .00055) ** 2) * ss(-.45, .35, noise(X, 130, k + 3 + 1000 * o_)) * np.maximum(top, .75 * (abs(o_) < .001)))
+        h, e, d, up = bone[f, 3]; q = x0 - h; l = np.linalg.norm(e - h); sd = np.cross(d, up); v3 = P0 - h; mine = whose(W1, f) > .6; end = (v3[mine] @ d).max(); half = np.abs(v3[mine & (np.abs(v3 @ d - end + .011) < .004)] @ sd).max() * .70; s = (q @ d - end + .0165) / .0155; r = (q @ sd) / half; tp = ss(.05, .35, Nn @ up) * g; tip = np.maximum(tip, g * ss(end - .020, end, q @ d))
+        root = .16 * (1 - np.clip(r, -1, 1) ** 2); k = ss(-.02, .05, s + root) * ss(1.03, .95, s + .12 * r * r) * ss(1.02, .92, np.abs(r)) * tp; nail = np.maximum(nail, k); edge = np.maximum(edge, tp * np.clip(np.exp(-((s + root + .03) / .055) ** 2) * (np.abs(r) < 1.1) + np.exp(-((np.abs(r) - 1.06) / .10) ** 2) * (s > -.05) * (s < 1), 0, 1)); under = np.maximum(under, g * (np.abs(r) < 1.05) * tp * np.exp(-((s + .12 * r * r - .97) / .065) ** 2))
+    c = mix(c, (.60, .36, .33), .50 * kn + .30 * tip); c = mix(c, (.40, .31, .37), .42 * tip * back); c = mix(c, (.38, .25, .22), .48 * cr); H -= .0006 * cr; H += .00028 * noise(X, 260, 4)
+    nl = mix(np.broadcast_to((.56, .47, .46), c.shape), (.44, .37, .42), ss(-.3, .4, noise(X, 120, 6))); nl = nl * (1 - .10 * np.abs(noise(X * (1, 1, 6), 120, 3)))[..., None]; c = mix(c, nl, nail); c = mix(c, (.20, .10, .085), .72 * edge * (1 - nail)); c = mix(c, (.045, .030, .024), .92 * under); H += .0010 * nail - .0012 * edge * (1 - nail); wet = np.where(nail > .5, .48, wet)
+    dirt = np.clip(.8 * cr * ss(-.3, .4, noise(X, 40, 2)) + ss(.05, .6, fbm(S3, 7, 21)) * .95 + .35 * ss(-.1, .4, noise(X, 210, 22)) * ss(-.2, .3, noise(X, 30, 23)) + .5 * tip * ss(-.1, .5, noise(X, 90, 5)), 0, 1) * (1 - .6 * nail); c = mix(c, c * np.array((.50, .43, .36)), .80 * dirt)
+    # the iron: rubbed raw where the board holds him, blood gone dry, and run down over the back of the hand
+    s = x0[..., 0] - wr[0]; rag = .007 * noise(X, 46, 11) + .003 * noise(X, 130, 12); burn = np.exp(-((s + .004 + rag) / .017) ** 2); raw = np.exp(-((s + .003 + 1.6 * rag) / .0085) ** 2) * ss(-.45, .25, noise(X, 34, 13)); c = mix(c, (.47, .235, .205), .72 * burn); c = mix(c, (.34, .080, .060), .90 * raw); H += .0010 * burn * noise(X, 150, 14) - .0014 * raw; wet = np.maximum(wet, .72 * raw)
+    crust = ss(.30, .55, raw + .35 * noise(X, 90, 15)) * ss(.0, .4, noise(X, 60, 16))
+    for z0, l_, w_ in ((-.021, .052, .0019), (-.009, .085, .0024), (.004, .034, .0016), (.012, .066, .0020), (-.028, .098, .0015)): zz = X[..., 2] - wr[2] - z0 - .20 * z0 * s / .05 - .0022 * np.sin(s * 95 + z0 * 900) - .0008 * noise(X, 120, 17); end = ss(l_, l_ - .004, s) * ss(-.012, -.004, s); crust = np.maximum(crust, back ** .3 * end * np.exp(-(zz / (w_ * (1 + .5 * ss(l_ - .010, l_ - .002, s)))) ** 2) * (Nn[..., 1] > -.1))
+    D1, I1 = cells(X, 95, 18); crust = np.maximum(crust, ss(.9, .6, D1 / (.42 * (I1 - .92) / .08 + .03) + .35 * noise(X, 210, 19)) * (I1 > .93) * ss(.15, .02, np.abs(s - .03))); c = mix(c, np.stack([.170 + .05 * noise(X, 150), .042 + 0 * s, .033 + 0 * s], -1), .92 * crust); H += .0006 * crust; wet = np.where(crust > .35, .34, wet)
+    c = np.clip(c, 0, 1) * (.36 + .64 * np.clip(ao * 1.12, 0, 1) ** .9)[..., None] * (.25 + .75 * ss(-.085, -.032, s))[..., None]
+    du, dv = np.gradient(X, axis=1), np.gradient(X, axis=0); su, sv = slope(N.gaussian_filter(H, .55), X); bad = (np.linalg.norm(du, axis=-1) > .004) | (np.linalg.norm(dv, axis=-1) > .004); su, sv = (np.where(bad, 0, np.clip(q, -1.3, 1.3)) for q in (su, sv)); l = un(Lo); f = un(Nn - su[..., None] * un(du) - sv[..., None] * un(dv)); a = un(du - (du * l).sum(-1, keepdims=True) * l); b = un(dv - (dv * l).sum(-1, keepdims=True) * l); g = np.stack([(f * a).sum(-1), (f * b).sum(-1)], -1); g[bad] = 0
+    for v, m, q in ((c, 'hand', 88), (np.concatenate([.5 + .5 * g, wet[..., None]], -1), 'hand_n', 90)): Image.fromarray((np.clip(v, 0, 1) * 255).astype('uint8')).save(f'{out}/{m}.webp', quality=q, method=6); print(m, os.path.getsize(f'{out}/{m}.webp'))
+def pack():   # what the game takes: meshes, already the size and the way round of the gun. Colour of the face: r what he bites with, g his lips; of the thread: 0 where it is only the dark behind them; of a hand: where each point goes when he pulls
     L = np.load(out + '/head.npz'); g = lambda v: v[:, [0, 2, 1]].astype('<f4'); B, V, A, M = b'', [], [], []
     def acc(a, ct, ty, norm=False, idx=False):
         nonlocal B; V.append(dict(buffer=0, byteOffset=len(B), byteLength=a.nbytes, target=34963 if idx else 34962)); A.append(dict(bufferView=len(V) - 1, componentType=ct, count=len(a), type=ty, **(dict(normalized=True) if norm else {}), **(dict(min=a.min(0).tolist(), max=a.max(0).tolist()) if ty == 'VEC3' and ct == 5126 else {}))); B += a.tobytes(); B += b'\0' * (-len(B) % 4); return len(A) - 1
@@ -204,9 +279,12 @@ def pack():   # what the game takes: two meshes, already the size and the way ro
         at['COLOR_0'] = acc((col * 255).round().astype('u1'), 5121, 'VEC4', True)
         if uv is not None: at['TEXCOORD_0'] = acc((np.clip(uv, 0, 1) * 65535).round().astype('<u2'), 5123, 'VEC2', True)
         M.append(dict(primitives=[dict(attributes=at, indices=acc(i[:, [0, 2, 1]].ravel().astype('<u2'), 5123, 'SCALAR', idx=True), material=len(M))]))
-    J = json.dumps(dict(asset=dict(version='2.0', copyright='Infinite, 3D Head Scan by Lee Perry-Smith, www.triplegangers.com, CC BY 3.0, modified'), scene=0, scenes=[dict(nodes=[0, 1])], nodes=[dict(name='face', mesh=0), dict(name='sewn', mesh=1)], materials=[dict(name='face'), dict(name='thread')], meshes=M, accessors=A, bufferViews=V, buffers=[dict(byteLength=len(B))]), separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4)
+    h = np.load(out + '/hand.npz')
+    for k in (0, 1): M.append(dict(primitives=[dict(attributes=dict(POSITION=acc(h[f'p{k}'].astype('<f4'), 5126, 'VEC3'), NORMAL=acc(h[f'n{k}'].astype('<f4'), 5126, 'VEC3'), COLOR_0=acc(h[f'c{k}'].astype('<f4'), 5126, 'VEC3'), TEXCOORD_0=acc((np.clip(h['uv'], 0, 1) * 65535).round().astype('<u2'), 5123, 'VEC2', True)), indices=acc(h['i'].ravel().astype('<u2'), 5123, 'SCALAR', idx=True), material=2)]))
+    J = json.dumps(dict(asset=dict(version='2.0', copyright='Infinite, 3D Head Scan by Lee Perry-Smith, www.triplegangers.com, CC BY 3.0, modified'), scene=0, scenes=[dict(nodes=[0, 1, 2, 3])], nodes=[dict(name='face', mesh=0), dict(name='sewn', mesh=1), dict(name='tired', mesh=2), dict(name='pulling', mesh=3)], materials=[dict(name='face'), dict(name='thread'), dict(name='hand')], meshes=M, accessors=A, bufferViews=V, buffers=[dict(byteLength=len(B))]), separators=(',', ':')).encode(); J += b' ' * (-len(J) % 4)
     to = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/assets/skins/condemned'); open(to + '.glb', 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(J) + len(B), len(J), 0x4E4F534A) + J + struct.pack('<II', len(B), 0x004E4942) + B); print('glb', os.path.getsize(to + '.glb'), 'the ball behind the lids: y', float(L['ey']))
-    for a, b in (('man', ''), ('man_n', '_n')): shutil.copy(f'{out}/{a}.webp', f'{to}{b}.webp')
+    for a, b in (('man', ''), ('man_n', '_n'), ('hand', '_hand'), ('hand_n', '_hand_n')): shutil.copy(f'{out}/{a}.webp', f'{to}{b}.webp')
 if 'head' in sys.argv: head(); lay()
 if 'paint' in sys.argv: sheet(*paint())
+if 'hand' in sys.argv: hand()
 if 'pack' in sys.argv: pack()
