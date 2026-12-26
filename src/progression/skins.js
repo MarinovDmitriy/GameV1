@@ -1,10 +1,10 @@
 // Weapon skins. Looks only: no skin changes a number. Every place owns five or so weapons, two plain coats for each of them, one carving,
 // two living skins and one or two of the Condemned. The odds are printed in the shop exactly as they are here.
 export const RARITY = {
-  stained: { n: 'Stained', c: '#b9ab92', w: 86.5, refund: 3 },
-  carved: { n: 'Carved', c: '#7f8fd8', w: 10.5, refund: 15 },
-  gilded: { n: 'Gilded', c: '#e0a83c', w: 2, refund: 60 },
-  condemned: { n: 'Condemned', c: '#e8e2da', w: 1, refund: 150 },
+  stained: { n: 'Stained', c: '#b9ab92', w: 80, refund: 3 },
+  carved: { n: 'Carved', c: '#7f8fd8', w: 12, refund: 10 },
+  gilded: { n: 'Gilded', c: '#e0a83c', w: 3, refund: 40 },
+  condemned: { n: 'Condemned', c: '#e8e2da', w: 5, refund: 60 },
 };
 export const TIERS = ['stained', 'carved', 'gilded', 'condemned'];
 
@@ -103,7 +103,7 @@ const CONDEMNED = [
 ];
 for (const [place, gun, name, o, end = 'x'] of CONDEMNED) add({ place, art: place, scale: PLACES[place].scale, ...doom, ...o, id: `${gun}.${end}`, gun, name, r: 'condemned' });
 /** What a coffin costs and how long luck may stay away: after `gilded` coffins of one place without a Gilded or better, or `condemned` without a Condemned, the next one is. */
-export const COFFIN = { cost: 15, ten: 140, pity: { gilded: 60, condemned: 150 } };
+export const COFFIN = { cost: 12, ten: 100, pity: { gilded: 40, condemned: 70 } };
 /** The odds of one place as they are rolled, in %: only what really lies in it. */
 export function skinOdds(place) { const have = TIERS.filter((t) => skinsIn(place).some((s) => s.r === t)), sum = have.reduce((n, t) => n + RARITY[t].w, 0); return Object.fromEntries(have.map((t) => [t, RARITY[t].w / sum * 100])); }
 const spare = (w, s) => !w.skins.includes(s.id);

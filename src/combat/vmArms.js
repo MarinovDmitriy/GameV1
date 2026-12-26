@@ -15,6 +15,7 @@ import { gltfLoader } from '../core/gltf.js';
 import { assetBuffer } from '../core/assets.js';
 import { POSES } from './armPoses.js';
 import { armFit, easeFit, keepFit, layFit } from './armFit.js';
+import { seatGrip } from './pairGrip.js';
 import { makeHandWear } from './vmHandSkin.js';
 import armsGlb from '../assets/weapons/arms.glb';
 
@@ -288,19 +289,17 @@ export function makeArms(scene, env) {
           else if (G.L) cur.armSockets.L = makeSocket(b0.obj, sc(G.L, k0), 'L', true), cur.armSockets.L.userData.off = true;
         } else if (G.dual && cur.hands) {
           // hands[0] = the right-hand gun (side 1 is placed at -x... see buildViewmodel): pick by screen side
-          if (cur.whirl) for (const w of cur.whirl) if (w) { w.o.position.copy(w.p0); w.o.quaternion.identity(); }      // the arms may arrive while the pair is in the air: a grip is measured in the palm
           const roots = cur.hands.map((h) => h.children[0]);
-          const right = cur.hands[0].position.x > cur.hands[1].position.x ? 0 : 1;
+          const at = cur.handPos ?? cur.hands.map((h) => h.position), right = at[0].x > at[1].x ? 0 : 1;   // where they belong, not where a flourish has carried them
           cur.armSockets.R = makeSocket(roots[right], G.R, 'R');
           cur.armSockets.L = makeSocket(roots[1 - right], MIRROR(G.R), 'L');
           // the hands belong to the pair of hands, not to the steel: a revolver can whirl round the finger while the fist waits for it
-          cur.hands[right].updateWorldMatrix(true, true); cur.hands[1 - right].updateWorldMatrix(true, true);
-          for (const [k, i] of [['R', right], ['L', 1 - right]]) { cur.armSockets[k].userData.body = roots[i]; cur.hands[i].attach(cur.armSockets[k]); }
+          for (const [k, i] of [['R', right], ['L', 1 - right]]) { cur.armSockets[k].userData.body = roots[i]; seatGrip(cur.armSockets[k], cur.hands[i], cur.whirl?.[i] ? [cur.whirl[i]] : []); }   // the arms may arrive while the pair is in the air: a grip is measured in the palm
         } else {
           const r = cur.pivot.children[0];
           if (G.R) cur.armSockets.R = makeSocket(r, G.R, 'R');
           if (!G.L) { cur.armSockets.L = makeSocket(r, { ...GHOST, k: {} }, 'L'); cur.armSockets.L.userData.ghost = true; }   // a one-hander's other hand: only there while it loads (vmReload.js)
-          if (G.L) { cur.armSockets.L = makeSocket(r, G.L, 'L'); if (G.L.on && cur[G.L.on]) { r.updateWorldMatrix(true, true); cur[G.L.on].attach(cur.armSockets.L); } }   // on: the hand rides a moving part
+          if (G.L) { cur.armSockets.L = makeSocket(r, G.L, 'L'); if (G.L.on && cur[G.L.on]) seatGrip(cur.armSockets.L, cur[G.L.on], cur.slide0 && G.L.on === 'slide' ? [cur.slide0] : []); }   // on: the hand rides a moving part
         }
       }
       sockets = cur.armSockets; fresh = true;

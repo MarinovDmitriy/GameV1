@@ -1,10 +1,10 @@
 // The tenth box: what the hunter is dressed in (seen by the partner, and on your own sleeves) and what the vigil is read through (the interface).
 // Pure data and dice, like skins.js. Nothing here changes a number of the fight.
-export const CLOTH = { cost: 60, pity: 60, refund: { thread: 20, rite: 60, last: 120 } };
+export const CLOTH = { cost: 40, pity: 40, refund: { thread: 12, rite: 30, last: 60 } };
 export const GRADE = {
-  thread: { n: 'Threadbare', c: '#b9ab92', w: 90 },
-  rite: { n: 'Ceremonial', c: '#e0a83c', w: 8.5 },
-  last: { n: 'Last Rites', c: '#e8e2da', w: 1.5 },
+  thread: { n: 'Threadbare', c: '#b9ab92', w: 82 },
+  rite: { n: 'Ceremonial', c: '#e0a83c', w: 13 },
+  last: { n: 'Last Rites', c: '#e8e2da', w: 5 },
 };
 export const GRADES = ['thread', 'rite', 'last'];
 // kind 'coat': art = relief of a place (vmSkin.js); lo/mid/hi = hollows, cloth, raised thread; glow = light in the hollows; shut = the coat is closed over the chest;

@@ -7,7 +7,8 @@ import { ICON, fmtVal } from './cardsUi.js';
 import { weaponIconUrl } from './hudArt.js';
 import { SERIF, BOOK } from './fonts.js';
 import { skinsOf, RARITY as GRADE, TIERS } from '../progression/skins.js';
-import { thumbCss, warmThumbs } from './thumbs.js';
+import { HANDS, CUT, CUTS } from '../progression/hands.js';
+import { thumbCss, warmThumbs, handCss, warmHands } from './thumbs.js';
 
 const TIER = TIER_C, RAR = ['white', 'blue', 'purple', 'gold'];
 const CSS = `
@@ -32,7 +33,7 @@ const CSS = `
 `;
 const SLOT = { 1: 'I · Firearms', 2: 'II · Blades' };
 
-/** hooks: { run(), weapon(id), card(pick), clear(), full(card), coat(gun) → the skin on it, wear(gun, skin id | null) } */
+/** hooks: { run(), weapon(id), card(pick), clear(), full(card), coat(gun) → the skin on it, wear(gun, skin id | null), hand() → the pair on him, wearHand(id | null) } */
 export function makeTrialsUi(root, H) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'tri'; root.appendChild(el);
@@ -42,6 +43,7 @@ export function makeTrialsUi(root, H) {
   const text = (it) => {
     if (it?.w) { const w = WEAPONS[it.w]; return `<b style="color:${TIER[w.tier]}">${w.name}</b> · ${Math.round(w.dmg)}${w.pellets ? `×${w.pellets}` : ''} damage · ${w.rate}/s · ${Math.round(w.dmg * w.rate * (w.pellets ?? 1))} DPS on paper${w.reload ? ` · ${w.mag} rounds, reload ${w.reload} s${w.shells ? ' each' : ''}` : ''}<br>${TRAIT[it.w] ?? ''}`; }
     if (it?.s !== undefined) return `<b style="color:${it.s ? GRADE[it.s.r].c : '#b9b2a6'}">${it.s ? it.s.name : 'Bare'}</b> · ${WEAPONS[it.gun].name}<br>${it.s ? 'Yours or not, it is on for this vigil. V turns it in your hands.' : 'No coat on it.'}`;
+    if (it?.h !== undefined) return `<b style="color:${it.h ? CUT[it.h.r].c : '#b9b2a6'}">${it.h ? it.h.name : 'Your Own'}</b><br>${it.h ? it.h.text : 'The ones you came with.'}`;
     if (it?.c) { const r = rarOf(it.c, it.curse); return `<b style="color:${RARITY.color[r]}">${it.c.name}</b> · held ${H.run().stacks[it.c.id] ?? 0}${H.full(it.c) ? ' · FULL' : ''}<br>${it.curse ? it.c.fmt : fmtVal(it.c, it.c.v[r])}`; }
     return it?.tip ?? '';
   };
@@ -50,16 +52,18 @@ export function makeTrialsUi(root, H) {
     for (const s of [1, 2]) top.push({ label: SLOT[s], act: tab === s, go: () => { tab = s; }, tip: 'Take any weapon into your hands.' });
     const gun = run.loadout[run.slot]; top.push({ label: '❖ Skins', act: tab === 3, go: () => { tab = 3; }, tip: `Any coat on the ${WEAPONS[gun].name}, owned or not. Take another weapon first to see its own.` });
     top.push({ label: '✦ Cards', act: tab === 4, go: () => { tab = 4; }, tip: 'Take any card, as many copies as you like.' });
+    top.push({ label: '❖ Hands', act: tab === 5, go: () => { tab = 5; warmHands(); }, tip: 'Any pair of hands, owned or not, with whatever you are holding.' });
     if (tab === 4) { for (const r of RAR) top.push({ label: r, act: rar === r, col: RARITY.color[r], go: () => { rar = r; }, tip: 'The rarity of the copies you take.' }); top.push({ label: '✕ Burn all cards', go: () => H.clear(), tip: 'Every card, covenant and union is gone.' }); }
     top.push({ label: 'Back', go: () => { api.done = true; }, tip: '' });
     if (tab === 4) for (const [c, curse] of all) body.push({ c, curse, go: () => { if (!H.full(c)) { const r = rarOf(c, curse); H.card({ id: c.id, card: c, rarity: r, value: curse ? 1 : c.v[r], name: c.name }); } } });
+    else if (tab === 5) for (const h of [null, ...Object.values(HANDS).sort((a, b) => CUTS.indexOf(b.r) - CUTS.indexOf(a.r))]) body.push({ h, go: () => H.wearHand(h?.id ?? null) });
     else if (tab === 3) { const L = skinsOf(gun).sort((a, b) => TIERS.indexOf(a.r) - TIERS.indexOf(b.r)); if (L.length) warmThumbs([L[0].place]); for (const s of [null, ...L]) body.push({ s, gun, go: () => H.wear(gun, s?.id ?? null) }); }
     else for (const id of Object.keys(WEAPONS).filter((k) => WEAPONS[k].slot === tab).sort((a, b) => WEAPONS[a].tier - WEAPONS[b].tier)) body.push({ w: id, go: () => H.weapon(id) });
-    cols = tab === 4 ? (W < 700 ? 8 : 13) : tab === 3 ? (W < 700 ? 2 : 3) : W < 700 ? 3 : 5; items = [...top, ...body]; nTop = top.length; sel = Math.min(sel, items.length - 1);
+    cols = tab === 4 ? (W < 700 ? 8 : 13) : tab === 3 ? (W < 700 ? 2 : 3) : tab === 5 ? (W < 700 ? 3 : 4) : W < 700 ? 3 : 5; items = [...top, ...body]; nTop = top.length; sel = Math.min(sel, items.length - 1);
     el.innerHTML = `<div class="top">${top.map((t, i) => `<div class="b ${t.act ? 'act' : ''}" data-i="${i}" ${t.col ? `style="color:${t.col}"` : ''}>${t.label}</div>`).join('')}</div><div class="g ${tab === 4 ? 'c' : 'w'}" style="--n:${cols}">${body.map((b, k) => {
-      const i = nTop + k; if (b.s !== undefined) return `<div class="t ${(H.coat(b.gun) ?? null) === (b.s?.id ?? null) ? 'act' : ''}" data-i="${i}" style="--c:${b.s ? GRADE[b.s.r].c : '#6a6458'}"><u style="${thumbCss(b.s ? b.s.id : b.gun)}"></u><span>${b.s ? b.s.name : 'Bare'}</span><em>${b.s ? GRADE[b.s.r].n : 'no coat'}</em></div>`; if (b.w) { const w = WEAPONS[b.w]; return `<div class="t ${run.loadout[w.slot] === b.w ? 'act' : ''}" data-i="${i}" style="--c:${TIER[w.tier]}"><i style="--ico:url('${weaponIconUrl(b.w)}')"></i><span>${w.name}</span></div>`; }
+      const i = nTop + k; if (b.h !== undefined) return `<div class="t ${(H.hand() ?? null) === (b.h?.id ?? null) ? 'act' : ''}" data-i="${i}" style="--c:${b.h ? CUT[b.h.r].c : '#6a6458'}"><u style="${handCss(b.h?.id ?? null)}"></u><span>${b.h ? b.h.name : 'Your Own'}</span><em>${b.h ? CUT[b.h.r].n : 'no gloves, no stranger'}</em></div>`; if (b.s !== undefined) return `<div class="t ${(H.coat(b.gun) ?? null) === (b.s?.id ?? null) ? 'act' : ''}" data-i="${i}" style="--c:${b.s ? GRADE[b.s.r].c : '#6a6458'}"><u style="${thumbCss(b.s ? b.s.id : b.gun)}"></u><span>${b.s ? b.s.name : 'Bare'}</span><em>${b.s ? GRADE[b.s.r].n : 'no coat'}</em></div>`; if (b.w) { const w = WEAPONS[b.w]; return `<div class="t ${run.loadout[w.slot] === b.w ? 'act' : ''}" data-i="${i}" style="--c:${TIER[w.tier]}"><i style="--ico:url('${weaponIconUrl(b.w)}')"></i><span>${w.name}</span></div>`; }
       const n = run.stacks[b.c.id] ?? 0; return `<div class="k ${H.full(b.c) ? 'no' : ''}" data-i="${i}" style="--c:${RARITY.color[rarOf(b.c, b.curse)]}">${ICON[b.c.stat] ?? (b.curse ? '☾' : '✦')}${n ? `<u>×${n}</u>` : ''}</div>`;
-    }).join('')}</div><div class="d"></div><div class="h">${tab === 3 ? 'PRESS — PUT IT ON · V — TURN IT IN YOUR HANDS' : tab === 4 ? 'PRESS — TAKE A COPY' : 'PRESS — INTO YOUR HANDS'} · ○ / ESC — BACK</div>`;
+    }).join('')}</div><div class="d"></div><div class="h">${tab === 5 ? 'PRESS — PUT THEM ON' : tab === 3 ? 'PRESS — PUT IT ON · V — TURN IT IN YOUR HANDS' : tab === 4 ? 'PRESS — TAKE A COPY' : 'PRESS — INTO YOUR HANDS'} · ○ / ESC — BACK</div>`;
     el.querySelector('.g').scrollTop = keep; mark();
     el.querySelectorAll('[data-i]').forEach((n) => { n.onmouseenter = () => { sel = +n.dataset.i; mark(false); }; n.onclick = () => { sel = +n.dataset.i; press(); }; });
   }

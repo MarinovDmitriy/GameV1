@@ -18,10 +18,10 @@ test('the case: printed odds are the real ones, never a double, dearer every tim
   for (const [t, p] of Object.entries(caseOdds(arsenal(w)))) assert.ok(Math.abs(N[t] / 200 - p) < 1.2, `${t}: ${N[t] / 200} vs ${p}`);
   const seen = new Set(), total = Object.values(WEAPONS).filter((x) => x.tier > 0).length; let last = 0;
   for (let i = 0; i < total; i++) { const c = caseCost(w); assert.ok(c > last); last = c; const g = openGunCase(w, arsenal(w), () => r.next()); assert.ok(g && !seen.has(g.id)); seen.add(g.id); }
-  assert.equal(openGunCase(w, arsenal(w)), null); const poor = loadWallet(store()); poor.souls = 799; assert.equal(openGunCase(poor, arsenal(poor)), null); assert.equal(poor.souls, 799);
+  assert.equal(openGunCase(w, arsenal(w)), null); const poor = loadWallet(store()); poor.souls = GUN_CASE.cost - 1; assert.equal(openGunCase(poor, arsenal(poor)), null); assert.equal(poor.souls, GUN_CASE.cost - 1);
 });
 test('a gun of your choice costs more than luck would, the better the dearer; no paying twice', () => {
-  for (const id in WEAPONS) { const t = WEAPONS[id].tier; if (t) assert.ok(gunPrice(id) >= 700, `${id} ${gunPrice(id)}`); }
+  for (const id in WEAPONS) { const t = WEAPONS[id].tier; if (t) assert.ok(gunPrice(id) >= 0.87 * GUN_CASE.cost, `${id} ${gunPrice(id)}`); }
   assert.ok(gunPrice('victoria') > gunPrice('skullmg') && gunPrice('skullmg') > gunPrice('rifle') && gunPrice('rifle') > gunPrice('smg'));
   const w = loadWallet(store()); w.souls = gunPrice('smg'); assert.ok(buyGun(w, arsenal(w), 'smg')); assert.equal(w.souls, 0); assert.ok(!buyGun(w, arsenal(w), 'smg'));
   const run = makeRun('requiem', 1), m = loadMeta(store()); m.pick.gun = 'smg'; applyArmoury(run, m); assert.equal(run.loadout[1], 'sayo', 'not owned'); applyArmoury(run, m, w.guns); assert.equal(run.loadout[1], 'smg');

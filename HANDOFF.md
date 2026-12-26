@@ -1,5 +1,12 @@
 # LAST BELL — HANDOFF (v0.29.4 «flayed», 2026-12-23; что нового в 0.19 и 0.20: NEXT.md)
 
+## 0.60.0 — After You (2026-12-26)
+- `sayonara.y`: `vmHeadsman.js` (both guns, `KIT`, `MEN` state, swap in the farewell), `condemned.glb` + `condemned_hand*.webp` (face: Lee Perry-Smith scan, CC BY 3.0, **the credits line must stay**; hand: MakeHuman CC0), `headsman.glb/.py`, blades and figure in the world: `hangman.js`, `HANG`/`hangmanAt`/`hangmanFor` in `actTimes.js`, leftovers `deathMarks.js` kind `block`.
+- `pairGrip.js` `seatGrip()`: the wrist socket is measured in the rest pose, never in the middle of a spin (`tests/unit/arm-seat.test.js`).
+- Hands: `tableUi.js` slot 3, `trialsUi.js` tab 5; `tryHands`/`handsOn()` in `main.js` hold the pair tried on in Trials.
+- Odds and prices: `skins.js` RARITY/COFFIN, `hands.js` CUT/TABLE, `wardrobe.js`, `wallet.js` GUN_CASE. Refunds must stay well under the price of a pull, there is a test.
+- Second promo code in `wallet.js`, not in the news on purpose.
+
 ## 0.59.0 — The Last Invitation (2026-12-26)
 - SAYONARA: `src/combat/sayonaraBloom.js` (morph meshes, only base), `sayonaraSeal.js`, `invitation.js`, `invitationFx.js`, `skills.js`, `viewmodelLayer.js`, `pairGrip.js`/ `vmReload.js`; showcase uses the same model details. Existing remote representation unchanged; new FX sent through existing event without changing SNAP.
 - R1/E owns invitation while SAYONARA is carried in slot 1, whatever is in the hand; sword arts, dash, cards and echo remain. Per-target 15 petals independent of magazine; bonus marks limited to 8 and 0.65s.

@@ -58,8 +58,13 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 }
 /** Crosshair marks of the Condemned, 34x34, drawn once; the colour comes from the page (currentColor). */
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
+/** "After You": a noose laid of real strands with its knot, in two halves that a blade can part, and the blade: dark steel, only the edge has light on it. */
+function noosed() {
+  const R = 10.8, n = 26, arc = (a, b) => { let d = ''; for (let i = 0; i < n; i++) { const g = -90 + (i + 0.5) * 360 / n, q = (g + 360) % 360; if (!(a < b ? q >= a && q < b : q >= a || q < b)) continue; const p = (r, o) => { const w = (g + o) * Math.PI / 180, k = r * (1 + 0.012 * Math.sin(i * 2.4)); return `${(Math.cos(w) * k).toFixed(2)} ${(Math.sin(w) * k).toFixed(2)}`; }; d += `M${p(R - 1.15, -6.5)}Q${p(R - 0.5, 1.5)} ${p(R + 1.15, 6.5)}`; } return d; }, s = 'stroke-width="1.55"';
+  return mk(`<g class="a"><path ${s} d="${arc(161, 341)}"/><path stroke-width="1.5" d="M-1.9-10.9L1.9-11.7M-1.9-12.7L1.9-13.5M-1.8-14.5L1.8-15.3M-.5-16.2L.6-19.6"/></g><g class="b"><path ${s} d="${arc(341, 161)}"/></g><g class="k"><path fill="#23262b" stroke="#0b0c0e" stroke-width=".6" d="M-13.5-6.8V1.8L13.5-7.4V-6.8z"/><path stroke="#c3ccd4" stroke-width="1" stroke-linecap="butt" d="M-13.5 1.8L13.5-7.4"/></g>`).replace('<svg ', '<svg style="overflow:visible" ');
+}
 export const HITMARKS = {
-  block: mk('<g class="a"><path d="M-10.6 3.6A11.2 11.2 0 1 1 10.7-3.4" stroke-width="2.6" stroke-dasharray="2.5 .9" stroke-linecap="butt"/><path d="M0-11.6V-16.6" stroke-width="2.2"/></g><g class="b"><path d="M10.7-3.4A11.2 11.2 0 0 1-10.6 3.6" stroke-width="2.6" stroke-dasharray="2.5 .9" stroke-linecap="butt"/></g><path class="k" stroke="none" d="M-15-3.6V-1.2L15-11.2V-3.6z"/>'),
+  block: noosed(),
   moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
   rift: mk('<g class="p" style="transform-origin:50% 50%"><path fill="currentColor" stroke="none" d="M-1-16.5L1.8-10.6 -1.6-8.2zM11.5-11.8L7.4-5.6 5.6-8.4zM16.2 2L9.6 3 9.4-.8zM9.4 13.2L4.6 8 7.8 6.2zM-3 16.4L-3.2 9.4 .4 9.6zM-13 10.4L-7.4 5.4 -6 8.4zM-16.4-3L-9.4-3.6 -9.8 .2zM-9.8-13.4L-5.2-8 -8.4-6.4z"/></g><path class="eye" style="transform-origin:0 0" stroke-width="1.4" d="M-6 0Q0-4.8 6 0Q0 4.8-6 0M-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/>'),
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),

@@ -2,6 +2,21 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.60.0', name: 'After You', lines: [
+    '**SAYONARA, After You:** a new body. One gun is the headsman, the other the condemned. Petals raise the blade. After every farewell they trade places.',
+    '**The farewell is an execution.** The blade comes down on the marked, and with enough petals the headsman himself stands behind them.',
+    '**Hands are chosen in the Arsenal now,** third tab. In Trials you can try on any pair, even one you do not own.',
+    '**The hall is kinder:** a Condemned skin or pair of hands is 5 in 100, a coffin 12 coins, the butcher 80. Doubles pay back less.',
+    '**Guns are cheaper:** cases from 600 souls, and a gun of your choice costs a quarter less.',
+    '**Mended:** forearms no longer leave the wrists when paired guns are drawn, and special crosshairs play on every hit.',
+  ], ru: { name: 'После тебя', lines: [
+    '**SAYONARA, After You:** новое тело. Один пистолет палач, второй приговорённый. Лепестки поднимают нож. После каждого прощания они меняются местами.',
+    '**Прощание стало казнью.** Нож падает на помеченных, а если лепестков хватает, за ними встаёт сам палач.',
+    '**Руки теперь выбираются в арсенале,** третья вкладка. В Trials можно примерить любую пару, даже чужую.',
+    '**Зал подобрел:** скин или руки смертника выпадают с шансом 5%, гроб стоит 12 монет, мясник 80. За повторы возвращают меньше.',
+    '**Оружие дешевле:** кейсы от 600 душ, а ствол на выбор стоит на четверть меньше.',
+    '**Починено:** предплечья больше не отрываются от кистей, когда достаёшь парное оружие, а особые прицелы играют на каждом попадании.',
+  ] } },
   { v: '0.59.0', name: 'The Last Invitation', lines: [
     '**SAYONARA lives.** The lilies breathe, open with the petals and hide something inside. Look closely, if you dare.',
     '**The Last Invitation (R1/E).** While you carry SAYONARA, even with the blade in hand, the wave adds two petals to up to eight already marked foes. Its damage, healing and cards remain.',

@@ -30,3 +30,7 @@ test('stale open wallet cannot claim the same code twice', () => {
   assert.equal(redeemUpdatePromo(st,a,'INVITATION260').status,'ok');
   assert.equal(redeemUpdatePromo(st,b,'INVITATION260').status,'used'); assert.equal(loadWallet(st).coins,260);
 });
+test('the second code pays 600, once, and does not touch the first', () => {
+  const st = store(), w = loadWallet(st); assert.deepEqual(redeemUpdatePromo(st, w, 'afteryou600'), { status: 'ok', coins: 600 }); assert.equal(redeemUpdatePromo(st, w, 'AFTERYOU600').status, 'used');
+  assert.equal(redeemUpdatePromo(st, w, 'INVITATION260').status, 'ok'); assert.equal(loadWallet(st).coins, 860);
+});
