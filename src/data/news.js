@@ -2,6 +2,11 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.60.1', name: 'He Comes When Called', lines: [
+    '**SAYONARA, After You:** the headsman now comes at the wave (R1/E) too, and at a farewell of 8 petals instead of 18, on any graphics preset.',
+  ], ru: { name: 'Он приходит на зов', lines: [
+    '**SAYONARA, After You:** палач теперь выходит и на волну (R1/E), а на прощание хватает 8 лепестков вместо 18. На любых настройках графики.',
+  ] } },
   { v: '0.60.0', name: 'After You', lines: [
     '**SAYONARA, After You:** a new body. One gun is the headsman, the other the condemned. Petals raise the blade. After every farewell they trade places.',
     '**The farewell is an execution.** The blade comes down on the marked, and with enough petals the headsman himself stands behind them.',
