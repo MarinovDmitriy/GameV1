@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { chipGeometry } from './vmRift.js';
 import { feather } from './vmCondemned.js';
+import { attire } from './vmHeadsman.js';
 import { crystal, kit, tube, V3 } from './vmGrowth.js';
 
 const N = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V3(), P = V3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -13,6 +14,8 @@ const petal = () => { const g = new THREE.PlaneGeometry(0.34, 1, 2, 6), a = g.at
 const noose = () => tube([V3(0, 5, 0), V3(0, 2, 0), V3(0, 0.62, 0), V3(0.2, 0.36, 0), V3(0.16, 0.06, 0), V3(-0.04, 0, 0), V3(-0.2, 0.2, 0), V3(-0.1, 0.5, 0), V3(0.02, 0.6, 0.02)], 0.028, 5);
 /** A sliver of the moon: a sickle, thick at the back and sharp at both horns. */
 const sickle = () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, -1.35, 1.35, false); s.absarc(-0.19, 0, 0.545, 1.10, -1.10, true); const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 1, curveSegments: 9 }); return plain(g.translate(0, 0, -0.025)); };
+/** A piece of the rope, cut at both ends. */
+const cutrope = () => tube([V3(-0.5, 0, 0), V3(-0.22, 0.13, 0.05), V3(0.08, -0.04, -0.06), V3(0.34, 0.09, 0.04), V3(0.5, 0, 0)], 0.055, 5);
 // n pieces a kill, size, how fast they leave, gravity, life, colours, glow; up: rises instead of falling
 const KIND = {
   bone: { geo: bone, n: 7, s: 0.42, v: 4.5, g: -13, t: 1.5, c: [0x7a6a4e, 0x54452f, 0x3a0c0a], r: 0.6, blood: 0x1c5a3c },
@@ -20,6 +23,8 @@ const KIND = {
   ash: { geo: () => crystal(3).scale(0.4, 0.9, 0.12), n: 9, s: 0.22, v: 2.2, g: 1.6, t: 1.7, c: [0x0c0908, 0x1a0c08, 0x6a1a06], r: 0.9, smoke: 0x120a08, ember: 0xa03408 },
   ice: { geo: () => crystal(8).scale(0.16, 1, 0.1), n: 8, s: 0.5, v: 5, g: -9, t: 1.3, c: [0x10283c, 0x1c4460, 0x081420], r: 0.08, smoke: 0x0c1c2a },
   rope: { geo: noose, n: 1, s: 1, v: 0, g: 0, t: 1.1, c: [0x4a3c24], r: 0.95, up: 6, smoke: 0x0a0c06 },
+  block: { geo: () => attire() && plain(attire().hood).scale(8, 8, 8), n: 1, s: 0.72, v: 0.9, g: -7.5, t: 2.6, c: [0x2a1a10, 0x1c120c, 0x33211a], r: 0.72, flat: true, smoke: 0x0b0908, blood: 0x4a0408, also: 'cutrope' },   // he is gone; the hood was never his, and it stays
+  cutrope: { geo: cutrope, n: 5, s: 0.36, v: 3.6, g: -11, t: 1.6, c: [0x5a4630, 0x3a2a1a, 0x4a1a12], r: 0.95 },
   melt: { geo: () => new THREE.SphereGeometry(0.5, 7, 5).scale(0.7, 1.2, 0.7), n: 9, s: 0.2, v: 5, g: -15, t: 1.1, c: [0x7a2006, 0x3a0e04, 0x180a06], glow: 0.8, r: 0.4, smoke: 0x140806 },
   petal: { geo: petal, n: 14, s: 0.34, v: 3.2, g: -2.2, t: 2.2, c: [0x6a0410, 0x3a0208, 0x8a0a14], r: 0.5, flat: true, blood: 0x5a0408 },
   verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x1a1010, 0x3a0a0a], m: 0.7, r: 0.35, flat: true, smoke: 0x0a0405, ember: 0x8a1008 },
@@ -36,8 +41,8 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
   }
   return {
     KIND,
-    mark(kind, x, y, z, h = 1.7, floor = y) {
-      const now = performance.now(), D = KIND[kind]; if (!D || now - last < 45) return; last = now; const q = pool(kind); if (!q) return; const n = Math.max(1, Math.round(D.n * Math.min(1, detail()))), big = Math.min(2, Math.max(0.7, h / 1.7)); q.im.visible = true;
+    mark(kind, x, y, z, h = 1.7, floor = y, more = false) {
+      const now = performance.now(), D = KIND[kind]; if (!D || !more && now - last < 45) return; if (D.also) this.mark(D.also, x, y, z, h, floor, true); last = now; const q = pool(kind); if (!q) return; const n = Math.max(1, Math.round(D.n * Math.min(1, detail()))), big = Math.min(2, Math.max(0.7, h / 1.7)); q.im.visible = true;
       for (let i = 0; i < n; i++) { const o = q.L[q.next]; q.next = (q.next + 1) % N; const a = i / n * 6.283 + Math.random(), v = D.v * (0.4 + Math.random() * 0.8); Object.assign(o, { t: D.t * (0.7 + 0.5 * Math.random()), x: x + Math.cos(a) * 0.2, y: D.up ? y + h * 0.72 : y + h * (0.35 + 0.5 * Math.random()), z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * v, vy: v * (0.5 + 0.7 * Math.random()), vz: Math.sin(a) * v, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 12, s: D.s * big * (D.up ? 1 : 0.6 + 0.7 * Math.random()), floor }); }
       const mid = y + h * 0.55; if (D.smoke) for (let i = 0; i < 4; i++) fx.emit(x, mid, z, (Math.random() - 0.5) * 2, D.up ? 5 : 1.2, (Math.random() - 0.5) * 2, 0.7 + Math.random() * 0.6, D.smoke, 0.8, { grow: 1.2, drag: 2, a: 0.7 }); if (D.ember) fx.sparks(x, mid, z, D.ember, 6, 4); if (D.blood) fx.im.splash(x, mid, z, 0.9 * big, D.blood, 0.35, 0); if (D.wave) fx.im.wall(x, y, z, 0.3, 2.2 * big, 0.7, D.wave, 0.5, 0.6);
     },
@@ -54,6 +59,7 @@ export function makeDeathMarks(scene, fx, detail = () => 1) {
 /** Crosshair marks of the Condemned, 34x34, drawn once; the colour comes from the page (currentColor). */
 const mk = (d) => `<svg viewBox="-17 -17 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`, four = (d) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a + 45})">${d}</g>`).join('');
 export const HITMARKS = {
+  block: mk('<g class="a"><path d="M-10.6 3.6A11.2 11.2 0 1 1 10.7-3.4" stroke-width="2.6" stroke-dasharray="2.5 .9" stroke-linecap="butt"/><path d="M0-11.6V-16.6" stroke-width="2.2"/></g><g class="b"><path d="M10.7-3.4A11.2 11.2 0 0 1-10.6 3.6" stroke-width="2.6" stroke-dasharray="2.5 .9" stroke-linecap="butt"/></g><path class="k" stroke="none" d="M-15-3.6V-1.2L15-11.2V-3.6z"/>'),
   moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
   rift: mk('<g class="p" style="transform-origin:50% 50%"><path fill="currentColor" stroke="none" d="M-1-16.5L1.8-10.6 -1.6-8.2zM11.5-11.8L7.4-5.6 5.6-8.4zM16.2 2L9.6 3 9.4-.8zM9.4 13.2L4.6 8 7.8 6.2zM-3 16.4L-3.2 9.4 .4 9.6zM-13 10.4L-7.4 5.4 -6 8.4zM-16.4-3L-9.4-3.6 -9.8 .2zM-9.8-13.4L-5.2-8 -8.4-6.4z"/></g><path class="eye" style="transform-origin:0 0" stroke-width="1.4" d="M-6 0Q0-4.8 6 0Q0 4.8-6 0M-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/>'),
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),

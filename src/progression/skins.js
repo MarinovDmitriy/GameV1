@@ -96,7 +96,7 @@ const CONDEMNED = [
   ['coven', 'sayonara', 'See You in the Next One', { glow: 0xb00c14, mid: 0x080506, hi: 0x2a2020, hm: 0.9, hr: 0.2, base: 0.12, live: 1.1, burst: 'petal', shell: 'higan' }],
   // the second pair (combat/vmSignature2.js): what stands ninth is the end of its id
   ['coven', 'victoria', 'A Standing Ovation', { glow: 0x9a4a1c, mid: 0x0a0608, hi: 0x4a3018, hm: 0.7, hr: 0.24, base: 0.1, live: 0.9, burst: 'hand', shell: 'ovation' }, 'y'],
-  ['coven', 'sayonara', 'After You', { glow: 0x8a7a5c, mid: 0x0a0909, hi: 0x4a463e, hm: 0.8, hr: 0.3, base: 0.1, live: 0.9, burst: 'rope', shell: 'headsman' }, 'y'],
+  ['coven', 'sayonara', 'After You', { glow: 0x8a7a5c, mid: 0x0a0909, hi: 0x4a463e, hm: 0.8, hr: 0.3, base: 0.1, live: 0.9, burst: 'block', shell: 'headsman' }, 'y'],
   // the Condemned of the flying sword: a body of their own (combat/vmMoon.js), and they may lie in any coffin
   ['monastery', 'unburied', 'The Moon They Never Buried', { body: 'moon', roams: true, glow: 0x24407e, burst: 'moon' }],
   ['throne', 'unburied', 'They Are Closer', { body: 'rift', roams: true, glow: 0x6a0a10, burst: 'rift' }, 'y'],

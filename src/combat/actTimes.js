@@ -9,3 +9,13 @@ export const lastKill = (rage) => rage > 0 && rage < 1.0;
 export const CUT = 0.13, FLY = { home: 0.62, lead: 0.42, again: 1.2 };
 /** What she does, by the seconds of VIOLENCE left: 'out' (tear loose), 'home' (be called back), 'turn' (she was on her way and there is more to kill) or null. out: is she loose, back: seconds since she was called, or -1. */
 export const flight = (rage, out, back) => (!out ? (rage > FLY.again ? 'out' : null) : back < 0 ? (rage <= FLY.lead ? 'home' : null) : rage > FLY.lead + 0.45 && back < 0.3 ? 'turn' : null);
+/** The headsman of "After You" (hangman.js). t: since he began to rise, c: since the blade was let go (-1: not yet), gone: since he was called off for nothing (-1: no). Numbers 0..1; fall goes past 1 and comes back: an arm has weight. */
+export const HANG = { stay: 2.6, all: 1.95, rest: 6 };
+export function hangmanAt(t, c, gone) {
+  const f = c < 0 ? 0 : c / 0.085, out = gone >= 0 ? ease(gone / 0.35) : ease((c - 1.42) / 0.48);
+  return { here: ease(t / 0.30) * (1 - out), rise: ease(t / 0.42) * (1 - 0.55 * out), lift: ease((t - 0.10) / 0.28), fall: f <= 0 ? 0 : f < 1 ? f * f : 1 + 0.10 * Math.exp(-(c - 0.085) * 9) * Math.sin((c - 0.085) * 26), offer: ease((t - 0.18) / 0.26) * (1 - ease((c - 0.70) / 0.35)), look: ease((c - 0.30) / 0.22), bow: ease((c - 0.86) / 0.34) };
+}
+/** Whom he comes for: the one who carries most and stands in sight. marks: body → { n }. Null when the goodbye is too small for him. fx, fz: where one looks. */
+export function hangmanFor(marks, x, z, fx, fz) {
+  let sum = 0, best = null, w = -1e9; for (const [m, k] of marks) { if (!m.active || m.state === 'dead') continue; sum += k.n * (m.boss || m.elite ? 2 : 1); const dx = m.x - x, dz = m.z - z, d = Math.hypot(dx, dz) || 1; if (d < 2.6 || d > 34 || (dx * fx + dz * fz) / d < 0.62) continue; const v = k.n + (m.boss ? 20 : m.elite ? 6 : 0) - d * 0.25; if (v > w) { w = v; best = m; } } return sum >= 18 ? best : null;
+}

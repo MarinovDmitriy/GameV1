@@ -22,7 +22,7 @@ const CSS = `
 #hud .invitation-veil{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse 55% 66% at 50% 49%,transparent 35%,rgba(16,2,5,.55) 73%,rgba(1,0,2,.95))}
 #hud.still .invitation-veil{display:none}
 #hud .ecl{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse 62vw 66vh at 50% 42%,rgba(2,4,10,.35),rgba(2,3,8,.82) 60%,rgba(1,2,5,.96))}
-#hud .hm.own:before,#hud .hm.own:after{display:none}
+#hud .hm.own:before,#hud .hm.own:after{display:none}#hud .hm.block{color:#c9b48c}#hud .hm.block.kill{color:#b7a47e}#hud .hm.block .k{opacity:0;fill:#aeb6bf}#hud .hm.block.go svg{animation:hmNoose .16s cubic-bezier(.2,1.5,.4,1)}#hud .hm.block.kill.go svg{animation:none}#hud .hm.block.kill.go .k{animation:hmDrop .24s cubic-bezier(.6,0,.9,.5)}#hud .hm.block.kill.go .a{animation:hmHalfA .40s cubic-bezier(.1,.8,.3,1) forwards}#hud .hm.block.kill.go .b{animation:hmHalfB .40s cubic-bezier(.4,.1,.9,.6) forwards}@keyframes hmNoose{0%{transform:scale(1.55) rotate(-24deg)}100%{transform:none}}@keyframes hmDrop{0%{transform:translateY(-15px);opacity:.95}55%{transform:translateY(7px);opacity:.95}100%{transform:translateY(24px);opacity:0}}@keyframes hmHalfA{0%,20%{transform:none;color:#c9b48c}100%{transform:translate(-1.5px,-3.5px) rotate(-7deg);opacity:0}}@keyframes hmHalfB{0%,20%{transform:none}35%{transform:translate(1px,1.5px)}100%{transform:translate(3px,13px) rotate(16deg);opacity:0}}
 #hud .hm:after{left:0;top:16px;width:9px;height:2px;box-shadow:25px 0 0 #f3e6d4}
 #hud .hm.kill:before,#hud .hm.kill:after{background:#d0142a;box-shadow:0 25px 0 #d0142a}
 #hud .hm.kill:after{box-shadow:25px 0 0 #d0142a}
@@ -257,7 +257,7 @@ export function makeHud(root) {
   const storyEl = document.createElement('div'); storyEl.className = 'story'; el.appendChild(storyEl);
   const eliteEl = $('.elite');
   let lastPrompt = '', lastKeys = '', lastArt = '', lastRelic = '', lastWave = '';
-  let hmK = null; const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
+  let hmK = null, hmGo = 0; const hm = $('.hm'), vig = $('.vig'), hurtEl = $('.hurt'), killsEl = $('.kills'), killsN = $('.kills .kn'); let lastKills = -1;
   // being struck: u runs along the edge, v (0..100) goes inwards; the smear is torn anew every time
   const smears = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'smear'; el.prepend(e); return { el: e, t: 0 }; });
   function tear(side, at, half, deep) {
@@ -285,8 +285,8 @@ export function makeHud(root) {
     /** The sun goes out for sec seconds and comes back: only ever darker, never brighter. */
     invitationVeil(sting = false) { const v = $('.invitation-veil'); if (!v || el.classList.contains('still')) return; for (const a of v.getAnimations?.() ?? []) a.cancel(); v.animate?.([{opacity:0},{opacity:sting ? .72 : .39,offset:sting ? .22 : .3},{opacity:sting ? .40 : .30,offset:.56},{opacity:0}],{duration:sting?650:1000,easing:'ease-in-out'}); },
     eclipse(sec, deep = 0.8) { $('.ecl').animate?.([{ opacity: 0 }, { opacity: deep * 0.55, offset: 0.22 }, { opacity: deep, offset: 0.72 }, { opacity: deep, offset: 0.82 }, { opacity: 0 }], { duration: sec * 1000, easing: 'ease-in-out' }); },
-    hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.classList.toggle('blades', k === 'blades'); hm.classList.toggle('moon', k === 'moon'); hm.classList.toggle('rift', k === 'rift'); hm.innerHTML = HITMARKS[k] ?? ''; },
-    hitmarker(kill) { hmT = kill ? 0.22 : 0.12; hm.classList.toggle('kill', kill); if (hmK === 'blades') { const a = hm.firstChild?.getAnimations?.()[0]; if (a && hm.classList.contains('go')) { a.currentTime = 0; a.play(); } else hm.classList.add('go'); } },
+    hitStyle(k) { if (k === hmK) return; hmK = k; hm.classList.toggle('own', !!k); hm.classList.toggle('blades', k === 'blades'); hm.classList.toggle('moon', k === 'moon'); hm.classList.toggle('rift', k === 'rift'); hm.classList.toggle('block', k === 'block'); hm.innerHTML = HITMARKS[k] ?? ''; },
+    hitmarker(kill) { hmT = kill ? (hmK === 'block' ? 0.40 : 0.22) : 0.12; hm.classList.toggle('kill', kill); if (hmK) { hm.classList.remove('go'); hmGo = 2; } },   /* a mark of its own plays from the start on every hit: off for one frame, then on */
     hurt(amount, maxHp) { hurtT = Math.min(1, 0.35 + amount / maxHp * 3); },
     /** A blow from `angle` (radians relative to the view: 0 = in front, + = right). */
     struck(angle = 0) {
@@ -400,6 +400,7 @@ export function makeHud(root) {
       txt(subEl, `${run.tested ? 'TRIAL, NOTHING COUNTS · ' : ''}STAGE ${run.stage + 1} · FOES HP ×${mobHpMul(run.mobLevel).toFixed(1)} · DMG ×${mobDmgMul(run.mobLevel).toFixed(1)}`);   // what the night has grown to, in plain numbers
       if (run.kills !== lastKills) { killsN.textContent = run.kills; if (run.kills > lastKills && lastKills >= 0 && performance.now() - (this._kb ?? 0) > 160) { this._kb = performance.now(); killsEl.classList.remove('bump'); void killsEl.offsetWidth; killsEl.classList.add('bump'); } lastKills = run.kills; }
       // hitmarker
+      if (hmGo && --hmGo === 0) hm.classList.add('go');
       hmT = Math.max(0, hmT - dt); sty(hm, 'opacity', hmT > 0 ? 1 : 0);
       // damage numbers
       for (const n of dns) {
