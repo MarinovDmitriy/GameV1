@@ -16,7 +16,7 @@ export function makeFlight() {
       const cutIn = name !== mode || Math.abs(k - at) > 0.12 + dt * 4 * rate; mode = name; at = k; ctx.root.updateWorldMatrix(true, false); rI.copy(ctx.root.matrixWorld).invert();
       for (let h = 0; h < 2; h++) {
         const s = S[h], o = s.o, hd = ctx.hands[h], wh = ctx.whirl?.[h], u = ctx.socks?.[ctx.handPos[h].x > 0 ? 'R' : 'L']?.userData; if (!wh) continue;
-        clear(o); if (name) score(h, Math.sign(ctx.handPos[h].x), k, o, name); if (!name && !s.busy) continue;
+        clear(o); if (name) score(h, Math.sign(ctx.handPos[h].x), k, o, name); if (!name && !s.busy) continue; if (cutIn && name === 'draw' && k < 0.1) { s.hp.copy(o.hp); s.hr.copy(o.hr); s.vp.set(0, 0, 0); s.vr.set(0, 0, 0); }   // it starts out of sight, not in the palm
         follow(s.hp, s.vp, o.hp, 19 * rate, dt); follow(s.hr, s.vr, o.hr, 19 * rate, dt); for (let i = 0, n = Math.max(1, Math.ceil(dt * 120)), e = dt / n; i < n; i++) { s.vy += (-430 * s.y - 21 * s.vy) * e; s.y += s.vy * e; }
         hd.position.add(s.hp); hd.position.y += s.y; hd.rotation.x += s.hr.x + s.y * 3.2; hd.rotation.y += s.hr.y; hd.rotation.z += s.hr.z; hd.updateWorldMatrix(true, false); hm.multiplyMatrices(rI, hd.matrixWorld);
         // home: in the palm, or on its way round the finger
