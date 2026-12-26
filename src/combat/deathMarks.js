@@ -27,7 +27,7 @@ const KIND = {
   cutrope: { geo: cutrope, n: 5, s: 0.36, v: 3.6, g: -11, t: 1.6, c: [0x5a4630, 0x3a2a1a, 0x4a1a12], r: 0.95 },
   melt: { geo: () => new THREE.SphereGeometry(0.5, 7, 5).scale(0.7, 1.2, 0.7), n: 9, s: 0.2, v: 5, g: -15, t: 1.1, c: [0x7a2006, 0x3a0e04, 0x180a06], glow: 0.8, r: 0.4, smoke: 0x140806 },
   petal: { geo: petal, n: 14, s: 0.34, v: 3.2, g: -2.2, t: 2.2, c: [0x6a0410, 0x3a0208, 0x8a0a14], r: 0.5, flat: true, blood: 0x5a0408 },
-  verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x1a1010, 0x3a0a0a], m: 0.7, r: 0.35, flat: true, smoke: 0x0a0405, ember: 0x8a1008 },
+  verdict: { geo: () => feather().clone().scale(0.13, 1, 0.13), n: 10, s: 0.6, v: 4.2, g: -3.4, t: 1.9, c: [0x0c0a0b, 0x5a1c34, 0x7a2a48], m: 0.35, r: 0.45, flat: true, smoke: 0x0c0508, ember: 0x8a2048 },
   hand: { geo: () => kit?.ghosthand && plain(kit.ghosthand), n: 6, s: 0.42, v: 4.2, g: -10, t: 1.7, c: [0x9a8e80, 0x6a5c54, 0x7a2a22], r: 0.5, blood: 0x5a0408 },
   moon: { geo: sickle, n: 9, s: 0.36, v: 2.6, g: 0.9, t: 1.9, c: [0x05070d, 0x0a0e1a, 0x5c6a86], m: 0.75, r: 0.16, flat: true, smoke: 0x0a1228 },   // they do not fall: they go up
   rift: { geo: chipGeometry, n: 14, s: 0.15, v: 3.9, g: -7, t: 1.9, c: [0x16131a, 0x2a252b, 0x3a0608], m: 0.1, r: 0.14, smoke: 0x080406, blood: 0x4a0408 },   // what broke was the place he stood in
@@ -63,6 +63,11 @@ function noosed() {
   const R = 10.8, n = 26, arc = (a, b) => { let d = ''; for (let i = 0; i < n; i++) { const g = -90 + (i + 0.5) * 360 / n, q = (g + 360) % 360; if (!(a < b ? q >= a && q < b : q >= a || q < b)) continue; const p = (r, o) => { const w = (g + o) * Math.PI / 180, k = r * (1 + 0.012 * Math.sin(i * 2.4)); return `${(Math.cos(w) * k).toFixed(2)} ${(Math.sin(w) * k).toFixed(2)}`; }; d += `M${p(R - 1.15, -6.5)}Q${p(R - 0.5, 1.5)} ${p(R + 1.15, 6.5)}`; } return d; }, s = 'stroke-width="1.55"';
   return mk(`<g class="a"><path ${s} d="${arc(161, 341)}"/><path stroke-width="1.5" d="M-1.9-10.9L1.9-11.7M-1.9-12.7L1.9-13.5M-1.8-14.5L1.8-15.3M-.5-16.2L.6-19.6"/></g><g class="b"><path ${s} d="${arc(341, 161)}"/></g><g class="k"><path fill="#23262b" stroke="#0b0c0e" stroke-width=".6" d="M-13.5-6.8V1.8L13.5-7.4V-6.8z"/><path stroke="#c3ccd4" stroke-width="1" stroke-linecap="butt" d="M-13.5 1.8L13.5-7.4"/></g>`).replace('<svg ', '<svg style="overflow:visible" ');
 }
+/** "She Never Looks Away": six wings that beat once at every hit; at a death they fall shut over an eye that has seen it. Right side drawn, the left one is its mirror. */
+function seraph() {
+  const w = [34, 90, 146].map((a, i) => `<g transform="rotate(${a})"><path class="w w${i}" fill="currentColor" stroke="none" d="M-.5-6.2C-1.7-9-1.4-13 1.5-16.6 1.9-15 2-13.9 1.8-12.8L3-13.2C3-11.7 2.6-10.7 2-9.8L2.9-9.9C2.4-8.2 1.3-6.9-.5-6.2z"/></g>`).join('');
+  return mk(`<g>${w}</g><g transform="scale(-1 1)">${w}</g><g class="e"><path stroke-width="1.3" d="M-5.4 0Q0-5 5.4 0Q0 5-5.4 0"/><ellipse class="i" rx=".9" ry="2.1" fill="currentColor" stroke="none"/></g>`);
+}
 export const HITMARKS = {
   block: noosed(),
   moon: mk('<path fill="currentColor" stroke="none" d="M4.2-13.4A14 14 0 1 0 4.2 13.4A12.2 12.2 0 0 1 4.2-13.4z"/><circle class="full" r="13.4" stroke-width="1.5" pathLength="100" stroke-dasharray="100"/>'),
@@ -70,6 +75,6 @@ export const HITMARKS = {
   blades: mk(four('<path fill="currentColor" stroke="none" d="M0-4.6L-1.15-6.4V-11.4H1.15V-6.4zM-2.9-11.6H2.9V-12.7H-2.9zM-.6-12.7H.6V-15.6H-.6zM0-17l1 1.1-1 1.1-1-1.1z"/>')),
   hand: mk(four('<path d="M-2.4-6.5V-10.5L-3.4-13M-0.8-7V-14.6M0.9-7V-14.8M2.4-6.5V-13.2"/>')),
   bone: mk(four('<path d="M0-8V-14M-1.8-15.2a1.4 1.4 0 0 1 1.8 0a1.4 1.4 0 0 1 1.8 0"/>')), bell: mk(four('<path d="M-3-7.5Q-2-13 0-14Q2-13 3-7.5M0-7V-5.6"/>')), ash: mk(four('<path d="M0-7Q-3.4-10 0-15Q3-10.5 0-7"/>')), ice: mk(four('<path d="M0-6.5V-15M-2.6-12.5L0-10L2.6-12.5"/>')),
-  petal: mk(four('<path d="M0-6.5Q-3.2-9 -1-13.5Q0-15.5 1.6-15Q3-10 0-6.5"/>')), verdict: mk('<path d="M-14 0Q0-11 14 0Q0 11 -14 0M0-5Q2.6 0 0 5Q-2.6 0 0-5M-9-7.5L-11.5-11M9-7.5L11.5-11M0-9V-14"/>'),
+  petal: mk(four('<path d="M0-6.5Q-3.2-9 -1-13.5Q0-15.5 1.6-15Q3-10 0-6.5"/>')), verdict: seraph(),
   rope: mk(four('<path d="M0-15V-11.5M0-11.5a2.3 2.7 0 1 0 .1 0"/>')), melt: mk(four('<path d="M0-14.5C-1-11.5-2.4-10.4-2.4-8.6a2.4 2.4 0 0 0 4.8 0C2.4-10.4 1-11.5 0-14.5"/>')), nail: mk(four('<path d="M-2.4-14.6H2.4M0-14.6V-6"/>')),
 };

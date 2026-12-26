@@ -2,6 +2,11 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.63.1', name: 'They Beat', lines: [
+    '**She Never Looks Away:** its own hitmarker, six wings and an eye. In the Cursed Flight the wings beat for real and tire at the end. The dead leave rose feathers.',
+  ], ru: { name: 'Они машут', lines: [
+    '**She Never Looks Away:** свой хитмаркер, шесть крыльев и глаз. В проклятом полёте крылья машут по-настоящему и устают к концу. Убитые оставляют розовые перья.',
+  ] } },
   { v: '0.63.0', name: 'Six Wings', lines: [
     '**VICTORIA, new E: Cursed Flight.** For 25-45% of your health the eye carries you 4 seconds. Shoot all you like, nothing heals. Then it drops you, hard.',
     '**She Never Looks Away, remade.** A mad eye with six wings hangs inside the gun and carries it. New draw, reload and inspect.',
