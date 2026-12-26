@@ -23,11 +23,21 @@ def sym(q): r = q.copy(); r[..., 0] = np.abs(r[..., 0]); return r
 def slab(o, x, w, r): a, b = o + r, np.abs(x) - w + r; return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
 def hammered(p, f, s=0.0): n = noise(p, f, s) + 0.6 * noise(p, f * 1.7, s + 2); return np.clip(n, -0.25, 0.9)      # flat dents, no two of one size
 
-# ---- the grip: the old volume, wound with rope, turn on turn, one of them has slipped
+# ---- the grip: the old volume, bound by hand. One strip of hide goes down it slantwise and comes back over itself, no two gaps alike; cord holds it at both ends, and what was left over is tucked under
+WA = np.linspace(-np.pi, np.pi, 721); WR = 1 / np.maximum(np.abs(np.sin(WA)) / 0.0195, np.abs(np.cos(WA)) / 0.0300); WP = np.stack([np.sin(WA), np.cos(WA)], 1) * np.minimum(WR, 0.0315)[:, None]; WL = np.r_[0, np.cumsum(np.linalg.norm(np.diff(WP, axis=0), axis=1))]
 def grip(p):
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]; d = gripbody(p, 0.0026); u = y * 0.95 - (z - 0.07) * 0.28 + 0.0006 * np.sin(z * 130) + 0.0010 * np.sin(y * 60 + 1) * np.sin(z * 90 + x * 60); on = np.clip((u + 0.083) / 0.004, 0, 1) * np.clip((0.030 - u) / 0.004, 0, 1); t = (u / 0.0050) % 1 - 0.5
-    r = np.sqrt(np.maximum(0, 1 - (t * 2) ** 2)); d = d - on * (0.0026 * r - 0.0004); return d - (1 - on) * (0.0006 + 0.00022 * noise(p, 300))
-part('grip', grip, (-0.028, -0.104, 0.018), (0.028, 0.046, 0.114), 0.00068, 2400, 'rope')
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; d = gripbody(p, 0.0027); u = y * 0.95 - (z - 0.07) * 0.28; f = np.interp(np.arctan2(x, z - np.interp(y, [-0.098, -0.060, -0.004, 0.036], [0.069, 0.075, 0.061, 0.050])), WA, WL / WL[-1]) - 0.5      # u down the grip, f once round it, 0 at the heel of the hand
+    wob = 0.10 * np.sin(u * 95 + 1) * np.cos(f * 6.2832) + 0.09 * np.sin(f * 12.566 + u * 60); on = np.clip((u + 0.080) / 0.002, 0, 1) * np.clip((0.028 - u) / 0.002, 0, 1); lift = 0.00030 + 0.00018 * noise(p, 190); ab = []
+    for g in (1, -1): t = u / 0.0172 + g * 5 * f + g * wob + (0.30 if g > 0 else 0); i = np.floor(t + 0.5); ab.append((t - i, i, t))
+    for k, g in ((0, 1), (1, -1)):
+        q, i, _ = ab[k]; w = 0.315 + 0.045 * np.sin(i * 2.4 + k * 1.7) + 0.030 * np.sin(u * 160 + i * 3 + f * 21); over = np.cos(np.pi * ab[1 - k][2]) * np.where(i % 2 == 0, 1, -1) * g; e = np.clip((w - np.abs(q)) / 0.085, 0, 1)
+        lift = np.maximum(lift, np.sqrt(1 - (1 - e) ** 2) * (0.00150 + 0.00078 * over + 0.00022 * np.clip(q / w, -1, 1) * np.sin(i * 1.9 + 1) - 0.00016 * np.cos(q * 26 + i)) - (e <= 0) * 9)
+    # what was left over: a tongue with a cut end, down over the last crossing and in under the cord
+    v = u + 0.052; c = (f - 0.030 + v * 1.5) * 0.155; e = np.clip(np.minimum((0.0052 - 0.05 * np.maximum(v, 0) - np.abs(c)), 0.0135 - v - 0.5 * c) / 0.0009, 0, 1) * (v < 0.02) * (v > -0.030); lift = np.where(e > 0, np.maximum(lift, 0.00245 * np.sqrt(1 - (1 - e) ** 2)), lift)
+    for lo, n in ((-0.0790, 4), (0.0165, 3)):      # the cord at the ends, turn on turn, pulled tight
+        t = (u - lo) / 0.0030 - f - 0.10 * np.sin(f * 12.566 + lo * 90); i = np.floor(t); e = np.clip(1 - ((t % 1 - 0.5) * 2) ** 2, 0, 1); lift = np.where((i >= 0) & (i < n), 0.00105 + 0.00140 * np.sqrt(e) * (0.90 + 0.10 * np.cos(f * 380 + t * 6.2832)), lift)
+    return d - np.where(on > 0, lift * on, 0) - (1 - on) * (0.0006 + 0.00022 * noise(p, 300))
+part('grip', grip, (-0.028, -0.104, 0.018), (0.028, 0.046, 0.114), 0.00055, 5600, 'rope')
 
 # ---- the frame: hammered out of bar iron, riveted, with a window for the drum and a sill with the place of the name
 WZ, WX, WY = ([-0.32, -0.262, -0.255, -0.095, -0.080, 0.02, 0.05], [0.0160, 0.0180, 0.0196, 0.0196, 0.0176, 0.0170, 0.0150], ([0.048, 0.060, 0.090], [1, 0.90, 0.62]))
