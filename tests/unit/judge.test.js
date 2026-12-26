@@ -20,11 +20,11 @@ test('a miss, a reload and a swap leave the row alone; a pause melts it slowly',
 });
 test('60: a longer magazine and faster hands', () => { const a = fight(0).run, b = fight(60).run; assert.equal(magSize(a, V), 50); assert.equal(magSize(b, V), 78); b.mag = { victoria: 0 }; assert.ok(Math.abs(reloadTime(b, V) / reloadTime(a, V) - 0.8) < 1e-9); });
 test('it drinks: every round that lands and every kill heals', () => { const f = fight(40); f.run.hp = 50; f.go(1, { fire: true }); const got = f.run.hp - 50; assert.ok(got > 1.5 && got < 2.7, String(got)); });
-test('80: the gun does not leave the hand, you bleed, and ten seconds without a kill are death', () => {
+test('80: the gun does not leave the hand, you bleed, and fifteen seconds without a kill are death', () => {
   const f = fight(80); assert.ok(bound(f.run)); f.go(1, { cycle: true }); assert.equal(f.run.slot, 1); f.run.slot = 2; f.go(H); assert.equal(f.run.slot, 1);
-  assert.ok(f.run.hp < maxHp(f.run) - 0.4); f.go(7.5); assert.ok(f.run.hp > 0); assert.equal(f.said.length, 0); f.go(2); assert.equal(f.run.hp, 0); assert.deepEqual(f.said, ['starved']); assert.equal(streakOf(f.run), 0);
-  const g = fight(100); g.go(4.5); assert.ok(g.run.hp > 0); g.go(1); assert.equal(g.run.hp, 0);
-  const h = fight(100); h.go(4); assert.ok(judge(h.run).saved); assert.equal(hungerLeft(h.run), 5);
+  assert.ok(f.run.hp < maxHp(f.run) - 0.4); f.go(12.5); assert.ok(f.run.hp > 0); assert.equal(f.said.length, 0); f.go(2); assert.equal(f.run.hp, 0); assert.deepEqual(f.said, ['starved']); assert.equal(streakOf(f.run), 0);
+  const g = fight(100); g.go(14.5); assert.ok(g.run.hp > 0); g.go(1); assert.equal(g.run.hp, 0);
+  const h = fight(100); h.go(14); assert.ok(judge(h.run).saved); assert.equal(hungerLeft(h.run), 15);
 });
 test('the hunger rests: before a boss, while untouchable, and when nobody is left', () => {
   const b = fight(100); b.ctx.eyeBoss = true; b.go(30); assert.ok(b.run.hp > 0); assert.equal(streakOf(b.run), 100); assert.equal(stageOf(b.run), 4); assert.equal(curseOf(b.run), CURSE[4]);

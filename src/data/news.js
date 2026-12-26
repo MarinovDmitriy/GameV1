@@ -2,6 +2,13 @@
 // English like the rest of the game, and Russian behind a button (ru). Short: what changed for the player, no more than six lines.
 export const NEWS_KEY = 'lastbell.seen.v1';
 export const NEWS = [
+  { v: '0.62.0', name: 'The Night in Hand', lines: [
+    '**Hands of the Unburied, remade.** One pair is a night sky with a moon in it, the other is a broken window, and something looks out.',
+    '**VICTORIA:** the hunger of the Cursed Eye now waits 15 seconds, at 80 and at 100 (it was 10 and 5).',
+  ], ru: { name: 'Ночь в руке', lines: [
+    '**Руки к скинам The Unburied переделаны.** Одна пара теперь ночное небо с луной, вторая разбита, как окно, и оттуда кто-то смотрит.',
+    '**VICTORIA:** голод Проклятого глаза теперь ждёт 15 секунд и на 80, и на 100 (было 10 и 5).',
+  ] } },
   { v: '0.61.0', name: 'Potato, Fine Guns', lines: [
     '**Settings → Graphics:** the map and the monsters now have a resolution of their own, from 25%. Guns, hands and effects stay sharp.',
     'New preset **Potato, Fine Guns** for weak machines. Textures of the map, the monsters and the guns are set apart.',

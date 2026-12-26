@@ -2,7 +2,7 @@
 // VICTORIA (Vika's gun): the Cursed Eye. Kills in a row wake it, five times over, and each time it gives more and takes more.
 // A miss, a reload or a swap never costs a kill of the row. It melts slowly after a pause, slower than the feud of the Unburied; before a boss it stands still.
 //   20 it opens. 40 it drinks, and hides the lower part of the interface. 60 it hides all of it; a longer magazine, faster hands, every kill feeds you.
-//   80 it does not let go: no other weapon, you bleed, and HUNGER kills whoever does not kill in time. 100 gluttony: less time, and the damage to go with it.
+//   80 it does not let go: no other weapon, you bleed, and HUNGER kills whoever does not kill in time. 100 gluttony: more harm, and the damage to go with it.
 // The hunger rests while you are untouchable, while nobody is left to kill and while the Bell has a boss here; before a boss gluttony itself sleeps (stage 4 at most).
 export const EYE_AT = [20, 40, 60, 80, 100];
 /** By stage 0..5. dmg: on top of the base, hurt: more harm to you, sip: share of max HP per round that lands, kill: per kill, mag, load: share of the reload time, bleed: share of max HP a second, hunger: seconds without a kill. */
@@ -11,8 +11,8 @@ export const CURSE = [
   { dmg: 0.2, hurt: 0.3, sip: 0,      kill: 0,     mag: 0,    load: 1,   bleed: 0,     hunger: 0 },
   { dmg: 0.6, hurt: 0.5, sip: 0.002,  kill: 0,     mag: 0,    load: 1,   bleed: 0,     hunger: 0 },
   { dmg: 0.6, hurt: 1,   sip: 0.0035, kill: 0.015, mag: 0.55, load: 0.8, bleed: 0,     hunger: 0 },
-  { dmg: 1.2, hurt: 1,   sip: 0.0035, kill: 0.015, mag: 0.55, load: 0.8, bleed: 0.005, hunger: 10 },
-  { dmg: 2.2, hurt: 1.3, sip: 0.008,  kill: 0.015, mag: 0.55, load: 0.8, bleed: 0.005, hunger: 5 },
+  { dmg: 1.2, hurt: 1,   sip: 0.0035, kill: 0.015, mag: 0.55, load: 0.8, bleed: 0.005, hunger: 15 },
+  { dmg: 2.2, hurt: 1.3, sip: 0.008,  kill: 0.015, mag: 0.55, load: 0.8, bleed: 0.005, hunger: 15 },
 ];
 /** base: her damage while the eye sleeps. last, crumb: a kill in the last moment of the hunger heals this share. hold, fade, more: how the row melts. awake: judged.rage while it does not let go (the gun flies). */
 export const JUDGE = { base: 1, full: 100, last: 1.5, crumb: 0.1, hold: 6, fade: 0.5, more: 0.01, rage: 5, awake: 9, land: 0.42 };
