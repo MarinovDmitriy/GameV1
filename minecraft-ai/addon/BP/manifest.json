@@ -1,0 +1,54 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "ИИ-напарник (поведение)",
+    "description": "Моб, которым управляет нейросеть",
+    "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a01",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      100
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a03",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a04",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.1.0"
+    },
+    {
+      "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a02",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

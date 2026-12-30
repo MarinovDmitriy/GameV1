@@ -1,0 +1,13 @@
+{
+  "name": "minecraft-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node server/setup.js",
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "build": "python3 build_addon.py"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "engines": { "node": ">=20" }
+}

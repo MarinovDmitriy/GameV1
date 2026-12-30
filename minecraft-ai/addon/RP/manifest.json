@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "ИИ-напарник (внешний вид)",
+    "description": "Модель и текстура",
+    "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a02",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      100
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "6f0a3b52-8f0e-4a35-9d0c-2f4c1f7f5a05",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}
